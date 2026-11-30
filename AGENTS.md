@@ -137,6 +137,8 @@ unused locals and parameters). Every workspace's tsconfig extends it and adds on
 runs (the renderer, `@repo/domain`, `@repo/contract`) extends `tsconfig.page.json`, the page's
 ES2023 ceiling; the renderer adds the DOM in `renderer/env.d.ts`. `pnpm typecheck` runs turbo's
 `generate` first (`next typegen` in `apps/web`), so a fresh clone checks Next's route types too.
+Type-aware lint reads those generated types and runs no `generate` of its own: on a fresh clone
+`pnpm lint` before `pnpm typecheck` fails `no-unsafe-*` on the markdown route's `RouteContext`.
 
 **Lint is a clean gate.** `oxlint.config.ts` extends the ultracite presets
 (`ultracite/oxlint/core`, `react`, `anti-slop`, `landmines`; `next` scoped to `apps/web`); every
