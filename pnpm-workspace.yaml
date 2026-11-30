@@ -33,9 +33,16 @@ catalog:
   vitest: ^5.1.1
   zod: ^4.6.7
 
+catalogPrune: true
+
 # package.json says `warn` so npm and npx keep working on another Node; pnpm downloads the pinned one.
 runtimeOnFail: download
 
+# Stated although 1440 is pnpm's default: only an explicit value is strict. The
+# built-in one falls back to a version inside the cooldown when no older one
+# satisfies the range, which a pinned or freshly bumped range always hits.
+minimumReleaseAge: 1440
+minimumReleaseAgeExcludePrune: true
 minimumReleaseAgeExclude:
 
 updateConfig:
