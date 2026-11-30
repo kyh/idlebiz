@@ -33,6 +33,9 @@ catalog:
   vitest: ^5.1.1
   zod: ^4.6.7
 
+# package.json says `warn` so npm and npx keep working on another Node; pnpm downloads the pinned one.
+runtimeOnFail: download
+
 minimumReleaseAgeExclude:
 
 updateConfig:

@@ -45,7 +45,7 @@ jobs:
 
       - uses: pnpm/setup@84cb39b217b10273981911c288cd62326dc7c6d2 # v2.0.2
         with:
-          runtime: node@24
+          runtime: node@26
           cache: true
 
       - name: Turbo cache
@@ -103,7 +103,7 @@ jobs:
 
       - uses: pnpm/setup@84cb39b217b10273981911c288cd62326dc7c6d2 # v2.0.2
         with:
-          runtime: node@24
+          runtime: node@26
           cache: true
 
       # the update begins from the menu-bar item, which osascript clicks and reads through System
@@ -147,7 +147,7 @@ jobs:
 
       - uses: pnpm/setup@84cb39b217b10273981911c288cd62326dc7c6d2 # v2.0.2
         with:
-          runtime: node@24
+          runtime: node@26
           cache: true
 
       # a key of its own, so it never races test-macos to save one, restored from either's last
