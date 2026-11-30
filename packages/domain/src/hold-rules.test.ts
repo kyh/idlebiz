@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeRule, shownKey } from "./hold-rules";
+import { describeRule, shownKey } from "./hold-rules.ts";
 
 describe("describeRule", () => {
   it("describes each rule", () => {

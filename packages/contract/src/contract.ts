@@ -1,18 +1,18 @@
 import { asyncIteratorObject, oc } from "@orpc/contract";
-import { agentsContract } from "./agents-contract";
-import { appContract } from "./app-contract";
-import { betsContract } from "./bets-contract";
-import { companyContract } from "./company-contract";
-import { employeesContract } from "./employees-contract";
-import { PageEventSchema } from "./events";
-import { onboardingContract } from "./onboarding-contract";
-import { printfulContract } from "./printful-contract";
-import { productsContract } from "./products-contract";
-import { saveContract } from "./save-contract";
-import { stripeContract } from "./stripe-contract";
-import { tasksContract } from "./tasks-contract";
-import { teamContract } from "./team-contract";
-import { vercelContract } from "./vercel-contract";
+import { agentsContract } from "./agents-contract.ts";
+import { appContract } from "./app-contract.ts";
+import { betsContract } from "./bets-contract.ts";
+import { companyContract } from "./company-contract.ts";
+import { employeesContract } from "./employees-contract.ts";
+import { PageEventSchema } from "./events.ts";
+import { onboardingContract } from "./onboarding-contract.ts";
+import { printfulContract } from "./printful-contract.ts";
+import { productsContract } from "./products-contract.ts";
+import { saveContract } from "./save-contract.ts";
+import { stripeContract } from "./stripe-contract.ts";
+import { tasksContract } from "./tasks-contract.ts";
+import { teamContract } from "./team-contract.ts";
+import { vercelContract } from "./vercel-contract.ts";
 
 export const contract = {
   agents: agentsContract,

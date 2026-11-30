@@ -7,11 +7,17 @@ import react from "ultracite/oxlint/react";
 
 export default defineConfig({
   extends: [core, react, antiSlop, landmines],
-  ignorePatterns: [...(core.ignorePatterns ?? []), "target", ".claude", "*.tsbuildinfo"],
+  ignorePatterns: [...(core.ignorePatterns ?? []), ".claude", "*.tsbuildinfo"],
   jsPlugins: landmines.jsPlugins,
-  options: { typeAware: true },
+  options: { denyWarnings: true, reportUnusedDisableDirectives: "error", typeAware: true },
   overrides: [
     { files: ["apps/web/**"], plugins: next.plugins, rules: next.rules },
+    {
+      files: ["apps/*/scripts/**", "packages/{domain,contract}/**"],
+      rules: {
+        "import/extensions": ["error", "always", { checkTypeImports: true, ignorePackages: true }],
+      },
+    },
     {
       files: [
         "apps/desktop/src/renderer/report-fault.test.ts",

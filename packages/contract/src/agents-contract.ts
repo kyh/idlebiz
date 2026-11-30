@@ -1,7 +1,7 @@
 import { oc, type } from "@orpc/contract";
 import type { RestingRunners } from "@repo/domain/domain";
 import type { RunnerId } from "@repo/domain/runners";
-import type { Done } from "./done";
+import type { Done } from "./done.ts";
 
 export const agentsContract = {
   /** Stops the setup under way, which ends in an `auth` error; with none, that error says so. */

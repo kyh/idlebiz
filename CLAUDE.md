@@ -131,6 +131,9 @@ orient a reader and link into them, never telling a mechanic again.
   - `strict-boolean-expressions` is off: truthiness checks on optionals are idiomatic here.
   - `switch-exhaustiveness-check` takes a `default` as exhaustive: a default is how a consumer says
     every other kind means nothing to it.
+  - `import/extensions` is on for `apps/*/scripts`, `@repo/domain` and `@repo/contract`: node runs
+    them by stripping types, where an extensionless relative import, which `tsc` and vitest both
+    pass, fails only when the pack or a smoke runs.
   - landmines' allow maps: the gate, stand-in-runner and Mac sandbox suites keep their raised
     timeouts, since each drives a real CLI or macOS service; and `machine.mac.test.ts` keeps three
     fixed waits that watch for something not happening, which no signal shows.

@@ -1,7 +1,7 @@
 import { oc, type } from "@orpc/contract";
 import { z } from "zod";
 import type { VercelListing } from "@repo/domain/integrations";
-import type { Done } from "./done";
+import type { Done } from "./done.ts";
 
 const VercelTokenSchema = z.string().trim().min(1);
 
