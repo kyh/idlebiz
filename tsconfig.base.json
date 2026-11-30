@@ -1,31 +1,24 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  // Not `incremental`: tsc 7.0's keeps a file's last verdict when a `declare global` it sees
-  // changes, so a break made there typechecks clean until its cache is cleared.
+  // The shared base sets the target, the module mode and `strict`; what follows is this repo's own.
+  "extends": "@kyh/tsconfig/base.json",
   "compilerOptions": {
-    // No `lib` here: every leaf sets its own (tsconfig.page.json the page's ceiling, the node
-    // programs ESNext). `target` is the floor they share, so a leaf that forgets `lib` still lands
-    // on that stdlib.
-    "target": "ES2023",
-    "module": "Preserve",
-    "moduleDetection": "force",
-    "isolatedModules": true,
+    // Not `incremental`, which the shared base turns on: tsc 7.0's keeps a file's last verdict when
+    // a `declare global` it sees changes, so a break made there typechecks clean until its cache is
+    // cleared.
+    "incremental": false,
     // Stronger than isolatedModules: a value-import of a type-only symbol fails typecheck instead
     // of pulling runtime code into the page's bundle.
     "verbatimModuleSyntax": true,
     // No enum, namespace or parameter property: node's type stripping cannot run one, and a
     // vocabulary is an `as const` tuple.
     "erasableSyntaxOnly": true,
-    "skipLibCheck": true,
-    "noEmit": true,
     // The scripts node runs by stripping types (apps/cli/scripts, apps/desktop/scripts,
     // apps/web/scripts) must name `.ts` on each relative import, and so must every module they
     // import, a workspace one reached through `@repo/*` included (whose own specifier stays bare:
     // its exports map adds the `.ts`): bundler resolution passes a relative import without it,
-    // which node then refuses.
+    // which node then refuses, so lint's `import/extensions` holds it there.
     "allowImportingTsExtensions": true,
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
     // Not implied by `strict`; its switch-statement sibling above is on.

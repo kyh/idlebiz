@@ -5,9 +5,9 @@
       "Bash(pnpm install:*)",
       "Bash(pnpm verify:*)",
       "Bash(pnpm knip:*)",
-      "Bash(agent-browser:*)",
-      "Bash(pnpm dev:*)"
-    ]
+      "Bash(agent-browser:*)"
+    ],
+    "deny": ["Bash(*release:publish*)", "Bash(*publish-release*)", "Read(./.env)"]
   },
   "hooks": {
     "SessionStart": [

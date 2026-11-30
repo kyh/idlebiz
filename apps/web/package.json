@@ -6,6 +6,7 @@
   "scripts": {
     "build": "next build",
     "dev": "next dev",
+    "generate": "next typegen",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "clean": "rm -rf .next .cache",

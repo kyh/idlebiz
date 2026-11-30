@@ -1,5 +1,5 @@
 {
-  "$schema": "https://turborepo.org/schema.json",
+  "$schema": "https://turborepo.dev/schema.json",
   "ui": "tui",
   "agentGuidance": false,
   "globalDependencies": ["tsconfig.base.json", "tsconfig.page.json"],
@@ -11,8 +11,11 @@
       "dependsOn": ["^topo"],
       "outputs": []
     },
+    "generate": {
+      "dependsOn": ["^topo"]
+    },
     "typecheck": {
-      "dependsOn": ["^topo"],
+      "dependsOn": ["^topo", "generate"],
       "outputs": []
     },
     "test": {
@@ -23,12 +26,6 @@
       "cache": false
     },
     "//#clean": {
-      "cache": false
-    },
-    "format": {
-      "cache": false
-    },
-    "format:fix": {
       "cache": false
     }
   },
