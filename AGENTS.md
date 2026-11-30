@@ -129,24 +129,36 @@ refused under the runner's home or TMPDIR while the suite ran, each deny Seatbel
 process, operation and path, which a run's own output may not say; `test-macos` prints the same
 in its log when any of its steps fails.
 
-**The compiler's strictness is `tsconfig.base.json`** (`strict`, `noUncheckedIndexedAccess`,
-`exactOptionalPropertyTypes`, `noImplicitReturns`, `noImplicitOverride`, `erasableSyntaxOnly`,
+**The compiler's strictness is `tsconfig.base.json`**: it extends the shared
+`@kyh/tsconfig/base.json` (`strict`, `noUncheckedIndexedAccess`) and adds this repo's own
+(`exactOptionalPropertyTypes`, `noImplicitReturns`, `noImplicitOverride`, `erasableSyntaxOnly`,
 unused locals and parameters). Every workspace's tsconfig extends it and adds only what is its own
 (`lib`, `types`, `include`, `paths`, `jsx`, and `apps/web`'s Next plugin). The code the page
 runs (the renderer, `@repo/domain`, `@repo/contract`) extends `tsconfig.page.json`, the page's
-ES2023 ceiling; the renderer adds the DOM in `renderer/env.d.ts`.
+ES2023 ceiling; the renderer adds the DOM in `renderer/env.d.ts`. `pnpm typecheck` runs turbo's
+`generate` first (`next typegen` in `apps/web`), so a fresh clone checks Next's route types too.
 
 **Lint is a clean gate.** `oxlint.config.ts` extends the ultracite presets
 (`ultracite/oxlint/core`, `react`, `anti-slop`, `landmines`; `next` scoped to `apps/web`); every
-rule is an error and `lint` fails on the first one. It is type-aware (`options.typeAware`, run by
-the `oxlint-tsgolint` devDependency): without it the presets' `no-floating-promises`,
+rule is an error and `lint` fails on the first one, a warning or an unused disable included
+(`options.denyWarnings`, `reportUnusedDisableDirectives`). It is type-aware (`options.typeAware`,
+run by the `oxlint-tsgolint` devDependency): without it the presets' `no-floating-promises`,
 `no-misused-promises`, `switch-exhaustiveness-check`, `no-deprecated` and `no-unsafe-*` are skipped
-without a word. landmines refuses prose comments, annotated return types, test doubles, fixed
+without a word. Node runs `apps/*/scripts` by stripping types and resolves nothing, so there and in
+`@repo/domain` and `@repo/contract`, which the scripts import, a relative import names its `.ts`
+(`import/extensions`). landmines refuses prose comments, annotated return types, test doubles, fixed
 sleeps and raised timeouts, and wants each `.test.ts` beside its subject: CLAUDE.md's Code section
 says what to write instead, and gives the reason for each rule set otherwise. Fix the code, don't
 add overrides. A switch that must name every case ends in `default: return unreachable(x)`; the
 activity reducer's table of slices is typed over every kind instead
 (`satisfies Record<ActivityKind, …>`).
+
+**Follow the upstream guide, and record it.** A tooling, Next.js or oRPC convention here follows
+that tool's own documented practice. The `practices-*` skills (`.agents/skills/`, linked into
+`.claude/skills/`: tooling, nextjs, orpc) say how this repo does each thing and link the public
+page it follows; they load when you work in that area. Read the linked page before building,
+since the link is the source of truth. Adding or changing a convention changes its row in the same
+commit. No row without a link.
 
 Prefer fixing code over `oxlint-disable` comments; when a rule is genuinely wrong for a line, disable that line with a stated reason (`// oxlint-disable-next-line rule -- why`).
 
@@ -362,6 +374,7 @@ packages/
   px-kit/        @repo/px-kit — the pixel UI kit both apps draw with.
 tools/
   e2e/           @repo/e2e — Playwright over the built page and main, through the dev host.
+.agents/skills/  practices-* — the upstream practice behind each convention, with its link.
 ```
 
 Where each thing lives in it, file by file, is [docs/map.md](docs/map.md).
