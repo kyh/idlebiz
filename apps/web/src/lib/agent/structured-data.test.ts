@@ -1,3 +1,4 @@
+import type { Graph } from "schema-dts";
 import { describe, expect, it } from "vitest";
 
 import { aboutPage, privacyPage, termsPage } from "./site-content";
@@ -67,8 +68,14 @@ describe("pageGraph", () => {
 
 describe("serializeJsonLd", () => {
   it("cannot close its script tag early", () => {
-    const json = serializeJsonLd({ name: "</script><script>alert(1)</script>" });
+    const graph = {
+      "@context": "https://schema.org",
+      "@graph": [{ "@type": "Thing", name: "</script><script>alert(1)</script>" }],
+    } satisfies Graph;
+
+    const json = serializeJsonLd(graph);
+
     expect(json).not.toContain("<");
-    expect(JSON.parse(json)).toEqual({ name: "</script><script>alert(1)</script>" });
+    expect(JSON.parse(json)).toEqual(graph);
   });
 });

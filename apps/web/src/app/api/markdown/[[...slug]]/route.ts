@@ -28,7 +28,7 @@ const buildBody = (segments: string[]) => {
 
 export const GET = async (
   _request: Request,
-  { params }: { params: Promise<{ slug?: string[] }> },
+  { params }: RouteContext<"/api/markdown/[[...slug]]">,
 ) => {
   const { slug = [] } = await params;
   const { body, status } = buildBody(slug);

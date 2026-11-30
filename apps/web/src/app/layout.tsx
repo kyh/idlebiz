@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import type { ReactNode } from "react";
 
 import { siteConfig } from "@/lib/site-config";
 
@@ -35,7 +34,7 @@ export const viewport: Viewport = {
   themeColor: "#12141c",
 };
 
-const RootLayout = ({ children }: { children: ReactNode }) => (
+const RootLayout = ({ children }: LayoutProps<"/">) => (
   <html lang="en">
     <body>{children}</body>
   </html>
