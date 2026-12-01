@@ -148,7 +148,7 @@ export const ProsePageView = ({ page }: { page: ProsePage }) => {
 
   return (
     <main className="px-floor flex min-h-dvh flex-col items-center px-4 py-10">
-      <JsonLd node={pageGraph(page)} />
+      <JsonLd graph={pageGraph(page)} />
       <article className="px-window w-full max-w-2xl">
         <div className="px-titlebar flex items-center justify-between px-3 py-1.5 text-[12px] uppercase tracking-wider">
           <Link href="/" className="no-underline">

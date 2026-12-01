@@ -1,7 +1,7 @@
 import { oc, type } from "@orpc/contract";
 import { z } from "zod";
 import type { PrintfulTokenStatus } from "@repo/domain/integrations";
-import type { Done } from "./done";
+import type { Done } from "./done.ts";
 
 export const printfulContract = {
   removeToken: oc.output(type<Done>()),

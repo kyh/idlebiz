@@ -5,10 +5,6 @@ packages:
 
 # One declaration per dep that more than one workspace uses, so versions
 # cannot drift between them, and the ACP adapters.
-allowBuilds:
-  electron-winstaller: false
-  msw: set this to true or false
-
 catalog:
   # Exact: a bump changes the wire acp-session.ts speaks.
   "@agentclientprotocol/claude-agent-acp": 0.85.1
@@ -33,8 +29,27 @@ catalog:
   vitest: ^5.1.1
   zod: ^4.6.7
 
-minimumReleaseAgeExclude:
+catalogPrune: true
 
-updateConfig:
-  ignoreDependencies:
+# package.json says `warn` so npm and npx keep working on another Node; pnpm downloads the pinned one.
+runtimeOnFail: download
+
+# Stated although 1440 is pnpm's default: only an explicit value is strict. The
+# built-in one falls back to a version inside the cooldown when no older one
+# satisfies the range, which a pinned or freshly bumped range always hits.
+minimumReleaseAge: 1440
+minimumReleaseAgeExcludePrune: true
+
+update:
+  ignoreDeps:
     - typescript
+
+# What a dependency may do. No package here needs its build script, and no package's agent skills
+# are linked into the repo: `false` records the answer, so an install asks nothing.
+permissions:
+  electron-winstaller:
+    build: false
+  phaser:
+    skills: false
+  ultracite:
+    skills: false

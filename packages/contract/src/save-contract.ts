@@ -1,6 +1,6 @@
 import { oc, type } from "@orpc/contract";
 import type { LoadReport } from "@repo/domain/domain";
-import type { Done } from "./done";
+import type { Done } from "./done.ts";
 
 export const saveContract = {
   openFolder: oc.output(type<Done>()),

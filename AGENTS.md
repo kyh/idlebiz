@@ -30,7 +30,7 @@ pnpm verify        # static gate: typecheck · lint · knip · format · test ·
 pnpm dev:web       # landing page → http://localhost:3000
 pnpm dev:browser   # the office in a browser → http://localhost:31100/ (signs the browser in to main)
 pnpm dev:desktop   # the app's own window (Electron)
-pnpm e2e           # builds the page and main, then drives them in Chromium (CI: e2e-macos, dispatched)
+pnpm e2e           # builds the page and main, then drives them in Chromium (part of check:mac)
 ```
 
 No database, no server and no toolchain to provision past `pnpm install`: the shell is
@@ -79,74 +79,62 @@ pnpm verify
 ```
 
 `.github/workflows/ci.yml`'s `ci` job runs the same six steps on Linux on every push to main and
-every PR, as named steps: keep the two lists in step. Its actions are pinned by commit SHA, which
-dependabot moves (`.github/dependabot.yml`); a new step pins its action the same way. Vercel's
-build of `apps/web` is a second remote check. `pnpm knip` checks unused files, exports and
-dependencies.
+every PR, as named steps: keep the two lists in step. Its actions are pinned by commit SHA and
+bumped by hand; a new step pins its action the same way. Vercel's build of `apps/web` is a second
+remote check. `pnpm knip` checks unused files, exports and dependencies.
 
-`.github/workflows/macos.yml` runs what only a Mac can, when dispatched by hand, never on a push or
-a PR, since a macOS runner bills about ten times a Linux one: dispatch it on a branch that touches
-the sandbox, a gate, the shell or the pack, and on main before `release:publish`, which refuses a
-commit with no green run. Its `test-macos` job runs `pnpm test` with the sandbox and every gate
-suite (it installs `claude`, `codex` and `agent-browser` at versions pinned there, signed in to
-nothing, and fails before the tests if one does not answer `--version`, since a gate skips on a CLI
-it cannot run), and `pnpm smoke:desktop` on an ad-hoc pack ([Packaging and
-release](docs/packaging.md)). Its `update-macos` job runs `pnpm smoke:update` beside it: an
-installed test pack takes the next release from a feed on loopback through its menu-bar item, and a
-failed run uploads `main.log` and the feed's log as the `update-smoke` artifact.
+What only a Mac can run, CI does not: `pnpm check:mac` runs it on the owner's Mac, on a branch that
+touches the sandbox, a gate, the shell or the pack, and on main before `release:publish`. It first
+fails if `claude`, `codex` or `agent-browser` does not answer `--version`, since a gate suite skips
+on a CLI it cannot run; then `pnpm test` with the sandbox and every gate suite, `pnpm smoke:desktop`
+on a pack of this Mac's own ([Packaging and release](docs/packaging.md)), `pnpm smoke:update` (an
+installed test pack takes the next release from a feed on loopback through its menu-bar item), and
+`pnpm e2e` with `IDLEBIZ_E2E_NO_SKIPS=1`, so a test that would skip fails the run. Both smokes
+refuse while an IdleBiz runs or the Keychain holds its keys. Every pack, sign and release runs on
+that Mac too; no workflow builds the app.
 
-Its `e2e-macos` job runs `pnpm e2e` on a Mac with `IDLEBIZ_E2E_NO_SKIPS=1`, so a test that would
-skip fails the run, and uploads `tools/e2e/test-results/` as the `e2e` artifact whatever the
-outcome, short of a cancelled run. An agent with no window dispatches the run on the branch it
-pushed and finds it by that commit with `gh`, never the workflow's latest, which until GitHub makes
-the new run is another's, and downloads the artifact into a fresh empty directory, since it is
-untrusted data:
+The e2e suite writes `tools/e2e/test-results/`: `SUMMARY.md` first (each failure's file and line,
+its error, its artifacts and the end of main's log), then `screens/*.png`, the key screenshots
+every run keeps. `pnpm e2e --last-failed` reruns only what failed. What the sandbox refused while a
+suite ran, which a run's own output may not say, is in the system log, each deny Seatbelt logged by
+process, operation and path:
 
 ```sh
-export GH_REPO=kyh/idlebiz
-sha=$(git rev-parse HEAD)  # as pushed: a dispatch runs the branch's head
-gh workflow run macos.yml --ref "$(git branch --show-current)"
-for _ in $(seq 30); do     # GitHub makes the run seconds after the dispatch
-  run=$(gh run list -w macos.yml -e workflow_dispatch -c "$sha" -L 1 --json databaseId -q '.[].databaseId')
-  [ -n "$run" ] && break; sleep 5
-done
-: "${run:?no macOS run of $sha}"
-gh run watch "$run" --exit-status  # waits for it to end: non-zero if it failed
-gh run view "$run" -v              # every job's steps, and the annotations
-gh run view "$run" --log-failed    # the failed steps' logs
-d=$(mktemp -d); gh run download "$run" -n e2e -D "$d"
-pnpm e2e --last-failed --last-failed-file "$d/.last-run.json"  # on a Mac: only what failed there
+log show --last 60m --style compact --predicate 'sender == "Sandbox"' | grep -E 'deny\('
 ```
 
-The annotations carry each e2e failure's file and line (the github reporter's). `SUMMARY.md` comes
-first (each failure's file and line, its error, its artifacts and the end of main's log), then
-`results.json` (`jq .stats` for the counts; main's whole log is each result's `main` attachment,
-base64) and `screens/*.png`, the key screenshots every run keeps; a failure's trace and screenshot
-sit in its test's folder. Its `trace.zip` unzips to `test.trace` and `*-trace.trace`, which hold
-the test's steps and the page's actions as one JSON event a line, and `resources/*.jpeg`, which
-are the page's frames. A failed run's artifact also holds `sandbox-denials.log`: what the sandbox
-refused under the runner's home or TMPDIR while the suite ran, each deny Seatbelt logged by
-process, operation and path, which a run's own output may not say; `test-macos` prints the same
-in its log when any of its steps fails.
-
-**The compiler's strictness is `tsconfig.base.json`** (`strict`, `noUncheckedIndexedAccess`,
-`exactOptionalPropertyTypes`, `noImplicitReturns`, `noImplicitOverride`, `erasableSyntaxOnly`,
+**The compiler's strictness is `tsconfig.base.json`**: it extends the shared
+`@kyh/tsconfig/base.json` (`strict`, `noUncheckedIndexedAccess`) and adds this repo's own
+(`exactOptionalPropertyTypes`, `noImplicitReturns`, `noImplicitOverride`, `erasableSyntaxOnly`,
 unused locals and parameters). Every workspace's tsconfig extends it and adds only what is its own
 (`lib`, `types`, `include`, `paths`, `jsx`, and `apps/web`'s Next plugin). The code the page
 runs (the renderer, `@repo/domain`, `@repo/contract`) extends `tsconfig.page.json`, the page's
-ES2023 ceiling; the renderer adds the DOM in `renderer/env.d.ts`.
+ES2023 ceiling; the renderer adds the DOM in `renderer/env.d.ts`. `pnpm typecheck` runs turbo's
+`generate` first (`next typegen` in `apps/web`), so a fresh clone checks Next's route types too.
+Type-aware lint reads those generated types and runs no `generate` of its own: on a fresh clone
+`pnpm lint` before `pnpm typecheck` fails `no-unsafe-*` on the markdown route's `RouteContext`.
 
 **Lint is a clean gate.** `oxlint.config.ts` extends the ultracite presets
 (`ultracite/oxlint/core`, `react`, `anti-slop`, `landmines`; `next` scoped to `apps/web`); every
-rule is an error and `lint` fails on the first one. It is type-aware (`options.typeAware`, run by
-the `oxlint-tsgolint` devDependency): without it the presets' `no-floating-promises`,
+rule is an error and `lint` fails on the first one, a warning or an unused disable included
+(`options.denyWarnings`, `reportUnusedDisableDirectives`). It is type-aware (`options.typeAware`,
+run by the `oxlint-tsgolint` devDependency): without it the presets' `no-floating-promises`,
 `no-misused-promises`, `switch-exhaustiveness-check`, `no-deprecated` and `no-unsafe-*` are skipped
-without a word. landmines refuses prose comments, annotated return types, test doubles, fixed
+without a word. Node runs `apps/*/scripts` by stripping types and resolves nothing, so there and in
+`@repo/domain` and `@repo/contract`, which the scripts import, a relative import names its `.ts`
+(`import/extensions`). landmines refuses prose comments, annotated return types, test doubles, fixed
 sleeps and raised timeouts, and wants each `.test.ts` beside its subject: CLAUDE.md's Code section
 says what to write instead, and gives the reason for each rule set otherwise. Fix the code, don't
 add overrides. A switch that must name every case ends in `default: return unreachable(x)`; the
 activity reducer's table of slices is typed over every kind instead
 (`satisfies Record<ActivityKind, …>`).
+
+**Follow the upstream guide, and record it.** A tooling, Next.js or oRPC convention here follows
+that tool's own documented practice. The `practices-*` skills (`.agents/skills/`, linked into
+`.claude/skills/`: tooling, nextjs, orpc) say how this repo does each thing and link the public
+page it follows; they load when you work in that area. Read the linked page before building,
+since the link is the source of truth. Adding or changing a convention changes its row in the same
+commit. No row without a link.
 
 Prefer fixing code over `oxlint-disable` comments; when a rule is genuinely wrong for a line, disable that line with a stated reason (`// oxlint-disable-next-line rule -- why`).
 
@@ -157,8 +145,8 @@ opens the built page main serves on the handoff link main hands it, as the shell
 `pnpm -F @repo/e2e e2e` reruns it on the last build. The shell itself (the window, the menu-bar
 icon, the Keychain, the login item) is Electron's, held by its vitest suites, driven packaged by
 `pnpm smoke:desktop` and `pnpm smoke:update`, and looked at by hand. What the suite covers is its
-tests, in `tools/e2e/src/*.test.ts`. It is not part of `pnpm verify`; CI's `e2e-macos` job runs it,
-and fails on any skip:
+tests, in `tools/e2e/src/*.test.ts`. It is not part of `pnpm verify`; `pnpm check:mac` runs it, and
+fails on any skip:
 
 - It needs Playwright's Chromium (`pnpm -F @repo/e2e exec playwright install chromium`, once).
 - Every test that founds a company (the office, the #team approval, the panels, Vercel,
@@ -195,7 +183,7 @@ agent-browser snapshot          # accessibility tree with @eN refs
 agent-browser screenshot /tmp/web.png
 ```
 
-Each session gets its own browser: the SessionStart hook sets `AGENT_BROWSER_SESSION` to the session's id, and the SessionEnd hook closes every browser named after it. The SubagentStart hook tells each subagent a `--session` of its own, named after the session's, so SessionEnd closes those too. Locate by `snapshot -i` refs or `find role … --name`, never `find text`, which can match a hidden duplicate label. A background tab gets no animation frames, so menus won't open: `agent-browser tab keep live` fixes it.
+Agents working in parallel each pass their own `--session <name>` to `agent-browser`, or they share one browser. Locate by `snapshot -i` refs or `find role … --name`, never `find text`, which can match a hidden duplicate label. A background tab gets no animation frames, so menus won't open: `agent-browser tab keep live` fixes it.
 
 Runtime, desktop — drive the office in a browser. `pnpm dev:browser` runs main as the shell does,
 and main serves the page, its files from the dev server, as it serves the window. Open
@@ -290,8 +278,8 @@ No test needs a window or Phaser.
   founder's MCP server starts, a command escapes the sandbox, or a run rewrites the founder's config;
   claude's runs under founder settings that turn its sandbox on, and codex's checks that the sandbox
   refuses a patch moving a file into the save. Where `agent-browser` is installed, the real
-  agent-browser runs under a run's sandbox (`browser-gate.test.ts`). All skip elsewhere; CI's
-  `test-macos` job runs every one, on the CLI versions its workflow pins, which move by hand.
+  agent-browser runs under a run's sandbox (`browser-gate.test.ts`). All skip elsewhere; `pnpm
+  check:mac` runs every one, on the CLIs the Mac has installed.
 - `pnpm --filter @repo/agent-driver test` covers an ACP turn against stand-in agents
   (permissions, resume, teardown, how a turn ends, usage) and the failure classes.
 - `pnpm --filter @repo/desktop test` covers the page's geometry and state, and the shell's pure
@@ -362,6 +350,7 @@ packages/
   px-kit/        @repo/px-kit — the pixel UI kit both apps draw with.
 tools/
   e2e/           @repo/e2e — Playwright over the built page and main, through the dev host.
+.agents/skills/  practices-* — the upstream practice behind each convention, with its link.
 ```
 
 Where each thing lives in it, file by file, is [docs/map.md](docs/map.md).
@@ -397,7 +386,7 @@ Each mechanic is described once, in its file under `docs/`, and read before it i
   with no sandbox of its own. Both adapters and the ACP sdk are pinned exactly in the
   `pnpm-workspace.yaml` catalog: a bump may rename a mode or change the wire `acp-session.ts`
   speaks, and must pass `claude-gate.test.ts` and `codex-gate.test.ts` on a Mac with both CLIs,
-  which CI's `test-macos` job runs. The boot check runs plain node, so it cannot see a runner's
+  which `pnpm check:mac` runs. The boot check runs plain node, so it cannot see a runner's
   own sandbox; the gate tests can ([Tests](#tests)).
 - **A utility beats the px-kit.** The `.px-*` classes in `packages/px-kit/px-kit.css` and each
   app's own classes sit in Tailwind's `components` layer, the apps' element rules in `base`, as

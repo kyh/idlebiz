@@ -3,7 +3,7 @@ import { z } from "zod";
 import { KillReasonSchema, ProductDraftSchema } from "@repo/domain/domain";
 import type { Product } from "@repo/domain/domain";
 import type { ProductStatus } from "@repo/domain/integrations";
-import type { Done } from "./done";
+import type { Done } from "./done.ts";
 
 export const productsContract = {
   create: oc.input(ProductDraftSchema).output(type<Product>()),

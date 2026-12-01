@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BetStateSchema } from "./bets";
+import { BetStateSchema } from "./bets.ts";
 import {
   BlockedAskSchema,
   BudgetSchema,
@@ -7,8 +7,8 @@ import {
   RunOutcomeSchema,
   SpeakerSchema,
   TASK_STATUSES,
-} from "./domain";
-import { RUNNER_IDS } from "./runners";
+} from "./domain.ts";
+import { RUNNER_IDS } from "./runners.ts";
 
 /** How much of a room line its chat event carries; the room keeps it whole, since agents act on it. */
 export const CHAT_EVENT_TEXT = 400;

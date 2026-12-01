@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BUSINESS_TYPE_IDS } from "./domain";
+import { BUSINESS_TYPE_IDS } from "./domain.ts";
 
 export const BusinessTypeSchema = z.enum(BUSINESS_TYPE_IDS);
 

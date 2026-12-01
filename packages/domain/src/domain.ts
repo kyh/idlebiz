@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { HOLD_RULE_IDS } from "./hold-rules";
-import type { HoldRuleId } from "./hold-rules";
-import type { RunnerId } from "./runners";
+import { HOLD_RULE_IDS } from "./hold-rules.ts";
+import type { HoldRuleId } from "./hold-rules.ts";
+import type { RunnerId } from "./runners.ts";
 
 /** Hard ceiling on team size — the LLM staffs freely underneath it. */
 export const DEFAULT_MAX_AGENTS = 12;

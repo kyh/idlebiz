@@ -309,7 +309,7 @@ refuseKilledSmokesKeychain();
 
 if (holdsVaultItem()) {
   throw new Error(
-    `the Keychain holds IdleBiz's keys ("${KEYCHAIN_SERVICE}"), which are no smoke's to sit beside or to delete: smoke on a Mac without them, as CI's`,
+    `the Keychain holds IdleBiz's keys ("${KEYCHAIN_SERVICE}"), which are no smoke's to sit beside or to delete: smoke on a Mac without them`,
   );
 }
 

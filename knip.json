@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignoreBinaries": ["agent-browser", "ffmpeg"],
+  "ignoreBinaries": ["agent-browser", "codex", "ffmpeg"],
   "workspaces": {
     "apps/cli": {
       "entry": [

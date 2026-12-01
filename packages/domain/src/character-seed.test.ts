@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_FOUNDER_SEED } from "./domain";
-import { founderChoices, SHEET_COUNT, sheetForSeed } from "./character-seed";
+import { DEFAULT_FOUNDER_SEED } from "./domain.ts";
+import { founderChoices, SHEET_COUNT, sheetForSeed } from "./character-seed.ts";
 
 describe("sheetForSeed", () => {
   it.each([

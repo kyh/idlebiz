@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "turbo run build build:shell",
+    "check:mac": "claude --version && codex --version && agent-browser --version && pnpm test && pnpm smoke:desktop && pnpm smoke:update && IDLEBIZ_E2E_NO_SKIPS=1 pnpm e2e",
     "clean": "git clean -xdf node_modules",
     "clean:workspaces": "turbo run clean",
     "dev:desktop": "pnpm dev:kill && pnpm -F @repo/desktop dev",
@@ -11,10 +12,10 @@
     "dev:kill": "bash apps/desktop/scripts/devkill.sh",
     "dev:web": "pnpm -F @repo/web dev",
     "e2e": "turbo run build --filter=idlebiz && pnpm -F @repo/e2e e2e",
-    "lint": "oxlint --report-unused-disable-directives",
+    "lint": "oxlint",
     "lint:fix": "oxlint --fix",
-    "format": "oxfmt --check && turbo run format",
-    "format:fix": "oxfmt --write && turbo run format:fix",
+    "format": "oxfmt --check",
+    "format:fix": "oxfmt --write",
     "knip": "knip",
     "smoke:desktop": "pnpm -F @repo/desktop package && pnpm -F @repo/desktop smoke",
     "smoke:update": "pnpm -F @repo/desktop smoke:update",
@@ -24,6 +25,7 @@
   },
   "devDependencies": {
     "@interfere/landmines": "^0.1.1",
+    "@kyh/tsconfig": "^1.3.0",
     "knip": "^6.47.0",
     "oxfmt": "^0.74.0",
     "oxlint": "^1.94.0",
@@ -32,8 +34,15 @@
     "typescript": "catalog:",
     "ultracite": "^8.3.1"
   },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "26.x",
+      "onFail": "warn"
+    }
+  },
   "engines": {
-    "node": "24.x"
+    "node": "26.x"
   },
   "packageManager": "pnpm@12.23.0"
 }

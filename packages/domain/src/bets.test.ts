@@ -10,8 +10,8 @@ import {
   judge,
   namedPathRefusal,
   productHasRoom,
-} from "./bets";
-import type { Bet, BetState } from "./bets";
+} from "./bets.ts";
+import type { Bet, BetState } from "./bets.ts";
 
 const HOUR = 3_600_000;
 

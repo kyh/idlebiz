@@ -72,7 +72,7 @@ const Page = async () => {
 
   return (
     <main className="px-floor flex min-h-dvh flex-col items-center justify-center px-4 py-10">
-      <JsonLd node={homeGraph} />
+      <JsonLd graph={homeGraph} />
       <WindowCard
         titlebar={
           <div className="px-titlebar flex items-center justify-between px-3 py-1.5 text-[12px] uppercase tracking-wider">

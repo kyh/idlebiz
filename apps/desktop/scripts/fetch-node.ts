@@ -12,12 +12,12 @@ interface Pinned {
   url: string;
 }
 
-const VERSION = "v24.21.0";
+const VERSION = "v26.13.1";
 const TARBALL_NAME = `node-${VERSION}-darwin-arm64.tar.gz`;
 
 const TARBALL: Pinned = {
   name: TARBALL_NAME,
-  sha256: "bed7eea5325e1108f32ce5228ddd6a5f0f08a499ee42aa7442aea583702f6057",
+  sha256: "aec2514ea1ceb2ba52455e9ec65986f6749a06dd759e5db2a72e6889668c9735",
   url: `https://nodejs.org/dist/${VERSION}/${TARBALL_NAME}`,
 };
 

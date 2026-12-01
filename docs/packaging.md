@@ -26,7 +26,7 @@ pnpm smoke:update                           # two test packs, the installed one 
    `Contents/Resources/notices/shell-packages.md`, beside Electron's and Chromium's own, which
    electron-builder puts in the bundle;
 5. runs electron-builder (the resources, node, the signing identity, the fuses, macOS 13.5 as the
-   floor, node 24's, which the page's build targets as Safari 16.6) and copies the .app and the dmg
+   floor, node 26's, which the page's build targets as Safari 16.6) and copies the .app and the dmg
    to `.output/bin`.
 
 The fuses turn off what would let a launch run other code as the app: `ELECTRON_RUN_AS_NODE`,
@@ -48,7 +48,7 @@ Store Connect key (see `.env.example`), saying it did not when `.env` names none
 sits in `~/.appstoreconnect/private_keys/` (`package.ts` reads it there alone), which the sandbox
 keeps from every run; never keep it in the checkout, which runs can read. `package.ts` drops every
 signing and notary variable electron-builder would read from its own env (`CSC_*`, `APPLE_*`) and
-sets only what it decided. `release:publish` refuses a commit with no green `macos.yml` run, packs
+sets only what it decided. Run `pnpm check:mac` on the commit first. `release:publish`, on that Mac, packs
 as a release (`IDLEBIZ_RELEASE=1`), which stops unless the pack is both signed and notarized, then
 publishes the dmg as the release tagged `v<version>`, where the site's download link finds it, so
 bump `version` in `apps/desktop/package.json` and `apps/cli/package.json` together first.
@@ -104,7 +104,7 @@ it. It refuses where an IdleBiz is running or the Keychain holds any of IdleBiz'
 ad-hoc pack would wait on a prompt to read, so on a Mac that runs IdleBiz it stops before it
 launches anything. The shell must say it read the empty vault at hello, and a key a launch wrote is
 deleted as the smoke ends and fails it, since kept it would stop the next smoke and prompt the first
-IdleBiz installed after. CI's `test-macos` job runs it on an ad-hoc pack.
+IdleBiz installed after. `pnpm check:mac` runs it.
 
 `pnpm smoke:update` holds an update end to end, on an Apple-silicon Mac whose terminal may drive
 System Events (`apps/desktop/scripts/smoke-update.ts`), in these steps:
@@ -146,5 +146,6 @@ runs, holds one team value as a vault item with a partition list naming both pac
 IdleBiz is running or the Keychain holds any of IdleBiz's keys, both as it starts and again once it
 has packed, so a key it finds in the user's keychains as it ends is one a launch wrote, which it
 deletes, never a founder's; and it refuses a search list a run killed outright left either keychain
-on. It puts the list back on a throw or a signal alike. CI's `update-macos` job runs it, and uploads
-the feed's log, ShipIt's and `main.log` when it fails.
+on. It puts the list back on a throw or a signal alike. `pnpm check:mac` runs it; when it fails,
+read the feed's log in `apps/desktop/.output/smoke-update/`, ShipIt's in
+`~/Library/Caches/com.idlebiz.desktop.ShipIt/ShipIt_stderr.log` and `~/Library/Logs/IdleBiz/main.log`.

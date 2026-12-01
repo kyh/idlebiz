@@ -1,7 +1,7 @@
 import { oc, type } from "@orpc/contract";
 import { z } from "zod";
 import type { TeamMessage } from "@repo/domain/domain";
-import type { Done } from "./done";
+import type { Done } from "./done.ts";
 
 export const teamContract = {
   messages: oc

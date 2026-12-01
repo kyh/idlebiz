@@ -1,7 +1,7 @@
 import { oc, type } from "@orpc/contract";
 import { z } from "zod";
 import type { LaunchAtLogin, UpdateStatus } from "@repo/domain/domain";
-import type { Done } from "./done";
+import type { Done } from "./done.ts";
 
 /** How long each part of a fault the page reports may be: the page clips it to these. */
 export const FAULT_LIMITS = { message: 500, stack: 4000, where: 64 } as const;

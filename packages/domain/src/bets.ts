@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { formatUsd } from "./format";
+import { formatUsd } from "./format.ts";
 
 export const BetStateSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("open") }),

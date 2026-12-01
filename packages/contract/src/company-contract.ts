@@ -4,7 +4,7 @@ import type { Digest } from "@repo/domain/digest";
 import { BudgetSchema, MaxAgentsSchema } from "@repo/domain/domain";
 import type { Company } from "@repo/domain/domain";
 import { HOLD_RULE_IDS } from "@repo/domain/hold-rules";
-import type { Done } from "./done";
+import type { Done } from "./done.ts";
 
 export const companyContract = {
   /** Null before a company is founded. */

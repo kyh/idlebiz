@@ -131,6 +131,9 @@ orient a reader and link into them, never telling a mechanic again.
   - `strict-boolean-expressions` is off: truthiness checks on optionals are idiomatic here.
   - `switch-exhaustiveness-check` takes a `default` as exhaustive: a default is how a consumer says
     every other kind means nothing to it.
+  - `import/extensions` is on for `apps/*/scripts`, `@repo/domain` and `@repo/contract`: node runs
+    them by stripping types, where an extensionless relative import, which `tsc` and vitest both
+    pass, fails only when the pack or a smoke runs.
   - landmines' allow maps: the gate, stand-in-runner and Mac sandbox suites keep their raised
     timeouts, since each drives a real CLI or macOS service; and `machine.mac.test.ts` keeps three
     fixed waits that watch for something not happening, which no signal shows.
@@ -229,11 +232,12 @@ orient a reader and link into them, never telling a mechanic again.
   `docs/app.md`'s "What the siblings share" lists.
 - **An agent verifies the app with no login and no bill**: the suites drive the CLIs the adapters
   bundle, sandboxed, against a stand-in model on loopback; only the model is replaced, its every
-  switch is one the packaged shell drops, and the Mac jobs fail where a test would skip.
-- **The Mac jobs run by hand, never on a push or a PR** (`macos.yml`): a macOS runner bills about
-  ten times a Linux one, which spent the account's Actions budget, so Linux CI gates every change
-  and a Mac run is dispatched where a change reaches what only a Mac runs. `release:publish`
-  refuses a commit with no green run, so a release is checked before it ships, not after.
+  switch is one the packaged shell drops, and `pnpm check:mac` fails where a test would skip.
+- **What only a Mac runs, and every release, runs on the owner's Mac** (`pnpm check:mac`, then
+  `release:publish`), never in CI: a macOS runner bills about ten times a Linux one, and the
+  Developer ID that signs a release lives in that Mac's keychain. Linux CI gates every change;
+  `check:mac` runs where a change reaches what only a Mac runs, and on main before a release, so a
+  release is checked before it ships, not after.
 - **An update is held end to end** on two test packs from a loopback feed, signed by a throwaway
   identity no Mac trusts, since Squirrel.Mac takes no update an ad-hoc app could be sure of. A test
   pack's feed and save live only in what `package.ts` writes into it (`app-update.yml`, and the

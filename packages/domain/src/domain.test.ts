@@ -9,7 +9,7 @@ import {
   MAX_TASK_ATTEMPTS,
   MaxAgentsSchema,
   missionFromPitch,
-} from "./domain";
+} from "./domain.ts";
 
 describe("missionFromPitch", () => {
   it("keeps a pitch, and reads a blank one as none, leaving the pick to the team", () => {

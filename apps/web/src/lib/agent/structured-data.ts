@@ -1,19 +1,16 @@
+import type {
+  Graph,
+  Organization,
+  QuantitativeValue,
+  SoftwareApplication,
+  VideoObject,
+  WebSite,
+} from "schema-dts";
+
 import { siteConfig } from "@/lib/site-config";
 
 import { pageRevisedOn, siteSummary } from "@/lib/agent/site-content";
 import type { ProsePage } from "@/lib/agent/site-content";
-
-type JsonLdValue =
-  | string
-  | number
-  | boolean
-  | null
-  | JsonLdValue[]
-  | { [key: string]: JsonLdValue };
-
-export interface JsonLdNode {
-  [key: string]: JsonLdValue;
-}
 
 const ORGANIZATION_ID = `${siteConfig.url}/#organization`;
 const WEBSITE_ID = `${siteConfig.url}/#website`;
@@ -21,6 +18,9 @@ const WEBSITE_ID = `${siteConfig.url}/#website`;
 const VIDEO_ID = `${siteConfig.url}/#video`;
 
 const sameAs = [siteConfig.repository, "https://x.com/kaiyuhsu"];
+
+const pixels = (value: number) =>
+  ({ "@type": "QuantitativeValue", unitCode: "E37", value }) satisfies QuantitativeValue;
 
 /**
  * No `address` or `telephone`: IdleBiz is one developer's project with no
@@ -52,7 +52,7 @@ export const organization = {
   name: siteConfig.name,
   sameAs,
   url: siteConfig.url,
-} satisfies JsonLdNode;
+} satisfies Organization;
 
 const website = {
   "@id": WEBSITE_ID,
@@ -62,7 +62,7 @@ const website = {
   name: siteConfig.name,
   publisher: { "@id": ORGANIZATION_ID },
   url: siteConfig.url,
-} satisfies JsonLdNode;
+} satisfies WebSite;
 
 const application = {
   "@id": `${siteConfig.url}/#application`,
@@ -87,7 +87,7 @@ const application = {
     "An Apple silicon Mac and a signed-in Claude Code (claude) or Codex (codex) CLI",
   url: siteConfig.url,
   video: { "@id": VIDEO_ID },
-} satisfies JsonLdNode;
+} satisfies SoftwareApplication;
 
 const video = {
   "@id": VIDEO_ID,
@@ -95,18 +95,18 @@ const video = {
   contentUrl: `${siteConfig.url}${siteConfig.video.url}`,
   description: `The ${siteConfig.name} office filling the frame as the camera drifts over the desks: the team typing and walking to the cooler and along the corridors, while the revenue plate in the top left counts up each sale and the logo sits in the bottom right.`,
   duration: `PT${siteConfig.video.durationSeconds}S`,
-  height: siteConfig.video.height,
+  height: pixels(siteConfig.video.height),
   name: `${siteConfig.name} — the office at work`,
   publisher: { "@id": ORGANIZATION_ID },
   thumbnailUrl: `${siteConfig.url}${siteConfig.video.poster}`,
   uploadDate: siteConfig.video.uploadDate,
-  width: siteConfig.video.width,
-} satisfies JsonLdNode;
+  width: pixels(siteConfig.video.width),
+} satisfies VideoObject;
 
 export const homeGraph = {
   "@context": "https://schema.org",
   "@graph": [organization, website, application, video],
-} satisfies JsonLdNode;
+} satisfies Graph;
 
 export const pageGraph = (page: ProsePage) =>
   ({
@@ -139,8 +139,7 @@ export const pageGraph = (page: ProsePage) =>
         ],
       },
     ],
-  }) satisfies JsonLdNode;
+  }) satisfies Graph;
 
 /** Escapes `<` so no value can close the surrounding `<script>` early. */
-export const serializeJsonLd = (node: JsonLdNode) =>
-  JSON.stringify(node).replaceAll("<", "\\u003c");
+export const serializeJsonLd = (graph: Graph) => JSON.stringify(graph).replaceAll("<", "\\u003c");

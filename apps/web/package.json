@@ -6,6 +6,7 @@
   "scripts": {
     "build": "next build",
     "dev": "next dev",
+    "generate": "next typegen",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "clean": "rm -rf .next .cache",
@@ -27,9 +28,13 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "playwright": "^1.65.1",
+    "schema-dts": "^2.1.0",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
+  },
+  "engines": {
+    "node": "26.x"
   }
 }

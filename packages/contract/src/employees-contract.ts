@@ -1,7 +1,7 @@
 import { oc, type } from "@orpc/contract";
 import { z } from "zod";
 import type { ChatOption, Employee } from "@repo/domain/domain";
-import type { Done } from "./done";
+import type { Done } from "./done.ts";
 
 const directEmployeeInput = z.object({
   employeeId: z.string(),
