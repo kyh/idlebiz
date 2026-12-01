@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Host, Launch } from "./host";
+import type { Host, Launch } from "./host.ts";
 
 const SIX_HOURS = 6 * 60 * 60_000;
 
@@ -56,10 +56,10 @@ const shellOf = (feed: Feed) => {
 
 const load = async (packaged: boolean, host: Host) => {
   vi.resetModules();
-  const hostModule = await import("./host");
+  const hostModule = await import("./host.ts");
   hostModule.setHost(host, launchOf(packaged));
 
-  return await import("./updates");
+  return await import("./updates.ts");
 };
 
 afterEach(() => {

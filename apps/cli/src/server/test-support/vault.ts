@@ -1,5 +1,5 @@
-import type { Host, Launch } from "../host";
-import { openVault } from "../vault/vault";
+import type { Host, Launch } from "../host.ts";
+import { openVault } from "../vault/vault.ts";
 
 const unasked = (): never => {
   throw new Error("the vault asks the shell no such thing");

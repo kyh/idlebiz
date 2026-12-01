@@ -1,5 +1,5 @@
 import type { Employee, EmployeeStatus } from "@repo/domain/domain";
-import type { Activity, Phase } from "@/renderer/game/npc-look";
+import type { Activity, Phase } from "#/renderer/game/npc-look.ts";
 
 type State = Activity["kind"];
 

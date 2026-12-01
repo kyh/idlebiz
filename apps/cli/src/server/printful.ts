@@ -1,12 +1,12 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
-import { HttpError, fetchOk } from "./lib/http";
-import { answering } from "./lib/vendor-call";
+import { HttpError, fetchOk } from "./lib/http.ts";
+import { answering } from "./lib/vendor-call.ts";
 import { jsonValueSchema } from "@repo/domain/json";
 import type { JsonValue } from "@repo/domain/json";
-import { CATALOG_PAGE } from "./link-record";
-import type { ListingVariant, PrintPlacement } from "./link-record";
-import { RefusalError } from "./refusal";
+import { CATALOG_PAGE } from "./link-record.ts";
+import type { ListingVariant, PrintPlacement } from "./link-record.ts";
+import { RefusalError } from "./refusal.ts";
 
 const PRINTFUL_API = "https://api.printful.com";
 

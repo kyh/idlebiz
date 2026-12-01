@@ -2,21 +2,21 @@ import { z } from "zod";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { ChargeLink, Listing } from "./link-record";
-import type { Sale } from "./order";
-import * as store from "./store/store";
-import { taskFile } from "./paths";
+import type { ChargeLink, Listing } from "./link-record.ts";
+import type { Sale } from "./order.ts";
+import * as store from "./store/store.ts";
+import { taskFile } from "./paths.ts";
 import {
   raiseOrderCard,
   retireProduct,
   settleOrderCard,
   switchOffRetiredLinks,
-} from "./company-actions";
-import { switchOffBeforeReset } from "./reset-links";
-import { foundAcme, freshSave } from "./test-support/save";
-import { fileVault, keychainVault } from "./test-support/vault";
-import { setSecret, vaultFile } from "./vault/vault";
-import { answerFetch, interceptNetwork } from "./test-support/network";
+} from "./company-actions.ts";
+import { switchOffBeforeReset } from "./reset-links.ts";
+import { foundAcme, freshSave } from "./test-support/save.ts";
+import { fileVault, keychainVault } from "./test-support/vault.ts";
+import { setSecret, vaultFile } from "./vault/vault.ts";
+import { answerFetch, interceptNetwork } from "./test-support/network.ts";
 
 interceptNetwork();
 

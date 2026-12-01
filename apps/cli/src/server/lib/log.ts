@@ -1,4 +1,4 @@
-import { report } from "./report";
+import { report } from "./report.ts";
 
 /**
  * Main's console is its stderr, which the shell appends to the log file a report attaches

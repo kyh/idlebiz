@@ -1,7 +1,7 @@
 import { Input } from "phaser";
 import type Phaser from "phaser";
-import { DEPTH } from "@/renderer/game/office-depth";
-import type { Emote } from "@/renderer/game/npc-look";
+import { DEPTH } from "#/renderer/game/office-depth.ts";
+import type { Emote } from "#/renderer/game/npc-look.ts";
 
 const EMOTE_FRAME = { alert: 0, think: 1 } satisfies Record<Emote, number>;
 

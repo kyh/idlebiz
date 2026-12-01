@@ -1,9 +1,9 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
-import { api } from "@/renderer/api";
-import { useSubmission } from "@/renderer/hooks/use-submission";
-import { Curtain } from "@/renderer/ui/curtain";
-import { Failure } from "@/renderer/ui/failure";
-import { SaveIssues } from "@/renderer/ui/save-issues";
+import { api } from "#/renderer/api.ts";
+import { useSubmission } from "#/renderer/hooks/use-submission.ts";
+import { Curtain } from "#/renderer/ui/curtain.tsx";
+import { Failure } from "#/renderer/ui/failure.tsx";
+import { SaveIssues } from "#/renderer/ui/save-issues.tsx";
 import type { LoadSkip } from "@repo/domain/domain";
 
 export const SaveUnreadable = ({ issues }: { issues: LoadSkip[] }) => {

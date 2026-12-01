@@ -1,5 +1,5 @@
-import { ProsePageView, prosePageMetadata } from "@/app/prose-page";
-import { termsPage } from "@/lib/agent/site-content";
+import { ProsePageView, prosePageMetadata } from "#/app/prose-page.tsx";
+import { termsPage } from "#/lib/agent/site-content.ts";
 
 export const metadata = prosePageMetadata(termsPage);
 

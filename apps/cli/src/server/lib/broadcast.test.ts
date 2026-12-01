@@ -10,8 +10,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { contract } from "@repo/contract/contract";
 import { RPC_PREFIX } from "@repo/contract/routes";
 import type { ActivityEvent } from "@repo/domain/activity";
-import { broadcast, pageEvents } from "./broadcast";
-import { listenLoopback } from "./http";
+import { broadcast, pageEvents } from "./broadcast.ts";
+import { listenLoopback } from "./http.ts";
 
 const router = { events: implement(contract).events.handler(({ signal }) => pageEvents(signal)) };
 

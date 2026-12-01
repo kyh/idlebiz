@@ -1,23 +1,23 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { zeroUsage } from "@repo/agent-driver/events";
 import type { AgentEvent } from "@repo/agent-driver/events";
-import * as store from "./store/store";
-import { publishActivity } from "./activity";
-import { guarded, report } from "./lib/report";
-import { askBox } from "./agents/ask-box";
-import type { RunResult, RunTools, RunnerPool } from "./agents/runner-pool";
-import { announceBet, haltForBudget, ship } from "./company-actions";
-import { stripeInTestMode } from "./metrics";
-import { metricsPulse } from "./metrics-pulse";
-import type { KeepAwake } from "./keep-awake";
-import { callTool } from "./tools";
-import type { Integrations, RunContext } from "./tools/define";
+import * as store from "./store/store.ts";
+import { publishActivity } from "./activity.ts";
+import { guarded, report } from "./lib/report.ts";
+import { askBox } from "./agents/ask-box.ts";
+import type { RunResult, RunTools, RunnerPool } from "./agents/runner-pool.ts";
+import { announceBet, haltForBudget, ship } from "./company-actions.ts";
+import { stripeInTestMode } from "./metrics.ts";
+import { metricsPulse } from "./metrics-pulse.ts";
+import type { KeepAwake } from "./keep-awake.ts";
+import { callTool } from "./tools/index.ts";
+import type { Integrations, RunContext } from "./tools/define.ts";
 import { RUN_COST_ESTIMATE_USD, allocate, isClosed } from "@repo/domain/bets";
 import type { Bet } from "@repo/domain/bets";
 import { errorMessage, unreachable } from "@repo/domain/errors";
-import { verbOf } from "./tool-specs";
-import { autonomousBrief, routineBrief, runPreamble } from "./prompts/briefs";
-import type { Assignment, TaskBrief } from "./prompts/briefs";
+import { verbOf } from "./tool-specs.ts";
+import { autonomousBrief, routineBrief, runPreamble } from "./prompts/briefs.ts";
+import type { Assignment, TaskBrief } from "./prompts/briefs.ts";
 import {
   MAX_TASK_ATTEMPTS,
   hasRole,

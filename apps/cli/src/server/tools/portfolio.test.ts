@@ -3,14 +3,14 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { ActivityEvent } from "@repo/domain/activity";
 import { BadRequestError } from "@repo/domain/errors";
-import { BET, PAID_URL, PRO_LINK, openBet, runAs } from "../test-support/tools";
-import { freshSave } from "../test-support/save";
-import * as store from "../store/store";
-import { fetchRealMetrics } from "../metrics";
-import { activityEvents } from "../activity";
-import { startProduct } from "../company-actions";
-import { callTool } from "./index";
-import { answerFetch, interceptNetwork } from "../test-support/network";
+import { BET, PAID_URL, PRO_LINK, openBet, runAs } from "../test-support/tools.ts";
+import { freshSave } from "../test-support/save.ts";
+import * as store from "../store/store.ts";
+import { fetchRealMetrics } from "../metrics.ts";
+import { activityEvents } from "../activity.ts";
+import { startProduct } from "../company-actions.ts";
+import { callTool } from "./index.ts";
+import { answerFetch, interceptNetwork } from "../test-support/network.ts";
 
 interceptNetwork();
 

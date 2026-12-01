@@ -1,7 +1,7 @@
 import { RUNNERS } from "@repo/agent-driver/registry";
 import { RUNNER_IDS } from "@repo/domain/runners";
 import { describe, expect, it } from "vitest";
-import { runEnv } from "./run-env";
+import { runEnv } from "./run-env.ts";
 
 const PROVIDERS = ["ANTHROPIC_", "OPENAI_"];
 

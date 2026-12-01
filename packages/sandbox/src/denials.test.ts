@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { denialOf } from "./denials";
+import { denialOf } from "./denials.ts";
 
 const event = (eventMessage: string) =>
   JSON.stringify({ eventMessage, messageType: "Error", senderImagePath: "/Sandbox" });

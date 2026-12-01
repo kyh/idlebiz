@@ -1,6 +1,6 @@
 import { once } from "node:events";
 import type { Server } from "node:net";
-import { report } from "./report";
+import { report } from "./report.ts";
 
 /**
  * Starts `server` listening as `listen` asks: resolves once it listens, and rejects with the error

@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { MainLateError, startMain } from "./main-process";
-import type { MainHost } from "./main-process";
+import { MainLateError, startMain } from "./main-process.ts";
+import type { MainHost } from "./main-process.ts";
 
 const FAKE_MAIN = String.raw`
 const readline = require("node:readline");

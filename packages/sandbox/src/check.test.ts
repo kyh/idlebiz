@@ -1,9 +1,9 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { checkSandbox } from "./check";
-import { SANDBOX } from "./sandbox.fixture";
-import { readBack } from "./read-back";
+import { checkSandbox } from "./check.ts";
+import { SANDBOX } from "./sandbox.fixture.ts";
+import { readBack } from "./read-back.ts";
 
 describe("checkSandbox", () => {
   it("runs each runner's runtime under the profile against canaries where no rule lets it write, never the real keys", async () => {

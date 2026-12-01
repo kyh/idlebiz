@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
-import { tempSave } from "./test-support/save";
-import { keepEnvValue, unshippableEnvValues, setVercelEnv, teamSetEnv } from "./vercel-env";
-import { answerFetch, failFetch, interceptNetwork } from "./test-support/network";
+import { tempSave } from "./test-support/save.ts";
+import { keepEnvValue, unshippableEnvValues, setVercelEnv, teamSetEnv } from "./vercel-env.ts";
+import { answerFetch, failFetch, interceptNetwork } from "./test-support/network.ts";
 
 interceptNetwork();
 

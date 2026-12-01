@@ -1,9 +1,9 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { runAcpTurn } from "./acp-session";
-import type { AcpAgent, AcpTurnOptions } from "./acp-session";
-import type { ToolAsk } from "./tool-ask";
+import { runAcpTurn } from "./acp-session.ts";
+import type { AcpAgent, AcpTurnOptions } from "./acp-session.ts";
+import type { ToolAsk } from "./tool-ask.ts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { jsonRecordSchema, parseJson } from "@repo/domain/json";

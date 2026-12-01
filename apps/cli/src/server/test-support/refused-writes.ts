@@ -1,5 +1,5 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpFileOf } from "../lib/fs";
+import { tmpFileOf } from "../lib/fs.ts";
 
 /**
  * Makes each write of `file` fail until the returned undo, as a save that refuses it does, for

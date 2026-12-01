@@ -1,4 +1,4 @@
-import type { OfficeLayoutData, PixelPoint } from "@/renderer/game/office-layout-schema";
+import type { OfficeLayoutData, PixelPoint } from "#/renderer/game/office-layout-schema.ts";
 
 const PATH_STEP = 16;
 const BODY_HALF_WIDTH = 8;

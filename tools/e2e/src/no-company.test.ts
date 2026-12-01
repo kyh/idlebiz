@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { expect, keyShot, test } from "./harness";
+import { expect, keyShot, test } from "./harness.ts";
 
 test("a first launch opens on the title screen", async ({ launch }) => {
   const { page } = await launch();

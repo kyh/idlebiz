@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keyedAt } from "./use-keyed-state";
+import { keyedAt } from "./use-keyed-state.ts";
 
 describe("useKeyedState's stored value", () => {
   it("is kept for a render under the key it was stored under", () => {

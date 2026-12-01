@@ -1,7 +1,7 @@
 import { createRouterClient } from "@orpc/server";
 import { describe, expect, it, vi } from "vitest";
-import { founderActions } from "./founder-actions";
-import { createPageRouter } from "./page-router";
+import { founderActions } from "./founder-actions.ts";
+import { createPageRouter } from "./page-router.ts";
 
 const page = () =>
   createRouterClient(

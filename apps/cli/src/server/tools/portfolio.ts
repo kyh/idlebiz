@@ -1,14 +1,20 @@
 import { betGoal } from "@repo/domain/bets";
-import { announceBet, killBet, nameProduct, retireProduct, startProduct } from "../company-actions";
-import { measureRefusal } from "../metrics";
-import { betLedger, betMark } from "../prompts/briefs";
-import { RefusalError } from "../refusal";
-import * as store from "../store/store";
-import { TOOL_SPECS } from "../tool-specs";
-import type { ToolName } from "../tool-specs";
-import { define, productFor } from "./define";
-import type { Tool } from "./define";
-import { linkEntry } from "./money";
+import {
+  announceBet,
+  killBet,
+  nameProduct,
+  retireProduct,
+  startProduct,
+} from "../company-actions.ts";
+import { measureRefusal } from "../metrics.ts";
+import { betLedger, betMark } from "../prompts/briefs.ts";
+import { RefusalError } from "../refusal.ts";
+import * as store from "../store/store.ts";
+import { TOOL_SPECS } from "../tool-specs.ts";
+import type { ToolName } from "../tool-specs.ts";
+import { define, productFor } from "./define.ts";
+import type { Tool } from "./define.ts";
+import { linkEntry } from "./money.ts";
 
 export const PORTFOLIO_TOOLS = {
   read_bets: define(TOOL_SPECS.read_bets, () => betLedger(store.listBets())),

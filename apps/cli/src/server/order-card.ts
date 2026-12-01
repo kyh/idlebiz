@@ -1,6 +1,6 @@
 import { formatCents } from "@repo/domain/format";
-import type { Order } from "./order";
-import * as store from "./store/store";
+import type { Order } from "./order.ts";
+import * as store from "./store/store.ts";
 
 /** How a card names an order: the buyer, what they bought, and where to find it in Stripe. */
 export const describe = (order: Order) => {

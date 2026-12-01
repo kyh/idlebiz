@@ -4,9 +4,9 @@ import type { z } from "zod";
 import type { LoadReport, LoadSkip } from "@repo/domain/domain";
 import { errorMessage } from "@repo/domain/errors";
 import { parseJson } from "@repo/domain/json";
-import { SaveFormatError } from "./company-codec";
-import { parseDoc } from "./frontmatter";
-import type { FrontmatterDoc } from "./frontmatter";
+import { SaveFormatError } from "./company-codec.ts";
+import { parseDoc } from "./frontmatter.ts";
+import type { FrontmatterDoc } from "./frontmatter.ts";
 
 /** Oldest first; ties (same millisecond) by id, so boot order is stable. */
 export const byAge = <T extends { createdAt: number; id: string }>(a: T, b: T) =>

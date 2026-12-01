@@ -1,4 +1,4 @@
-import { foundAcme, hire } from "./save";
+import { foundAcme, hire } from "./save.ts";
 
 export const SKILLS = "/Applications/IdleBiz.app/Contents/Resources/skills";
 

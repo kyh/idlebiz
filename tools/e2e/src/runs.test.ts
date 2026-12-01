@@ -16,9 +16,9 @@ import {
   loggedActivity,
   sandboxedRunsOrSkip,
   test,
-} from "./harness";
-import type { Founded } from "./harness";
-import { NPCS_IN_OFFICE, NPC_ACTIVITY, STEP_OFFICE } from "./office-probe";
+} from "./harness.ts";
+import type { Founded } from "./harness.ts";
+import { NPCS_IN_OFFICE, NPC_ACTIVITY, STEP_OFFICE } from "./office-probe.ts";
 
 const A_RUN = 90_000;
 

@@ -1,11 +1,11 @@
 import { formatUsd } from "@repo/domain/format";
-import type { LinkCore } from "./link-record";
-import type { Order } from "./order";
-import { RefusalError } from "./refusal";
-import { STRIPE_SECRET_KEY } from "./vault/names";
-import { getSecret } from "./vault/vault";
-import * as store from "./store/store";
-import { switchOffPaymentLink } from "./stripe-links";
+import type { LinkCore } from "./link-record.ts";
+import type { Order } from "./order.ts";
+import { RefusalError } from "./refusal.ts";
+import { STRIPE_SECRET_KEY } from "./vault/names.ts";
+import { getSecret } from "./vault/vault.ts";
+import * as store from "./store/store.ts";
+import { switchOffPaymentLink } from "./stripe-links.ts";
 
 let resetting = false;
 const linksInMaking = new Set<Promise<void>>();

@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { useSubmission } from "@/renderer/hooks/use-submission";
-import { api } from "@/renderer/api";
-import { Failure } from "@/renderer/ui/failure";
-import { RichText } from "@/renderer/ui/linkify";
+import { useSubmission } from "#/renderer/hooks/use-submission.ts";
+import { api } from "#/renderer/api.ts";
+import { Failure } from "#/renderer/ui/failure.tsx";
+import { RichText } from "#/renderer/ui/linkify.tsx";
 import type { ActionAsk, ActionReply, Task } from "@repo/domain/domain";
 import { cn } from "cn";
 

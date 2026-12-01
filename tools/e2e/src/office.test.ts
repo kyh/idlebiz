@@ -1,11 +1,11 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { apiOf, expect, foundCompany, keyShot, test } from "./harness";
+import { apiOf, expect, foundCompany, keyShot, test } from "./harness.ts";
 import type { Locator, Page } from "@playwright/test";
 import type { BlockedAsk, Task } from "@repo/domain/domain";
 import { serializeTask } from "idlebiz/task-file";
 import { z } from "zod";
-import type { Founded } from "./harness";
+import type { Founded } from "./harness.ts";
 import {
   INBOX_BUTTON,
   NPC_PLACED,
@@ -13,7 +13,7 @@ import {
   OFFICE_HAS_KEYS,
   SCENE,
   STEP_OFFICE,
-} from "./office-probe";
+} from "./office-probe.ts";
 
 const HELD_COMMAND = "deploy tip-jar to production";
 

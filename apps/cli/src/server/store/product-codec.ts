@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { Product, VercelBinding } from "@repo/domain/domain";
-import { productWorkspace } from "../paths";
-import { PACKAGE_SCHEMA, decodeDoc, packageFields } from "./frontmatter";
-import type { FrontmatterDoc } from "./frontmatter";
+import { productWorkspace } from "../paths.ts";
+import { PACKAGE_SCHEMA, decodeDoc, packageFields } from "./frontmatter.ts";
+import type { FrontmatterDoc } from "./frontmatter.ts";
 
 const ProductDocSchema = z.object({
   body: z.string(),

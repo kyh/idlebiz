@@ -1,9 +1,9 @@
 import { stripVTControlCharacters } from "node:util";
 import { defineCommand, renderUsage, runCommand } from "citty";
 import type { CommandDef } from "citty";
-import { serveCommand } from "./commands/serve";
-import { TOOL_VERBS, runTool, toolCommands, toolHelp } from "./commands/tools";
-import { readCliVersion } from "./paths";
+import { serveCommand } from "./commands/serve.ts";
+import { TOOL_VERBS, runTool, toolCommands, toolHelp } from "./commands/tools.ts";
+import { readCliVersion } from "./paths.ts";
 
 const program: CommandDef = defineCommand({
   meta: {

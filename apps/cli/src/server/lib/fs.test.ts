@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { atomicWrite, readJsonFileForUpdate, readJsonlTail } from "./fs";
+import { atomicWrite, readJsonFileForUpdate, readJsonlTail } from "./fs.ts";
 
 const root = mkdtempSync(path.join(tmpdir(), "idlebiz-jsonl-"));
 const file = path.join(root, "activity.jsonl");

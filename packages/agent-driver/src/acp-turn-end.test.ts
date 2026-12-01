@@ -4,10 +4,10 @@ import type { ChannelListener } from "node:diagnostics_channel";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { runAcpTurn } from "./acp-session";
+import { runAcpTurn } from "./acp-session.ts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { CLAUDE_RATE_LIMITED_UPDATE } from "./claude-rate-limit.fixture";
+import { CLAUDE_RATE_LIMITED_UPDATE } from "./claude-rate-limit.fixture.ts";
 
 const scriptedAgent = (answer: string | null, stderr = "") => `
 process.stderr.write(${JSON.stringify(stderr)});

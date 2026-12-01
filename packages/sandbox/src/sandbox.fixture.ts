@@ -1,4 +1,4 @@
-import type { Sandbox } from "./profile";
+import type { Sandbox } from "./profile.ts";
 
 /** A sandbox as `sandboxFor` resolves one, on a stand-in machine. */
 export const SANDBOX: Sandbox = {

@@ -1,21 +1,21 @@
 import { unreachable } from "@repo/domain/errors";
 import type { Product, VercelBinding } from "@repo/domain/domain";
 import { formatCents } from "@repo/domain/format";
-import { makingPaymentLink } from "../reset-links";
-import { CATALOG_PAGE } from "../link-record";
-import type { ListedPlacement, ListingVariant, PrintPlacement } from "../link-record";
-import { STRIPE_FEE_LABEL, priceFloorCents } from "../print-listing";
-import type { CatalogProduct, PrintfulCredential, QuoteRequest } from "../printful";
-import { printfulCredential } from "../printful-token";
-import { RefusalError } from "../refusal";
-import { STRIPE_SECRET_KEY, VERCEL_TOKEN } from "../vault/names";
-import { getSecret } from "../vault/vault";
-import * as store from "../store/store";
-import { isTestKey } from "../stripe-api";
-import { TOOL_SPECS } from "../tool-specs";
-import type { ToolName } from "../tool-specs";
-import { define, needIntegration, post, productFor, requireSignOff } from "./define";
-import type { RunContext, Tool } from "./define";
+import { makingPaymentLink } from "../reset-links.ts";
+import { CATALOG_PAGE } from "../link-record.ts";
+import type { ListedPlacement, ListingVariant, PrintPlacement } from "../link-record.ts";
+import { STRIPE_FEE_LABEL, priceFloorCents } from "../print-listing.ts";
+import type { CatalogProduct, PrintfulCredential, QuoteRequest } from "../printful.ts";
+import { printfulCredential } from "../printful-token.ts";
+import { RefusalError } from "../refusal.ts";
+import { STRIPE_SECRET_KEY, VERCEL_TOKEN } from "../vault/names.ts";
+import { getSecret } from "../vault/vault.ts";
+import * as store from "../store/store.ts";
+import { isTestKey } from "../stripe-api.ts";
+import { TOOL_SPECS } from "../tool-specs.ts";
+import type { ToolName } from "../tool-specs.ts";
+import { define, needIntegration, post, productFor, requireSignOff } from "./define.ts";
+import type { RunContext, Tool } from "./define.ts";
 import {
   TEST_MODE,
   UNRECORDED_LINK,
@@ -24,9 +24,9 @@ import {
   requireStripeAccess,
   revenueBetRefusal,
   stripeTurnedAway,
-} from "./money";
-import type { StripeGrant } from "./money";
-import { domainsLabel, needVercelToken, productHosts } from "./vercel";
+} from "./money.ts";
+import type { StripeGrant } from "./money.ts";
+import { domainsLabel, needVercelToken, productHosts } from "./vercel.ts";
 
 const NO_PRINTFUL_TOKEN =
   "IdleBiz has no Printful token: the founder has a Printful card waiting that takes them to the Budget panel to add one. Continue with what you can — this task resumes automatically once the token is saved.";

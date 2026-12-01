@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ASSET_TOKEN } from "./asset-token";
+import { ASSET_TOKEN } from "./asset-token.ts";
 
 const tokensIn = (text: string) => [...text.matchAll(ASSET_TOKEN)].map(([token]) => token);
 

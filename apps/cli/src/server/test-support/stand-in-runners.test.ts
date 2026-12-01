@@ -10,12 +10,12 @@ import type { RunnerId } from "@repo/domain/runners";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { realPathOf, sandboxFor } from "@repo/sandbox/machine";
 import { inside, sandboxedCommand } from "@repo/sandbox/profile";
-import { sandboxOf } from "../agents/sandbox";
-import { runnerEnv } from "../agents/session";
-import { tempSave } from "./save";
-import { startStandInModel } from "./stand-in-model";
-import type { StandInModel } from "./stand-in-model";
-import { bundledCli, isProviderEnv, standInRunnerEnv } from "./stand-in-runners";
+import { sandboxOf } from "../agents/sandbox.ts";
+import { runnerEnv } from "../agents/session.ts";
+import { tempSave } from "./save.ts";
+import { startStandInModel } from "./stand-in-model.ts";
+import type { StandInModel } from "./stand-in-model.ts";
+import { bundledCli, isProviderEnv, standInRunnerEnv } from "./stand-in-runners.ts";
 
 tempSave();
 

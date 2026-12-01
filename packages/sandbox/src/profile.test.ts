@@ -2,11 +2,11 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { realPathOf, sandboxFor } from "./machine";
-import { sandboxedCommand, signInCommand } from "./profile";
-import type { Sandbox } from "./profile";
-import { SANDBOX as SANDBOX_FIXTURE } from "./sandbox.fixture";
-import { readBack } from "./read-back";
+import { realPathOf, sandboxFor } from "./machine.ts";
+import { sandboxedCommand, signInCommand } from "./profile.ts";
+import type { Sandbox } from "./profile.ts";
+import { SANDBOX as SANDBOX_FIXTURE } from "./sandbox.fixture.ts";
+import { readBack } from "./read-back.ts";
 
 const SANDBOX: Sandbox = {
   ...SANDBOX_FIXTURE,

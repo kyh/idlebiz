@@ -7,6 +7,6 @@ export const serveCommand = defineCommand({
     name: "serve",
   },
   run: async () => {
-    await import("../server/serve");
+    await import("../server/serve.ts");
   },
 });

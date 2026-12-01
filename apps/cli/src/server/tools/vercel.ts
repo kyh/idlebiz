@@ -1,18 +1,23 @@
 import type { Product, VercelBinding } from "@repo/domain/domain";
 import { errorMessage } from "@repo/domain/errors";
-import { unshippableIn } from "../deploy";
-import type { DeployTarget } from "../deploy";
-import { publicPrefixOf, publicValueRefusal } from "../env-name";
-import { RefusalError } from "../refusal";
-import { VERCEL_TOKEN } from "../vault/names";
-import { getSecret, heldKeyIn, heldKeys } from "../vault/vault";
-import * as store from "../store/store";
-import { holdsStripeSecretKey } from "../stripe-api";
-import { TOOL_SPECS } from "../tool-specs";
-import type { ToolName } from "../tool-specs";
-import { keepEnvValue, serverOnlyValueIn, teamSetEnv, unshippableEnvValues } from "../vercel-env";
-import { define, holdOnFounder, post, productFor, requireSignOff } from "./define";
-import type { RunContext, Tool } from "./define";
+import { unshippableIn } from "../deploy.ts";
+import type { DeployTarget } from "../deploy.ts";
+import { publicPrefixOf, publicValueRefusal } from "../env-name.ts";
+import { RefusalError } from "../refusal.ts";
+import { VERCEL_TOKEN } from "../vault/names.ts";
+import { getSecret, heldKeyIn, heldKeys } from "../vault/vault.ts";
+import * as store from "../store/store.ts";
+import { holdsStripeSecretKey } from "../stripe-api.ts";
+import { TOOL_SPECS } from "../tool-specs.ts";
+import type { ToolName } from "../tool-specs.ts";
+import {
+  keepEnvValue,
+  serverOnlyValueIn,
+  teamSetEnv,
+  unshippableEnvValues,
+} from "../vercel-env.ts";
+import { define, holdOnFounder, post, productFor, requireSignOff } from "./define.ts";
+import type { RunContext, Tool } from "./define.ts";
 
 const VERCEL_WAITING =
   "Vercel is not connected: the founder has a Vercel connect card waiting. Continue with what you can — this task resumes automatically once connected.";

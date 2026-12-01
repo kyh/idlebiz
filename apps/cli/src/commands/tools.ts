@@ -15,8 +15,8 @@ import {
   encodeRequest,
   toolPath,
   verbOf,
-} from "../server/tool-specs";
-import type { ToolAnswer, ToolName, ToolOutcome } from "../server/tool-specs";
+} from "../server/tool-specs.ts";
+import type { ToolAnswer, ToolName, ToolOutcome } from "../server/tool-specs.ts";
 
 /** The verbs, each naming its tool. */
 export const TOOL_VERBS: ReadonlyMap<string, ToolName> = new Map(

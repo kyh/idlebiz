@@ -10,19 +10,19 @@ import type {
 import { BadRequestError, errorMessage } from "@repo/domain/errors";
 import type { HoldRuleId } from "@repo/domain/hold-rules";
 import type { JsonValue } from "@repo/domain/json";
-import type { AskBox } from "../agents/ask-box";
-import type { RunnerPool } from "../agents/runner-pool";
-import { postToRoom } from "../company-actions";
-import type { Deployer } from "../deploy";
-import { report } from "../lib/report";
-import type { PrintFileRead } from "../print-listing";
-import type { CatalogReader, PrintQuoter } from "../printful";
-import { RefusalError } from "../refusal";
-import * as store from "../store/store";
-import type { PaymentLinker, ShippedLinker, StripeAccess } from "../stripe-links";
-import type { ToolName, ToolOutcome, ToolSpec } from "../tool-specs";
-import type { productionHosts, validateToken } from "../vercel";
-import type { EnvSetter } from "../vercel-env";
+import type { AskBox } from "../agents/ask-box.ts";
+import type { RunnerPool } from "../agents/runner-pool.ts";
+import { postToRoom } from "../company-actions.ts";
+import type { Deployer } from "../deploy.ts";
+import { report } from "../lib/report.ts";
+import type { PrintFileRead } from "../print-listing.ts";
+import type { CatalogReader, PrintQuoter } from "../printful.ts";
+import { RefusalError } from "../refusal.ts";
+import * as store from "../store/store.ts";
+import type { PaymentLinker, ShippedLinker, StripeAccess } from "../stripe-links.ts";
+import type { ToolName, ToolOutcome, ToolSpec } from "../tool-specs.ts";
+import type { productionHosts, validateToken } from "../vercel.ts";
+import type { EnvSetter } from "../vercel-env.ts";
 
 /**
  * What only main can do for a tool call: every outward call made with one of the founder's keys,

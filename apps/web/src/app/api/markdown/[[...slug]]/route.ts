@@ -1,10 +1,10 @@
-import { MARKDOWN_CONTENT_TYPE } from "@/lib/agent/accept";
+import { MARKDOWN_CONTENT_TYPE } from "#/lib/agent/accept.ts";
 import {
   renderHomeMarkdown,
   renderNotFoundMarkdown,
   renderProsePageMarkdown,
-} from "@/lib/agent/markdown";
-import { findProsePage } from "@/lib/agent/site-content";
+} from "#/lib/agent/markdown.ts";
+import { findProsePage } from "#/lib/agent/site-content.ts";
 
 interface MarkdownReply {
   body: string;

@@ -1,4 +1,4 @@
-import { apiOf, expect, foundCompany, keyShot, readVault, test, writeVault } from "./harness";
+import { apiOf, expect, foundCompany, keyShot, readVault, test, writeVault } from "./harness.ts";
 
 test("a Vercel token Vercel takes binds the product's project and is kept in the vault", async ({
   launch,

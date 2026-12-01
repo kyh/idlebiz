@@ -12,10 +12,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it, vi } from "vitest";
-import { found } from "../test-support/runs";
-import { freshSave } from "../test-support/save";
-import * as store from "../store/store";
-import { ensureRepository, gitIdentity } from "./run-workspace";
+import { found } from "../test-support/runs.ts";
+import { freshSave } from "../test-support/save.ts";
+import * as store from "../store/store.ts";
+import { ensureRepository, gitIdentity } from "./run-workspace.ts";
 
 const root = freshSave();
 

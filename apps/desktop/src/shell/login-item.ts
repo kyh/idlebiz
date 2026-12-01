@@ -1,6 +1,6 @@
 import { app } from "electron";
 import type { LaunchAtLogin } from "@repo/domain/domain";
-import { shellLog } from "./shell-log";
+import { shellLog } from "./shell-log.ts";
 
 type Status = Electron.LoginItemSettings["status"];
 

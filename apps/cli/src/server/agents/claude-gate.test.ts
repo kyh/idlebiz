@@ -18,13 +18,13 @@ import type { ToolAsk } from "@repo/agent-driver/tool-ask";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
-import { DEPLOY_TIMEOUT_MS } from "../tool-specs";
-import { sessionAgent } from "./session";
+import { DEPLOY_TIMEOUT_MS } from "../tool-specs.ts";
+import { sessionAgent } from "./session.ts";
 import { realPathOf } from "@repo/sandbox/machine";
-import { sandboxOf, sandboxRuns } from "./sandbox";
-import { tempSave } from "../test-support/save";
-import { STAND_IN_KEY, startStandInModel } from "../test-support/stand-in-model";
-import type { Move, StandInModel } from "../test-support/stand-in-model";
+import { sandboxOf, sandboxRuns } from "./sandbox.ts";
+import { tempSave } from "../test-support/save.ts";
+import { STAND_IN_KEY, startStandInModel } from "../test-support/stand-in-model.ts";
+import type { Move, StandInModel } from "../test-support/stand-in-model.ts";
 
 const root = tempSave();
 

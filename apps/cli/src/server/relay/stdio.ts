@@ -1,6 +1,6 @@
 import { createInterface } from "node:readline";
-import type { RelayMethod } from "../host";
-import { createPeer } from "./rpc";
+import type { RelayMethod } from "../host.ts";
+import { createPeer } from "./rpc.ts";
 
 export const stdioPeer = (onHostGone: () => void) => {
   const protocol = process.stdout.write.bind(process.stdout);

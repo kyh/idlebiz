@@ -2,9 +2,9 @@ import { mkdirSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, it } from "vitest";
-import { openSave } from "../paths";
-import * as store from "../store/store";
-import { foundAcme, hire } from "./save";
+import { openSave } from "../paths.ts";
+import * as store from "../store/store.ts";
+import { foundAcme, hire } from "./save.ts";
 
 const scratchRoot = (root: string) => {
   const temp = realpathSync.native(tmpdir());

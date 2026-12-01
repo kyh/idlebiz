@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Peer } from "./relay/rpc";
+import type { Peer } from "./relay/rpc.ts";
 import { LAUNCH_AT_LOGIN } from "@repo/domain/domain";
 import type { LaunchAtLogin } from "@repo/domain/domain";
 

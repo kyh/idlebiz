@@ -1,7 +1,7 @@
 import { unreachable } from "@repo/domain/errors";
 import type { PageEvent, PageEventName, PageEvents } from "@repo/contract/events";
-import { api } from "@/renderer/api";
-import { reportFault } from "@/renderer/report-fault";
+import { api } from "#/renderer/api.ts";
+import { reportFault } from "#/renderer/report-fault.ts";
 
 type Listener<E extends PageEventName> = (data: PageEvents[E]) => void;
 

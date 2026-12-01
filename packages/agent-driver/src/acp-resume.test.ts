@@ -1,8 +1,8 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { runAcpTurn } from "./acp-session";
-import type { AcpTurnOptions } from "./acp-session";
+import { runAcpTurn } from "./acp-session.ts";
+import type { AcpTurnOptions } from "./acp-session.ts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const scriptedAgent = (capabilities: string, resumeAnswer: string) => `

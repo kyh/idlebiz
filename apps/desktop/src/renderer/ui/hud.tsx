@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import { linesOf, useAuthFlow } from "@/renderer/hooks/use-auth-flow";
-import { useNow } from "@/renderer/hooks/use-now";
-import { useSubmission } from "@/renderer/hooks/use-submission";
-import type { Submission } from "@/renderer/hooks/use-submission";
-import { CancelLogin } from "@/renderer/ui/auth-step";
-import { Bust } from "@/renderer/ui/bust";
+import { linesOf, useAuthFlow } from "#/renderer/hooks/use-auth-flow.ts";
+import { useNow } from "#/renderer/hooks/use-now.ts";
+import { useSubmission } from "#/renderer/hooks/use-submission.ts";
+import type { Submission } from "#/renderer/hooks/use-submission.ts";
+import { CancelLogin } from "#/renderer/ui/auth-step.tsx";
+import { Bust } from "#/renderer/ui/bust.tsx";
 import {
   useAuth,
   useCompany,
@@ -14,13 +14,13 @@ import {
   useProducts,
   useResting,
   useStuckTasks,
-} from "@/renderer/state/queries";
-import { setAutopilot } from "@/renderer/state/store";
+} from "#/renderer/state/queries.ts";
+import { setAutopilot } from "#/renderer/state/store.ts";
 import { isOutOfBudget } from "@repo/domain/domain";
 import type { Company, Employee, Product } from "@repo/domain/domain";
 import { RUNNER_NAMES } from "@repo/domain/runners";
-import { deploymentOf, productStateOf } from "@/renderer/ui/product-state";
-import type { Overlay } from "@/renderer/ui/overlay";
+import { deploymentOf, productStateOf } from "#/renderer/ui/product-state.ts";
+import type { Overlay } from "#/renderer/ui/overlay.ts";
 import { earliestReset, formatCompact, napLabel, usageLabel } from "@repo/domain/format";
 import { cn } from "cn";
 

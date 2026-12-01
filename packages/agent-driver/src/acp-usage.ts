@@ -1,7 +1,7 @@
 import type { SessionUpdate, Usage } from "@agentclientprotocol/sdk";
 import { z } from "zod";
-import { zeroUsage } from "./events";
-import { rateLimitResetIn } from "./rate-limit";
+import { zeroUsage } from "./events.ts";
+import { rateLimitResetIn } from "./rate-limit.ts";
 
 const RunCost = z.object({ cost: z.object({ amount: z.number() }) });
 

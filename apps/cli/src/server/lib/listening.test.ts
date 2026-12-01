@@ -1,7 +1,7 @@
 import { createServer } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { listening } from "./listening";
+import { listening } from "./listening.ts";
 
 const servers: ReturnType<typeof createServer>[] = [];
 

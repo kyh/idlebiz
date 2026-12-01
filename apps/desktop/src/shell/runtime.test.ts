@@ -10,8 +10,8 @@ import {
   resolveRuntime,
   rootArg,
   rootDir,
-} from "./runtime";
-import type { Packaged } from "./runtime";
+} from "./runtime.ts";
+import type { Packaged } from "./runtime.ts";
 
 const LAUNCHD_SET = [
   "IDLEBIZ_ROOT_DIR",

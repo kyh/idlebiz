@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
-import { App } from "@/renderer/app";
-import { reportFault } from "@/renderer/report-fault";
+import { App } from "#/renderer/app.tsx";
+import { reportFault } from "#/renderer/report-fault.ts";
 import "./styles.css";
 
 window.addEventListener("error", (event) => {

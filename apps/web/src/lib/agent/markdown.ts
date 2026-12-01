@@ -1,5 +1,5 @@
-import { siteConfig } from "@/lib/site-config";
-import { unreachable } from "@/lib/unreachable";
+import { siteConfig } from "#/lib/site-config.ts";
+import { unreachable } from "#/lib/unreachable.ts";
 
 import {
   gettingStarted,
@@ -8,8 +8,8 @@ import {
   siteLinks,
   siteSummary,
   whenToUse,
-} from "@/lib/agent/site-content";
-import type { LinkItem, ProseBlock, ProsePage, Run } from "@/lib/agent/site-content";
+} from "#/lib/agent/site-content.ts";
+import type { LinkItem, ProseBlock, ProsePage, Run } from "#/lib/agent/site-content.ts";
 
 const absoluteUrl = (href: string) => (href.startsWith("/") ? `${siteConfig.url}${href}` : href);
 

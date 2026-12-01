@@ -11,17 +11,17 @@ import { promisify } from "node:util";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
 import type { RunnerId } from "@repo/domain/runners";
-import { SYSTEM_PATH, namedWith, proxiesOf, unsandboxedEnv } from "../lib/founder-env";
-import { teamNotesPrompt } from "../prompts/team-notes";
-import { RefusalError } from "../refusal";
-import { DEPLOY_TIMEOUT_MS } from "../tool-specs";
-import { claudeUserSettings } from "./claude-user-settings";
-import { runEnv } from "./run-env";
-import { runTmpdir } from "./run-workspace";
+import { SYSTEM_PATH, namedWith, proxiesOf, unsandboxedEnv } from "../lib/founder-env.ts";
+import { teamNotesPrompt } from "../prompts/team-notes.ts";
+import { RefusalError } from "../refusal.ts";
+import { DEPLOY_TIMEOUT_MS } from "../tool-specs.ts";
+import { claudeUserSettings } from "./claude-user-settings.ts";
+import { runEnv } from "./run-env.ts";
+import { runTmpdir } from "./run-workspace.ts";
 import { browserSocketDir, namespaceUnder } from "@repo/sandbox/machine";
 import { sandboxedCommand } from "@repo/sandbox/profile";
 import type { Sandbox } from "@repo/sandbox/profile";
-import { TEAM_NOTES_MAX_BYTES, readTeamNotes } from "./team-notes";
+import { TEAM_NOTES_MAX_BYTES, readTeamNotes } from "./team-notes.ts";
 
 const fromPackage = createRequire(import.meta.url);
 

@@ -1,4 +1,4 @@
-import { StatusBadge } from "@/renderer/ui/status-badge";
+import { StatusBadge } from "#/renderer/ui/status-badge.tsx";
 import type { EmployeeStatus } from "@repo/domain/domain";
 
 /** Name, job title and, where it matters, whether they are working right now. */

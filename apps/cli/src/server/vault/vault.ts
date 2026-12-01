@@ -1,13 +1,13 @@
 import path from "node:path";
 import { z } from "zod";
-import type { Host, Launch } from "../host";
-import { readJsonFile, readJsonFileForUpdate, writeJsonFile } from "../lib/fs";
-import { rootDir } from "../paths";
-import { RefusalError } from "../refusal";
+import type { Host, Launch } from "../host.ts";
+import { readJsonFile, readJsonFileForUpdate, writeJsonFile } from "../lib/fs.ts";
+import { rootDir } from "../paths.ts";
+import { RefusalError } from "../refusal.ts";
 import { jsonRecordSchema } from "@repo/domain/json";
 import type { JsonRecord } from "@repo/domain/json";
-import { ENV_PREFIX, SECRET_NAMES, isSecretKey } from "./names";
-import type { SecretKey } from "./names";
+import { ENV_PREFIX, SECRET_NAMES, isSecretKey } from "./names.ts";
+import type { SecretKey } from "./names.ts";
 
 /** Where a development launch keeps its keys, which no run reads or writes. */
 export const vaultFile = () => path.join(rootDir(), "vault.json");

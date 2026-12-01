@@ -11,13 +11,13 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { ActivityEvent } from "@repo/domain/activity";
 import { UNNAMED_PRODUCT_DESCRIPTION } from "@repo/domain/domain";
-import { activityEvents, publishActivity } from "../activity";
-import { RefusalError } from "../refusal";
-import { parseDoc, serializeDoc } from "./frontmatter";
-import { taskToDoc } from "./task-codec";
-import * as store from "./store";
-import { createScheduler } from "../scheduler";
-import { runnerPool } from "../agents/runner-pool";
+import { activityEvents, publishActivity } from "../activity.ts";
+import { RefusalError } from "../refusal.ts";
+import { parseDoc, serializeDoc } from "./frontmatter.ts";
+import { taskToDoc } from "./task-codec.ts";
+import * as store from "./store.ts";
+import { createScheduler } from "../scheduler.ts";
+import { runnerPool } from "../agents/runner-pool.ts";
 import {
   approvalsFile,
   companyDir,
@@ -30,11 +30,11 @@ import {
   tasksDir,
   employeeAgentDir,
   productWorkspace,
-} from "../paths";
-import { unaskedIntegrations } from "../test-support/integrations";
-import { refuseWritesTo } from "../test-support/refused-writes";
-import { foundAcme, freshSave, hire } from "../test-support/save";
-import { block, firstProduct, launch, recruit, stateOf, writeDead } from "../test-support/store";
+} from "../paths.ts";
+import { unaskedIntegrations } from "../test-support/integrations.ts";
+import { refuseWritesTo } from "../test-support/refused-writes.ts";
+import { foundAcme, freshSave, hire } from "../test-support/save.ts";
+import { block, firstProduct, launch, recruit, stateOf, writeDead } from "../test-support/store.ts";
 
 const root = freshSave();
 const asleep = { hold: () => {} };

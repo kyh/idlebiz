@@ -4,11 +4,11 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { BadRequestError } from "@repo/domain/errors";
 import type { JsonValue } from "@repo/domain/json";
-import { ControlPlane } from "../server/control-plane";
-import { MAX_ENV_VALUE_BYTES, MAX_REQUEST_BYTES, TOOL_SPECS } from "../server/tool-specs";
-import type { ToolName, ToolOutcome } from "../server/tool-specs";
-import { runCli } from "../program";
-import { callTool } from "./tools";
+import { ControlPlane } from "../server/control-plane.ts";
+import { MAX_ENV_VALUE_BYTES, MAX_REQUEST_BYTES, TOOL_SPECS } from "../server/tool-specs.ts";
+import type { ToolName, ToolOutcome } from "../server/tool-specs.ts";
+import { runCli } from "../program.ts";
+import { callTool } from "./tools.ts";
 
 const box = mkdtempSync(path.join(process.platform === "darwin" ? "/tmp" : tmpdir(), "ib-tools-"));
 const controlPlane = new ControlPlane(() => path.join(box, "save"), path.join(box, "home"));

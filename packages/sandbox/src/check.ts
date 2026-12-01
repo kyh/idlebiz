@@ -5,8 +5,8 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { z } from "zod";
 import { RUNNER_IDS } from "@repo/domain/runners";
-import { sandboxedCommand } from "./profile";
-import type { Command, Sandbox } from "./profile";
+import { sandboxedCommand } from "./profile.ts";
+import type { Command, Sandbox } from "./profile.ts";
 
 /** How a program run under the profile ended: its exit code, or null when it never ran or was killed. */
 export type SandboxProbe = (

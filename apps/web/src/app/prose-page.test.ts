@@ -2,15 +2,15 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { ProsePageView } from "@/app/prose-page";
+import { ProsePageView } from "#/app/prose-page.tsx";
 import {
   generalLegalCredit,
   privacyPage,
   prosePages,
   servedPages,
   termsPage,
-} from "@/lib/agent/site-content";
-import type { ProsePage } from "@/lib/agent/site-content";
+} from "#/lib/agent/site-content.ts";
+import type { ProsePage } from "#/lib/agent/site-content.ts";
 
 const html = (page: ProsePage) => renderToStaticMarkup(createElement(ProsePageView, { page }));
 

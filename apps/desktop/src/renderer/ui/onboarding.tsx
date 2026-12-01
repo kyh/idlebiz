@@ -1,18 +1,18 @@
 import { useEffect, useEffectEvent, useReducer, useState } from "react";
 import { preload } from "react-dom";
-import { useAuthFlow } from "@/renderer/hooks/use-auth-flow";
-import type { Auth } from "@/renderer/hooks/use-auth-flow";
-import { useKeyedState } from "@/renderer/hooks/use-keyed-state";
-import { useSubmission } from "@/renderer/hooks/use-submission";
-import { useTypewriter } from "@/renderer/hooks/use-typewriter";
-import { api } from "@/renderer/api";
-import { sheetUrl } from "@/renderer/character-art";
-import { companyFounded } from "@/renderer/state/store";
-import { AuthStep } from "@/renderer/ui/auth-step";
-import { EmployeeTag } from "@/renderer/ui/employee-tag";
-import { useModal } from "@/renderer/ui/modal";
-import { BACK_STEP, START, failureOf, nextFlow, sceneOf } from "@/renderer/ui/onboarding-flow";
-import type { Flow, Step } from "@/renderer/ui/onboarding-flow";
+import { useAuthFlow } from "#/renderer/hooks/use-auth-flow.ts";
+import type { Auth } from "#/renderer/hooks/use-auth-flow.ts";
+import { useKeyedState } from "#/renderer/hooks/use-keyed-state.ts";
+import { useSubmission } from "#/renderer/hooks/use-submission.ts";
+import { useTypewriter } from "#/renderer/hooks/use-typewriter.ts";
+import { api } from "#/renderer/api.ts";
+import { sheetUrl } from "#/renderer/character-art.ts";
+import { companyFounded } from "#/renderer/state/store.ts";
+import { AuthStep } from "#/renderer/ui/auth-step.tsx";
+import { EmployeeTag } from "#/renderer/ui/employee-tag.tsx";
+import { useModal } from "#/renderer/ui/modal.tsx";
+import { BACK_STEP, START, failureOf, nextFlow, sceneOf } from "#/renderer/ui/onboarding-flow.ts";
+import type { Flow, Step } from "#/renderer/ui/onboarding-flow.ts";
 import {
   BIZ_ITEMS,
   CAPS,
@@ -27,7 +27,7 @@ import {
   completedSteps,
   hintFor,
   scriptFor,
-} from "@/renderer/ui/onboarding-script";
+} from "#/renderer/ui/onboarding-script.ts";
 import {
   BudgetMeter,
   Backdrop,
@@ -35,11 +35,11 @@ import {
   Narrator,
   OfficeBackdrop,
   TeamParade,
-} from "@/renderer/ui/onboarding-stage";
-import { ChoiceMenu } from "@/renderer/ui/choice-menu";
-import type { Menu } from "@/renderer/ui/choice-menu";
-import { ConfirmLink } from "@/renderer/ui/confirm-link";
-import { TypeCursor } from "@/renderer/ui/type-cursor";
+} from "#/renderer/ui/onboarding-stage.tsx";
+import { ChoiceMenu } from "#/renderer/ui/choice-menu.tsx";
+import type { Menu } from "#/renderer/ui/choice-menu.tsx";
+import { ConfirmLink } from "#/renderer/ui/confirm-link.tsx";
+import { TypeCursor } from "#/renderer/ui/type-cursor.tsx";
 import {
   BUSINESS_TYPES,
   DEFAULT_FOUNDER_SEED,

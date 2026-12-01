@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useReducedMotion } from "./use-reduced-motion";
+import { useReducedMotion } from "./use-reduced-motion.ts";
 
 const CHARS_PER_TICK = 2;
 const TICK_MS = 16;

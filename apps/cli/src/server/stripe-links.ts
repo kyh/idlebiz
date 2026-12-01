@@ -1,12 +1,12 @@
 import { unreachable } from "@repo/domain/errors";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { HttpError, getJson, postForm, postFormAnswer } from "./lib/http";
-import type { VendorAnswer } from "./lib/vendor-call";
-import { STRIPE_API, answeringStripe, stripeHeaders } from "./stripe-api";
+import { HttpError, getJson, postForm, postFormAnswer } from "./lib/http.ts";
+import type { VendorAnswer } from "./lib/vendor-call.ts";
+import { STRIPE_API, answeringStripe, stripeHeaders } from "./stripe-api.ts";
 import type { JsonValue } from "@repo/domain/json";
-import type { ListingVariant } from "./link-record";
-import { StripeLinkIdSchema } from "./link-record";
+import type { ListingVariant } from "./link-record.ts";
+import { StripeLinkIdSchema } from "./link-record.ts";
 
 /** One price in USD, sold once through a link whose every payment carries the product's tag and, when named, the bet's. */
 interface PaymentLinkRequest {

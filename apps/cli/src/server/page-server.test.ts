@@ -5,11 +5,11 @@ import type { IncomingHttpHeaders } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { listenLoopback } from "./lib/http";
+import { listenLoopback } from "./lib/http.ts";
 import { parseJson } from "@repo/domain/json";
 import { RPC_PREFIX } from "@repo/contract/routes";
-import { devPageOrigin, pagePorts, startPageServer } from "./page-server";
-import type { PageServer, PageSource } from "./page-server";
+import { devPageOrigin, pagePorts, startPageServer } from "./page-server.ts";
+import type { PageServer, PageSource } from "./page-server.ts";
 
 interface Answer {
   status: number;

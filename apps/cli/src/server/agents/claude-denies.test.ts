@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { RefusalError } from "../refusal";
-import { TOOL_NAMES, commandOf } from "../tool-specs";
-import { deniesCommand, refuseDeniedTools } from "./claude-denies";
+import { RefusalError } from "../refusal.ts";
+import { TOOL_NAMES, commandOf } from "../tool-specs.ts";
+import { deniesCommand, refuseDeniedTools } from "./claude-denies.ts";
 
 const MESSAGE_TEAM = commandOf("message_team");
 

@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, watch } fro
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { endAllAgents, runAcpTurn } from "./acp-session";
+import { endAllAgents, runAcpTurn } from "./acp-session.ts";
 import { afterEach, describe, expect, it } from "vitest";
 
 const withChild = (onTerm: string) => `

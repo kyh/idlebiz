@@ -17,6 +17,5 @@ export default defineConfig({
       },
     },
     define: { __IDLEBIZ_TEST_PACK_ROOT__: JSON.stringify(testPackRoot) },
-    resolve: { tsconfigPaths: true },
   },
 });

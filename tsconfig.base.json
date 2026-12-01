@@ -13,11 +13,10 @@
     // No enum, namespace or parameter property: node's type stripping cannot run one, and a
     // vocabulary is an `as const` tuple.
     "erasableSyntaxOnly": true,
-    // The scripts node runs by stripping types (apps/cli/scripts, apps/desktop/scripts,
-    // apps/web/scripts) must name `.ts` on each relative import, and so must every module they
-    // import, a workspace one reached through `@repo/*` included (whose own specifier stays bare:
-    // its exports map adds the `.ts`): bundler resolution passes a relative import without it,
-    // which node then refuses, so lint's `import/extensions` holds it there.
+    // Relative and `#/` imports name their file (`.ts`, `.tsx`) in every workspace: node runs the
+    // scripts by stripping types and resolves no extension, and bundler resolution would pass an
+    // import without one, so lint's `import/extensions` holds it. A `@repo/*` specifier stays bare:
+    // its exports map adds the `.ts`.
     "allowImportingTsExtensions": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,

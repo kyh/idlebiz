@@ -55,7 +55,7 @@ const fakeMain = () => {
 const freshReporter = async (api: ReturnType<typeof fakeMain>["api"]) => {
   vi.stubGlobal("fetch", api);
   vi.resetModules();
-  const { reportFault } = await import("@/renderer/report-fault");
+  const { reportFault } = await import("#/renderer/report-fault.ts");
 
   return reportFault;
 };

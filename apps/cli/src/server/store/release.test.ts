@@ -1,11 +1,11 @@
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import * as store from "./store";
-import { alumniDir, taskFile, employeeAgentDir } from "../paths";
-import { refuseWritesTo } from "../test-support/refused-writes";
-import { foundAcme, freshSave, hire } from "../test-support/save";
-import { block, firstProduct, launch, stateOf, writeDead } from "../test-support/store";
+import * as store from "./store.ts";
+import { alumniDir, taskFile, employeeAgentDir } from "../paths.ts";
+import { refuseWritesTo } from "../test-support/refused-writes.ts";
+import { foundAcme, freshSave, hire } from "../test-support/save.ts";
+import { block, firstProduct, launch, stateOf, writeDead } from "../test-support/store.ts";
 
 freshSave();
 

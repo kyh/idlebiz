@@ -1,16 +1,16 @@
 import { unreachable } from "@repo/domain/errors";
-import rawLayout from "@/renderer/game/office-design.json";
-import { DEPTH, objectDepth } from "@/renderer/game/office-depth";
-import { walkGridOf } from "@/renderer/game/office-grid";
-import type { WalkGrid } from "@/renderer/game/office-grid";
-import { officeLayoutSchema } from "@/renderer/game/office-layout-schema";
+import rawLayout from "#/renderer/game/office-design.json";
+import { DEPTH, objectDepth } from "#/renderer/game/office-depth.ts";
+import { walkGridOf } from "#/renderer/game/office-grid.ts";
+import type { WalkGrid } from "#/renderer/game/office-grid.ts";
+import { officeLayoutSchema } from "#/renderer/game/office-layout-schema.ts";
 import type {
   OfficeLayoutData,
   OfficeObjectDef,
   OfficePoi,
   OfficeSeat,
   PixelPoint,
-} from "@/renderer/game/office-layout-schema";
+} from "#/renderer/game/office-layout-schema.ts";
 
 interface OfficeObjectPlacement {
   readonly key: string;

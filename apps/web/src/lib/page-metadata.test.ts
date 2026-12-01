@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ogImagePath, pageMetadata } from "./page-metadata";
+import { ogImagePath, pageMetadata } from "./page-metadata.ts";
 
 describe("pageMetadata", () => {
   it("gives X the page's own card, since twitter:* outranks og:* there", () => {

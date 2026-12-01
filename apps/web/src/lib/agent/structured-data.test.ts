@@ -1,8 +1,8 @@
 import type { Graph } from "schema-dts";
 import { describe, expect, it } from "vitest";
 
-import { aboutPage, privacyPage, termsPage } from "./site-content";
-import { homeGraph, organization, pageGraph, serializeJsonLd } from "./structured-data";
+import { aboutPage, privacyPage, termsPage } from "./site-content.ts";
+import { homeGraph, organization, pageGraph, serializeJsonLd } from "./structured-data.ts";
 
 describe("homeGraph", () => {
   it("identifies the organization, the site and the app", () => {

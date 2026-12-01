@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Routine } from "@repo/domain/domain";
-import { PACKAGE_SCHEMA, decodeDoc } from "./frontmatter";
-import type { FrontmatterDoc } from "./frontmatter";
+import { PACKAGE_SCHEMA, decodeDoc } from "./frontmatter.ts";
+import type { FrontmatterDoc } from "./frontmatter.ts";
 
 const RoutineDocSchema = z.object({
   body: z.string(),

@@ -1,20 +1,20 @@
 import { unreachable } from "@repo/domain/errors";
 import { createHash } from "node:crypto";
-import * as store from "./store/store";
-import { postToRoom, raiseOrderCard } from "./company-actions";
-import { report } from "./lib/report";
-import { VARIANT_FIELD } from "./stripe-links";
-import { STRIPE_SECRET_KEY } from "./vault/names";
-import { getSecret } from "./vault/vault";
-import { isTestKey } from "./stripe-api";
-import { CHECKOUT_READ_LIMIT, readCheckouts } from "./stripe-checkouts";
-import type { CheckoutSession } from "./stripe-checkouts";
-import type { OrdersCursor } from "./store/store";
+import * as store from "./store/store.ts";
+import { postToRoom, raiseOrderCard } from "./company-actions.ts";
+import { report } from "./lib/report.ts";
+import { VARIANT_FIELD } from "./stripe-links.ts";
+import { STRIPE_SECRET_KEY } from "./vault/names.ts";
+import { getSecret } from "./vault/vault.ts";
+import { isTestKey } from "./stripe-api.ts";
+import { CHECKOUT_READ_LIMIT, readCheckouts } from "./stripe-checkouts.ts";
+import type { CheckoutSession } from "./stripe-checkouts.ts";
+import type { OrdersCursor } from "./store/store.ts";
 import { formatCents } from "@repo/domain/format";
-import type { LinkState, Listing } from "./link-record";
-import { orderIdOf } from "./order";
-import type { Order, Recipient } from "./order";
-import { REFUND, describe } from "./order-card";
+import type { LinkState, Listing } from "./link-record.ts";
+import { orderIdOf } from "./order.ts";
+import type { Order, Recipient } from "./order.ts";
+import { REFUND, describe } from "./order-card.ts";
 
 /** How often Stripe's checkouts are read for new paid orders. */
 export const CHECKOUTS_READ_MS = 30 * 60_000;

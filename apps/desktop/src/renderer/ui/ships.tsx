@@ -1,24 +1,24 @@
 import { memo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { useSubmission } from "@/renderer/hooks/use-submission";
-import { api, orpc } from "@/renderer/api";
+import { useSubmission } from "#/renderer/hooks/use-submission.ts";
+import { api, orpc } from "#/renderer/api.ts";
 import {
   useBets,
   useCompany,
   useEmployees,
   useProductStatus,
   useProducts,
-} from "@/renderer/state/queries";
-import { createProduct } from "@/renderer/state/store";
-import { BetList } from "@/renderer/ui/bets";
-import { ConfirmLink } from "@/renderer/ui/confirm-link";
-import { Failure } from "@/renderer/ui/failure";
-import { employeeName } from "@/renderer/ui/employee-name";
-import { RichText } from "@/renderer/ui/linkify";
-import { deploymentOf, productStateOf } from "@/renderer/ui/product-state";
-import type { Overlay } from "@/renderer/ui/overlay";
-import { Modal } from "@/renderer/ui/modal";
+} from "#/renderer/state/queries.ts";
+import { createProduct } from "#/renderer/state/store.ts";
+import { BetList } from "#/renderer/ui/bets.tsx";
+import { ConfirmLink } from "#/renderer/ui/confirm-link.tsx";
+import { Failure } from "#/renderer/ui/failure.tsx";
+import { employeeName } from "#/renderer/ui/employee-name.ts";
+import { RichText } from "#/renderer/ui/linkify.tsx";
+import { deploymentOf, productStateOf } from "#/renderer/ui/product-state.ts";
+import type { Overlay } from "#/renderer/ui/overlay.ts";
+import { Modal } from "#/renderer/ui/modal.tsx";
 import type { Employee, Product, ShipLine } from "@repo/domain/domain";
 import { errorMessage } from "@repo/domain/errors";
 import { formatDate, formatUsd } from "@repo/domain/format";

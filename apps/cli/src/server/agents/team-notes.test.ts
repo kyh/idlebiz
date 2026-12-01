@@ -3,8 +3,8 @@ import { linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { TEAM_NOTES_MAX_BYTES, readTeamNotes } from "./team-notes";
-import { teamNotesPrompt } from "../prompts/team-notes";
+import { TEAM_NOTES_MAX_BYTES, readTeamNotes } from "./team-notes.ts";
+import { teamNotesPrompt } from "../prompts/team-notes.ts";
 
 describe("readTeamNotes", () => {
   let box = "";

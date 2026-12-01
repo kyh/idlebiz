@@ -1,7 +1,7 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
-import { useSubmission } from "@/renderer/hooks/use-submission";
-import { refresh } from "@/renderer/state/store";
-import { Curtain } from "@/renderer/ui/curtain";
+import { useSubmission } from "#/renderer/hooks/use-submission.ts";
+import { refresh } from "#/renderer/state/store.ts";
+import { Curtain } from "#/renderer/ui/curtain.tsx";
 
 export const Unreachable = ({ message }: { message: string }) => {
   const { submission, submit } = useSubmission(refresh);

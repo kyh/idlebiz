@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { apiOf, expect, foundCompany, keyShot, test } from "./harness";
+import { apiOf, expect, foundCompany, keyShot, test } from "./harness.ts";
 
 test("an out-of-budget company tells the founder to press Start once the cap is raised", async ({
   launch,

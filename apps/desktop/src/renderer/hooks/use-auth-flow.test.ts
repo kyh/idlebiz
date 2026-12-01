@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type { AuthFlowEvent } from "@repo/domain/domain";
-import { nextAttempt, withStart } from "./use-auth-flow";
-import type { Attempt } from "./use-auth-flow";
+import { nextAttempt, withStart } from "./use-auth-flow.ts";
+import type { Attempt } from "./use-auth-flow.ts";
 
 const replay = (events: AuthFlowEvent[]) => {
   let attempt: Attempt = { lines: [], phase: "logging-in" };

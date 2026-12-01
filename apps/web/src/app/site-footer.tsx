@@ -1,7 +1,7 @@
 import Link from "next/link";
 
-import { prosePages } from "@/lib/agent/site-content";
-import { siteConfig } from "@/lib/site-config";
+import { prosePages } from "#/lib/agent/site-content.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 export const SiteFooter = () => (
   <footer className="mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[11px] text-chrome-hi">

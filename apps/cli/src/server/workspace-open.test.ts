@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { judgeAgentPath, judgeOpening } from "./workspace-open";
+import { judgeAgentPath, judgeOpening } from "./workspace-open.ts";
 
 const outside = realpathSync.native(mkdtempSync(path.join(tmpdir(), "idlebiz-outside-")));
 const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), "idlebiz-workspace-")));

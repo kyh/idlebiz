@@ -1,10 +1,10 @@
 import { z } from "zod";
 import type { Company, Employee, Product } from "@repo/domain/domain";
 import { RUNNER_IDS } from "@repo/domain/runners";
-import { employeeMemoryDir } from "../paths";
-import { standingInstructions } from "../prompts/instructions";
-import { PACKAGE_SCHEMA, decodeDoc, packageFields } from "./frontmatter";
-import type { FrontmatterDoc } from "./frontmatter";
+import { employeeMemoryDir } from "../paths.ts";
+import { standingInstructions } from "../prompts/instructions.ts";
+import { PACKAGE_SCHEMA, decodeDoc, packageFields } from "./frontmatter.ts";
+import type { FrontmatterDoc } from "./frontmatter.ts";
 
 const EmployeeDocSchema = z.object({
   body: z.string(),

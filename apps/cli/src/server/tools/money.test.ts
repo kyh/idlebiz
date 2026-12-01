@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { BadRequestError } from "@repo/domain/errors";
 import type { JsonValue } from "@repo/domain/json";
-import type { RunContext } from "./define";
-import type { StripeAnswer } from "../test-support/tools";
+import type { RunContext } from "./define.ts";
+import type { StripeAnswer } from "../test-support/tools.ts";
 import {
   BET,
   DESIGN_SHA,
@@ -18,12 +18,12 @@ import {
   replayingStripe,
   revenueBet,
   runAs,
-} from "../test-support/tools";
-import { freshSave } from "../test-support/save";
-import * as store from "../store/store";
-import { callTool } from "./index";
-import { stripeLinkAccess, stripePaymentLink } from "../stripe-links";
-import { answerFetch, interceptNetwork } from "../test-support/network";
+} from "../test-support/tools.ts";
+import { freshSave } from "../test-support/save.ts";
+import * as store from "../store/store.ts";
+import { callTool } from "./index.ts";
+import { stripeLinkAccess, stripePaymentLink } from "../stripe-links.ts";
+import { answerFetch, interceptNetwork } from "../test-support/network.ts";
 
 interceptNetwork();
 

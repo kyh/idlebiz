@@ -1,7 +1,7 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
-import { useAuthFlow } from "@/renderer/hooks/use-auth-flow";
-import { AuthStep } from "@/renderer/ui/auth-step";
-import { Curtain } from "@/renderer/ui/curtain";
+import { useAuthFlow } from "#/renderer/hooks/use-auth-flow.ts";
+import { AuthStep } from "#/renderer/ui/auth-step.tsx";
+import { Curtain } from "#/renderer/ui/curtain.tsx";
 
 export const AuthGate = () => {
   const { auth, login } = useAuthFlow();

@@ -7,9 +7,9 @@ import type { Server } from "node:net";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
-import { SOCKET_PATH_MAX_BYTES, socketDirs } from "./control-plane";
-import { listening } from "./lib/listening";
-import { RefusalError } from "./refusal";
+import { SOCKET_PATH_MAX_BYTES, socketDirs } from "./control-plane.ts";
+import { listening } from "./lib/listening.ts";
+import { RefusalError } from "./refusal.ts";
 
 export interface SaveClaim {
   /** Lets the save go: the socket closes, and its file goes with it. */

@@ -2,9 +2,9 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { BadRequestError } from "@repo/domain/errors";
-import type { DeployRequest } from "../deploy";
-import type { EnvRequest, EnvResult } from "../vercel-env";
-import type { RunContext } from "./define";
+import type { DeployRequest } from "../deploy.ts";
+import type { EnvRequest, EnvResult } from "../vercel-env.ts";
+import type { RunContext } from "./define.ts";
 import {
   BOUND_ACTION,
   DEPLOYED,
@@ -14,10 +14,10 @@ import {
   connectVercel,
   deployingRun,
   runAs,
-} from "../test-support/tools";
-import { freshSave } from "../test-support/save";
-import * as store from "../store/store";
-import { callTool } from "./index";
+} from "../test-support/tools.ts";
+import { freshSave } from "../test-support/save.ts";
+import * as store from "../store/store.ts";
+import { callTool } from "./index.ts";
 
 const root = freshSave();
 

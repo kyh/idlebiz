@@ -1,5 +1,5 @@
 import { Entry, findCredentials } from "@napi-rs/keyring";
-import { shellLog } from "./shell-log";
+import { shellLog } from "./shell-log.ts";
 
 const SERVICE = "IdleBiz";
 

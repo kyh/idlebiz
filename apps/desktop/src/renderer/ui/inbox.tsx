@@ -1,26 +1,26 @@
 import { unreachable } from "@repo/domain/errors";
 import { useState } from "react";
-import { useSubmission } from "@/renderer/hooks/use-submission";
+import { useSubmission } from "#/renderer/hooks/use-submission.ts";
 import {
   useCompany,
   useEmployees,
   usePendingAsks,
   useStripeKey,
   useStuckTasks,
-} from "@/renderer/state/queries";
-import { retryTask } from "@/renderer/state/store";
-import { ActionCard } from "@/renderer/ui/action-card";
-import { AnswerForm } from "@/renderer/ui/answer-form";
-import { connectAskCopy } from "@/renderer/ui/connect-ask";
-import { ApprovalButtons, useApproval } from "@/renderer/ui/approval";
-import { employeeName } from "@/renderer/ui/employee-name";
-import { Failure } from "@/renderer/ui/failure";
-import { RichText } from "@/renderer/ui/linkify";
-import { Modal } from "@/renderer/ui/modal";
+} from "#/renderer/state/queries.ts";
+import { retryTask } from "#/renderer/state/store.ts";
+import { ActionCard } from "#/renderer/ui/action-card.tsx";
+import { AnswerForm } from "#/renderer/ui/answer-form.tsx";
+import { connectAskCopy } from "#/renderer/ui/connect-ask.ts";
+import { ApprovalButtons, useApproval } from "#/renderer/ui/approval.tsx";
+import { employeeName } from "#/renderer/ui/employee-name.ts";
+import { Failure } from "#/renderer/ui/failure.tsx";
+import { RichText } from "#/renderer/ui/linkify.tsx";
+import { Modal } from "#/renderer/ui/modal.tsx";
 import { APPROVAL_SCOPE, describeRule, shownKey } from "@repo/domain/hold-rules";
 import type { HoldRuleId } from "@repo/domain/hold-rules";
 import { INTEGRATION_LABELS } from "@repo/domain/domain";
-import type { Overlay } from "@/renderer/ui/overlay";
+import type { Overlay } from "#/renderer/ui/overlay.ts";
 import type { IntegrationAsk, IntegrationKind, Task, TaskIn } from "@repo/domain/domain";
 import { cn } from "cn";
 

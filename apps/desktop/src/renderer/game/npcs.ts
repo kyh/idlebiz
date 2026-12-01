@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
-import { characterAnims, idleFrame } from "@/renderer/game/character-sheet";
-import { loadCharacter } from "@/renderer/game/characters";
-import { randomFloor } from "@/renderer/game/movement";
+import { characterAnims, idleFrame } from "#/renderer/game/character-sheet.ts";
+import { loadCharacter } from "#/renderer/game/characters.ts";
+import { randomFloor } from "#/renderer/game/movement.ts";
 import {
   applyDepth,
   applyLook,
@@ -10,21 +10,21 @@ import {
   sitDown,
   stepAlong,
   walkTo,
-} from "@/renderer/game/npc";
-import type { Npc, Seat } from "@/renderer/game/npc";
-import { NpcAttachments } from "@/renderer/game/npc-attachments";
-import { IdleLife } from "@/renderer/game/npc-idle";
-import type { Poi } from "@/renderer/game/npc-idle";
-import type { Activity } from "@/renderer/game/npc-look";
-import type { PixelPoint } from "@/renderer/game/office-layout-schema";
-import { planSeats } from "@/renderer/game/office-placement";
-import type { SeatPlan } from "@/renderer/game/office-placement";
-import { Arrivals, activityOf, onWaitingHeard, resyncOf } from "@/renderer/game/office-resync";
-import { DEFAULT_WORK_POSE } from "@/renderer/game/office-poses";
-import type { WorkPose } from "@/renderer/game/office-poses";
+} from "#/renderer/game/npc.ts";
+import type { Npc, Seat } from "#/renderer/game/npc.ts";
+import { NpcAttachments } from "#/renderer/game/npc-attachments.ts";
+import { IdleLife } from "#/renderer/game/npc-idle.ts";
+import type { Poi } from "#/renderer/game/npc-idle.ts";
+import type { Activity } from "#/renderer/game/npc-look.ts";
+import type { PixelPoint } from "#/renderer/game/office-layout-schema.ts";
+import { planSeats } from "#/renderer/game/office-placement.ts";
+import type { SeatPlan } from "#/renderer/game/office-placement.ts";
+import { Arrivals, activityOf, onWaitingHeard, resyncOf } from "#/renderer/game/office-resync.ts";
+import { DEFAULT_WORK_POSE } from "#/renderer/game/office-poses.ts";
+import type { WorkPose } from "#/renderer/game/office-poses.ts";
 import { CHAR_ORIGIN_X, CHAR_ORIGIN_Y } from "@repo/domain/character-frame";
 import type { Employee } from "@repo/domain/domain";
-import type { WalkGrid } from "@/renderer/game/office-grid";
+import type { WalkGrid } from "#/renderer/game/office-grid.ts";
 
 export type NpcState = Activity["kind"];
 

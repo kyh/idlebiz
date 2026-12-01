@@ -2,8 +2,8 @@ import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
-import { RefusalError } from "../refusal";
-import { TOOL_NAMES, commandOf } from "../tool-specs";
+import { RefusalError } from "../refusal.ts";
+import { TOOL_NAMES, commandOf } from "../tool-specs.ts";
 
 const MANAGED_DIR = "/Library/Application Support/ClaudeCode";
 

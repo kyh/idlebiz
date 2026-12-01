@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import rawLayout from "@/renderer/game/office-design.json";
-import { authoredGrid, bodyBlockedAt, findPath } from "@/renderer/game/office-grid";
-import { officeLayoutSchema } from "@/renderer/game/office-layout-schema";
-import { OFFICE } from "./office-layout";
+import rawLayout from "#/renderer/game/office-design.json";
+import { authoredGrid, bodyBlockedAt, findPath } from "#/renderer/game/office-grid.ts";
+import { officeLayoutSchema } from "#/renderer/game/office-layout-schema.ts";
+import { OFFICE } from "./office-layout.ts";
 
 const layout = officeLayoutSchema.parse(rawLayout);
 const publicDir = path.resolve(import.meta.dirname, "../../../public");

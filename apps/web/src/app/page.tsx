@@ -2,14 +2,14 @@ import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { z } from "zod";
 
-import { siteConfig } from "@/lib/site-config";
-import { homeIntro, servedPages, whenToUse } from "@/lib/agent/site-content";
-import { homeGraph } from "@/lib/agent/structured-data";
-import { pageMetadata } from "@/lib/page-metadata";
-import { OfficeLife } from "@/app/office-life";
-import { WindowCard } from "@/app/window-card";
-import { Cta } from "@/app/cta";
-import { JsonLd } from "@/app/json-ld";
+import { siteConfig } from "#/lib/site-config.ts";
+import { homeIntro, servedPages, whenToUse } from "#/lib/agent/site-content.ts";
+import { homeGraph } from "#/lib/agent/structured-data.ts";
+import { pageMetadata } from "#/lib/page-metadata.ts";
+import { OfficeLife } from "#/app/office-life.tsx";
+import { WindowCard } from "#/app/window-card.tsx";
+import { Cta } from "#/app/cta.tsx";
+import { JsonLd } from "#/app/json-ld.tsx";
 
 export const metadata = pageMetadata("/", null);
 

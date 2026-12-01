@@ -5,7 +5,7 @@ import {
   autonomousBrief,
   continuationBrief,
   roomTranscript,
-} from "./briefs";
+} from "./briefs.ts";
 import { RUN_COST_ESTIMATE_USD } from "@repo/domain/bets";
 import type {
   BlockedAsk,

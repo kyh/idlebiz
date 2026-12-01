@@ -1,6 +1,6 @@
-import { useSubmission } from "@/renderer/hooks/use-submission";
-import type { Submission } from "@/renderer/hooks/use-submission";
-import { api } from "@/renderer/api";
+import { useSubmission } from "#/renderer/hooks/use-submission.ts";
+import type { Submission } from "#/renderer/hooks/use-submission.ts";
+import { api } from "#/renderer/api.ts";
 
 interface Approval {
   submission: Submission;

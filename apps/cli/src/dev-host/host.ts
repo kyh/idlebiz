@@ -16,10 +16,10 @@ import {
   noteSchema,
   openingSchema,
   trayModelSchema,
-} from "../server/host";
-import type { LaunchHello, RelayMethod } from "../server/host";
-import { createPeer } from "../server/relay/rpc";
-import type { Peer } from "../server/relay/rpc";
+} from "../server/host.ts";
+import type { LaunchHello, RelayMethod } from "../server/host.ts";
+import { createPeer } from "../server/relay/rpc.ts";
+import type { Peer } from "../server/relay/rpc.ts";
 import { errorMessage } from "@repo/domain/errors";
 
 const SERVE_ENTRY = path.resolve(import.meta.dirname, "../../dist/index.js");

@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { KILL_GRACE_MS, windowEnd } from "@repo/domain/bets";
-import { runPreamble } from "../prompts/briefs";
-import * as store from "./store";
+import { runPreamble } from "../prompts/briefs.ts";
+import * as store from "./store.ts";
 import {
   policyFile,
   productsDir,
@@ -13,10 +13,10 @@ import {
   taskFile,
   betFile,
   productWorkspace,
-} from "../paths";
-import { refuseWritesTo } from "../test-support/refused-writes";
-import { foundAcme, freshSave, hire } from "../test-support/save";
-import { firstProduct, launch, recruit, stateOf, writeDead } from "../test-support/store";
+} from "../paths.ts";
+import { refuseWritesTo } from "../test-support/refused-writes.ts";
+import { foundAcme, freshSave, hire } from "../test-support/save.ts";
+import { firstProduct, launch, recruit, stateOf, writeDead } from "../test-support/store.ts";
 
 freshSave();
 

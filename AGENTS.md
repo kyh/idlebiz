@@ -107,10 +107,15 @@ log show --last 60m --style compact --predicate 'sender == "Sandbox"' | grep -E 
 `@kyh/tsconfig/base.json` (`strict`, `noUncheckedIndexedAccess`) and adds this repo's own
 (`exactOptionalPropertyTypes`, `noImplicitReturns`, `noImplicitOverride`, `erasableSyntaxOnly`,
 unused locals and parameters). Every workspace's tsconfig extends it and adds only what is its own
-(`lib`, `types`, `include`, `paths`, `jsx`, and `apps/web`'s Next plugin). The code the page
-runs (the renderer, `@repo/domain`, `@repo/contract`) extends `tsconfig.page.json`, the page's
-ES2023 ceiling; the renderer adds the DOM in `renderer/env.d.ts`. `pnpm typecheck` runs turbo's
-`generate` first (`next typegen` in `apps/web`), so a fresh clone checks Next's route types too.
+(`lib`, `types`, `include`, `jsx`, and `apps/web`'s Next plugin). There are no tsconfig `paths`:
+`apps/web` and `apps/desktop` alias `#/*` to `./src/*` in their `package.json` `imports`, which
+Node, TypeScript, Turbopack, Vite and vitest all read ([Node: subpath
+imports](https://nodejs.org/api/packages.html#subpath-imports)), so code imports
+`#/lib/site-config.ts`, `#/renderer/api.ts`; another workspace's code goes through its `exports`.
+The code the page runs (the renderer, `@repo/domain`, `@repo/contract`) extends
+`tsconfig.page.json`, the page's ES2023 ceiling; the renderer adds the DOM in `renderer/env.d.ts`.
+`pnpm typecheck` runs turbo's `generate` first (`next typegen` in `apps/web`), so a fresh clone
+checks Next's route types too.
 Type-aware lint reads those generated types and runs no `generate` of its own: on a fresh clone
 `pnpm lint` before `pnpm typecheck` fails `no-unsafe-*` on the markdown route's `RouteContext`.
 
@@ -120,12 +125,13 @@ rule is an error and `lint` fails on the first one, a warning or an unused disab
 (`options.denyWarnings`, `reportUnusedDisableDirectives`). It is type-aware (`options.typeAware`,
 run by the `oxlint-tsgolint` devDependency): without it the presets' `no-floating-promises`,
 `no-misused-promises`, `switch-exhaustiveness-check`, `no-deprecated` and `no-unsafe-*` are skipped
-without a word. Node runs `apps/*/scripts` by stripping types and resolves nothing, so there and in
-`@repo/domain` and `@repo/contract`, which the scripts import, a relative import names its `.ts`
-(`import/extensions`). landmines refuses prose comments, annotated return types, test doubles, fixed
-sleeps and raised timeouts, and wants each `.test.ts` beside its subject: CLAUDE.md's Code section
-says what to write instead, and gives the reason for each rule set otherwise. Fix the code, don't
-add overrides. A switch that must name every case ends in `default: return unreachable(x)`; the
+without a word. Node runs `apps/*/scripts` by stripping types and resolves nothing, so every
+relative and `#/` import, in every workspace, names its `.ts` or `.tsx` (`import/extensions`, type
+imports included), and Node never runs JSX: a script that needs a component's logic finds it in a
+`.ts` beside the component. landmines refuses prose comments, annotated return types, test
+doubles, fixed sleeps and raised timeouts, and wants each `.test.ts` beside its subject:
+CLAUDE.md's Code section says what to write instead, and gives the reason for each rule set
+otherwise. Fix the code, don't add overrides. A switch that must name every case ends in `default: return unreachable(x)`; the
 activity reducer's table of slices is typed over every kind instead
 (`satisfies Record<ActivityKind, …>`).
 

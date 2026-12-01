@@ -131,15 +131,17 @@ orient a reader and link into them, never telling a mechanic again.
   - `strict-boolean-expressions` is off: truthiness checks on optionals are idiomatic here.
   - `switch-exhaustiveness-check` takes a `default` as exhaustive: a default is how a consumer says
     every other kind means nothing to it.
-  - `import/extensions` is on for `apps/*/scripts`, `@repo/domain` and `@repo/contract`: node runs
-    them by stripping types, where an extensionless relative import, which `tsc` and vitest both
-    pass, fails only when the pack or a smoke runs.
+  - `import/extensions` is on everywhere, for relative and `#/` imports: node runs the scripts by
+    stripping types, where an extensionless import, which `tsc` and vitest both pass, fails only
+    when the pack or a smoke runs, and one rule for the whole repo leaves nothing to track.
   - landmines' allow maps: the gate, stand-in-runner and Mac sandbox suites keep their raised
     timeouts, since each drives a real CLI or macOS service; and `machine.mac.test.ts` keeps three
     fixed waits that watch for something not happening, which no signal shows.
   - `no-test-doubles` is off for the renderer's `report-fault` and `state/store` suites: the page
     calls main at a path relative to its origin, which Node's fetch cannot take, so they hand the
     page the real router as its fetch (happy-dom, which can, breaks on main's event stream).
+- **Aliases are `#/` subpath imports, never tsconfig `paths`**: one `package.json` `imports` map
+  that Node, `tsc`, Turbopack and Vite all read, where `paths` is TypeScript's alone.
 - **No prose comments, no annotated return types** (landmines): a comment is a functional
   directive, a single-line `// WARNING:` for a dangerous recurring footgun, or TSDoc on an export,
   and a reason lives here, in `docs/` or in the commit. A return type is inferred: pin a contract

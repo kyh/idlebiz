@@ -2,10 +2,10 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { startPageServer } from "../page-server";
-import { RefusalError } from "../refusal";
-import { tempSave } from "../test-support/save";
-import { sandboxOf, sandboxRuns } from "./sandbox";
+import { startPageServer } from "../page-server.ts";
+import { RefusalError } from "../refusal.ts";
+import { tempSave } from "../test-support/save.ts";
+import { sandboxOf, sandboxRuns } from "./sandbox.ts";
 
 const root = tempSave();
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { shellWords } from "../test-support/shell-words";
-import { shellQuote } from "./shell-quote";
+import { shellWords } from "../test-support/shell-words.ts";
+import { shellQuote } from "./shell-quote.ts";
 
 describe("shellQuote", () => {
   it.each([

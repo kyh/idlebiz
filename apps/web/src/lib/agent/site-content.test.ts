@@ -2,15 +2,15 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import sitemap from "@/app/sitemap";
-import { siteConfig } from "@/lib/site-config";
+import sitemap from "#/app/sitemap.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 import {
   renderHomeMarkdown,
   renderLlmsTxt,
   renderNotFoundMarkdown,
   renderProsePageMarkdown,
-} from "./markdown";
+} from "./markdown.ts";
 import {
   findProsePage,
   generalLegalCredit,
@@ -24,8 +24,8 @@ import {
   servedPages,
   siteLinks,
   termsPage,
-} from "./site-content";
-import type { ProseBlock, ProsePage, Run } from "./site-content";
+} from "./site-content.ts";
+import type { ProseBlock, ProsePage, Run } from "./site-content.ts";
 
 type LinkRun = Extract<Run, { kind: "link" }>;
 

@@ -3,9 +3,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
 import type { JsonValue } from "@repo/domain/json";
-import { foundingTeamPrompt } from "../prompts/onboarding";
-import { STAND_IN_KEY, startStandInModel } from "./stand-in-model";
-import type { StandInModel } from "./stand-in-model";
+import { foundingTeamPrompt } from "../prompts/onboarding.ts";
+import { STAND_IN_KEY, startStandInModel } from "./stand-in-model.ts";
+import type { StandInModel } from "./stand-in-model.ts";
 
 let model: StandInModel;
 

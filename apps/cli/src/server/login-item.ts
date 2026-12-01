@@ -1,6 +1,6 @@
-import { host, launch } from "./host";
+import { host, launch } from "./host.ts";
 import type { LaunchAtLogin } from "@repo/domain/domain";
-import { RefusalError } from "./refusal";
+import { RefusalError } from "./refusal.ts";
 
 export const launchAtLogin = async () =>
   (launch().packaged ? await host().loginItem(null) : "unavailable") satisfies LaunchAtLogin;

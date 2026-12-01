@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { slugify } from "./frontmatter";
+import { slugify } from "./frontmatter.ts";
 
 const firstFree = (root: string, taken: (slug: string) => boolean) => {
   let slug = root;

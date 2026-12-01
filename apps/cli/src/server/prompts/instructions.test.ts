@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { standingInstructions, turnPrompt } from "./instructions";
+import { standingInstructions, turnPrompt } from "./instructions.ts";
 import { BUSINESS_TYPE_IDS } from "@repo/domain/domain";
 import type { BusinessTypeId, Company, Employee } from "@repo/domain/domain";
 

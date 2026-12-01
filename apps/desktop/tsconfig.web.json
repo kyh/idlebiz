@@ -1,5 +1,5 @@
 {
-  "extends": ["../../tsconfig.page.json", "./tsconfig.base.json"],
+  "extends": "../../tsconfig.page.json",
   "compilerOptions": {
     "jsx": "react-jsx",
     "types": ["vite/client"]

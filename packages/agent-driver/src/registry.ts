@@ -1,7 +1,7 @@
 import type { NewSessionRequest } from "@agentclientprotocol/sdk";
 import { z } from "zod";
 import type { RunnerId } from "@repo/domain/runners";
-import type { Rates } from "./pricing";
+import type { Rates } from "./pricing.ts";
 
 /** A command line: the program, then its arguments. Never empty, so a spawn always has a program. */
 export type Argv = readonly [bin: string, ...args: string[]];

@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseDoc } from "../store/frontmatter";
-import { bundledSkillsDir } from "./bundled-skills";
+import { parseDoc } from "../store/frontmatter.ts";
+import { bundledSkillsDir } from "./bundled-skills.ts";
 
 const SKILLS = path.join(bundledSkillsDir(), ".agents/skills");
 

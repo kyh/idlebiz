@@ -4,8 +4,8 @@ import type { OutgoingHttpHeaders } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { ControlPlane, SOCKET_PATH_MAX_BYTES, runSocketPath, socketDirs } from "./control-plane";
-import type { ToolOutcome } from "./tool-specs";
+import { ControlPlane, SOCKET_PATH_MAX_BYTES, runSocketPath, socketDirs } from "./control-plane.ts";
+import type { ToolOutcome } from "./tool-specs.ts";
 
 const box = mkdtempSync(path.join(process.platform === "darwin" ? "/tmp" : tmpdir(), "ib-cp-"));
 const root = path.join(box, "save");

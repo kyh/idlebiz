@@ -2,8 +2,8 @@ import { ORPCError } from "@orpc/server";
 import { ValidationError } from "@orpc/contract";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { RefusalError } from "../refusal";
-import { answerOf } from "./answers";
+import { RefusalError } from "../refusal.ts";
+import { answerOf } from "./answers.ts";
 
 const seatCap = "the office is at its 12-seat cap";
 

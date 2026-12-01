@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { HttpError } from "./http";
-import { answering } from "./vendor-call";
+import { HttpError } from "./http.ts";
+import { answering } from "./vendor-call.ts";
 
 const says = (error: HttpError) => `the vendor answered ${error.status}`;
 

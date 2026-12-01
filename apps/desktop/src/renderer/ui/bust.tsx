@@ -1,4 +1,4 @@
-import { bustUrl } from "@/renderer/character-art";
+import { bustUrl } from "#/renderer/character-art.ts";
 import { cn } from "cn";
 
 type BustSize = "sm" | "md" | "lg";

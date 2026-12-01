@@ -1,7 +1,7 @@
 import { Loader } from "phaser";
 import type Phaser from "phaser";
-import { sheetUrl } from "@/renderer/character-art";
-import { characterAnims } from "@/renderer/game/character-sheet";
+import { sheetUrl } from "#/renderer/character-art.ts";
+import { characterAnims } from "#/renderer/game/character-sheet.ts";
 import {
   DIRS,
   FRAME_H,

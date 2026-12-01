@@ -4,14 +4,14 @@ import type { Bet } from "@repo/domain/bets";
 import { hasRole, spriteSeedFor } from "@repo/domain/domain";
 import type { BlockedAsk, Employee } from "@repo/domain/domain";
 import { plural } from "@repo/domain/format";
-import { publishActivity } from "../activity";
-import { roomTranscript } from "../prompts/briefs";
-import { RefusalError } from "../refusal";
-import * as store from "../store/store";
-import { TOOL_SPECS } from "../tool-specs";
-import type { ToolName } from "../tool-specs";
-import { askFounder, define, post, productFor } from "./define";
-import type { RunContext, Tool } from "./define";
+import { publishActivity } from "../activity.ts";
+import { roomTranscript } from "../prompts/briefs.ts";
+import { RefusalError } from "../refusal.ts";
+import * as store from "../store/store.ts";
+import { TOOL_SPECS } from "../tool-specs.ts";
+import type { ToolName } from "../tool-specs.ts";
+import { askFounder, define, post, productFor } from "./define.ts";
+import type { RunContext, Tool } from "./define.ts";
 
 const nameOf = (id: string) => store.getEmployee(id)?.name ?? "someone";
 

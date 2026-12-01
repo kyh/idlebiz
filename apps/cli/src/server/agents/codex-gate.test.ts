@@ -15,12 +15,12 @@ import { runnerBin } from "@repo/agent-driver/detect";
 import { endAllAgents, runAcpTurn } from "@repo/agent-driver/acp-session";
 import type { ToolAsk } from "@repo/agent-driver/tool-ask";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { readTeamNotes } from "./team-notes";
-import { acpAgentFor, codexSessionEnv } from "./session";
-import { sandboxOf, sandboxRuns } from "./sandbox";
-import { tempSave } from "../test-support/save";
-import { startStandInModel } from "../test-support/stand-in-model";
-import type { Move, StandInModel } from "../test-support/stand-in-model";
+import { readTeamNotes } from "./team-notes.ts";
+import { acpAgentFor, codexSessionEnv } from "./session.ts";
+import { sandboxOf, sandboxRuns } from "./sandbox.ts";
+import { tempSave } from "../test-support/save.ts";
+import { startStandInModel } from "../test-support/stand-in-model.ts";
+import type { Move, StandInModel } from "../test-support/stand-in-model.ts";
 
 const root = tempSave();
 

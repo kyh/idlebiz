@@ -1,4 +1,4 @@
-import type { TeamNotes } from "../agents/team-notes";
+import type { TeamNotes } from "../agents/team-notes.ts";
 
 /**
  * A product's AGENTS.md as a claude run is handed it, beside its system prompt: claude loads no

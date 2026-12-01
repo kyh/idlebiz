@@ -1,8 +1,8 @@
-import { BUST } from "@/renderer/game/character-sheet";
-import { DEPTH, characterDepth } from "@/renderer/game/office-depth";
-import type { PixelPoint } from "@/renderer/game/office-layout-schema";
-import { opaqueAt } from "@/renderer/game/opaque-mask";
-import type { OpaqueMask } from "@/renderer/game/opaque-mask";
+import { BUST } from "#/renderer/game/character-sheet.ts";
+import { DEPTH, characterDepth } from "#/renderer/game/office-depth.ts";
+import type { PixelPoint } from "#/renderer/game/office-layout-schema.ts";
+import { opaqueAt } from "#/renderer/game/opaque-mask.ts";
+import type { OpaqueMask } from "#/renderer/game/opaque-mask.ts";
 import type { Dir } from "@repo/domain/character-frame";
 
 const SEAT_LIFT = 0.25;

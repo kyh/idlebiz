@@ -5,7 +5,7 @@ import {
   namedWith,
   proxiesOf,
   unsandboxedEnv,
-} from "./founder-env";
+} from "./founder-env.ts";
 
 const LAUNCHD = {
   BASH_ENV: "/private/tmp/run/env.sh",

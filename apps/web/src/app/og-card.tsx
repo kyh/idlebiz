@@ -2,8 +2,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ImageResponse } from "next/og";
 
-import type { ProsePage } from "@/lib/agent/site-content";
-import { siteConfig } from "@/lib/site-config";
+import type { ProsePage } from "#/lib/agent/site-content.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 /** The size every share card is drawn at, and the one `pageMetadata` declares. */
 export const OG_SIZE = { height: 630, width: 1200 };

@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import type { OpaqueMask } from "@/renderer/game/opaque-mask";
+import type { OpaqueMask } from "#/renderer/game/opaque-mask.ts";
 
 const opaqueMask = (data: Uint8ClampedArray, w: number, h: number) => {
   const opaque = new Uint8Array(w * h);

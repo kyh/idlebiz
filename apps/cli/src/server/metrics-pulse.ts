@@ -1,12 +1,12 @@
-import * as store from "./store/store";
-import { publishActivity } from "./activity";
-import { switchOffRetiredLinks } from "./company-actions";
-import { guarded, report } from "./lib/report";
-import { PULSE_MS, fetchRealMetrics, stripeCredential } from "./metrics";
-import { CHECKOUTS_READ_MS } from "./order-intake";
-import { ORDER_TRACK_MS, pumpOrders } from "./order-pump";
-import type { OrderBeat } from "./order-pump";
-import { noteStripeRead } from "./stripe-key";
+import * as store from "./store/store.ts";
+import { publishActivity } from "./activity.ts";
+import { switchOffRetiredLinks } from "./company-actions.ts";
+import { guarded, report } from "./lib/report.ts";
+import { PULSE_MS, fetchRealMetrics, stripeCredential } from "./metrics.ts";
+import { CHECKOUTS_READ_MS } from "./order-intake.ts";
+import { ORDER_TRACK_MS, pumpOrders } from "./order-pump.ts";
+import type { OrderBeat } from "./order-pump.ts";
+import { noteStripeRead } from "./stripe-key.ts";
 import { isClosed } from "@repo/domain/bets";
 
 let timer: ReturnType<typeof setInterval> | null = null;

@@ -3,9 +3,9 @@ import type { QueryKey } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import type { ActivityEvent } from "@repo/domain/activity";
 import type { Employee, RunOutcome, TeamMessage } from "@repo/domain/domain";
-import { orpc } from "@/renderer/api";
-import { FEED_LINES, feedKey, joinFeed, reduceActivity, roomLines } from "./activity-reducer";
-import type { ActivityStep } from "./activity-reducer";
+import { orpc } from "#/renderer/api.ts";
+import { FEED_LINES, feedKey, joinFeed, reduceActivity, roomLines } from "./activity-reducer.ts";
+import type { ActivityStep } from "./activity-reducer.ts";
 
 const stamp = { createdAt: 0, id: 1 };
 const inRun = { employeeId: "priya", runId: "r1", taskId: "t1" };

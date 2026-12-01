@@ -1,17 +1,17 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { RefusalError } from "./refusal";
-import { getSecret, heldKeyIn, heldKeys, setSecret } from "./vault/vault";
+import { RefusalError } from "./refusal.ts";
+import { getSecret, heldKeyIn, heldKeys, setSecret } from "./vault/vault.ts";
 import {
   printfulCredential,
   printfulTokenStatus,
   removePrintfulToken,
   savePrintfulToken,
-} from "./printful-token";
-import { tempSave } from "./test-support/save";
-import { keychainVault } from "./test-support/vault";
-import { answerFetch, failFetch, interceptNetwork } from "./test-support/network";
+} from "./printful-token.ts";
+import { tempSave } from "./test-support/save.ts";
+import { keychainVault } from "./test-support/vault.ts";
+import { answerFetch, failFetch, interceptNetwork } from "./test-support/network.ts";
 
 interceptNetwork();
 

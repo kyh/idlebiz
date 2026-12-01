@@ -1,39 +1,39 @@
 import { implement } from "@orpc/server";
 import { contract } from "@repo/contract/contract";
 import { isOutOfBudget, spriteSeedFor } from "@repo/domain/domain";
-import { runnerPool } from "./agents/runner-pool";
-import { cancelLogin, generateCandidates, startLogin } from "./agents/onboarding";
-import { notingSandbox } from "./agents/sandbox";
+import { runnerPool } from "./agents/runner-pool.ts";
+import { cancelLogin, generateCandidates, startLogin } from "./agents/onboarding.ts";
+import { notingSandbox } from "./agents/sandbox.ts";
 import {
   haltForBudget,
   killBet,
   retireProduct,
   setAutopilot,
   startProduct,
-} from "./company-actions";
-import type { FounderActions } from "./founder-actions";
-import { host } from "./host";
-import { takeOpening } from "./inbox-opening";
-import { answerOf } from "./lib/answers";
-import { broadcast, pageEvents } from "./lib/broadcast";
-import { report } from "./lib/report";
-import { launchAtLogin, setLaunchAtLogin } from "./login-item";
-import { installUpdate, updateStatus } from "./updates";
-import { metricsPulse } from "./metrics-pulse";
-import { rootDir } from "./paths";
-import { printfulTokenStatus, removePrintfulToken, savePrintfulToken } from "./printful-token";
-import { openProduct, openWorkspacePath, productStatus } from "./product";
-import { chatOptions } from "./prompts/chat-options";
-import { RefusalError } from "./refusal";
-import * as store from "./store/store";
-import { removeStripeKey, saveStripeKey, stripeKeyStatus } from "./stripe-key";
+} from "./company-actions.ts";
+import type { FounderActions } from "./founder-actions.ts";
+import { host } from "./host.ts";
+import { takeOpening } from "./inbox-opening.ts";
+import { answerOf } from "./lib/answers.ts";
+import { broadcast, pageEvents } from "./lib/broadcast.ts";
+import { report } from "./lib/report.ts";
+import { launchAtLogin, setLaunchAtLogin } from "./login-item.ts";
+import { installUpdate, updateStatus } from "./updates.ts";
+import { metricsPulse } from "./metrics-pulse.ts";
+import { rootDir } from "./paths.ts";
+import { printfulTokenStatus, removePrintfulToken, savePrintfulToken } from "./printful-token.ts";
+import { openProduct, openWorkspacePath, productStatus } from "./product.ts";
+import { chatOptions } from "./prompts/chat-options.ts";
+import { RefusalError } from "./refusal.ts";
+import * as store from "./store/store.ts";
+import { removeStripeKey, saveStripeKey, stripeKeyStatus } from "./stripe-key.ts";
 import {
   connectVercel,
   disconnectVercel,
   listVercelProjects,
   saveVercelToken,
-} from "./vercel-connect";
-import type { VercelConnection } from "./vercel-connect";
+} from "./vercel-connect.ts";
+import type { VercelConnection } from "./vercel-connect.ts";
 
 /** What the router acts through that only the server's boot makes. */
 export interface PageRouterDeps {

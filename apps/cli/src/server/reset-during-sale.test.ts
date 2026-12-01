@@ -1,15 +1,15 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import type { PaymentLinker } from "./stripe-links";
-import type { RunContext } from "./tools/define";
-import * as store from "./store/store";
-import { askBox } from "./agents/ask-box";
-import { callTool } from "./tools";
-import { switchOffBeforeReset } from "./reset-links";
-import { unaskedIntegrations } from "./test-support/integrations";
-import { foundAcme, hire, tempSave } from "./test-support/save";
-import { answerFetch, interceptNetwork } from "./test-support/network";
+import type { PaymentLinker } from "./stripe-links.ts";
+import type { RunContext } from "./tools/define.ts";
+import * as store from "./store/store.ts";
+import { askBox } from "./agents/ask-box.ts";
+import { callTool } from "./tools/index.ts";
+import { switchOffBeforeReset } from "./reset-links.ts";
+import { unaskedIntegrations } from "./test-support/integrations.ts";
+import { foundAcme, hire, tempSave } from "./test-support/save.ts";
+import { answerFetch, interceptNetwork } from "./test-support/network.ts";
 
 interceptNetwork();
 

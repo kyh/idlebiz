@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { StripeKeyStatus } from "@repo/domain/integrations";
-import { connectAskCopy } from "./connect-ask";
+import { connectAskCopy } from "./connect-ask.ts";
 
 const noKey: StripeKeyStatus = { state: "unset" };
 const testKey: StripeKeyStatus = { last4: "4242", livemode: false, state: "set" };

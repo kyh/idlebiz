@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LoadSkip } from "@repo/domain/domain";
-import { bootOf } from "./boot";
+import { bootOf } from "./boot.ts";
 
 const known = { authed: true, bootFailure: null, booted: true, hasCompany: true, saveIssues: [] };
 

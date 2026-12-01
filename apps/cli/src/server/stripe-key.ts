@@ -1,12 +1,12 @@
-import { getJson } from "./lib/http";
-import type { VendorFault } from "./lib/vendor-call";
-import { STRIPE_SECRET_KEY } from "./vault/names";
-import { deleteSecret, getSecret, setSecret } from "./vault/vault";
-import { STRIPE_API, answeringStripe, isTestKey, stripeHeaders } from "./stripe-api";
+import { getJson } from "./lib/http.ts";
+import type { VendorFault } from "./lib/vendor-call.ts";
+import { STRIPE_SECRET_KEY } from "./vault/names.ts";
+import { deleteSecret, getSecret, setSecret } from "./vault/vault.ts";
+import { STRIPE_API, answeringStripe, isTestKey, stripeHeaders } from "./stripe-api.ts";
 import type { StripeKeyStatus } from "@repo/domain/integrations";
-import { forgetStripeRead } from "./metrics";
-import type { StripeAnswer } from "./metrics";
-import { RefusalError } from "./refusal";
+import { forgetStripeRead } from "./metrics.ts";
+import type { StripeAnswer } from "./metrics.ts";
+import { RefusalError } from "./refusal.ts";
 
 const SERVER_KEY = /^[rs]k_(?:live|test)_[0-9A-Za-z]+$/u;
 

@@ -6,8 +6,8 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { RunnerId } from "@repo/domain/runners";
-import { inside } from "./profile";
-import type { Reach, RunnerHome, Sandbox } from "./profile";
+import { inside } from "./profile.ts";
+import type { Reach, RunnerHome, Sandbox } from "./profile.ts";
 
 /** A folder no run may be handed to write: one outside the save, or reached through a symlink. */
 export type FolderRefusal =

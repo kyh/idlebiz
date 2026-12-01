@@ -5,12 +5,12 @@ import {
   classOfTypedFailure,
   liftsAt,
   rateLimitResetIn,
-} from "./rate-limit";
+} from "./rate-limit.ts";
 import { describe, expect, it } from "vitest";
 import {
   CLAUDE_RATE_LIMIT_LIFTS_AT,
   CLAUDE_RATE_LIMITED_UPDATE,
-} from "./claude-rate-limit.fixture";
+} from "./claude-rate-limit.fixture.ts";
 
 const now = new Date("2026-09-23T19:00:00Z");
 const minutes = (n: number) => now.getTime() + n * 60_000;

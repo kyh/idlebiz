@@ -1,6 +1,6 @@
-import { host, launch } from "./host";
-import { guarded, report } from "./lib/report";
-import { RefusalError } from "./refusal";
+import { host, launch } from "./host.ts";
+import { guarded, report } from "./lib/report.ts";
+import { RefusalError } from "./refusal.ts";
 import type { UpdateStatus } from "@repo/domain/domain";
 import { errorMessage } from "@repo/domain/errors";
 

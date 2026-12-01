@@ -1,6 +1,6 @@
-import * as store from "./store/store";
-import { postToRoom, refuseHeldKey, settleOrderCard } from "./company-actions";
-import { stripeInTestMode } from "./metrics";
+import * as store from "./store/store.ts";
+import { postToRoom, refuseHeldKey, settleOrderCard } from "./company-actions.ts";
+import { stripeInTestMode } from "./metrics.ts";
 import {
   actionAnswer,
   approvalAnswer,
@@ -8,12 +8,12 @@ import {
   integrationConnectedAnswer,
   standingApprovalNews,
   standingSignOffNews,
-} from "./prompts/briefs";
-import type { TaskBrief } from "./prompts/briefs";
-import { report } from "./lib/report";
-import { RefusalError } from "./refusal";
-import type { Scheduler } from "./scheduler";
-import type { VercelConnection } from "./vercel-connect";
+} from "./prompts/briefs.ts";
+import type { TaskBrief } from "./prompts/briefs.ts";
+import { report } from "./lib/report.ts";
+import { RefusalError } from "./refusal.ts";
+import type { Scheduler } from "./scheduler.ts";
+import type { VercelConnection } from "./vercel-connect.ts";
 import { resolveMentions, taskIn } from "@repo/domain/domain";
 import type { HoldRuleId } from "@repo/domain/hold-rules";
 import type { ActionReply, IntegrationAsk, IntegrationKind } from "@repo/domain/domain";

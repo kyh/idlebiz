@@ -1,8 +1,8 @@
-import { api } from "@/renderer/api";
-import { linesOf } from "@/renderer/hooks/use-auth-flow";
-import type { Auth } from "@/renderer/hooks/use-auth-flow";
-import { useSubmission } from "@/renderer/hooks/use-submission";
-import { Failure } from "@/renderer/ui/failure";
+import { api } from "#/renderer/api.ts";
+import { linesOf } from "#/renderer/hooks/use-auth-flow.ts";
+import type { Auth } from "#/renderer/hooks/use-auth-flow.ts";
+import { useSubmission } from "#/renderer/hooks/use-submission.ts";
+import { Failure } from "#/renderer/ui/failure.tsx";
 
 const loginLabel = (phase: Auth["phase"]) => {
   if (phase === "logging-in") {

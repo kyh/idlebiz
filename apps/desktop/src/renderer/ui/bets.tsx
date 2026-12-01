@@ -1,6 +1,6 @@
 import { unreachable } from "@repo/domain/errors";
-import { api } from "@/renderer/api";
-import { ConfirmLink } from "@/renderer/ui/confirm-link";
+import { api } from "#/renderer/api.ts";
+import { ConfirmLink } from "#/renderer/ui/confirm-link.tsx";
 import {
   betGoal,
   betMoney,
