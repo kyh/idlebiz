@@ -11,7 +11,7 @@ export default defineConfig({
       output: { chunkFileNames: "[name]-[hash].js", entryFileNames: "index.js" },
     },
     ssr: path.resolve(configDir, "src/index.ts"),
-    target: "node24",
+    target: "node26",
   },
   publicDir: false,
   ssr: { noExternal: true },
