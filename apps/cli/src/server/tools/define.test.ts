@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { BadRequestError } from "@repo/domain/errors";
-import type { RunContext } from "./define";
+import type { RunContext } from "./define.ts";
 import {
   BET,
   BOUND_ACTION,
@@ -14,12 +14,12 @@ import {
   connectVercel,
   deployingRun,
   runAs,
-} from "../test-support/tools";
-import { freshSave } from "../test-support/save";
-import * as store from "../store/store";
-import { callTool } from "./index";
-import { ControlPlane } from "../control-plane";
-import { runCli } from "../../program";
+} from "../test-support/tools.ts";
+import { freshSave } from "../test-support/save.ts";
+import * as store from "../store/store.ts";
+import { callTool } from "./index.ts";
+import { ControlPlane } from "../control-plane.ts";
+import { runCli } from "../../program.ts";
 
 const root = freshSave();
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDoc, serializeDoc } from "./frontmatter";
+import { parseDoc, serializeDoc } from "./frontmatter.ts";
 
 const file = (...head: string[]) => ["---", ...head, "---", "Body."].join("\n");
 

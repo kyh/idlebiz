@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { api } from "@/renderer/api";
-import { ASSET_TOKEN } from "@/renderer/ui/asset-token";
+import { api } from "#/renderer/api.ts";
+import { ASSET_TOKEN } from "#/renderer/ui/asset-token.ts";
 
 const openAsset = async (token: string) => {
   if (/^https?:\/\//u.test(token)) {

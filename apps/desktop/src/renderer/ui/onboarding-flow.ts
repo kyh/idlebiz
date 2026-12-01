@@ -1,5 +1,5 @@
 import { unreachable } from "@repo/domain/errors";
-import type { Auth } from "@/renderer/hooks/use-auth-flow";
+import type { Auth } from "#/renderer/hooks/use-auth-flow.ts";
 import type { HireProposal } from "@repo/domain/hire";
 
 export const STEP_ORDER = [

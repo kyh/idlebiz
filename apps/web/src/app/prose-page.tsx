@@ -1,13 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { JsonLd } from "@/app/json-ld";
-import { SiteFooter } from "@/app/site-footer";
-import { unreachable } from "@/lib/unreachable";
-import { headingAnchors, isPlainRun } from "@/lib/agent/site-content";
-import type { LinkItem, ProseBlock, ProsePage, Run } from "@/lib/agent/site-content";
-import { pageGraph } from "@/lib/agent/structured-data";
-import { pageMetadata } from "@/lib/page-metadata";
+import { JsonLd } from "#/app/json-ld.tsx";
+import { SiteFooter } from "#/app/site-footer.tsx";
+import { unreachable } from "#/lib/unreachable.ts";
+import { headingAnchors, isPlainRun } from "#/lib/agent/site-content.ts";
+import type { LinkItem, ProseBlock, ProsePage, Run } from "#/lib/agent/site-content.ts";
+import { pageGraph } from "#/lib/agent/structured-data.ts";
+import { pageMetadata } from "#/lib/page-metadata.ts";
 
 export const prosePageMetadata = (page: ProsePage) =>
   pageMetadata(page.path, page.title, page.description);

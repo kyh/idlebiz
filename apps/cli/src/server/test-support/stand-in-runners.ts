@@ -8,9 +8,9 @@ import { RUNNERS } from "@repo/agent-driver/registry";
 import { RUNNER_IDS } from "@repo/domain/runners";
 import type { RunnerId } from "@repo/domain/runners";
 import { errorMessage } from "@repo/domain/errors";
-import { SYSTEM_PATH } from "../lib/founder-env";
-import { STAND_IN_KEY } from "./stand-in-model";
-import type { StandInModel } from "./stand-in-model";
+import { SYSTEM_PATH } from "../lib/founder-env.ts";
+import { STAND_IN_KEY } from "./stand-in-model.ts";
+import type { StandInModel } from "./stand-in-model.ts";
 
 const fromCli = createRequire(import.meta.url);
 

@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RefusalError } from "../refusal";
-import { tempSave } from "../test-support/save";
-import { fileVault, keychainVault } from "../test-support/vault";
+import { RefusalError } from "../refusal.ts";
+import { tempSave } from "../test-support/save.ts";
+import { fileVault, keychainVault } from "../test-support/vault.ts";
 import {
   clearVault,
   deleteSecret,
@@ -12,7 +12,7 @@ import {
   secretsUnder,
   setSecret,
   vaultFile,
-} from "./vault";
+} from "./vault.ts";
 
 tempSave();
 

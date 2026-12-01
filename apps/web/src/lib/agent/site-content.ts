@@ -1,4 +1,4 @@
-import { siteConfig } from "@/lib/site-config";
+import { siteConfig } from "#/lib/site-config.ts";
 
 /**
  * Every word the site says, authored once and rendered twice: as JSX by the

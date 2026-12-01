@@ -1,7 +1,7 @@
 import { Input, Scene, Scenes } from "phaser";
 import type Phaser from "phaser";
-import { listen } from "@/renderer/page-events";
-import { reportFault } from "@/renderer/report-fault";
+import { listen } from "#/renderer/page-events.ts";
+import { reportFault } from "#/renderer/report-fault.ts";
 import {
   companyQuery,
   employeesQuery,
@@ -9,31 +9,31 @@ import {
   openTasksQuery,
   read,
   watch,
-} from "@/renderer/state/queries";
-import { characterAnims, idleFrame } from "@/renderer/game/character-sheet";
-import type { CharacterAnims } from "@/renderer/game/character-sheet";
-import { BootGate } from "@/renderer/game/boot-gate";
-import { loadCharacter } from "@/renderer/game/characters";
-import { ClickWalk } from "@/renderer/game/click-walk";
-import type { Walker } from "@/renderer/game/click-walk";
-import { WALK_SPEED, ZOOM } from "@/renderer/game/config";
-import { facingToward } from "@/renderer/game/movement";
-import type { Poi } from "@/renderer/game/npc-idle";
-import { NpcManager } from "@/renderer/game/npcs";
-import { OFFICE } from "@/renderer/game/office-layout";
-import type { PixelPoint } from "@/renderer/game/office-layout-schema";
-import { poseForToolKind } from "@/renderer/game/office-poses";
-import { BEHIND_CHAIR_RISE, behindChair, seatDepth } from "@/renderer/game/seat-depth";
-import { textureMasks } from "@/renderer/game/texture-masks";
-import type { OpaqueMask } from "@/renderer/game/opaque-mask";
-import { characterDepth } from "@/renderer/game/office-depth";
+} from "#/renderer/state/queries.ts";
+import { characterAnims, idleFrame } from "#/renderer/game/character-sheet.ts";
+import type { CharacterAnims } from "#/renderer/game/character-sheet.ts";
+import { BootGate } from "#/renderer/game/boot-gate.ts";
+import { loadCharacter } from "#/renderer/game/characters.ts";
+import { ClickWalk } from "#/renderer/game/click-walk.ts";
+import type { Walker } from "#/renderer/game/click-walk.ts";
+import { WALK_SPEED, ZOOM } from "#/renderer/game/config.ts";
+import { facingToward } from "#/renderer/game/movement.ts";
+import type { Poi } from "#/renderer/game/npc-idle.ts";
+import { NpcManager } from "#/renderer/game/npcs.ts";
+import { OFFICE } from "#/renderer/game/office-layout.ts";
+import type { PixelPoint } from "#/renderer/game/office-layout-schema.ts";
+import { poseForToolKind } from "#/renderer/game/office-poses.ts";
+import { BEHIND_CHAIR_RISE, behindChair, seatDepth } from "#/renderer/game/seat-depth.ts";
+import { textureMasks } from "#/renderer/game/texture-masks.ts";
+import type { OpaqueMask } from "#/renderer/game/opaque-mask.ts";
+import { characterDepth } from "#/renderer/game/office-depth.ts";
 import type { ActivityEvent } from "@repo/domain/activity";
 import { CHAR_ORIGIN_X, CHAR_ORIGIN_Y } from "@repo/domain/character-frame";
 import type { Dir } from "@repo/domain/character-frame";
-import { hear, tell } from "@/renderer/game/office-port";
+import { hear, tell } from "#/renderer/game/office-port.ts";
 import { DEFAULT_FOUNDER_SEED, taskIn } from "@repo/domain/domain";
 import type { Employee, Task } from "@repo/domain/domain";
-import { bodyBlockedAt } from "@/renderer/game/office-grid";
+import { bodyBlockedAt } from "#/renderer/game/office-grid.ts";
 
 const FACING_OFFSET = {
   down: { x: 0, y: 1 },

@@ -3,8 +3,8 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { app, autoUpdater as squirrel, dialog } from "electron";
 import electronUpdater from "electron-updater";
-import { heldMain, markQuitting, takeMain } from "./shell";
-import { shellLog } from "./shell-log";
+import { heldMain, markQuitting, takeMain } from "./shell.ts";
+import { shellLog } from "./shell-log.ts";
 
 const { autoUpdater } = electronUpdater;
 

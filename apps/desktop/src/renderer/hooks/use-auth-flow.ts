@@ -1,10 +1,10 @@
 import { unreachable } from "@repo/domain/errors";
 import { useEffect, useEffectEvent, useState } from "react";
-import { api } from "@/renderer/api";
-import { useSubmission } from "@/renderer/hooks/use-submission";
-import type { Submission } from "@/renderer/hooks/use-submission";
-import { listen } from "@/renderer/page-events";
-import { useAuth } from "@/renderer/state/queries";
+import { api } from "#/renderer/api.ts";
+import { useSubmission } from "#/renderer/hooks/use-submission.ts";
+import type { Submission } from "#/renderer/hooks/use-submission.ts";
+import { listen } from "#/renderer/page-events.ts";
+import { useAuth } from "#/renderer/state/queries.ts";
 import type { AuthFlowEvent } from "@repo/domain/domain";
 
 export type Auth =

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LoadReport } from "@repo/domain/domain";
-import { notingSandbox } from "./sandbox";
+import { notingSandbox } from "./sandbox.ts";
 
 describe("notingSandbox", () => {
   const report: LoadReport = {

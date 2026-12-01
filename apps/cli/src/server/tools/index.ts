@@ -1,11 +1,11 @@
 import type { JsonValue } from "@repo/domain/json";
-import type { ToolName } from "../tool-specs";
-import type { RunContext, Tool } from "./define";
-import { MONEY_TOOLS } from "./money";
-import { PORTFOLIO_TOOLS } from "./portfolio";
-import { PRINT_TOOLS } from "./print";
-import { TEAM_TOOLS } from "./team";
-import { VERCEL_TOOLS } from "./vercel";
+import type { ToolName } from "../tool-specs.ts";
+import type { RunContext, Tool } from "./define.ts";
+import { MONEY_TOOLS } from "./money.ts";
+import { PORTFOLIO_TOOLS } from "./portfolio.ts";
+import { PRINT_TOOLS } from "./print.ts";
+import { TEAM_TOOLS } from "./team.ts";
+import { VERCEL_TOOLS } from "./vercel.ts";
 
 const TOOLS = {
   ...TEAM_TOOLS,

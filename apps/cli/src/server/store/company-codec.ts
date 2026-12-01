@@ -3,9 +3,9 @@ import type { Budget, Company } from "@repo/domain/domain";
 import { BUSINESS_TYPE_IDS } from "@repo/domain/domain";
 import { HOLD_RULE_IDS } from "@repo/domain/hold-rules";
 import type { HoldRuleId } from "@repo/domain/hold-rules";
-import { sharedDir } from "../paths";
-import { PACKAGE_SCHEMA, decodeDoc, packageFields } from "./frontmatter";
-import type { FrontmatterDoc } from "./frontmatter";
+import { sharedDir } from "../paths.ts";
+import { PACKAGE_SCHEMA, decodeDoc, packageFields } from "./frontmatter.ts";
+import type { FrontmatterDoc } from "./frontmatter.ts";
 
 /** What this build writes, and the only stamp it reads: CLAUDE.md's "No users yet" says why. */
 export const SAVE_FORMAT = 18;

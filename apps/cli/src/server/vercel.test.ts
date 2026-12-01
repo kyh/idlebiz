@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { tempSave } from "./test-support/save";
-import { latestDeployment, productionHosts, visitQuery, webAnalyticsVisitors } from "./vercel";
-import { answerFetch, interceptNetwork } from "./test-support/network";
+import { tempSave } from "./test-support/save.ts";
+import { latestDeployment, productionHosts, visitQuery, webAnalyticsVisitors } from "./vercel.ts";
+import { answerFetch, interceptNetwork } from "./test-support/network.ts";
 
 interceptNetwork();
 

@@ -2,9 +2,9 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import type { CatalogQuery, CatalogRead } from "../printful";
-import type { RunContext } from "./define";
-import type { StripeAnswer } from "../test-support/tools";
+import type { CatalogQuery, CatalogRead } from "../printful.ts";
+import type { RunContext } from "./define.ts";
+import type { StripeAnswer } from "../test-support/tools.ts";
 import {
   DESIGN,
   DESIGN_SHA,
@@ -15,15 +15,15 @@ import {
   replayingStripe,
   revenueBet,
   runAs,
-} from "../test-support/tools";
-import { freshSave } from "../test-support/save";
-import * as store from "../store/store";
-import { callTool } from "./index";
-import { readPrintFile } from "../print-listing";
-import { printfulCatalog, printfulQuote } from "../printful";
-import { stripeListingAccess, stripeShippedLink } from "../stripe-links";
-import { productionHosts } from "../vercel";
-import { answerFetch, interceptNetwork } from "../test-support/network";
+} from "../test-support/tools.ts";
+import { freshSave } from "../test-support/save.ts";
+import * as store from "../store/store.ts";
+import { callTool } from "./index.ts";
+import { readPrintFile } from "../print-listing.ts";
+import { printfulCatalog, printfulQuote } from "../printful.ts";
+import { stripeListingAccess, stripeShippedLink } from "../stripe-links.ts";
+import { productionHosts } from "../vercel.ts";
+import { answerFetch, interceptNetwork } from "../test-support/network.ts";
 
 interceptNetwork();
 

@@ -1,7 +1,7 @@
 import { MemoryPublisher } from "@orpc/publisher/memory";
 import { PageEventSchema } from "@repo/contract/events";
 import type { PageEvent, PageEventName, PageEvents } from "@repo/contract/events";
-import { report } from "./report";
+import { report } from "./report.ts";
 
 const publisher = new MemoryPublisher<{ page: PageEvent }>({ maxBufferedEvents: Infinity });
 

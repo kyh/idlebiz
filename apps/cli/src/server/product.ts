@@ -1,15 +1,15 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { host } from "./host";
-import { VERCEL_TOKEN } from "./vault/names";
-import { getSecret } from "./vault/vault";
-import * as store from "./store/store";
-import { latestDeployment } from "./vercel";
-import { judgeAgentPath, judgeOpening } from "./workspace-open";
-import type { Opening } from "./workspace-open";
+import { host } from "./host.ts";
+import { VERCEL_TOKEN } from "./vault/names.ts";
+import { getSecret } from "./vault/vault.ts";
+import * as store from "./store/store.ts";
+import { latestDeployment } from "./vercel.ts";
+import { judgeAgentPath, judgeOpening } from "./workspace-open.ts";
+import type { Opening } from "./workspace-open.ts";
 import type { VercelBinding } from "@repo/domain/domain";
 import type { DeployRead, ProductStatus } from "@repo/domain/integrations";
-import { RefusalError } from "./refusal";
+import { RefusalError } from "./refusal.ts";
 
 const productEntry = (productId: string) => {
   const { workspaceDir } = store.requireProduct(productId);

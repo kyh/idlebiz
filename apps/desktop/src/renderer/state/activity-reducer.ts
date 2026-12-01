@@ -2,7 +2,7 @@ import type { QueryKey } from "@tanstack/react-query";
 import { CHAT_EVENT_TEXT } from "@repo/domain/activity";
 import type { ActivityEvent, ActivityKind } from "@repo/domain/activity";
 import type { Employee, RestingRunners, Speaker, TeamMessage } from "@repo/domain/domain";
-import { orpc } from "@/renderer/api";
+import { orpc } from "#/renderer/api.ts";
 
 type Slice =
   | "company"

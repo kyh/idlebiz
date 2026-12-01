@@ -2,7 +2,7 @@ import type { Server } from "node:http";
 import { z } from "zod";
 import { jsonValueSchema, parseJson } from "@repo/domain/json";
 import type { JsonValue } from "@repo/domain/json";
-import { listening } from "./listening";
+import { listening } from "./listening.ts";
 
 /** A non-2xx answer, with the status so a caller can tell "revoked" from "down". */
 export class HttpError extends Error {

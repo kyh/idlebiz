@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import * as store from "./store/store";
+import * as store from "./store/store.ts";
 import type { ActivityEvent, ActivityInput } from "@repo/domain/activity";
 
 // oxlint-disable-next-line unicorn/prefer-event-target -- the typed EventEmitter generic keeps listeners typed; EventTarget's CustomEvent.detail is untyped

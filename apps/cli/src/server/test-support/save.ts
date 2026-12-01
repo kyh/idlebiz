@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach } from "vitest";
 import type { RunnerId } from "@repo/domain/runners";
-import { openSave } from "../paths";
-import * as store from "../store/store";
-import type { FoundingHire } from "../store/store";
+import { openSave } from "../paths.ts";
+import * as store from "../store/store.ts";
+import type { FoundingHire } from "../store/store.ts";
 
 /**
  * Opens a save root of the calling test file's own for each of its tests, deleted after its last.

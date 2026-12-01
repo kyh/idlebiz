@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { HttpError } from "./lib/http";
+import { HttpError } from "./lib/http.ts";
 import type { VercelBinding } from "@repo/domain/domain";
 import { errorMessage } from "@repo/domain/errors";
 import type { DeployRead, VercelProject } from "@repo/domain/integrations";
-import { vercelGetJson } from "./vercel-api";
-import type { VercelScope } from "./vercel-api";
+import { vercelGetJson } from "./vercel-api.ts";
+import type { VercelScope } from "./vercel-api.ts";
 
 const getUnlessRefused = async (
   route: string,

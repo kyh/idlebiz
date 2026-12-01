@@ -1,21 +1,21 @@
 import { unreachable } from "@repo/domain/errors";
-import * as store from "./store/store";
-import { postToRoom, raiseOrderCard } from "./company-actions";
-import { report } from "./lib/report";
-import { STRIPE_FEE_LABEL, netOfStripeCents, readPrintFile } from "./print-listing";
-import { printfulCredential } from "./printful-token";
-import type { PrintfulCredential } from "./printful";
-import { printfulOrders } from "./printful-orders";
-import type { PrintfulOrder } from "./printful-orders";
-import { STRIPE_SECRET_KEY } from "./vault/names";
-import { getSecret } from "./vault/vault";
-import { readPaymentStanding } from "./stripe-checkouts";
-import type { PaymentStanding } from "./stripe-checkouts";
+import * as store from "./store/store.ts";
+import { postToRoom, raiseOrderCard } from "./company-actions.ts";
+import { report } from "./lib/report.ts";
+import { STRIPE_FEE_LABEL, netOfStripeCents, readPrintFile } from "./print-listing.ts";
+import { printfulCredential } from "./printful-token.ts";
+import type { PrintfulCredential } from "./printful.ts";
+import { printfulOrders } from "./printful-orders.ts";
+import type { PrintfulOrder } from "./printful-orders.ts";
+import { STRIPE_SECRET_KEY } from "./vault/names.ts";
+import { getSecret } from "./vault/vault.ts";
+import { readPaymentStanding } from "./stripe-checkouts.ts";
+import type { PaymentStanding } from "./stripe-checkouts.ts";
 import { formatCents } from "@repo/domain/format";
-import type { Listing } from "./link-record";
-import type { Sale } from "./order";
-import { REFUND, describe } from "./order-card";
-import { takePaidCheckouts } from "./order-intake";
+import type { Listing } from "./link-record.ts";
+import type { Sale } from "./order.ts";
+import { REFUND, describe } from "./order-card.ts";
+import { takePaidCheckouts } from "./order-intake.ts";
 
 /** How often waiting orders are sent and sent ones' statuses read: Printful takes days to ship. */
 export const ORDER_TRACK_MS = 10 * 60_000;

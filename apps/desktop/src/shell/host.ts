@@ -14,13 +14,13 @@ import {
   vaultSetSchema,
 } from "idlebiz/host";
 import type { RelayMethod } from "idlebiz/host";
-import { keepAwake } from "./keep-awake";
-import { loginItemStatus, setLoginItem } from "./login-item";
-import { isWebUrl } from "./navigation";
-import { shellLog } from "./shell-log";
-import { drawTray } from "./tray";
-import { checkUpdate, installUpdate } from "./updater";
-import { vaultDelete, vaultSet } from "./vault";
+import { keepAwake } from "./keep-awake.ts";
+import { loginItemStatus, setLoginItem } from "./login-item.ts";
+import { isWebUrl } from "./navigation.ts";
+import { shellLog } from "./shell-log.ts";
+import { drawTray } from "./tray.ts";
+import { checkUpdate, installUpdate } from "./updater.ts";
+import { vaultDelete, vaultSet } from "./vault.ts";
 
 const open = async ({ kind, target }: z.infer<typeof openingSchema>) => {
   if (kind === "url") {

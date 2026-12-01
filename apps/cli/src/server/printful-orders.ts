@@ -6,12 +6,12 @@ import {
   printfulGet,
   printfulPost,
   usdCents,
-} from "./printful";
-import type { PrintfulCredential } from "./printful";
-import type { VendorAnswer } from "./lib/vendor-call";
+} from "./printful.ts";
+import type { PrintfulCredential } from "./printful.ts";
+import type { VendorAnswer } from "./lib/vendor-call.ts";
 import type { JsonValue } from "@repo/domain/json";
-import type { PrintPlacement } from "./link-record";
-import type { Recipient } from "./order";
+import type { PrintPlacement } from "./link-record.ts";
+import type { Recipient } from "./order.ts";
 
 const OrderReadSchema = z.object({
   data: z.object({

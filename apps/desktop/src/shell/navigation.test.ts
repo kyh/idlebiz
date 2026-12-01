@@ -5,7 +5,7 @@ import {
   comparableOrigin,
   createExternalOpens,
   pageOrigin,
-} from "./navigation";
+} from "./navigation.ts";
 
 const pinned = "http://127.0.0.1:4664";
 

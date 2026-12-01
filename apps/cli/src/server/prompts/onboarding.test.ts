@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { foundingTeamPrompt } from "./onboarding";
+import { foundingTeamPrompt } from "./onboarding.ts";
 
 describe("foundingTeamPrompt", () => {
   it("casts for the founder's pitch when there is one", () => {

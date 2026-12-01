@@ -1,16 +1,16 @@
 import { rmSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { readJsonFile, writeJsonFile } from "./lib/fs";
-import { HttpError } from "./lib/http";
-import { rootDir } from "./paths";
-import { printfulGet, printfulSays } from "./printful";
-import type { PrintfulCredential } from "./printful";
-import { PRINTFUL_TOKEN } from "./vault/names";
-import { deleteSecret, getSecret, setSecret } from "./vault/vault";
+import { readJsonFile, writeJsonFile } from "./lib/fs.ts";
+import { HttpError } from "./lib/http.ts";
+import { rootDir } from "./paths.ts";
+import { printfulGet, printfulSays } from "./printful.ts";
+import type { PrintfulCredential } from "./printful.ts";
+import { PRINTFUL_TOKEN } from "./vault/names.ts";
+import { deleteSecret, getSecret, setSecret } from "./vault/vault.ts";
 import { errorMessage } from "@repo/domain/errors";
 import type { PrintfulTokenStatus } from "@repo/domain/integrations";
-import { RefusalError } from "./refusal";
+import { RefusalError } from "./refusal.ts";
 
 const storePath = () => path.join(rootDir(), "printful-store.json");
 

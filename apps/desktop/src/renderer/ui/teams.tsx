@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
-import { useCompany, useEmployees, useRoom } from "@/renderer/state/queries";
-import { setTalkingTo } from "@/renderer/state/store";
-import { Bust } from "@/renderer/ui/bust";
-import { employeeName, jobTitle } from "@/renderer/ui/employee-name";
-import { EmployeeTag } from "@/renderer/ui/employee-tag";
-import { Modal } from "@/renderer/ui/modal";
+import { useCompany, useEmployees, useRoom } from "#/renderer/state/queries.ts";
+import { setTalkingTo } from "#/renderer/state/store.ts";
+import { Bust } from "#/renderer/ui/bust.tsx";
+import { employeeName, jobTitle } from "#/renderer/ui/employee-name.ts";
+import { EmployeeTag } from "#/renderer/ui/employee-tag.tsx";
+import { Modal } from "#/renderer/ui/modal.tsx";
 import type { Employee, TeamMessage } from "@repo/domain/domain";
 
 const RosterCard = ({

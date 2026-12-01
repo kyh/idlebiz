@@ -1,14 +1,14 @@
 import type Phaser from "phaser";
-import { idleFrame, risenOriginY, SEAT_CROP } from "@/renderer/game/character-sheet";
-import type { CharacterAnims } from "@/renderer/game/character-sheet";
-import { stepToward } from "@/renderer/game/movement";
-import type { NpcAttachments } from "@/renderer/game/npc-attachments";
-import { lookOf } from "@/renderer/game/npc-look";
-import type { Activity, Phase } from "@/renderer/game/npc-look";
-import type { PixelPoint } from "@/renderer/game/office-layout-schema";
-import { characterDepth } from "@/renderer/game/office-depth";
-import { findPath, nearestFloor } from "@/renderer/game/office-grid";
-import type { WalkGrid } from "@/renderer/game/office-grid";
+import { idleFrame, risenOriginY, SEAT_CROP } from "#/renderer/game/character-sheet.ts";
+import type { CharacterAnims } from "#/renderer/game/character-sheet.ts";
+import { stepToward } from "#/renderer/game/movement.ts";
+import type { NpcAttachments } from "#/renderer/game/npc-attachments.ts";
+import { lookOf } from "#/renderer/game/npc-look.ts";
+import type { Activity, Phase } from "#/renderer/game/npc-look.ts";
+import type { PixelPoint } from "#/renderer/game/office-layout-schema.ts";
+import { characterDepth } from "#/renderer/game/office-depth.ts";
+import { findPath, nearestFloor } from "#/renderer/game/office-grid.ts";
+import type { WalkGrid } from "#/renderer/game/office-grid.ts";
 import { CHAR_ORIGIN_X } from "@repo/domain/character-frame";
 import type { Dir } from "@repo/domain/character-frame";
 

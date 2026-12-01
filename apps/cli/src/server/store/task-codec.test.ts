@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { BlockedAskSchema, TASK_ORIGINS } from "@repo/domain/domain";
 import type { BlockedAsk, Task, TaskProvenance, TaskState } from "@repo/domain/domain";
-import { parseDoc, serializeDoc } from "./frontmatter";
-import { docToTask, taskToDoc } from "./task-codec";
+import { parseDoc, serializeDoc } from "./frontmatter.ts";
+import { docToTask, taskToDoc } from "./task-codec.ts";
 
 const base = {
   answers: null,

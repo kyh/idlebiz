@@ -6,6 +6,9 @@
   "author": "kyh",
   "type": "module",
   "main": "./.output/app/shell/index.js",
+  "imports": {
+    "#/*": "./src/*"
+  },
   "scripts": {
     "build": "vite build",
     "build:shell": "electron-vite build",

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { getJson } from "./lib/http";
-import { STRIPE_API, answeringStripe, stripeHeaders } from "./stripe-api";
+import { getJson } from "./lib/http.ts";
+import { STRIPE_API, answeringStripe, stripeHeaders } from "./stripe-api.ts";
 
 const AddressSchema = z.object({
   city: z.string().nullish(),

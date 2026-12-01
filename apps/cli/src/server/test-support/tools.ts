@@ -3,17 +3,17 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import type { BlockedAsk } from "@repo/domain/domain";
 import type { JsonValue } from "@repo/domain/json";
-import type { DeployRequest, DeployResult } from "../deploy";
-import type { ChargeLink } from "../link-record";
-import * as store from "../store/store";
-import type { FoundingHire } from "../store/store";
-import { askBox } from "../agents/ask-box";
-import { unaskedIntegrations } from "./integrations";
-import { foundAcme, hire } from "./save";
-import type { ToolName } from "../tool-specs";
-import type { RunContext } from "../tools/define";
-import { callTool } from "../tools/index";
-import { answerFetch } from "./network";
+import type { DeployRequest, DeployResult } from "../deploy.ts";
+import type { ChargeLink } from "../link-record.ts";
+import * as store from "../store/store.ts";
+import type { FoundingHire } from "../store/store.ts";
+import { askBox } from "../agents/ask-box.ts";
+import { unaskedIntegrations } from "./integrations.ts";
+import { foundAcme, hire } from "./save.ts";
+import type { ToolName } from "../tool-specs.ts";
+import type { RunContext } from "../tools/define.ts";
+import { callTool } from "../tools/index.ts";
+import { answerFetch } from "./network.ts";
 
 /** What a call answers the agent, however it ended. */
 export const answerText = async (ctx: RunContext, name: ToolName, raw: JsonValue) => {

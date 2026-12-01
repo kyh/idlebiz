@@ -6,16 +6,16 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import type { AuthFlowEvent, RunOutcome } from "@repo/domain/domain";
 import { SANDBOX } from "@repo/sandbox/fixture";
 import type { Sandbox } from "@repo/sandbox/profile";
-import type { SandboxState } from "./sandbox";
-import { SKILLS, found } from "../test-support/runs";
-import { freshSave } from "../test-support/save";
-import * as store from "../store/store";
-import { createRunnerPool, memoryAfter, outcomeOf, resumeIn } from "./runner-pool";
-import type { RunnerPoolDeps } from "./runner-pool";
-import { askBox } from "./ask-box";
+import type { SandboxState } from "./sandbox.ts";
+import { SKILLS, found } from "../test-support/runs.ts";
+import { freshSave } from "../test-support/save.ts";
+import * as store from "../store/store.ts";
+import { createRunnerPool, memoryAfter, outcomeOf, resumeIn } from "./runner-pool.ts";
+import type { RunnerPoolDeps } from "./runner-pool.ts";
+import { askBox } from "./ask-box.ts";
 import { signInCommand } from "@repo/sandbox/profile";
-import { controlPlane } from "../control-plane";
-import { startLogin } from "./onboarding";
+import { controlPlane } from "../control-plane.ts";
+import { startLogin } from "./onboarding.ts";
 
 const root = freshSave();
 

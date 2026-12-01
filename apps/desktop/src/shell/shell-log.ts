@@ -1,4 +1,4 @@
-import type { MainLog } from "./main-log";
+import type { MainLog } from "./main-log.ts";
 
 let file: MainLog | null = null;
 

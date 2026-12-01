@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api, orpc } from "@/renderer/api";
-import { useSubmission } from "@/renderer/hooks/use-submission";
-import { usePendingAsks, useProducts } from "@/renderer/state/queries";
-import { connectVercel, disconnectVercel } from "@/renderer/state/store";
-import { ChoiceMenu } from "@/renderer/ui/choice-menu";
-import { Failure } from "@/renderer/ui/failure";
-import { Modal } from "@/renderer/ui/modal";
-import { awaitsVercelToken, lookupFor, problemOf } from "@/renderer/ui/vercel-lookup";
+import { api, orpc } from "#/renderer/api.ts";
+import { useSubmission } from "#/renderer/hooks/use-submission.ts";
+import { usePendingAsks, useProducts } from "#/renderer/state/queries.ts";
+import { connectVercel, disconnectVercel } from "#/renderer/state/store.ts";
+import { ChoiceMenu } from "#/renderer/ui/choice-menu.tsx";
+import { Failure } from "#/renderer/ui/failure.tsx";
+import { Modal } from "#/renderer/ui/modal.tsx";
+import { awaitsVercelToken, lookupFor, problemOf } from "#/renderer/ui/vercel-lookup.ts";
 import type { Product } from "@repo/domain/domain";
 import type { VercelProject } from "@repo/domain/integrations";
 

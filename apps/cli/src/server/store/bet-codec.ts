@@ -2,8 +2,8 @@ import { unreachable } from "@repo/domain/errors";
 import { z } from "zod";
 import { BetClaimSchema } from "@repo/domain/bets";
 import type { Bet, BetState } from "@repo/domain/bets";
-import { PACKAGE_SCHEMA, decodeDoc, packageFields } from "./frontmatter";
-import type { FrontmatterDoc } from "./frontmatter";
+import { PACKAGE_SCHEMA, decodeDoc, packageFields } from "./frontmatter.ts";
+import type { FrontmatterDoc } from "./frontmatter.ts";
 
 const BetFieldsSchema = z.object({
   budgetUsd: z.number(),

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { TaskOrigin } from "@repo/domain/domain";
-import type { RunContext } from "./define";
-import { freshSave, hire } from "../test-support/save";
-import { BET, HANDOFF, answerText, openBet, runAs } from "../test-support/tools";
-import * as store from "../store/store";
+import type { RunContext } from "./define.ts";
+import { freshSave, hire } from "../test-support/save.ts";
+import { BET, HANDOFF, answerText, openBet, runAs } from "../test-support/tools.ts";
+import * as store from "../store/store.ts";
 
 freshSave();
 

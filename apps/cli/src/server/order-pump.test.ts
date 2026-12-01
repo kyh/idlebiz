@@ -5,16 +5,16 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
 import type { JsonValue } from "@repo/domain/json";
-import type { CheckoutSession } from "./stripe-checkouts";
-import * as store from "./store/store";
-import { ordersDir } from "./paths";
-import { orderIdOf } from "./order";
-import { CHECKOUTS_READ_MS } from "./order-intake";
-import { pumpOrders } from "./order-pump";
-import { retireProduct, settleOrderCard } from "./company-actions";
-import { refuseWritesUnder } from "./test-support/refused-writes";
-import { foundAcme, freshSave, hire } from "./test-support/save";
-import { answerFetch, interceptNetwork } from "./test-support/network";
+import type { CheckoutSession } from "./stripe-checkouts.ts";
+import * as store from "./store/store.ts";
+import { ordersDir } from "./paths.ts";
+import { orderIdOf } from "./order.ts";
+import { CHECKOUTS_READ_MS } from "./order-intake.ts";
+import { pumpOrders } from "./order-pump.ts";
+import { retireProduct, settleOrderCard } from "./company-actions.ts";
+import { refuseWritesUnder } from "./test-support/refused-writes.ts";
+import { foundAcme, freshSave, hire } from "./test-support/save.ts";
+import { answerFetch, interceptNetwork } from "./test-support/network.ts";
 
 interceptNetwork();
 

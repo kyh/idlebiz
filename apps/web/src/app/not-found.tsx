@@ -1,5 +1,5 @@
-import { Cta } from "@/app/cta";
-import { StatusPage } from "@/app/status-page";
+import { Cta } from "#/app/cta.tsx";
+import { StatusPage } from "#/app/status-page.tsx";
 
 const NotFound = () => (
   <StatusPage

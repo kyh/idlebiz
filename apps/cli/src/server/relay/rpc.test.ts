@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { createPeer } from "./rpc";
-import type { Peer } from "./rpc";
+import { createPeer } from "./rpc.ts";
+import type { Peer } from "./rpc.ts";
 
 const pair = () => {
   const strays: string[] = [];

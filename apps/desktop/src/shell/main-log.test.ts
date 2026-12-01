@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { createMainLog, mainLogPath } from "./main-log";
+import { createMainLog, mainLogPath } from "./main-log.ts";
 
 const scratch = () => mkdtempSync(path.join(tmpdir(), "idlebiz-main-log-"));
 

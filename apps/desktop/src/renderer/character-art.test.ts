@@ -10,7 +10,7 @@ import {
   WALK_START,
 } from "@repo/domain/character-frame";
 import { SHEET_COUNT } from "@repo/domain/character-seed";
-import { bustUrl, sheetUrl } from "./character-art";
+import { bustUrl, sheetUrl } from "./character-art.ts";
 
 const publicDir = path.resolve(import.meta.dirname, "../../public");
 const pinned = Array.from({ length: SHEET_COUNT }, (_, i) => `employee-sheet:${i + 1}`);

@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 import { AUTO, Game, Scale } from "phaser";
 import type Phaser from "phaser";
-import { OfficeScene } from "@/renderer/game/scenes/office-scene";
+import { OfficeScene } from "#/renderer/game/scenes/office-scene.ts";
 
 export const PhaserGame = ({ onGame }: { onGame?: (game: Phaser.Game | null) => void }) => {
   const containerRef = useRef<HTMLDivElement>(null);

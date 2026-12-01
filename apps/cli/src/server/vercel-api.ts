@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { jsonValueSchema } from "@repo/domain/json";
-import { fetchOk } from "./lib/http";
-import type { HttpError } from "./lib/http";
+import { fetchOk } from "./lib/http.ts";
+import type { HttpError } from "./lib/http.ts";
 
 const VERCEL_API = "https://api.vercel.com";
 

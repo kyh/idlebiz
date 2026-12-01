@@ -1,4 +1,4 @@
-import { packageFile } from "../../paths";
+import { packageFile } from "../../paths.ts";
 
 /**
  * IdleBiz's own skills, laid out as `SessionSetup` says: in the .app or the checkout, which no run

@@ -9,10 +9,10 @@ import { watchDenials } from "@repo/sandbox/denials";
 import { FolderRefusedError, machineSandbox } from "@repo/sandbox/machine";
 import type { FolderRefusal } from "@repo/sandbox/machine";
 import { SANDBOX_EXEC } from "@repo/sandbox/profile";
-import { pagePorts } from "../page-server";
-import { rootDir } from "../paths";
-import { RefusalError } from "../refusal";
-import { vaultFile } from "../vault/vault";
+import { pagePorts } from "../page-server.ts";
+import { rootDir } from "../paths.ts";
+import { RefusalError } from "../refusal.ts";
+import { vaultFile } from "../vault/vault.ts";
 
 const closedPorts = () => [DEV_PORT, ...pagePorts()];
 

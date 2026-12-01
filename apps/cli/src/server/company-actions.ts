@@ -1,12 +1,12 @@
 import { unreachable } from "@repo/domain/errors";
-import * as store from "./store/store";
-import { publishActivity } from "./activity";
-import { report } from "./lib/report";
-import { switchOffPaymentLink } from "./stripe-links";
-import { betNews } from "./prompts/briefs";
-import { STRIPE_SECRET_KEY } from "./vault/names";
-import { getSecret, hasSecret, heldKeyIn } from "./vault/vault";
-import { holdsStripeKey, holdsStripeSecretKey } from "./stripe-api";
+import * as store from "./store/store.ts";
+import { publishActivity } from "./activity.ts";
+import { report } from "./lib/report.ts";
+import { switchOffPaymentLink } from "./stripe-links.ts";
+import { betNews } from "./prompts/briefs.ts";
+import { STRIPE_SECRET_KEY } from "./vault/names.ts";
+import { getSecret, hasSecret, heldKeyIn } from "./vault/vault.ts";
+import { holdsStripeKey, holdsStripeSecretKey } from "./stripe-api.ts";
 import { CHAT_EVENT_TEXT } from "@repo/domain/activity";
 import type { Bet } from "@repo/domain/bets";
 import { isOutOfBudget } from "@repo/domain/domain";
@@ -20,8 +20,8 @@ import type {
   Speaker,
   Task,
 } from "@repo/domain/domain";
-import type { CompanyLink } from "./link-record";
-import { RefusalError } from "./refusal";
+import type { CompanyLink } from "./link-record.ts";
+import { RefusalError } from "./refusal.ts";
 
 /**
  * A line in the team room, the only way one is written, so the room agents read

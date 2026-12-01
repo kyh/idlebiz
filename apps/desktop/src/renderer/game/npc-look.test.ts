@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Dir } from "@repo/domain/character-frame";
-import { lookOf } from "./npc-look";
-import type { Activity, Emote, Phase, Situation, Stance } from "./npc-look";
+import { lookOf } from "./npc-look.ts";
+import type { Activity, Emote, Phase, Situation, Stance } from "./npc-look.ts";
 
 const ACTIVITIES = {
   blocked: { kind: "blocked" },

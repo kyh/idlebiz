@@ -1,12 +1,12 @@
 import * as fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { atomicWrite } from "./lib/fs";
-import { savePrintfulToken } from "./printful-token";
-import { setSecret } from "./vault/vault";
-import * as store from "./store/store";
-import { foundAcme, freshSave } from "./test-support/save";
-import { answerFetch, interceptNetwork } from "./test-support/network";
+import { atomicWrite } from "./lib/fs.ts";
+import { savePrintfulToken } from "./printful-token.ts";
+import { setSecret } from "./vault/vault.ts";
+import * as store from "./store/store.ts";
+import { foundAcme, freshSave } from "./test-support/save.ts";
+import { answerFetch, interceptNetwork } from "./test-support/network.ts";
 
 interceptNetwork();
 

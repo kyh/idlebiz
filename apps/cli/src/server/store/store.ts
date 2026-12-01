@@ -10,8 +10,8 @@ import {
   readJsonFileForUpdate,
   readJsonlTail,
   writeJsonFile,
-} from "../lib/fs";
-import { report } from "../lib/report";
+} from "../lib/fs.ts";
+import { report } from "../lib/report.ts";
 import {
   rootDir,
   ensureAppDirs,
@@ -50,9 +50,9 @@ import {
   routinesDir,
   routineFile,
   chatFile,
-} from "../paths";
-import { parseDoc, serializeDoc, slugify } from "./frontmatter";
-import type { FrontmatterDoc } from "./frontmatter";
+} from "../paths.ts";
+import { parseDoc, serializeDoc, slugify } from "./frontmatter.ts";
+import type { FrontmatterDoc } from "./frontmatter.ts";
 import {
   byAge,
   holdsPackage,
@@ -62,18 +62,18 @@ import {
   resetLoadReport,
   safeReaddir,
   skip,
-} from "./load";
-import { archiveTo, heldIn, uniqueSlug } from "./slugs";
+} from "./load.ts";
+import { archiveTo, heldIn, uniqueSlug } from "./slugs.ts";
 import { z } from "zod";
-import { continuationBrief } from "../prompts/briefs";
-import { defaultRoutines } from "../prompts/routines";
-import type { RoutineDefinition } from "../prompts/routines";
-import { betToDoc, docToBet } from "./bet-codec";
-import { docToProduct, productToDoc } from "./product-codec";
-import { docToTask, taskToDoc } from "./task-codec";
-import { companyToDoc, docToCompany } from "./company-codec";
-import { docToEmployee, employeeBody, employeeToDoc } from "./employee-codec";
-import { docToRoutine, routineToDoc } from "./routine-codec";
+import { continuationBrief } from "../prompts/briefs.ts";
+import { defaultRoutines } from "../prompts/routines.ts";
+import type { RoutineDefinition } from "../prompts/routines.ts";
+import { betToDoc, docToBet } from "./bet-codec.ts";
+import { docToProduct, productToDoc } from "./product-codec.ts";
+import { docToTask, taskToDoc } from "./task-codec.ts";
+import { companyToDoc, docToCompany } from "./company-codec.ts";
+import { docToEmployee, employeeBody, employeeToDoc } from "./employee-codec.ts";
+import { docToRoutine, routineToDoc } from "./routine-codec.ts";
 import {
   DEFAULT_POLICY,
   MAX_LIVE_BETS_PER_PRODUCT,
@@ -91,12 +91,12 @@ import {
   windowEnd,
 } from "@repo/domain/bets";
 import type { Bet, PolicyParams } from "@repo/domain/bets";
-import { ChargeLinkSchema, ListingSchema } from "../link-record";
-import type { ChargeLink, CompanyLink, LinkState, Listing } from "../link-record";
-import { OrderSchema } from "../order";
-import type { Order, Sale } from "../order";
-import { RefusalError } from "../refusal";
-import { emptyDigest, foldDigest } from "./digest";
+import { ChargeLinkSchema, ListingSchema } from "../link-record.ts";
+import type { ChargeLink, CompanyLink, LinkState, Listing } from "../link-record.ts";
+import { OrderSchema } from "../order.ts";
+import type { Order, Sale } from "../order.ts";
+import { RefusalError } from "../refusal.ts";
+import { emptyDigest, foldDigest } from "./digest.ts";
 import { DigestSchema } from "@repo/domain/digest";
 import type { Digest } from "@repo/domain/digest";
 import type {
@@ -383,10 +383,10 @@ const shelveClosed = (t: Task) => {
   return true;
 };
 
-export { loadReport } from "./load";
+export { loadReport } from "./load.ts";
 
 /** Report a file boot needed but could not read, alongside the packages the store skipped. */
-export { skip as noteUnreadable } from "./load";
+export { skip as noteUnreadable } from "./load.ts";
 
 const TEAM_CHAT_RING = 200;
 

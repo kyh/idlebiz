@@ -5,9 +5,9 @@ import {
   renderLlmsTxt,
   renderNotFoundMarkdown,
   renderProsePageMarkdown,
-} from "./markdown";
-import { privacyPage, servedPages, termsPage } from "./site-content";
-import type { ProsePage } from "./site-content";
+} from "./markdown.ts";
+import { privacyPage, servedPages, termsPage } from "./site-content.ts";
+import type { ProsePage } from "./site-content.ts";
 
 const h2Sections = (markdown: string) =>
   markdown.split("\n").filter((line) => line.startsWith("## "));

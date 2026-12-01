@@ -352,7 +352,6 @@ export default defineConfig(({ mode }) => ({
   clearScreen: false,
   plugins: [tailwindcss(), react(), devContentSecurityPolicy(), devServer(mode)],
   publicDir: path.resolve(configDir, "public"),
-  resolve: { tsconfigPaths: true },
   root: path.resolve(configDir, "src/renderer"),
   server: {
     hmr: { clientPort: DEV_PORT, host: "localhost" },

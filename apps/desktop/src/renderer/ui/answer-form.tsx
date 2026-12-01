@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { useSubmission } from "@/renderer/hooks/use-submission";
-import type { Submission } from "@/renderer/hooks/use-submission";
-import { api } from "@/renderer/api";
-import { Failure } from "@/renderer/ui/failure";
+import { useSubmission } from "#/renderer/hooks/use-submission.ts";
+import type { Submission } from "#/renderer/hooks/use-submission.ts";
+import { api } from "#/renderer/api.ts";
+import { Failure } from "#/renderer/ui/failure.tsx";
 import type { Task } from "@repo/domain/domain";
 
 const submitLabel = (submission: Submission) => {

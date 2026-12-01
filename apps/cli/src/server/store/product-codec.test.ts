@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { rootDir, productWorkspace } from "../paths";
+import { rootDir, productWorkspace } from "../paths.ts";
 import type { Product } from "@repo/domain/domain";
-import { parseDoc, serializeDoc } from "./frontmatter";
-import { docToProduct, productToDoc } from "./product-codec";
-import { tempSave } from "../test-support/save";
+import { parseDoc, serializeDoc } from "./frontmatter.ts";
+import { docToProduct, productToDoc } from "./product-codec.ts";
+import { tempSave } from "../test-support/save.ts";
 
 tempSave();
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ActivityEvent } from "@repo/domain/activity";
 import type { BlockedAsk, Company } from "@repo/domain/domain";
-import { alertOf, askLine, noteOf } from "./founder-alerts";
+import { alertOf, askLine, noteOf } from "./founder-alerts.ts";
 
 const company = (standingSignOffs: Company["standingSignOffs"]) =>
   ({

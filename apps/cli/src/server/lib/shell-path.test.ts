@@ -10,9 +10,9 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { running } from "../test-support/processes";
-import { SYSTEM_PATH as LAUNCHD_PATH } from "./founder-env";
-import { adoptShellPath, runShell } from "./shell-path";
+import { running } from "../test-support/processes.ts";
+import { SYSTEM_PATH as LAUNCHD_PATH } from "./founder-env.ts";
+import { adoptShellPath, runShell } from "./shell-path.ts";
 
 const adopted = () => process.env.PATH?.split(path.delimiter) ?? [];
 

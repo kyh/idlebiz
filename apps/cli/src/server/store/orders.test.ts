@@ -1,11 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import type { Listing } from "../link-record";
-import * as store from "./store";
-import { alumniDir, companyDir, retiredDir } from "../paths";
-import { foundAcme, freshSave } from "../test-support/save";
-import { firstProduct, launch, recruit } from "../test-support/store";
+import type { Listing } from "../link-record.ts";
+import * as store from "./store.ts";
+import { alumniDir, companyDir, retiredDir } from "../paths.ts";
+import { foundAcme, freshSave } from "../test-support/save.ts";
+import { firstProduct, launch, recruit } from "../test-support/store.ts";
 
 freshSave();
 

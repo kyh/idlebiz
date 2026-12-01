@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { setModalOpen } from "@/renderer/state/store";
+import { setModalOpen } from "#/renderer/state/store.ts";
 import { cn } from "cn";
 
 const openModals = new Set<symbol>();

@@ -3,7 +3,7 @@ import path from "node:path";
 import { ClaudeUserSettingsSchema, RUNNERS } from "@repo/agent-driver/registry";
 import type { ClaudeUserSettings } from "@repo/agent-driver/registry";
 import { z } from "zod";
-import { runEnv } from "./run-env";
+import { runEnv } from "./run-env.ts";
 import { parseJson } from "@repo/domain/json";
 
 const UserSettings = ClaudeUserSettingsSchema.extend({

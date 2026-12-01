@@ -6,7 +6,7 @@ import { z } from "zod";
 import { errorMessage, unreachable } from "@repo/domain/errors";
 import type { HireCandidate } from "@repo/domain/hire";
 import { parseJson } from "@repo/domain/json";
-import { foundingTeamPrompt } from "../prompts/onboarding";
+import { foundingTeamPrompt } from "../prompts/onboarding.ts";
 
 /** The key each CLI signs in to the stand-in with: any other credential it sends is a leak. */
 export const STAND_IN_KEY = "stand-in";

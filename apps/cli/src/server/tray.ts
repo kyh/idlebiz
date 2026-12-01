@@ -1,10 +1,10 @@
-import { activityEvents } from "./activity";
-import { MENU_ASKS_SHOWN, alertOf, askLine, noteOf } from "./founder-alerts";
-import { runnerPool } from "./agents/runner-pool";
-import { host } from "./host";
-import type { TrayItem } from "./host";
-import * as store from "./store/store";
-import { updateStatus } from "./updates";
+import { activityEvents } from "./activity.ts";
+import { MENU_ASKS_SHOWN, alertOf, askLine, noteOf } from "./founder-alerts.ts";
+import { runnerPool } from "./agents/runner-pool.ts";
+import { host } from "./host.ts";
+import type { TrayItem } from "./host.ts";
+import * as store from "./store/store.ts";
+import { updateStatus } from "./updates.ts";
 import { isOutOfBudget, taskIn } from "@repo/domain/domain";
 import { earliestReset, napLabel, usageLabel } from "@repo/domain/format";
 

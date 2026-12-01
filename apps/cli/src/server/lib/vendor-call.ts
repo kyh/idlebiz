@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { errorMessage } from "@repo/domain/errors";
-import { HttpError } from "./http";
-import { report } from "./report";
+import { HttpError } from "./http.ts";
+import { report } from "./report.ts";
 
 /**
  * How a vendor's call failed. `refused` is the credential turned away (401: not one the vendor

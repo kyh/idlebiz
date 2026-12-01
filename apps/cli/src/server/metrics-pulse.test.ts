@@ -1,13 +1,13 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as store from "./store/store";
-import { PULSE_MS } from "./metrics";
-import { companyFile } from "./paths";
-import { metricsPulse } from "./metrics-pulse";
-import { refuseWritesTo } from "./test-support/refused-writes";
-import { foundAcme, freshSave, hire } from "./test-support/save";
-import { answerFetch, interceptNetwork } from "./test-support/network";
+import * as store from "./store/store.ts";
+import { PULSE_MS } from "./metrics.ts";
+import { companyFile } from "./paths.ts";
+import { metricsPulse } from "./metrics-pulse.ts";
+import { refuseWritesTo } from "./test-support/refused-writes.ts";
+import { foundAcme, freshSave, hire } from "./test-support/save.ts";
+import { answerFetch, interceptNetwork } from "./test-support/network.ts";
 
 interceptNetwork();
 

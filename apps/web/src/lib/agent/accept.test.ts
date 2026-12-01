@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { negotiateMediaType, notAcceptableBody, withVaryAccept } from "./accept";
+import { negotiateMediaType, notAcceptableBody, withVaryAccept } from "./accept.ts";
 
 describe("negotiateMediaType", () => {
   it("defaults to HTML when the client states no constraint", () => {

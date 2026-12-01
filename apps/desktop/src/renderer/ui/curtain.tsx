@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import type { ReactNode } from "react";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
-import { useModal } from "@/renderer/ui/modal";
+import { useModal } from "#/renderer/ui/modal.tsx";
 
 /**
  * A screen the founder can't dismiss, only resolve: an unreadable save, or no

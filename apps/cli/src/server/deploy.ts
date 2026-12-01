@@ -5,15 +5,15 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import ignore from "ignore";
 import { z } from "zod";
-import { HttpError } from "./lib/http";
-import { vercelCall, vercelRefusalOf } from "./vercel-api";
-import type { VercelCallOptions, VercelScope } from "./vercel-api";
-import { MIN_SECRET_LENGTH } from "./vault/vault";
-import type { HeldKey } from "./vault/vault";
-import type { KeptEnvValue } from "./vercel-env";
+import { HttpError } from "./lib/http.ts";
+import { vercelCall, vercelRefusalOf } from "./vercel-api.ts";
+import type { VercelCallOptions, VercelScope } from "./vercel-api.ts";
+import { MIN_SECRET_LENGTH } from "./vault/vault.ts";
+import type { HeldKey } from "./vault/vault.ts";
+import type { KeptEnvValue } from "./vercel-env.ts";
 import type { VercelBinding } from "@repo/domain/domain";
 import { errorMessage } from "@repo/domain/errors";
-import { DEPLOY_TIMEOUT_MS } from "./tool-specs";
+import { DEPLOY_TIMEOUT_MS } from "./tool-specs.ts";
 
 /**
  * Where a deploy lands: the project the product is bound to, or a new one named for it.

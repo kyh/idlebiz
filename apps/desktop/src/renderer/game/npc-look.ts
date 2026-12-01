@@ -1,4 +1,4 @@
-import type { WorkPose } from "@/renderer/game/office-poses";
+import type { WorkPose } from "#/renderer/game/office-poses.ts";
 import type { Dir } from "@repo/domain/character-frame";
 
 /**

@@ -5,7 +5,7 @@ import {
   createPageSession,
   fromOwnOrigin,
   loopbackOrigin,
-} from "./page-session";
+} from "./page-session.ts";
 
 const cookieOf = (setCookie: string | null) => {
   const pair = setCookie?.split(";")[0];

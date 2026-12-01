@@ -21,30 +21,30 @@ import type {
 } from "@repo/domain/domain";
 import { RUNNER_IDS } from "@repo/domain/runners";
 import type { RunnerId } from "@repo/domain/runners";
-import { pathWithLauncher } from "../agent-launcher";
-import { controlPlane } from "../control-plane";
-import type { ToolCaller } from "../control-plane";
-import { readJsonFile, writeJsonFile } from "../lib/fs";
-import { report } from "../lib/report";
-import { runnerRestFile, runBinDir, toolCacheDir, employeeMemoryDir } from "../paths";
-import { turnPrompt } from "../prompts/instructions";
-import { RefusalError } from "../refusal";
-import * as store from "../store/store";
-import type { AskBox } from "./ask-box";
-import { bundledSkillsDir } from "./bundled-skills";
-import { refuseDeniedTools } from "./claude-denies";
-import { runTmpdir, toolCacheEnv, ensureRepository, gitIdentity } from "./run-workspace";
+import { pathWithLauncher } from "../agent-launcher.ts";
+import { controlPlane } from "../control-plane.ts";
+import type { ToolCaller } from "../control-plane.ts";
+import { readJsonFile, writeJsonFile } from "../lib/fs.ts";
+import { report } from "../lib/report.ts";
+import { runnerRestFile, runBinDir, toolCacheDir, employeeMemoryDir } from "../paths.ts";
+import { turnPrompt } from "../prompts/instructions.ts";
+import { RefusalError } from "../refusal.ts";
+import * as store from "../store/store.ts";
+import type { AskBox } from "./ask-box.ts";
+import { bundledSkillsDir } from "./bundled-skills.ts";
+import { refuseDeniedTools } from "./claude-denies.ts";
+import { runTmpdir, toolCacheEnv, ensureRepository, gitIdentity } from "./run-workspace.ts";
 import { sandboxedCommand, signInCommand } from "@repo/sandbox/profile";
 import type { Sandbox } from "@repo/sandbox/profile";
-import { sandboxOf, sandboxRuns } from "./sandbox";
-import type { SandboxState } from "./sandbox";
+import { sandboxOf, sandboxRuns } from "./sandbox.ts";
+import type { SandboxState } from "./sandbox.ts";
 import {
   acpAgentInstalled,
   makeBrowserNamespace,
   permissionGate,
   runnerEnv,
   sessionAgent,
-} from "./session";
+} from "./session.ts";
 
 const RestingRunnersSchema = z.object({
   claude: z.number().optional(),

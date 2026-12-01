@@ -10,9 +10,9 @@ import {
   stripeCredential,
   stripeInTestMode,
   sumCharges,
-} from "./metrics";
-import { tempSave } from "./test-support/save";
-import { answerFetch, interceptNetwork } from "./test-support/network";
+} from "./metrics.ts";
+import { tempSave } from "./test-support/save.ts";
+import { answerFetch, interceptNetwork } from "./test-support/network.ts";
 
 interceptNetwork();
 

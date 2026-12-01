@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/client";
 import { FAULT_LIMITS } from "@repo/contract/app-contract";
 import { errorMessage } from "@repo/domain/errors";
-import { api } from "@/renderer/api";
+import { api } from "#/renderer/api.ts";
 
 const PER_MINUTE = 5;
 const MINUTE_MS = 60_000;

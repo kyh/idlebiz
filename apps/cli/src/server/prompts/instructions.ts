@@ -1,5 +1,5 @@
 import type { BusinessTypeId, Company, Employee, Product } from "@repo/domain/domain";
-import { EXIT_CODES_DOC, toolDocs } from "../tool-specs";
+import { EXIT_CODES_DOC, toolDocs } from "../tool-specs.ts";
 
 const BUSINESS_MODELS = {
   custom:

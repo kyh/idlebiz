@@ -1,10 +1,10 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { tasksDir } from "../paths";
-import { serializeDoc } from "../store/frontmatter";
-import * as store from "../store/store";
-import { taskToDoc } from "../store/task-codec";
-import { hire } from "./save";
+import { tasksDir } from "../paths.ts";
+import { serializeDoc } from "../store/frontmatter.ts";
+import * as store from "../store/store.ts";
+import { taskToDoc } from "../store/task-codec.ts";
+import { hire } from "./save.ts";
 
 /** A hire as `createEmployee` takes one, at the first desk. */
 export const recruit = (name: string) => ({ ...hire(name), deskIndex: 0 });

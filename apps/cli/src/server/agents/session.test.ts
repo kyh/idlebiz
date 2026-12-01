@@ -5,17 +5,17 @@ import { runAcpTurn } from "@repo/agent-driver/acp-session";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
-import { RefusalError } from "../refusal";
-import { DEPLOY_TIMEOUT_MS } from "../tool-specs";
+import { RefusalError } from "../refusal.ts";
+import { DEPLOY_TIMEOUT_MS } from "../tool-specs.ts";
 import { SANDBOX } from "@repo/sandbox/fixture";
 import { browserNamespace } from "@repo/sandbox/machine";
 import type { Sandbox } from "@repo/sandbox/profile";
 import { sandboxedCommand } from "@repo/sandbox/profile";
-import { TEAM_NOTES_MAX_BYTES } from "./team-notes";
-import { SKILLS } from "../test-support/runs";
-import { freshSave } from "../test-support/save";
-import { acpAgentFor, codexSessionConfig, codexSessionEnv, permissionGate } from "./session";
-import { createRunnerPool } from "./runner-pool";
+import { TEAM_NOTES_MAX_BYTES } from "./team-notes.ts";
+import { SKILLS } from "../test-support/runs.ts";
+import { freshSave } from "../test-support/save.ts";
+import { acpAgentFor, codexSessionConfig, codexSessionEnv, permissionGate } from "./session.ts";
+import { createRunnerPool } from "./runner-pool.ts";
 
 const root = freshSave();
 

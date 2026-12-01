@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { pathWithLauncher, writeAgentLauncher } from "./agent-launcher";
+import { pathWithLauncher, writeAgentLauncher } from "./agent-launcher.ts";
 
 const execFileAsync = promisify(execFile);
 

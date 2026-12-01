@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatOptions } from "./chat-options";
+import { chatOptions } from "./chat-options.ts";
 import type { Employee } from "@repo/domain/domain";
 
 const employee: Employee = {

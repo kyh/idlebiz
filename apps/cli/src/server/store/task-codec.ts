@@ -10,8 +10,8 @@ import {
 import type { BlockedAsk, Task, TaskProvenance, TaskState } from "@repo/domain/domain";
 import { HOLD_RULE_IDS } from "@repo/domain/hold-rules";
 import { parseJson } from "@repo/domain/json";
-import { PACKAGE_SCHEMA, decodeDoc, packageFields } from "./frontmatter";
-import type { FrontmatterDoc } from "./frontmatter";
+import { PACKAGE_SCHEMA, decodeDoc, packageFields } from "./frontmatter.ts";
+import type { FrontmatterDoc } from "./frontmatter.ts";
 
 const QUESTION_ESCAPE = "[ask] ";
 const ACTION_PREFIX = "[action] ";

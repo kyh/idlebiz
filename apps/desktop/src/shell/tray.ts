@@ -3,9 +3,9 @@ import path from "node:path";
 import { Menu, Tray, app, nativeImage } from "electron";
 import { unreachable } from "@repo/domain/errors";
 import type { TrayItem } from "idlebiz/host";
-import { tellMain } from "./shell";
-import { shellLog } from "./shell-log";
-import { showWindow } from "./window";
+import { tellMain } from "./shell.ts";
+import { shellLog } from "./shell-log.ts";
+import { showWindow } from "./window.ts";
 
 let tray: Tray | null = null;
 

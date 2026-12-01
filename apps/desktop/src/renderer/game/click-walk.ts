@@ -1,10 +1,10 @@
 import type Phaser from "phaser";
-import { WALK_SPEED } from "@/renderer/game/config";
-import { facingToward, stepToward } from "@/renderer/game/movement";
-import { DEPTH } from "@/renderer/game/office-depth";
-import { findPath } from "@/renderer/game/office-grid";
-import type { WalkGrid } from "@/renderer/game/office-grid";
-import type { PixelPoint } from "@/renderer/game/office-layout-schema";
+import { WALK_SPEED } from "#/renderer/game/config.ts";
+import { facingToward, stepToward } from "#/renderer/game/movement.ts";
+import { DEPTH } from "#/renderer/game/office-depth.ts";
+import { findPath } from "#/renderer/game/office-grid.ts";
+import type { WalkGrid } from "#/renderer/game/office-grid.ts";
+import type { PixelPoint } from "#/renderer/game/office-layout-schema.ts";
 import type { Dir } from "@repo/domain/character-frame";
 
 /** The player, as click-to-walk drives them. The scene keeps the sprite and the collision. */

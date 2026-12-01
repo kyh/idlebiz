@@ -1,14 +1,14 @@
 import { expect, it } from "vitest";
-import * as store from "./store/store";
-import { getSecret, setSecret } from "./vault/vault";
+import * as store from "./store/store.ts";
+import { getSecret, setSecret } from "./vault/vault.ts";
 import {
   connectVercel,
   disconnectVercel,
   listVercelProjects,
   saveVercelToken,
-} from "./vercel-connect";
-import { foundAcme, freshSave } from "./test-support/save";
-import { answerFetch, interceptNetwork } from "./test-support/network";
+} from "./vercel-connect.ts";
+import { foundAcme, freshSave } from "./test-support/save.ts";
+import { answerFetch, interceptNetwork } from "./test-support/network.ts";
 
 interceptNetwork();
 

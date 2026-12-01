@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { BlockedAsk } from "@repo/domain/domain";
 import type { VercelListing, VercelProject } from "@repo/domain/integrations";
-import { awaitsVercelToken, lookupFor, problemOf } from "./vercel-lookup";
-import type { Listing } from "./vercel-lookup";
+import { awaitsVercelToken, lookupFor, problemOf } from "./vercel-lookup.ts";
+import type { Listing } from "./vercel-lookup.ts";
 
 const project: VercelProject = { id: "prj_1", name: "acme" };
 const listed: VercelListing = { account: "kai", kind: "loaded", projects: [project] };

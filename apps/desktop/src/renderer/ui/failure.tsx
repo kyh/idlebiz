@@ -1,4 +1,4 @@
-import type { Submission } from "@/renderer/hooks/use-submission";
+import type { Submission } from "#/renderer/hooks/use-submission.ts";
 
 /** Why the founder's last action did not go through, beside the control that tried it. */
 export const Failure = ({ submission, doing }: { submission: Submission; doing?: string }) =>

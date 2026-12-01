@@ -11,15 +11,15 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { RUN_IDLE_TIMEOUT_MS } from "./agents/runner-pool";
+import { RUN_IDLE_TIMEOUT_MS } from "./agents/runner-pool.ts";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
-import { DEPLOY_TIMEOUT_MS } from "./tool-specs";
-import type { KeptEnvValue } from "./vercel-env";
-import { deployToVercel, unshippableIn } from "./deploy";
-import { tempSave } from "./test-support/save";
-import { answerFetch, interceptNetwork } from "./test-support/network";
+import { DEPLOY_TIMEOUT_MS } from "./tool-specs.ts";
+import type { KeptEnvValue } from "./vercel-env.ts";
+import { deployToVercel, unshippableIn } from "./deploy.ts";
+import { tempSave } from "./test-support/save.ts";
+import { answerFetch, interceptNetwork } from "./test-support/network.ts";
 
 interceptNetwork();
 

@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
-import { sheetUrl } from "@/renderer/character-art";
-import { Bust } from "@/renderer/ui/bust";
-import { EmployeeTag } from "@/renderer/ui/employee-tag";
+import { sheetUrl } from "#/renderer/character-art.ts";
+import { Bust } from "#/renderer/ui/bust.tsx";
+import { EmployeeTag } from "#/renderer/ui/employee-tag.tsx";
 import { SHEET_COLUMNS, WALK_START } from "@repo/domain/character-frame";
 import type { HireProposal } from "@repo/domain/hire";
 

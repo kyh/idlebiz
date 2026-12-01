@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { HttpError, getJson } from "./lib/http";
-import { STRIPE_SECRET_KEY, VERCEL_TOKEN } from "./vault/names";
-import { getSecret } from "./vault/vault";
-import { STRIPE_API, isTestKey, stripeHeaders } from "./stripe-api";
+import { HttpError, getJson } from "./lib/http.ts";
+import { STRIPE_SECRET_KEY, VERCEL_TOKEN } from "./vault/names.ts";
+import { getSecret } from "./vault/vault.ts";
+import { STRIPE_API, isTestKey, stripeHeaders } from "./stripe-api.ts";
 import type { Bet } from "@repo/domain/bets";
 import type { Product } from "@repo/domain/domain";
 import type { JsonValue } from "@repo/domain/json";
-import { webAnalyticsVisitors } from "./vercel";
+import { webAnalyticsVisitors } from "./vercel.ts";
 
 export const PULSE_MS = 30_000;
 

@@ -7,10 +7,10 @@ import type {
   WebSite,
 } from "schema-dts";
 
-import { siteConfig } from "@/lib/site-config";
+import { siteConfig } from "#/lib/site-config.ts";
 
-import { pageRevisedOn, siteSummary } from "@/lib/agent/site-content";
-import type { ProsePage } from "@/lib/agent/site-content";
+import { pageRevisedOn, siteSummary } from "#/lib/agent/site-content.ts";
+import type { ProsePage } from "#/lib/agent/site-content.ts";
 
 const ORGANIZATION_ID = `${siteConfig.url}/#organization`;
 const WEBSITE_ID = `${siteConfig.url}/#website`;

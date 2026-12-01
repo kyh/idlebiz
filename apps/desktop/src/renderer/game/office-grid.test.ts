@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bodyBlockedAt, findPath, nearestFloor, walkGridOf } from "./office-grid";
-import type { OfficeLayoutData } from "./office-layout-schema";
+import { bodyBlockedAt, findPath, nearestFloor, walkGridOf } from "./office-grid.ts";
+import type { OfficeLayoutData } from "./office-layout-schema.ts";
 
 const OPEN = ["1111111111", "1000011001", "1000011001", "1000000001", "1000011001", "1111111111"];
 const SEALED = ["1111111111", "1000011001", "1000011001", "1000011001", "1000011001", "1111111111"];

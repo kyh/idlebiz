@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPublicEnvName, publicValueRefusal } from "./env-name";
+import { isPublicEnvName, publicValueRefusal } from "./env-name.ts";
 
 const filler = "a1B2c3D4e5F6g7H8i9J0k1L2m3N4";
 

@@ -1,5 +1,5 @@
-import { MARKDOWN_CONTENT_TYPE } from "@/lib/agent/accept";
-import { renderLlmsTxt } from "@/lib/agent/markdown";
+import { MARKDOWN_CONTENT_TYPE } from "#/lib/agent/accept.ts";
+import { renderLlmsTxt } from "#/lib/agent/markdown.ts";
 
 export const GET = () =>
   new Response(renderLlmsTxt(), {

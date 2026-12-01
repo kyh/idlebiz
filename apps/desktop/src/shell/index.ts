@@ -6,10 +6,10 @@ import { z } from "zod";
 import { DEV_PORT } from "@repo/contract/routes";
 import { parseJson } from "@repo/domain/json";
 import type { LaunchHello, RelayMethod } from "idlebiz/host";
-import { listen } from "./host";
-import { launchedAtLogin } from "./login-item";
-import { createMainLog, mainLogPath } from "./main-log";
-import { MainLateError, describeExit, startMain } from "./main-process";
+import { listen } from "./host.ts";
+import { launchedAtLogin } from "./login-item.ts";
+import { createMainLog, mainLogPath } from "./main-log.ts";
+import { MainLateError, describeExit, startMain } from "./main-process.ts";
 import {
   SERVE_ARGS,
   SERVE_ENTRY,
@@ -19,12 +19,12 @@ import {
   resolveRuntime,
   rootArg,
   rootDir,
-} from "./runtime";
-import type { Packaged } from "./runtime";
-import { heldMain, holdMain, markQuitting, takeMain } from "./shell";
-import { shellLog, writeShellLogTo } from "./shell-log";
-import { openVault } from "./vault";
-import { createWindow, showWindow } from "./window";
+} from "./runtime.ts";
+import type { Packaged } from "./runtime.ts";
+import { heldMain, holdMain, markQuitting, takeMain } from "./shell.ts";
+import { shellLog, writeShellLogTo } from "./shell-log.ts";
+import { openVault } from "./vault.ts";
+import { createWindow, showWindow } from "./window.ts";
 
 const HELLO_TIMEOUT_MS = 60_000;
 

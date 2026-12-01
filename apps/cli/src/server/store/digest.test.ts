@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyDigest, foldDigest } from "./digest";
+import { emptyDigest, foldDigest } from "./digest.ts";
 import type { BlockedAsk } from "@repo/domain/domain";
 
 const inRun = { employeeId: "priya", runId: "r1", taskId: "t1" };

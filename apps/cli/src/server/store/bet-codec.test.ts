@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { betToDoc, docToBet } from "./bet-codec";
-import { parseDoc, serializeDoc } from "./frontmatter";
+import { betToDoc, docToBet } from "./bet-codec.ts";
+import { parseDoc, serializeDoc } from "./frontmatter.ts";
 import type { Bet, BetClaim, BetState } from "@repo/domain/bets";
 
 const LANDING: BetClaim = { landingPath: "/b/launch-post", metric: "users" };

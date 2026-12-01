@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { siteConfig } from "@/lib/site-config";
+import { siteConfig } from "#/lib/site-config.ts";
 
 /** Where a page's own share card is served: its segment's `opengraph-image`. */
 export const ogImagePath = (path: string) => `${path === "/" ? "" : path}/opengraph-image`;

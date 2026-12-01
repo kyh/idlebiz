@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { useNow } from "@/renderer/hooks/use-now";
-import { useCompany } from "@/renderer/state/queries";
-import { digest } from "@/renderer/state/store";
-import { Modal } from "@/renderer/ui/modal";
+import { useNow } from "#/renderer/hooks/use-now.ts";
+import { useCompany } from "#/renderer/state/queries.ts";
+import { digest } from "#/renderer/state/store.ts";
+import { Modal } from "#/renderer/ui/modal.tsx";
 import { formatAway, formatNames, formatUsd, plural } from "@repo/domain/format";
 import type { Digest as DigestSummary } from "@repo/domain/digest";
 

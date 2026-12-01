@@ -3,9 +3,9 @@ import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
 import type { JsonValue } from "@repo/domain/json";
 import { createHash } from "node:crypto";
-import { printfulCatalog, printfulQuote } from "./printful";
-import { priceFloorCents, readPrintFile } from "./print-listing";
-import { answerFetch, interceptNetwork } from "./test-support/network";
+import { printfulCatalog, printfulQuote } from "./printful.ts";
+import { priceFloorCents, readPrintFile } from "./print-listing.ts";
+import { answerFetch, interceptNetwork } from "./test-support/network.ts";
 
 interceptNetwork();
 

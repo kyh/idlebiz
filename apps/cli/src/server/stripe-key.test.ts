@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { RefusalError } from "./refusal";
-import { getSecret, setSecret } from "./vault/vault";
-import { noteStripeRead, removeStripeKey, saveStripeKey, stripeKeyStatus } from "./stripe-key";
-import { fetchRealMetrics, stripeCredential } from "./metrics";
-import { tempSave } from "./test-support/save";
-import { keychainVault } from "./test-support/vault";
-import { answerFetch, interceptNetwork } from "./test-support/network";
+import { RefusalError } from "./refusal.ts";
+import { getSecret, setSecret } from "./vault/vault.ts";
+import { noteStripeRead, removeStripeKey, saveStripeKey, stripeKeyStatus } from "./stripe-key.ts";
+import { fetchRealMetrics, stripeCredential } from "./metrics.ts";
+import { tempSave } from "./test-support/save.ts";
+import { keychainVault } from "./test-support/vault.ts";
+import { answerFetch, interceptNetwork } from "./test-support/network.ts";
 
 interceptNetwork();
 

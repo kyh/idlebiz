@@ -3,11 +3,11 @@ import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import type { Sandbox } from "@repo/sandbox/profile";
-import { acpAgentFor } from "./session";
-import { sandboxOf } from "./sandbox";
+import { acpAgentFor } from "./session.ts";
+import { sandboxOf } from "./sandbox.ts";
 import { sandboxedCommand } from "@repo/sandbox/profile";
-import { toolCacheDir } from "../paths";
-import { tempSave } from "../test-support/save";
+import { toolCacheDir } from "../paths.ts";
+import { tempSave } from "../test-support/save.ts";
 
 const root = tempSave();
 

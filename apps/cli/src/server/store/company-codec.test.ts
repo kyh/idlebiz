@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { sharedDir } from "../paths";
+import { sharedDir } from "../paths.ts";
 import type { Company } from "@repo/domain/domain";
-import { SAVE_FORMAT, SaveFormatError, companyToDoc, docToCompany } from "./company-codec";
-import { parseDoc, serializeDoc } from "./frontmatter";
-import type { FrontmatterDoc } from "./frontmatter";
-import { tempSave } from "../test-support/save";
+import { SAVE_FORMAT, SaveFormatError, companyToDoc, docToCompany } from "./company-codec.ts";
+import { parseDoc, serializeDoc } from "./frontmatter.ts";
+import type { FrontmatterDoc } from "./frontmatter.ts";
+import { tempSave } from "../test-support/save.ts";
 
 tempSave();
 

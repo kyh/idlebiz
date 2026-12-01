@@ -1,22 +1,22 @@
 import { unreachable } from "@repo/domain/errors";
 import type { Product } from "@repo/domain/domain";
 import { formatCents } from "@repo/domain/format";
-import { switchOffRetiredLinks } from "../company-actions";
-import { makingPaymentLink } from "../reset-links";
-import type { LinkCore, LinkState } from "../link-record";
-import type { Order } from "../order";
-import { RefusalError } from "../refusal";
-import { STRIPE_SECRET_KEY, VERCEL_TOKEN } from "../vault/names";
-import { getSecret } from "../vault/vault";
-import * as store from "../store/store";
-import { isTestKey } from "../stripe-api";
-import { CHECKOUT_SESSION_PARAM } from "../stripe-links";
-import type { StripeAccess } from "../stripe-links";
-import { TOOL_SPECS } from "../tool-specs";
-import type { ToolName } from "../tool-specs";
-import { define, needIntegration, productFor, requireSignOff } from "./define";
-import type { RunContext, Tool } from "./define";
-import { domainsLabel, needVercelToken, productHosts } from "./vercel";
+import { switchOffRetiredLinks } from "../company-actions.ts";
+import { makingPaymentLink } from "../reset-links.ts";
+import type { LinkCore, LinkState } from "../link-record.ts";
+import type { Order } from "../order.ts";
+import { RefusalError } from "../refusal.ts";
+import { STRIPE_SECRET_KEY, VERCEL_TOKEN } from "../vault/names.ts";
+import { getSecret } from "../vault/vault.ts";
+import * as store from "../store/store.ts";
+import { isTestKey } from "../stripe-api.ts";
+import { CHECKOUT_SESSION_PARAM } from "../stripe-links.ts";
+import type { StripeAccess } from "../stripe-links.ts";
+import { TOOL_SPECS } from "../tool-specs.ts";
+import type { ToolName } from "../tool-specs.ts";
+import { define, needIntegration, productFor, requireSignOff } from "./define.ts";
+import type { RunContext, Tool } from "./define.ts";
+import { domainsLabel, needVercelToken, productHosts } from "./vercel.ts";
 
 /** Why money on `product` cannot be counted for `bet`, or null when it can. */
 export const revenueBetRefusal = (bet: string, product: Product) => {

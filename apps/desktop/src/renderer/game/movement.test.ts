@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { walkGridOf } from "@/renderer/game/office-grid";
-import { facingToward, randomFloor, stepToward } from "./movement";
+import { walkGridOf } from "#/renderer/game/office-grid.ts";
+import { facingToward, randomFloor, stepToward } from "./movement.ts";
 
 describe("facingToward", () => {
   it("faces along the dominant axis", () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Employee } from "@repo/domain/domain";
-import { Arrivals, activityOf, onWaitingHeard, resyncOf } from "./office-resync";
-import type { InOffice } from "./office-resync";
+import { Arrivals, activityOf, onWaitingHeard, resyncOf } from "./office-resync.ts";
+import type { InOffice } from "./office-resync.ts";
 
 const employee = (id: string, status: Employee["status"] = "idle") =>
   ({

@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useSubmission } from "@/renderer/hooks/use-submission";
-import { Failure } from "@/renderer/ui/failure";
+import { useSubmission } from "#/renderer/hooks/use-submission.ts";
+import { Failure } from "#/renderer/ui/failure.tsx";
 import { cn } from "cn";
 
 /** A destructive link that asks twice: what it does cannot be undone from the UI. */

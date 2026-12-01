@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SOCKET_PATH_MAX_BYTES, socketDirs } from "./control-plane";
-import { claimDir, claimSave } from "./save-claim";
+import { SOCKET_PATH_MAX_BYTES, socketDirs } from "./control-plane.ts";
+import { claimDir, claimSave } from "./save-claim.ts";
 
 const ALREADY_OPEN = "IdleBiz is already open on this save";
 

@@ -2,10 +2,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
-import { priceUsage } from "./pricing";
-import { RUNNERS } from "./registry";
-import { runAcpTurn } from "./acp-session";
-import { usageMeter } from "./acp-usage";
+import { priceUsage } from "./pricing.ts";
+import { RUNNERS } from "./registry.ts";
+import { runAcpTurn } from "./acp-session.ts";
+import { usageMeter } from "./acp-usage.ts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 let cwd = "";

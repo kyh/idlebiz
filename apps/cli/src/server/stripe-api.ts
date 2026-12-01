@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { HttpError } from "./lib/http";
-import { answering } from "./lib/vendor-call";
+import type { HttpError } from "./lib/http.ts";
+import { answering } from "./lib/vendor-call.ts";
 
 export const STRIPE_API = "https://api.stripe.com";
 

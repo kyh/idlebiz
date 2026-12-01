@@ -1,6 +1,6 @@
 import path from "node:path";
-import { atomicWrite } from "./lib/fs";
-import { shellQuote } from "./lib/shell-quote";
+import { atomicWrite } from "./lib/fs.ts";
+import { shellQuote } from "./lib/shell-quote.ts";
 
 const CLI_BIN_NAME = "idlebiz";
 

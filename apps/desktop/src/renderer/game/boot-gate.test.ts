@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BootGate } from "./boot-gate";
+import { BootGate } from "./boot-gate.ts";
 
 const record = (log: string[], entry: string) => (target: string) => {
   log.push(`${target}:${entry}`);

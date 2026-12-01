@@ -13,12 +13,6 @@ export default defineConfig({
   overrides: [
     { files: ["apps/web/**"], plugins: next.plugins, rules: next.rules },
     {
-      files: ["apps/*/scripts/**", "packages/{domain,contract}/**"],
-      rules: {
-        "import/extensions": ["error", "always", { checkTypeImports: true, ignorePackages: true }],
-      },
-    },
-    {
       files: [
         "apps/desktop/src/renderer/report-fault.test.ts",
         "apps/desktop/src/renderer/state/store.test.ts",
@@ -28,6 +22,7 @@ export default defineConfig({
   ],
   rules: {
     "anti-slop/require-safety-comment-for-type-assertion": "off",
+    "import/extensions": ["error", "always", { checkTypeImports: true, ignorePackages: true }],
     "landmines-testing/no-fixed-sleep": [
       "error",
       { allow: { "packages/sandbox/src/machine.mac.test.ts": 3 } },

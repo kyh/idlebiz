@@ -19,13 +19,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
 import type { RunnerId } from "@repo/domain/runners";
-import { FolderRefusedError, browserNamespace, sandboxFor } from "./machine";
-import { sandboxedCommand, signInCommand } from "./profile";
-import type { Sandbox } from "./profile";
-import { checkSandbox } from "./check";
-import { watchDenials } from "./denials";
-import type { Denial } from "./denials";
-import type { SandboxProbe } from "./check";
+import { FolderRefusedError, browserNamespace, sandboxFor } from "./machine.ts";
+import { sandboxedCommand, signInCommand } from "./profile.ts";
+import type { Sandbox } from "./profile.ts";
+import { checkSandbox } from "./check.ts";
+import { watchDenials } from "./denials.ts";
+import type { Denial } from "./denials.ts";
+import type { SandboxProbe } from "./check.ts";
 
 const onMac = process.platform === "darwin";
 

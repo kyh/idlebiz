@@ -1,10 +1,10 @@
 import type Phaser from "phaser";
-import { randomFloor } from "@/renderer/game/movement";
-import { standFacing, walkTo } from "@/renderer/game/npc";
-import type { Npc } from "@/renderer/game/npc";
-import { BUBBLE_MS } from "@/renderer/game/npc-attachments";
-import type { PixelPoint } from "@/renderer/game/office-layout-schema";
-import type { WalkGrid } from "@/renderer/game/office-grid";
+import { randomFloor } from "#/renderer/game/movement.ts";
+import { standFacing, walkTo } from "#/renderer/game/npc.ts";
+import type { Npc } from "#/renderer/game/npc.ts";
+import { BUBBLE_MS } from "#/renderer/game/npc-attachments.ts";
+import type { PixelPoint } from "#/renderer/game/office-layout-schema.ts";
+import type { WalkGrid } from "#/renderer/game/office-grid.ts";
 import type { Dir, SitSide } from "@repo/domain/character-frame";
 
 /** A point of interest idle employees visit: stand at (x,y) facing `face`,

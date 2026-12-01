@@ -1,6 +1,6 @@
 "use client";
 
-import { ErrorStatus } from "@/app/error-status";
+import { ErrorStatus } from "#/app/error-status.tsx";
 
 const ErrorBoundary = ({ error, retry }: { error: unknown; retry: () => void }) => (
   <ErrorStatus

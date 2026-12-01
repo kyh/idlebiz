@@ -1,8 +1,8 @@
 import { BrowserWindow, app, shell } from "electron";
 import { handoffSchema } from "idlebiz/host";
-import { classify, createExternalOpens, isWebUrl, pageOrigin } from "./navigation";
-import { heldMain, isQuitting, tellMain } from "./shell";
-import { shellLog } from "./shell-log";
+import { classify, createExternalOpens, isWebUrl, pageOrigin } from "./navigation.ts";
+import { heldMain, isQuitting, tellMain } from "./shell.ts";
+import { shellLog } from "./shell-log.ts";
 
 const HANDOFF_TIMEOUT_MS = 10_000;
 

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { PrintQuote } from "./printful";
+import type { PrintQuote } from "./printful.ts";
 import { errorMessage } from "@repo/domain/errors";
 import { formatCents } from "@repo/domain/format";
 

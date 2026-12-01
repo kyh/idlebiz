@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 
-import { siteConfig } from "@/lib/site-config";
+import { siteConfig } from "#/lib/site-config.ts";
 
 import "./globals.css";
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shellWords } from "./test-support/shell-words";
+import { shellWords } from "./test-support/shell-words.ts";
 import {
   MAX_ENV_VALUE_BYTES,
   MAX_REQUEST_BYTES,
@@ -11,7 +11,7 @@ import {
   toolDocs,
   toolPath,
   verbOf,
-} from "./tool-specs";
+} from "./tool-specs.ts";
 
 describe("tool specs", () => {
   it.each(TOOL_NAMES)("%s teaches a request its own body accepts", (name) => {

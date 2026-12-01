@@ -2,14 +2,19 @@ import { useMemo, useSyncExternalStore } from "react";
 import type { QueryKey } from "@tanstack/react-query";
 import type { ActivityEvent } from "@repo/domain/activity";
 import type { AuthFlowEvent, Budget, Company, Employee, Task } from "@repo/domain/domain";
-import { api, orpc } from "@/renderer/api";
-import { hearMain, listen } from "@/renderer/page-events";
-import { reportFault } from "@/renderer/report-fault";
-import { hear, tell } from "@/renderer/game/office-port";
-import type { Office } from "@/renderer/game/office-port";
-import { EVERYTHING, joinFeed, reduceActivity, roomLines } from "@/renderer/state/activity-reducer";
-import type { FeedLine } from "@/renderer/state/activity-reducer";
-import type { Boot } from "@/renderer/state/boot";
+import { api, orpc } from "#/renderer/api.ts";
+import { hearMain, listen } from "#/renderer/page-events.ts";
+import { reportFault } from "#/renderer/report-fault.ts";
+import { hear, tell } from "#/renderer/game/office-port.ts";
+import type { Office } from "#/renderer/game/office-port.ts";
+import {
+  EVERYTHING,
+  joinFeed,
+  reduceActivity,
+  roomLines,
+} from "#/renderer/state/activity-reducer.ts";
+import type { FeedLine } from "#/renderer/state/activity-reducer.ts";
+import type { Boot } from "#/renderer/state/boot.ts";
 import {
   BOOT_QUERIES,
   authQuery,
@@ -26,7 +31,7 @@ import {
   updateQuery,
   useRoom,
   warm,
-} from "@/renderer/state/queries";
+} from "#/renderer/state/queries.ts";
 import type { HoldRuleId } from "@repo/domain/hold-rules";
 
 interface State {

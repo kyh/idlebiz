@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { characterDepth, DEPTH } from "@/renderer/game/office-depth";
-import { bustOverlapRect, bustOverlaps, seatDepth } from "./seat-depth";
-import type { RoomImage, SeatSpot } from "./seat-depth";
-import type { OpaqueMask } from "./opaque-mask";
+import { characterDepth, DEPTH } from "#/renderer/game/office-depth.ts";
+import { bustOverlapRect, bustOverlaps, seatDepth } from "./seat-depth.ts";
+import type { RoomImage, SeatSpot } from "./seat-depth.ts";
+import type { OpaqueMask } from "./opaque-mask.ts";
 
 const seat = { x: 100, y: 100 };
 

@@ -19,9 +19,9 @@ import type {
 import type { RunnerId } from "@repo/domain/runners";
 import { errorMessage } from "@repo/domain/errors";
 import type { StripeKeyStatus } from "@repo/domain/integrations";
-import { orpc } from "@/renderer/api";
-import { FEED_LINES } from "@/renderer/state/activity-reducer";
-import { bootOf } from "@/renderer/state/boot";
+import { orpc } from "#/renderer/api.ts";
+import { FEED_LINES } from "#/renderer/state/activity-reducer.ts";
+import { bootOf } from "#/renderer/state/boot.ts";
 
 export const queryClient = new QueryClient({
   defaultOptions: {

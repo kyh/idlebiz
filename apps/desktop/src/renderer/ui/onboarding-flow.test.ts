@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { HireProposal } from "@repo/domain/hire";
-import { START, failureOf, nextFlow, sceneOf } from "./onboarding-flow";
-import type { Flow, FlowEvent } from "./onboarding-flow";
+import { START, failureOf, nextFlow, sceneOf } from "./onboarding-flow.ts";
+import type { Flow, FlowEvent } from "./onboarding-flow.ts";
 
 const hires: HireProposal[] = [
   {

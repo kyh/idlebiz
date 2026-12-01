@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { Cta } from "@/app/cta";
-import { StatusPage } from "@/app/status-page";
+import { Cta } from "#/app/cta.tsx";
+import { StatusPage } from "#/app/status-page.tsx";
 
 export const ErrorStatus = ({
   error,

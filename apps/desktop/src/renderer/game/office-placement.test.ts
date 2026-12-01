@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { planSeats } from "./office-placement";
-import type { SeatPlan } from "./office-placement";
+import { planSeats } from "./office-placement.ts";
+import type { SeatPlan } from "./office-placement.ts";
 
 const emp = (id: string, deskIndex: number) => ({ deskIndex, id });
 const plan = (entries: [string, number | null][]) => new Map(entries) satisfies SeatPlan;

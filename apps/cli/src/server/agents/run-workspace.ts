@@ -3,9 +3,9 @@ import { lstat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { Company, Employee } from "@repo/domain/domain";
-import { SYSTEM_PATH, unsandboxedEnv } from "../lib/founder-env";
-import { report } from "../lib/report";
-import { toolCacheDir } from "../paths";
+import { SYSTEM_PATH, unsandboxedEnv } from "../lib/founder-env.ts";
+import { report } from "../lib/report.ts";
+import { toolCacheDir } from "../paths.ts";
 
 const execFileAsync = promisify(execFile);
 

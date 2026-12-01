@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_WORK_POSE, poseForToolKind } from "./office-poses";
+import { DEFAULT_WORK_POSE, poseForToolKind } from "./office-poses.ts";
 
 describe("poseForToolKind", () => {
   it("reads for the kinds that only look", () => {

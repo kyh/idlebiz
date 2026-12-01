@@ -18,10 +18,10 @@ import { RPCHandler } from "@orpc/server/fetch";
 import { contract } from "@repo/contract/contract";
 import type { PageEvent } from "@repo/contract/events";
 import { RPC_PREFIX } from "@repo/contract/routes";
-import { orpc } from "@/renderer/api";
-import type { Office, OfficeMessages } from "@/renderer/game/office-port";
-import { FEED_LINES } from "@/renderer/state/activity-reducer";
-import type { Boot } from "@/renderer/state/boot";
+import { orpc } from "#/renderer/api.ts";
+import type { Office, OfficeMessages } from "#/renderer/game/office-port.ts";
+import { FEED_LINES } from "#/renderer/state/activity-reducer.ts";
+import type { Boot } from "#/renderer/state/boot.ts";
 
 const company: Company = {
   autopilot: true,
@@ -380,8 +380,8 @@ const stops: (() => void)[] = [];
 const freshPage = async (api: FakeMain["api"]) => {
   vi.stubGlobal("fetch", api);
   vi.resetModules();
-  const store = await import("@/renderer/state/store");
-  const queries = await import("@/renderer/state/queries");
+  const store = await import("#/renderer/state/store.ts");
+  const queries = await import("#/renderer/state/queries.ts");
 
   const mounted = <T, E>(options: QueryObserverOptions<T, E, T, T, DataTag<QueryKey, T, E>>) => {
     const observer = new QueryObserver(queries.queryClient, options);

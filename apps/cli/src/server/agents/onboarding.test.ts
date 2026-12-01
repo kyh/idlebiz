@@ -5,9 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunnerProbe } from "@repo/agent-driver/detect";
 import type { Argv } from "@repo/agent-driver/registry";
 import type { AuthFlowEvent } from "@repo/domain/domain";
-import { SYSTEM_PATH } from "../lib/founder-env";
-import { running } from "../test-support/processes";
-import { CLAUDE_INSTALLER, cancelLogin, startLogin } from "./onboarding";
+import { SYSTEM_PATH } from "../lib/founder-env.ts";
+import { running } from "../test-support/processes.ts";
+import { CLAUDE_INSTALLER, cancelLogin, startLogin } from "./onboarding.ts";
 
 const LOGIN_URL = { type: "url", url: "https://claude.test/oauth/authorize" } as const;
 const CANCELLED = { message: "Setup cancelled.", type: "error" } as const;

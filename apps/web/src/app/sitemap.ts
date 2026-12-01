@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
-import { pageRevisedOn, servedPages, siteUpdatedIso } from "@/lib/agent/site-content";
-import { siteConfig } from "@/lib/site-config";
+import { pageRevisedOn, servedPages, siteUpdatedIso } from "#/lib/agent/site-content.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 const sitemap = () =>
   [

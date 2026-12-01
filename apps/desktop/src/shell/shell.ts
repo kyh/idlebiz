@@ -1,6 +1,6 @@
 import type { JsonValue } from "@repo/domain/json";
 import type { RelayMethod } from "idlebiz/host";
-import type { MainProcess } from "./main-process";
+import type { MainProcess } from "./main-process.ts";
 
 type Main = MainProcess<RelayMethod>;
 

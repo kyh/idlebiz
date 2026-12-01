@@ -2,8 +2,8 @@ import { ORPCError } from "@orpc/server";
 import { ValidationError } from "@orpc/contract";
 import { z } from "zod";
 import { errorMessage } from "@repo/domain/errors";
-import { RefusalError } from "../refusal";
-import { report } from "./report";
+import { RefusalError } from "../refusal.ts";
+import { report } from "./report.ts";
 
 const tooLongSchema = z.object({
   code: z.literal("too_big"),

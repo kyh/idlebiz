@@ -1,7 +1,7 @@
-import { VERCEL_TOKEN } from "./vault/names";
-import { getSecret, setSecret } from "./vault/vault";
-import * as store from "./store/store";
-import { listProjects, validateToken } from "./vercel";
+import { VERCEL_TOKEN } from "./vault/names.ts";
+import { getSecret, setSecret } from "./vault/vault.ts";
+import * as store from "./store/store.ts";
+import { listProjects, validateToken } from "./vercel.ts";
 import { errorMessage } from "@repo/domain/errors";
 import type { z } from "zod";
 import type { connectInput, saveTokenInput } from "@repo/contract/vercel-contract";

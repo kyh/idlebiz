@@ -1,7 +1,7 @@
 import { unreachable } from "@repo/domain/errors";
-import type { MenuItem } from "@/renderer/ui/choice-menu";
-import { STEP_ORDER } from "@/renderer/ui/onboarding-flow";
-import type { Flow, Step, Team } from "@/renderer/ui/onboarding-flow";
+import type { MenuItem } from "#/renderer/ui/choice-menu.tsx";
+import { STEP_ORDER } from "#/renderer/ui/onboarding-flow.ts";
+import type { Flow, Step, Team } from "#/renderer/ui/onboarding-flow.ts";
 import { BUSINESS_TYPES } from "@repo/domain/domain";
 
 /** Each answer fills one of the founding markers. */

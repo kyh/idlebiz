@@ -3,8 +3,8 @@ import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { launchdAgentOf, SYSTEM_PATH, unsandboxedEnv } from "./founder-env";
-import { report } from "./report";
+import { launchdAgentOf, SYSTEM_PATH, unsandboxedEnv } from "./founder-env.ts";
+import { report } from "./report.ts";
 
 const SHELL_TIMEOUT_MS = 5000;
 const DEFAULT_SHELL = "/bin/zsh";
