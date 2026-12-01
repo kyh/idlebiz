@@ -129,8 +129,8 @@ which only that run's sandbox reaches, and what it does is the run's.
   does, and Squirrel's ShipIt installs the release over the app and starts it again, with no
   arguments. A download that
   fails leaves main running and has it ask the feed again, which may offer a newer release or none;
-  an install that fails says so in a box and starts the app again on the version it has. CI's
-  `update-macos` job holds an install end to end, from the menu-bar item to the relaunch on the same
+  an install that fails says so in a box and starts the app again on the version it has. `pnpm
+  check:mac` holds an install end to end, from the menu-bar item to the relaunch on the same
   save (`pnpm smoke:update`, [Packaging and release](packaging.md)).
 - **Main's log.** Main's console is its stderr, which the shell appends, stamped, to `main.log`
   (`shell/main-log.ts`; the account's `~/Library/Logs/IdleBiz/`, never under a HOME from

@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "turbo run build build:shell",
+    "check:mac": "claude --version && codex --version && agent-browser --version && pnpm test && pnpm smoke:desktop && pnpm smoke:update && IDLEBIZ_E2E_NO_SKIPS=1 pnpm e2e",
     "clean": "git clean -xdf node_modules",
     "clean:workspaces": "turbo run clean",
     "dev:desktop": "pnpm dev:kill && pnpm -F @repo/desktop dev",

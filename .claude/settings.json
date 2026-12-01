@@ -3,6 +3,7 @@
   "permissions": {
     "allow": [
       "Bash(pnpm install:*)",
+      "Bash(pnpm dev*)",
       "Bash(pnpm verify:*)",
       "Bash(pnpm knip:*)",
       "Bash(agent-browser:*)"
