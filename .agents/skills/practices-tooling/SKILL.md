@@ -78,4 +78,4 @@ How this repo does it, and the public guide each choice follows. Each row is a c
 
 ## Known gaps
 
-- Tests run on vitest, not Node's built-in runner, so this repo carries no `practices-testing` skill: `CLAUDE.md`'s "Tests run the real thing" is the testing convention. No suite renders a component, so the suites could move to `node --test`; they lean on vitest's fake timers, `expect.poll`, `vi.waitFor` and `toMatchObject`, which `node:test` has no drop-in for.
+- Tests run on vitest, not Node's built-in runner, so this repo carries no `practices-testing` skill: `CLAUDE.md`'s "Tests run the real thing" is the testing convention. vitest also runs the JSX that Node will not: `apps/web/src/app/prose-page.test.ts` renders `ProsePageView` from its `.tsx`.
