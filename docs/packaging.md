@@ -119,8 +119,8 @@ System Events (`apps/desktop/scripts/smoke-update.ts`), in these steps:
    `<dir>` once and reuses what it holds after;
 3. it installs N with `ditto` into a scratch `Applications`, which the account writes, so ShipIt
    asks for no admin password, and seeds its save: Acme founded through the store with a $0 cap and
-   autopilot off (`server/test-support/seed-save.seed.ts`, run under
-   `apps/cli/vitest.seed.config.ts` alone, which `pnpm test` never runs);
+   autopilot off (`server/test-support/seed-save.seed.ts`, which `node --test` runs alone, and `pnpm test`'s
+   `*.test.ts` glob never matches);
 4. it launches N with `--root=` and the system PATH, so the shell's `touch` guard holds, and begins
    the update the founder's way, from the menu-bar item (`scripts/tray-ax.ts`), since the page's
    session is the shell's alone and the app takes no switch that installs: a click posted at the

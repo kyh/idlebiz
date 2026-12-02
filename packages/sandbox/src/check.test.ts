@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { checkSandbox } from "./check.ts";
 import { SANDBOX } from "./sandbox.fixture.ts";
 import { readBack } from "./read-back.ts";
@@ -15,33 +16,36 @@ describe("checkSandbox", () => {
       return Promise.resolve(0);
     });
 
-    expect(check).toEqual({ kind: "holds" });
-    expect(seen).toHaveLength(2);
+    assert.deepEqual(check, { kind: "holds" });
+    assert.equal(seen.length, 2);
 
     for (const { argv, env } of seen) {
       const { allowed, denied, runs } = readBack(argv);
       const [canary = "", written = ""] = runs.slice(-2);
-      expect(canary).not.toBe("/Users/me/.idlebiz/vault.json");
-      expect(denied("file-read* file-write*")).toContain(canary);
-      expect(denied("file-read* file-write*")).toContain("/Users/me/.idlebiz/vault.json");
-      expect(path.dirname(written)).toBe(path.dirname(canary));
-      expect(allowed("file-write*")).not.toContain("/private/tmp");
-      expect(runs[0]).toBe(process.execPath);
-      expect(env).toEqual({});
-      expect(existsSync(canary)).toBe(false);
+      assert.notEqual(canary, "/Users/me/.idlebiz/vault.json");
+      assert.ok(denied("file-read* file-write*").includes(canary));
+      assert.ok(denied("file-read* file-write*").includes("/Users/me/.idlebiz/vault.json"));
+      assert.equal(path.dirname(written), path.dirname(canary));
+      assert.ok(!allowed("file-write*").includes("/private/tmp"));
+      assert.equal(runs[0], process.execPath);
+      assert.deepEqual(env, {});
+      assert.equal(existsSync(canary), false);
     }
   });
 
-  it.each([
+  for (const [code, check] of [
     [null, { kind: "unavailable" }],
     [3, { kind: "read-unreadable" }],
     [5, { kind: "wrote-outside" }],
     [71, { code: 71, kind: "failed" }],
-  ])("finds the sandbox broken when a probe ends %s", async (code, check) => {
-    expect(
-      await checkSandbox(SANDBOX, (argv) =>
-        Promise.resolve(argv.some((word) => word.endsWith("written-by-codex")) ? code : 0),
-      ),
-    ).toEqual(check);
-  });
+  ] as const) {
+    it(`finds the sandbox broken when a probe ends ${String(code)}`, async () => {
+      assert.deepEqual(
+        await checkSandbox(SANDBOX, (argv) =>
+          Promise.resolve(argv.some((word) => word.endsWith("written-by-codex")) ? code : 0),
+        ),
+        check,
+      );
+    });
+  }
 });

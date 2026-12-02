@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import {
   FRAME_H,
   FRAME_W,
@@ -25,7 +26,7 @@ describe("the bundled characters", () => {
   it("ship a sheet and a bust for every sheet a seed can wear, and nothing else", () => {
     const shipped = readdirSync(path.join(publicDir, "characters")).map((f) => `/characters/${f}`);
     const worn = pinned.flatMap((seed) => [sheetUrl(seed), bustUrl(seed)]);
-    expect(shipped.toSorted()).toEqual(worn.toSorted());
+    assert.deepEqual(shipped.toSorted(), worn.toSorted());
   });
 
   it("lay every sheet out in the frames the office cuts its anims from", () => {
@@ -34,8 +35,8 @@ describe("the bundled characters", () => {
 
     for (const seed of pinned) {
       const { height, width } = pngSize(sheetUrl(seed));
-      expect(width).toBe(SHEET_COLUMNS * FRAME_W);
-      expect(height).toBeGreaterThanOrEqual(rows * FRAME_H);
+      assert.equal(width, SHEET_COLUMNS * FRAME_W);
+      assert.ok(height >= rows * FRAME_H);
     }
   });
 });

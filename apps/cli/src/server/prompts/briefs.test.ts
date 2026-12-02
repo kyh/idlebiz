@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import {
   actionAnswer,
   approvalAnswer,
@@ -108,16 +109,16 @@ describe("the team room as the team reads it", () => {
       (id) => (id === "lead" ? "Priya" : "someone"),
     );
 
-    expect(room).toBe("- 🎲 New bet: Launch post\n- founder: ship it\n- Priya: on it");
+    assert.equal(room, "- 🎲 New bet: Launch post\n- founder: ship it\n- Priya: on it");
   });
 });
 
 describe("the brief's real numbers", () => {
   it("names the missing source rather than reporting zero", () => {
     const text = briefFor(company, [product]);
-    expect(text).toContain("Revenue: no source connected");
-    expect(text).toContain("Users: no source connected");
-    expect(text).not.toContain("Revenue: $0.00");
+    assert.ok(text.includes("Revenue: no source connected"));
+    assert.ok(text.includes("Users: no source connected"));
+    assert.ok(!text.includes("Revenue: $0.00"));
   });
 
   it("reports live figures, per product where a deploy reports them", () => {
@@ -126,16 +127,16 @@ describe("the brief's real numbers", () => {
       { ...product, id: "site", name: "Site", users: null },
     ]);
 
-    expect(text).toContain("Revenue: $12.50 lifetime");
-    expect(text).toContain("Users: 340 visitors");
-    expect(text).toContain("- App: 300 visitors");
-    expect(text).not.toContain("- Site:");
+    assert.ok(text.includes("Revenue: $12.50 lifetime"));
+    assert.ok(text.includes("Users: 340 visitors"));
+    assert.ok(text.includes("- App: 300 visitors"));
+    assert.ok(!text.includes("- Site:"));
   });
 
   it("says a test-mode Stripe counts no charge rather than reporting zero", () => {
     const text = briefFor({ ...company, revenueUsd: 0 }, [product], null, true);
-    expect(text).toContain("Revenue: Stripe is in test mode — no charge counts");
-    expect(text).not.toContain("Revenue: $0.00");
+    assert.ok(text.includes("Revenue: Stripe is in test mode — no charge counts"));
+    assert.ok(!text.includes("Revenue: $0.00"));
   });
 
   it("says how the numbers moved since the employee's last run", () => {
@@ -145,8 +146,8 @@ describe("the brief's real numbers", () => {
       users: 340,
     });
 
-    expect(text).toContain("+$2.50 since your last run");
-    expect(text).toContain("unchanged since your last run");
+    assert.ok(text.includes("+$2.50 since your last run"));
+    assert.ok(text.includes("unchanged since your last run"));
   });
 });
 
@@ -156,14 +157,14 @@ describe("the brief's budget", () => {
       product,
     ]);
 
-    expect(text).toContain("AI budget: $9.00 of $10.00 spent.");
-    expect(text).not.toContain("critical work only");
+    assert.ok(text.includes("AI budget: $9.00 of $10.00 spent."));
+    assert.ok(!text.includes("critical work only"));
   });
 
   it("prices a run at the estimate the allocator counts runs in flight at, with no sizing advice", () => {
     const text = briefFor(company, [product]);
-    expect(text).toContain(`One teammate run costs about ${formatUsd(RUN_COST_ESTIMATE_USD)};`);
-    expect(text).not.toContain("buys almost nothing");
+    assert.ok(text.includes(`One teammate run costs about ${formatUsd(RUN_COST_ESTIMATE_USD)};`));
+    assert.ok(!text.includes("buys almost nothing"));
   });
 });
 
@@ -189,36 +190,40 @@ const proposal = (
 
 describe("the brief that asks for the next bet", () => {
   it("offers a new product as new ground only while the portfolio has room for one", () => {
-    expect(proposal(true, true)).toContain("create_product, then bet on it");
+    assert.ok(proposal(true, true).includes("create_product, then bet on it"));
     const full = proposal(true, false);
-    expect(full).not.toContain("create_product");
-    expect(full).toContain("a channel it has never tried — App (app) has room for one.");
-    expect(full).toContain("already runs 5 products, all it can: a new one needs kill_product");
+    assert.ok(!full.includes("create_product"));
+    assert.ok(full.includes("a channel it has never tried — App (app) has room for one."));
+    assert.ok(full.includes("already runs 5 products, all it can: a new one needs kill_product"));
   });
 
   it("leaves what to build to the lead when the founder gave no pitch", () => {
     const text = proposal(false, true, { ...company, mission: null });
-    expect(text).toContain("Mission: none given — the lead picks what to build");
-    expect(text).toContain("The founder gave no pitch: what Acme builds is your pick.");
-    expect(text).not.toContain("name_product");
-    expect(text).toContain("say in the team room what the team will try and why");
-    expect(text).toContain("Call open_bet");
-    expect(proposal(false, true)).not.toContain("gave no pitch");
+    assert.ok(text.includes("Mission: none given — the lead picks what to build"));
+    assert.ok(text.includes("The founder gave no pitch: what Acme builds is your pick."));
+    assert.ok(!text.includes("name_product"));
+    assert.ok(text.includes("say in the team room what the team will try and why"));
+    assert.ok(text.includes("Call open_bet"));
+    assert.ok(!proposal(false, true).includes("gave no pitch"));
   });
 
   it("has the lead name the first product with name_product while it still waits on that pick", () => {
     const unnamed = { ...product, description: UNNAMED_PRODUCT_DESCRIPTION };
     const text = proposal(false, true, { ...company, mission: null }, unnamed);
-    expect(text).toContain(
-      `give ${product.name} (${product.id}) its name and a one-line description of it with name_product`,
+    assert.ok(
+      text.includes(
+        `give ${product.name} (${product.id}) its name and a one-line description of it with name_product`,
+      ),
     );
   });
 
   it("says why no open bet takes a run, rather than that none has budget left", () => {
     const text = proposal(false, true);
-    expect(text).not.toContain("no open bet has budget left");
-    expect(text).toContain(
-      "no open bet can take another run: each is spent out, waiting on the founder, or has what is left covered by runs already going.",
+    assert.ok(!text.includes("no open bet has budget left"));
+    assert.ok(
+      text.includes(
+        "no open bet can take another run: each is spent out, waiting on the founder, or has what is left covered by runs already going.",
+      ),
     );
   });
 });
@@ -245,9 +250,9 @@ describe("the brief that carries the founder's answer", () => {
 
   it("never says who asked: a leaver's ask may reach the lead", () => {
     const text = briefOn({ question: "Monthly or yearly?", type: "question" });
-    expect(text).toContain("This task was waiting on the founder for:\n> Monthly or yearly?");
-    expect(text).toContain("The founder answered:\n> Yes, go ahead.");
-    expect(text).not.toContain("You previously asked");
+    assert.ok(text.includes("This task was waiting on the founder for:\n> Monthly or yearly?"));
+    assert.ok(text.includes("The founder answered:\n> Yes, go ahead."));
+    assert.ok(!text.includes("You previously asked"));
   });
 
   it("quotes every line of the ask and the answer", () => {
@@ -259,20 +264,20 @@ describe("the brief that carries the founder's answer", () => {
     };
 
     const text = continuationBrief(task, ask, "Done.\nhttps://x.dev/1").description;
-    expect(text).toContain("> Post it.\n> Send me its URL.");
-    expect(text).toContain("> ````\n> Run it:\n> ```\n> npx acme\n> ```\n> ````");
-    expect(text).toContain("The founder answered:\n> Done.\n> https://x.dev/1");
+    assert.ok(text.includes("> Post it.\n> Send me its URL."));
+    assert.ok(text.includes("> ````\n> Run it:\n> ```\n> npx acme\n> ```\n> ````"));
+    assert.ok(text.includes("The founder answered:\n> Done.\n> https://x.dev/1"));
   });
 
   it("carries the original task's description, when it has one", () => {
     const ask: BlockedAsk = { question: "Monthly or yearly?", type: "question" };
-    expect(briefOn(ask)).toContain(
-      "Original task: Add checkout\n\nWire checkout to the pricing page.",
+    assert.ok(
+      briefOn(ask).includes("Original task: Add checkout\n\nWire checkout to the pricing page."),
     );
-    expect(briefOn(ask, { ...task, description: null })).toMatch(/Original task: Add checkout$/u);
+    assert.match(briefOn(ask, { ...task, description: null }), /Original task: Add checkout$/u);
   });
 
-  it.each<[BlockedAsk, string, string]>([
+  for (const [ask, words, stored] of [
     [
       { question: "[connect:stripe] should I set up billing?", type: "question" },
       "> [connect:stripe] should I set up billing?",
@@ -298,36 +303,40 @@ describe("the brief that carries the founder's answer", () => {
       "> a step only a human could take: Post the launch thread\n> Post it on r/SideProject.\n> The draft they were handed:\n> ```\n> We built a thing.\n> ```",
       "[action]",
     ],
-  ])("reads a %j ask in words, not as TASK.md stores it", (ask, words, stored) => {
-    const text = briefOn(ask);
-    expect(text).toContain(words);
-    expect(text).not.toContain(stored);
-  });
+  ] satisfies [BlockedAsk, string, string][]) {
+    it(`reads a ${JSON.stringify(ask)} ask in words, not as TASK.md stores it`, () => {
+      const text = briefOn(ask);
+      assert.ok(text.includes(words));
+      assert.ok(!text.includes(stored));
+    });
+  }
 });
 
 describe("the founder's reply to an action", () => {
-  it.each([
+  for (const [reply, words] of [
     [{ kind: "done", note: "" }, "Done."],
     [
       { kind: "done", note: "https://reddit.com/r/x/1" },
       "Done. They sent back: https://reddit.com/r/x/1",
     ],
     [{ kind: "cant", reason: "no account there" }, "They could not: no account there."],
-  ] as const)("reads %j as %j", (reply, words) => {
-    expect(actionAnswer(reply)).toContain(words);
-  });
+  ] as const) {
+    it(`reads ${JSON.stringify(reply)} as ${JSON.stringify(words)}`, () => {
+      assert.ok(actionAnswer(reply).includes(words));
+    });
+  }
 });
 
 describe("the founder's answer to a sign-off", () => {
   it("quotes the action as sent, in a fence no line of it can close", () => {
     const command = "deploy ledger to production\non Vercel project ledger # ```";
     const answer = approvalAnswer(true, { command });
-    expect(answer).toContain(`\n\`\`\`\`\n${command}\n\`\`\`\`\n`);
-    expect(answer).toContain("character for character");
-    expect(answer).toContain("It covers one run of it.");
+    assert.ok(answer.includes(`\n\`\`\`\`\n${command}\n\`\`\`\`\n`));
+    assert.ok(answer.includes("character for character"));
+    assert.ok(answer.includes("It covers one run of it."));
   });
 
   it("tells a refused run not to work around it", () => {
-    expect(approvalAnswer(false, { command: "deploy ledger" })).toMatch(/^Not approved\./u);
+    assert.match(approvalAnswer(false, { command: "deploy ledger" }), /^Not approved\./u);
   });
 });

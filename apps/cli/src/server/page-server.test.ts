@@ -4,7 +4,8 @@ import { createServer, request } from "node:http";
 import type { IncomingHttpHeaders } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { listenLoopback } from "./lib/http.ts";
 import { parseJson } from "@repo/domain/json";
 import { RPC_PREFIX } from "@repo/contract/routes";
@@ -129,58 +130,58 @@ describe("main's page server", () => {
       path: "/assets/office.js",
     });
 
-    expect(rebound.status).toBe(421);
+    assert.equal(rebound.status, 421);
 
     const named = await ask(server.port, {
       headers: { host: `localhost:${server.port}` },
       path: "/assets/office.js",
     });
 
-    expect(named.status).toBe(200);
+    assert.equal(named.status, 200);
   });
 
   it("signs a page in once per handoff, and drops the nonce from the address", async () => {
     const server = await built();
     const { handoffUrl, origin } = server.handoff();
-    expect(origin).toBe(`http://127.0.0.1:${server.port}`);
+    assert.equal(origin, `http://127.0.0.1:${server.port}`);
     const { pathname, search } = new URL(handoffUrl);
     const first = await ask(server.port, { path: `${pathname}${search}` });
-    expect(first.status).toBe(303);
-    expect(first.headers.location).toBe(`${origin}/`);
-    expect(first.headers["set-cookie"]?.[0]).toMatch(/HttpOnly; SameSite=Strict; Path=\//u);
+    assert.equal(first.status, 303);
+    assert.equal(first.headers.location, `${origin}/`);
+    assert.match(first.headers["set-cookie"]?.[0] ?? "", /HttpOnly; SameSite=Strict; Path=\//u);
     const again = await ask(server.port, { path: `${pathname}${search}` });
-    expect(again.status).toBe(303);
-    expect(again.headers["set-cookie"]).toBeUndefined();
+    assert.equal(again.status, 303);
+    assert.equal(again.headers["set-cookie"], undefined);
   });
 
   it("shows the office only to a signed-in page, under the page's policy", async () => {
     const server = await built();
     const signedOut = await ask(server.port, { path: "/" });
-    expect(signedOut.status).toBe(401);
-    expect(signedOut.body).toContain("Open IdleBiz");
+    assert.equal(signedOut.status, 401);
+    assert.ok(signedOut.body.includes("Open IdleBiz"));
     const cookie = await signIn(server);
     const office = await ask(server.port, { headers: { cookie }, path: "/" });
-    expect(office.status).toBe(200);
-    expect(office.body).toContain("<title>office</title>");
-    expect(office.headers["content-security-policy"]).toContain("connect-src 'self';");
-    expect(office.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
-    expect(office.headers["cache-control"]).toBe("no-store");
+    assert.equal(office.status, 200);
+    assert.ok(office.body.includes("<title>office</title>"));
+    assert.ok(office.headers["content-security-policy"]?.includes("connect-src 'self';"));
+    assert.ok(office.headers["content-security-policy"]?.includes("frame-ancestors 'none'"));
+    assert.equal(office.headers["cache-control"], "no-store");
   });
 
   it("serves the page's own files, and nothing else of the folder or past it", async () => {
     const server = await built();
     const script = await ask(server.port, { path: "/assets/office.js" });
-    expect(script.status).toBe(200);
-    expect(script.headers["content-type"]).toBe("text/javascript; charset=utf-8");
-    expect(script.headers["x-content-type-options"]).toBe("nosniff");
+    assert.equal(script.status, 200);
+    assert.equal(script.headers["content-type"], "text/javascript; charset=utf-8");
+    assert.equal(script.headers["x-content-type-options"], "nosniff");
 
     for (const refused of ["/notes.txt", "/assets/missing.js", "/%2e%2e/escape.js", "/%E0%A4%A"]) {
       const answer = await ask(server.port, { path: refused });
-      expect(answer.status, refused).toBe(404);
+      assert.equal(answer.status, 404, refused);
     }
 
     const posted = await ask(server.port, { method: "POST", path: "/assets/office.js" });
-    expect(posted.status).toBe(405);
+    assert.equal(posted.status, 405);
   });
 
   it("answers main's calls for the signed-in page, from its own origin alone", async () => {
@@ -195,20 +196,20 @@ describe("main's page server", () => {
       });
 
     const anonymous = await call({ "sec-fetch-site": "same-origin" });
-    expect(anonymous.status).toBe(401);
-    expect(parseJson(anonymous.body)).toMatchObject({ ok: false });
+    assert.equal(anonymous.status, 401);
+    assert.partialDeepStrictEqual(parseJson(anonymous.body), { ok: false });
     const cookie = await signIn(server);
     const sameSite = await call({ cookie, "sec-fetch-site": "same-site" });
-    expect(sameSite.status).toBe(403);
+    assert.equal(sameSite.status, 403);
     const otherOrigin = await call({ cookie, origin: "http://127.0.0.1:1" });
-    expect(otherOrigin.status).toBe(403);
-    expect(calls).toEqual([]);
+    assert.equal(otherOrigin.status, 403);
+    assert.deepEqual(calls, []);
     const own = await call({ cookie, "sec-fetch-site": "same-origin" });
-    expect(own.status).toBe(200);
-    expect(parseJson(own.body)).toEqual({ json: null });
+    assert.equal(own.status, 200);
+    assert.deepEqual(parseJson(own.body), { json: null });
     const byOrigin = await call({ cookie, origin: server.origin });
-    expect(byOrigin.status).toBe(200);
-    expect(calls).toEqual([`${RPC_PREFIX}/company/get`, `${RPC_PREFIX}/company/get`]);
+    assert.equal(byOrigin.status, 200);
+    assert.deepEqual(calls, [`${RPC_PREFIX}/company/get`, `${RPC_PREFIX}/company/get`]);
 
     const unknown = await ask(server.port, {
       headers: { cookie, "sec-fetch-site": "same-origin" },
@@ -216,7 +217,7 @@ describe("main's page server", () => {
       path: `${RPC_PREFIX}/company/nothing`,
     });
 
-    expect(unknown.status).toBe(404);
+    assert.equal(unknown.status, 404);
   });
 
   it("ends a page's open event stream as it stops", async () => {
@@ -247,7 +248,7 @@ describe("main's page server", () => {
       req.end();
     });
 
-    expect(await ended).toBe(": open\n\n");
+    assert.equal(await ended, ": open\n\n");
   });
 
   it("takes the page's files from a dev server for the signed-in page alone", async () => {
@@ -262,12 +263,12 @@ describe("main's page server", () => {
       const server = await start({ kind: "dev", origin: `http://localhost:${vitePort}` });
       servers.push(server);
       const anonymous = await ask(server.port, { path: "/@fs/etc/hosts" });
-      expect(anonymous.status).toBe(401);
+      assert.equal(anonymous.status, 401);
       const cookie = await signIn(server);
       const document = await ask(server.port, { headers: { cookie }, path: "/" });
-      expect(document.body).toBe("vite answered /index.html");
+      assert.equal(document.body, "vite answered /index.html");
       const module = await ask(server.port, { headers: { cookie }, path: "/src/main.tsx?t=1" });
-      expect(module.body).toBe("vite answered /src/main.tsx?t=1");
+      assert.equal(module.body, "vite answered /src/main.tsx?t=1");
     } finally {
       const closed = once(vite, "close");
       vite.close();
@@ -277,16 +278,16 @@ describe("main's page server", () => {
 
   it("names its port for the sandbox while it answers, and drops it once stopped", async () => {
     const server = await built();
-    expect(pagePorts()).toContain(server.port);
+    assert.ok(pagePorts().includes(server.port));
     await server.stop();
-    expect(pagePorts()).not.toContain(server.port);
+    assert.ok(!pagePorts().includes(server.port));
   });
 });
 
 describe("the page's dev server", () => {
   it("is a loopback http origin, and nothing else", () => {
-    expect(devPageOrigin("http://localhost:31100")).toBe("http://localhost:31100");
-    expect(devPageOrigin("http://127.0.0.1:31100/")).toBe("http://127.0.0.1:31100");
+    assert.equal(devPageOrigin("http://localhost:31100"), "http://localhost:31100");
+    assert.equal(devPageOrigin("http://127.0.0.1:31100/"), "http://127.0.0.1:31100");
 
     for (const refused of [
       "https://localhost:31100",
@@ -295,7 +296,7 @@ describe("the page's dev server", () => {
       "file:///tmp/page",
       "not a url",
     ]) {
-      expect(() => devPageOrigin(refused), refused).toThrow(/loopback http origin/u);
+      assert.throws(() => devPageOrigin(refused), /loopback http origin/u, refused);
     }
   });
 });

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import {
   EXTERNAL_OPEN_SPACING_MS,
   classify,
@@ -11,43 +12,43 @@ const pinned = "http://127.0.0.1:4664";
 
 describe("the window's pin", () => {
   it("keeps the pinned origin on any path", () => {
-    expect(classify("http://127.0.0.1:4664/settings?tab=1", pinned)).toBe("allow");
-    expect(classify("http://127.0.0.1:52100/?handoff=n", "http://127.0.0.1:52100")).toBe("allow");
+    assert.equal(classify("http://127.0.0.1:4664/settings?tab=1", pinned), "allow");
+    assert.equal(classify("http://127.0.0.1:52100/?handoff=n", "http://127.0.0.1:52100"), "allow");
   });
 
   it("compares origins, not prefixes", () => {
-    expect(classify("http://127.0.0.1:46640/", pinned)).toBe("open-externally");
-    expect(classify("http://localhost:4664/", pinned)).toBe("open-externally");
-    expect(classify("https://127.0.0.1:4664/", pinned)).toBe("open-externally");
+    assert.equal(classify("http://127.0.0.1:46640/", pinned), "open-externally");
+    assert.equal(classify("http://localhost:4664/", pinned), "open-externally");
+    assert.equal(classify("https://127.0.0.1:4664/", pinned), "open-externally");
   });
 
   it("takes a login in the url for no origin", () => {
-    expect(comparableOrigin(new URL("http://127.0.0.1:4664@evil.example/"))).toBeNull();
-    expect(classify("http://127.0.0.1:4664@evil.example/", pinned)).toBe("open-externally");
-    expect(classify("http://user@127.0.0.1:4664/", pinned)).toBe("open-externally");
-    expect(classify("http://:secret@127.0.0.1:4664/", pinned)).toBe("open-externally");
-    expect(classify("file://localhost@evil/", pinned)).toBe("deny");
+    assert.equal(comparableOrigin(new URL("http://127.0.0.1:4664@evil.example/")), null);
+    assert.equal(classify("http://127.0.0.1:4664@evil.example/", pinned), "open-externally");
+    assert.equal(classify("http://user@127.0.0.1:4664/", pinned), "open-externally");
+    assert.equal(classify("http://:secret@127.0.0.1:4664/", pinned), "open-externally");
+    assert.equal(classify("file://localhost@evil/", pinned), "deny");
   });
 
   it("opens other web pages in the browser and refuses the rest", () => {
-    expect(classify("https://example.com/", pinned)).toBe("open-externally");
-    expect(classify("file:///etc/passwd", pinned)).toBe("deny");
+    assert.equal(classify("https://example.com/", pinned), "open-externally");
+    assert.equal(classify("file:///etc/passwd", pinned), "deny");
     // oxlint-disable-next-line no-script-url -- the pin must refuse one
-    expect(classify("javascript:alert(1)", pinned)).toBe("deny");
-    expect(classify("devtools://devtools/", pinned)).toBe("deny");
-    expect(classify("not a url", pinned)).toBe("deny");
+    assert.equal(classify("javascript:alert(1)", pinned), "deny");
+    assert.equal(classify("devtools://devtools/", pinned), "deny");
+    assert.equal(classify("not a url", pinned), "deny");
   });
 
   it("leaves the page for no blank document", () => {
     for (const blank of ["about:srcdoc", "about:blank", "about:config"]) {
-      expect(classify(blank, pinned)).toBe("deny");
+      assert.equal(classify(blank, pinned), "deny");
     }
   });
 });
 
 describe("main's page", () => {
   it("is plain http on loopback at a port", () => {
-    expect(pageOrigin("http://127.0.0.1:52100/?handoff=n")).toBe("http://127.0.0.1:52100");
+    assert.equal(pageOrigin("http://127.0.0.1:52100/?handoff=n"), "http://127.0.0.1:52100");
 
     for (const refused of [
       "https://127.0.0.1:52100/",
@@ -59,7 +60,7 @@ describe("main's page", () => {
       "file:///",
       "not a url",
     ]) {
-      expect(pageOrigin(refused), refused).toBeNull();
+      assert.equal(pageOrigin(refused), null, refused);
     }
   });
 });
@@ -68,8 +69,8 @@ describe("the browser", () => {
   it("opens at most once a second", () => {
     const opens = createExternalOpens();
 
-    expect(opens.allow(10_000)).toBe(true);
-    expect(opens.allow(10_400)).toBe(false);
-    expect(opens.allow(10_000 + EXTERNAL_OPEN_SPACING_MS)).toBe(true);
+    assert.equal(opens.allow(10_000), true);
+    assert.equal(opens.allow(10_400), false);
+    assert.equal(opens.allow(10_000 + EXTERNAL_OPEN_SPACING_MS), true);
   });
 });

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { beforeEach, describe, it } from "node:test";
 import type { ChargeLink, Listing } from "./link-record.ts";
 import type { Sale } from "./order.ts";
 import * as store from "./store/store.ts";
@@ -167,24 +168,26 @@ describe("retiring a product", () => {
 
     await retireProduct(side.id, "dud", null);
 
-    expect(stripe.switchOffs).toEqual([
+    assert.deepEqual(stripe.switchOffs, [
       { auth: "Bearer rk_live_founder", form: { active: "false" }, id: TEE },
       { auth: "Bearer rk_live_founder", form: { active: "false" }, id: PRO },
     ]);
-    expect(statesOf()).toEqual({ [PRO]: "switched-off", [TEE]: "switched-off" });
-    expect(cards()).toEqual([]);
-    expect(roomSays()).toEqual(
-      expect.arrayContaining([
-        `🔌 Switched off "Launch tee", a payment link of retired ${side.id}: it takes no new money.`,
-        `🔌 Switched off "Pro plan", a payment link of retired ${side.id}: it takes no new money.`,
-      ]),
+    assert.deepEqual(statesOf(), { [PRO]: "switched-off", [TEE]: "switched-off" });
+    assert.deepEqual(cards(), []);
+    assert.ok(
+      new Set(roomSays()).isSupersetOf(
+        new Set([
+          `🔌 Switched off "Launch tee", a payment link of retired ${side.id}: it takes no new money.`,
+          `🔌 Switched off "Pro plan", a payment link of retired ${side.id}: it takes no new money.`,
+        ]),
+      ),
     );
 
     store.initStore();
     await switchOffRetiredLinks();
 
-    expect(statesOf()).toEqual({ [PRO]: "switched-off", [TEE]: "switched-off" });
-    expect(stripe.switchOffs).toHaveLength(2);
+    assert.deepEqual(statesOf(), { [PRO]: "switched-off", [TEE]: "switched-off" });
+    assert.equal(stripe.switchOffs.length, 2);
   });
 
   it("leaves a live product's links selling", async () => {
@@ -195,8 +198,11 @@ describe("retiring a product", () => {
 
     await retireProduct(side.id, "dud", null);
 
-    expect(stripe.switchOffs.map((s) => s.id)).toEqual([TEE, PRO]);
-    expect(statesOf()).toMatchObject({ plink_next: "selling" });
+    assert.deepEqual(
+      stripe.switchOffs.map((s) => s.id),
+      [TEE, PRO],
+    );
+    assert.partialDeepStrictEqual(statesOf(), { plink_next: "selling" });
   });
 
   it("hands the founder one card for each link Stripe refused to switch off, and switches off the rest", async () => {
@@ -205,23 +211,26 @@ describe("retiring a product", () => {
 
     const retired = await retireProduct(side.id, "dud", null);
 
-    expect(retired.id).toBe(side.id);
-    expect(store.getProduct(side.id)).toBeNull();
-    expect(statesOf()).toEqual({ [PRO]: "left-on", [TEE]: "switched-off" });
-    expect(cards().map((c) => c.title)).toEqual([`Switch off payment link ${PRO}`]);
+    assert.equal(retired.id, side.id);
+    assert.equal(store.getProduct(side.id), null);
+    assert.deepEqual(statesOf(), { [PRO]: "left-on", [TEE]: "switched-off" });
+    assert.deepEqual(
+      cards().map((c) => c.title),
+      [`Switch off payment link ${PRO}`],
+    );
     const [refused] = cards();
-    expect(refused?.state).toMatchObject({
+    assert.partialDeepStrictEqual(refused?.state, {
       ask: {
         action: `Switch off "Pro plan" (https://buy.stripe.com/${PRO}), a payment link of retired ${side.id}, in Stripe's dashboard`,
         type: "action",
       },
     });
-    expect(JSON.stringify(refused?.state)).toContain(`No such payment_link: '${PRO}'`);
+    assert.ok(JSON.stringify(refused?.state).includes(`No such payment_link: '${PRO}'`));
 
     await switchOffRetiredLinks();
 
-    expect(stripe.switchOffs).toHaveLength(2);
-    expect(cards()).toHaveLength(1);
+    assert.equal(stripe.switchOffs.length, 2);
+    assert.equal(cards().length, 1);
   });
 
   it("asks again each sweep while Stripe is busy or out of reach, and cards the founder only once it keeps not answering", async () => {
@@ -230,14 +239,14 @@ describe("retiring a product", () => {
 
     await retireProduct(side.id, "dud", null);
 
-    expect(statesOf()).toEqual({ [PRO]: "retrying", [TEE]: "retrying" });
-    expect(cards()).toEqual([]);
+    assert.deepEqual(statesOf(), { [PRO]: "retrying", [TEE]: "retrying" });
+    assert.deepEqual(cards(), []);
 
     const later = fakeStripe({ answers: { [PRO]: "down" } });
     await switchOffRetiredLinks();
 
-    expect(statesOf()).toEqual({ [PRO]: "retrying", [TEE]: "switched-off" });
-    expect(store.paymentLinks().find((l) => l.link.id === PRO)?.link.state).toEqual({
+    assert.deepEqual(statesOf(), { [PRO]: "retrying", [TEE]: "switched-off" });
+    assert.deepEqual(store.paymentLinks().find((l) => l.link.id === PRO)?.link.state, {
       kind: "retrying",
       tries: 2,
       why: "fetch failed",
@@ -247,15 +256,18 @@ describe("retiring a product", () => {
       await switchOffRetiredLinks();
     }
 
-    expect(stripe.switchOffs).toHaveLength(2);
-    expect(later.switchOffs.map((s) => s.id)).toEqual([
-      TEE,
-      ...Array.from({ length: 9 }, () => PRO),
-    ]);
-    expect(statesOf()).toEqual({ [PRO]: "left-on", [TEE]: "switched-off" });
-    expect(cards().map((c) => c.title)).toEqual([`Switch off payment link ${PRO}`]);
-    expect(JSON.stringify(cards()[0]?.state)).toContain(
-      "Stripe did not answer 10 times (fetch failed)",
+    assert.equal(stripe.switchOffs.length, 2);
+    assert.deepEqual(
+      later.switchOffs.map((s) => s.id),
+      [TEE, ...Array.from({ length: 9 }, () => PRO)],
+    );
+    assert.deepEqual(statesOf(), { [PRO]: "left-on", [TEE]: "switched-off" });
+    assert.deepEqual(
+      cards().map((c) => c.title),
+      [`Switch off payment link ${PRO}`],
+    );
+    assert.ok(
+      JSON.stringify(cards()[0]?.state).includes("Stripe did not answer 10 times (fetch failed)"),
     );
   });
 
@@ -268,11 +280,11 @@ describe("retiring a product", () => {
     settleOrderCard(pro?.id ?? "", { kind: "done", note: "" });
     settleOrderCard(tee?.id ?? "", { kind: "cant", reason: "no dashboard access" });
 
-    expect(store.paymentLinks().find((l) => l.link.id === PRO)?.link.state).toMatchObject({
+    assert.partialDeepStrictEqual(store.paymentLinks().find((l) => l.link.id === PRO)?.link.state, {
       by: "founder",
       kind: "switched-off",
     });
-    expect(statesOf()).toMatchObject({ [TEE]: "left-on" });
+    assert.partialDeepStrictEqual(statesOf(), { [TEE]: "left-on" });
   });
 
   it("switches off nothing for a live product whose PRODUCT.md boot could not read", async () => {
@@ -283,11 +295,11 @@ describe("retiring a product", () => {
 
     await switchOffRetiredLinks();
 
-    expect(store.loadReport().skipped).toMatchObject([{ kind: "product" }]);
-    expect(store.getProduct(side.id)).toBeNull();
-    expect(stripe.switchOffs).toEqual([]);
-    expect(statesOf()).toEqual({ [PRO]: "selling", [TEE]: "selling" });
-    expect(cards()).toEqual([]);
+    assert.partialDeepStrictEqual(store.loadReport().skipped, [{ kind: "product" }]);
+    assert.equal(store.getProduct(side.id), null);
+    assert.deepEqual(stripe.switchOffs, []);
+    assert.deepEqual(statesOf(), { [PRO]: "selling", [TEE]: "selling" });
+    assert.deepEqual(cards(), []);
   });
 
   it("waits for a saved key this launch cannot open, rather than hand its links over as keyless", async () => {
@@ -297,14 +309,14 @@ describe("retiring a product", () => {
 
     await retireProduct(side.id, "dud", null);
 
-    expect(stripe.switchOffs).toEqual([]);
-    expect(statesOf()).toEqual({ [PRO]: "selling", [TEE]: "selling" });
-    expect(cards()).toEqual([]);
+    assert.deepEqual(stripe.switchOffs, []);
+    assert.deepEqual(statesOf(), { [PRO]: "selling", [TEE]: "selling" });
+    assert.deepEqual(cards(), []);
 
     await setSecret("STRIPE_SECRET_KEY", "rk_live_founder");
     await switchOffRetiredLinks();
 
-    expect(statesOf()).toEqual({ [PRO]: "switched-off", [TEE]: "switched-off" });
+    assert.deepEqual(statesOf(), { [PRO]: "switched-off", [TEE]: "switched-off" });
   });
 
   it("retires without a Stripe key, carding each live link and telling the room of a test one", async () => {
@@ -315,18 +327,22 @@ describe("retiring a product", () => {
 
     await retireProduct(side.id, "dud", null);
 
-    expect(store.getProduct(side.id)).toBeNull();
-    expect(stripe.switchOffs).toEqual([]);
-    expect(statesOf()).toEqual({ [PRO]: "left-on", [SANDBOX]: "left-on", [TEE]: "left-on" });
-    expect(cards().map((c) => c.title)).toEqual([
-      `Switch off payment link ${PRO}`,
-      `Switch off payment link ${TEE}`,
-    ]);
-    expect(JSON.stringify(cards().find((c) => c.title.endsWith(TEE))?.state)).toContain(
-      "each order paid through it still goes to Printful",
+    assert.equal(store.getProduct(side.id), null);
+    assert.deepEqual(stripe.switchOffs, []);
+    assert.deepEqual(statesOf(), { [PRO]: "left-on", [SANDBOX]: "left-on", [TEE]: "left-on" });
+    assert.deepEqual(
+      cards().map((c) => c.title),
+      [`Switch off payment link ${PRO}`, `Switch off payment link ${TEE}`],
     );
-    expect(roomSays()).toContain(
-      `🧪 Test payment link "Sandbox plan" (https://buy.stripe.com/${SANDBOX}) of retired ${side.id} stays on: IdleBiz has no Stripe key.`,
+    assert.ok(
+      JSON.stringify(cards().find((c) => c.title.endsWith(TEE))?.state).includes(
+        "each order paid through it still goes to Printful",
+      ),
+    );
+    assert.ok(
+      roomSays().includes(
+        `🧪 Test payment link "Sandbox plan" (https://buy.stripe.com/${SANDBOX}) of retired ${side.id} stays on: IdleBiz has no Stripe key.`,
+      ),
     );
   });
 
@@ -339,8 +355,11 @@ describe("retiring a product", () => {
     await switchOffRetiredLinks();
     await switchOffRetiredLinks();
 
-    expect(stripe.switchOffs.map((s) => s.id)).toEqual([TEE, PRO]);
-    expect(statesOf()).toEqual({ [PRO]: "switched-off", [TEE]: "switched-off" });
+    assert.deepEqual(
+      stripe.switchOffs.map((s) => s.id),
+      [TEE, PRO],
+    );
+    assert.deepEqual(statesOf(), { [PRO]: "switched-off", [TEE]: "switched-off" });
   });
 
   it("asks Stripe about a link once even when a pulse sweeps while the retirement does", async () => {
@@ -349,7 +368,10 @@ describe("retiring a product", () => {
 
     await Promise.all([retireProduct(side.id, "dud", null), switchOffRetiredLinks()]);
 
-    expect(stripe.switchOffs.map((s) => s.id)).toEqual([TEE, PRO]);
+    assert.deepEqual(
+      stripe.switchOffs.map((s) => s.id),
+      [TEE, PRO],
+    );
   });
 });
 
@@ -388,10 +410,16 @@ describe("resetting the company", () => {
     store.recordChargeLink(chargeLinkOn(side.id, SANDBOX, false));
     const stripe = fakeStripe();
 
-    expect(await switchOffBeforeReset()).toBeNull();
+    assert.equal(await switchOffBeforeReset(), null);
 
-    expect(stripe.switchOffs.map((s) => s.id)).toEqual([TEE, PRO]);
-    expect(stripe.switchOffs.every((s) => s.auth === "Bearer rk_live_founder")).toBe(true);
+    assert.deepEqual(
+      stripe.switchOffs.map((s) => s.id),
+      [TEE, PRO],
+    );
+    assert.equal(
+      stripe.switchOffs.every((s) => s.auth === "Bearer rk_live_founder"),
+      true,
+    );
   });
 
   it("names each link it could not switch off and each paid print not yet at Printful", async () => {
@@ -402,11 +430,14 @@ describe("resetting the company", () => {
 
     const left = await switchOffBeforeReset();
 
-    expect(stripe.switchOffs.map((s) => s.id)).toEqual([TEE, PRO]);
-    expect(left).toContain(`https://buy.stripe.com/${PRO}`);
-    expect(left).not.toContain("https://buy.stripe.com/tee");
-    expect(left).toContain("Pat Buyer");
-    expect(left).not.toContain("order-sent");
+    assert.deepEqual(
+      stripe.switchOffs.map((s) => s.id),
+      [TEE, PRO],
+    );
+    assert.ok(left?.includes(`https://buy.stripe.com/${PRO}`));
+    assert.ok(!left?.includes("https://buy.stripe.com/tee"));
+    assert.ok(left?.includes("Pat Buyer"));
+    assert.ok(!left?.includes("order-sent"));
   });
 
   it("names each paid order whose card still waits on the founder, and none they settled", async () => {
@@ -454,11 +485,11 @@ describe("resetting the company", () => {
 
     const left = await switchOffBeforeReset();
 
-    expect(left).toContain("cs_guide-owed");
-    expect(left).toContain("reader@example.com");
-    expect(left).toContain(delivery);
-    expect(left).toContain("cs_tee-noaddress");
-    expect(left).not.toContain(settled);
+    assert.ok(left?.includes("cs_guide-owed"));
+    assert.ok(left?.includes("reader@example.com"));
+    assert.ok(left?.includes(delivery));
+    assert.ok(left?.includes("cs_tee-noaddress"));
+    assert.ok(!left?.includes(settled));
   });
 
   it("names a held print only while its card still waits, never one the founder settled", async () => {
@@ -483,8 +514,8 @@ describe("resetting the company", () => {
 
     const left = await switchOffBeforeReset();
 
-    expect(left).toContain("checkout cs_held-open");
-    expect(left).not.toContain("cs_heldover");
+    assert.ok(left?.includes("checkout cs_held-open"));
+    assert.ok(!left?.includes("cs_heldover"));
   });
 
   it("names every live link for the founder to switch off when IdleBiz holds no key", async () => {
@@ -494,9 +525,9 @@ describe("resetting the company", () => {
 
     const left = await switchOffBeforeReset();
 
-    expect(stripe.switchOffs).toEqual([]);
-    expect(left).toContain("https://buy.stripe.com/tee");
-    expect(left).toContain(`https://buy.stripe.com/${PRO}`);
+    assert.deepEqual(stripe.switchOffs, []);
+    assert.ok(left?.includes("https://buy.stripe.com/tee"));
+    assert.ok(left?.includes(`https://buy.stripe.com/${PRO}`));
   });
 });
 
@@ -536,12 +567,15 @@ describe("an order card", () => {
     }
 
     store.initStore();
-    expect(cards().map((c) => c.title.startsWith("Reworded "))).toEqual([true, true]);
+    assert.deepEqual(
+      cards().map((c) => c.title.startsWith("Reworded ")),
+      [true, true],
+    );
 
     const left = cards().find((c) => c.subject.kind === "link-left-on");
     settleOrderCard(left?.id ?? "", { kind: "done", note: "" });
 
-    expect(store.paymentLinks().find((l) => l.link.id === PRO)?.link.state).toMatchObject({
+    assert.partialDeepStrictEqual(store.paymentLinks().find((l) => l.link.id === PRO)?.link.state, {
       by: "founder",
       kind: "switched-off",
     });
@@ -549,9 +583,9 @@ describe("an order card", () => {
     fakeStripe();
     const warning = await switchOffBeforeReset();
 
-    expect(warning).toContain(
-      `Reworded ${cardAbout("guide-owed").id}: "Guide", reader@example.com`,
+    assert.ok(
+      warning?.includes(`Reworded ${cardAbout("guide-owed").id}: "Guide", reader@example.com`),
     );
-    expect(warning).toContain("checkout cs_guide-owed");
+    assert.ok(warning?.includes("checkout cs_guide-owed"));
   });
 });

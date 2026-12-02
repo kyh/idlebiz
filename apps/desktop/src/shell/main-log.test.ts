@@ -1,7 +1,8 @@
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { createMainLog, mainLogPath } from "./main-log.ts";
 
 const scratch = () => mkdtempSync(path.join(tmpdir(), "idlebiz-main-log-"));
@@ -16,9 +17,9 @@ describe("main's log", () => {
     log.append("third");
     const lines = read(file).trimEnd().split("\n");
 
-    expect(lines).toHaveLength(3);
-    expect(lines[0]).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z first$/u);
-    expect(lines[2]).toMatch(/ third$/u);
+    assert.equal(lines.length, 3);
+    assert.match(lines[0] ?? "", /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z first$/u);
+    assert.match(lines[2] ?? "", / third$/u);
   });
 
   it("rotates into one backup past the cap", () => {
@@ -29,9 +30,9 @@ describe("main's log", () => {
     log.append("two");
     log.append("three");
 
-    expect(read(`${file}.1`)).toContain(" one");
-    expect(read(file)).toContain(" three");
-    expect(read(file)).not.toContain(" one");
+    assert.ok(read(`${file}.1`).includes(" one"));
+    assert.ok(read(file).includes(" three"));
+    assert.ok(!read(file).includes(" one"));
   });
 
   it("cuts a line bigger than the cap to it, splitting no character", () => {
@@ -42,11 +43,11 @@ describe("main's log", () => {
     log.append("after");
 
     for (const each of [file, `${file}.1`]) {
-      expect(statSync(each).size).toBeLessThanOrEqual(80);
+      assert.ok(statSync(each).size <= 80);
     }
 
-    expect(read(`${file}.1`)).toMatch(/é \[cut\]\n$/u);
-    expect(read(file)).toContain(" after");
+    assert.match(read(`${file}.1`), /é \[cut\]\n$/u);
+    assert.ok(read(file).includes(" after"));
   });
 
   it("costs a failed write its line alone", () => {
@@ -56,6 +57,6 @@ describe("main's log", () => {
     log.append("lost");
     log.append("lost too");
 
-    expect(log.failing()).toBe(true);
+    assert.equal(log.failing(), true);
   });
 });

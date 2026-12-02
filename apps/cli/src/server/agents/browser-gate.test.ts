@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { after, describe, it } from "node:test";
 import type { Sandbox } from "@repo/sandbox/profile";
 import { acpAgentFor } from "./session.ts";
 import { sandboxOf } from "./sandbox.ts";
@@ -47,27 +48,30 @@ const runIn = async (name: string) => {
   return { sandbox, workspace };
 };
 
-describe.skipIf(!browserRuns)("agent-browser inside the sandbox", () => {
-  afterAll(() => {
-    for (const { cwd, sandbox } of opened) {
-      browse(sandbox, cwd, "close");
-    }
+describe("agent-browser inside the sandbox", { skip: !browserRuns }, () => {
+  after(
+    () => {
+      for (const { cwd, sandbox } of opened) {
+        browse(sandbox, cwd, "close");
+      }
 
-    for (const { sandbox } of opened) {
-      rmSync(sandbox.namespaces.claude.path, { force: true, recursive: true });
-    }
-  }, 90_000);
+      for (const { sandbox } of opened) {
+        rmSync(sandbox.namespaces.claude.path, { force: true, recursive: true });
+      }
+    },
+    { timeout: 90_000 },
+  );
 
   it(
     "saves a screenshot named no path where the run can read it",
     { timeout: 90_000 },
     async () => {
       const { sandbox, workspace } = await runIn("solo");
-      expect(browse(sandbox, workspace, "open", "about:blank").status).toBe(0);
+      assert.equal(browse(sandbox, workspace, "open", "about:blank").status, 0);
       const shot = browse(sandbox, workspace, "screenshot");
-      expect(shot.output).not.toMatch(/not permitted/iu);
-      expect(shot.status).toBe(0);
-      expect(readdirSync(path.join(toolCacheDir(), "tmp", "screenshots"))).toHaveLength(1);
+      assert.doesNotMatch(shot.output, /not permitted/iu);
+      assert.equal(shot.status, 0);
+      assert.equal(readdirSync(path.join(toolCacheDir(), "tmp", "screenshots")).length, 1);
     },
   );
 
@@ -77,11 +81,11 @@ describe.skipIf(!browserRuns)("agent-browser inside the sandbox", () => {
     async () => {
       const first = await runIn("product-a");
       const second = await runIn("product-b");
-      expect(browse(first.sandbox, first.workspace, "open", "about:blank").status).toBe(0);
-      expect(browse(second.sandbox, second.workspace, "open", "about:blank").status).toBe(0);
-      expect(browse(second.sandbox, second.workspace, "screenshot", "shot.png").status).toBe(0);
-      expect(existsSync(path.join(second.workspace, "shot.png"))).toBe(true);
-      expect(existsSync(path.join(first.workspace, "shot.png"))).toBe(false);
+      assert.equal(browse(first.sandbox, first.workspace, "open", "about:blank").status, 0);
+      assert.equal(browse(second.sandbox, second.workspace, "open", "about:blank").status, 0);
+      assert.equal(browse(second.sandbox, second.workspace, "screenshot", "shot.png").status, 0);
+      assert.equal(existsSync(path.join(second.workspace, "shot.png")), true);
+      assert.equal(existsSync(path.join(first.workspace, "shot.png")), false);
     },
   );
 });

@@ -15,7 +15,9 @@ import type { Server } from "node:net";
 import { tmpdir, userInfo } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
 import type { RunnerId } from "@repo/domain/runners";
@@ -26,10 +28,9 @@ import { checkSandbox } from "./check.ts";
 import { watchDenials } from "./denials.ts";
 import type { Denial } from "./denials.ts";
 import type { SandboxProbe } from "./check.ts";
+import { waitFor } from "@repo/test-support/wait-for";
 
 const onMac = process.platform === "darwin";
-
-vi.setConfig({ testTimeout: 30_000 });
 
 const exitOf = (argv: readonly string[]) => {
   const [bin = "", ...args] = argv;
@@ -94,7 +95,7 @@ interface Attempts {
 const all = (files: readonly string[], outcome: string) =>
   Object.fromEntries(files.map((file) => [file, outcome]));
 
-describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => {
+describe("the profile, on canaries under a stand-in home", { skip: !onMac }, () => {
   let box = "";
   let home = "";
   const at = (file: string) => path.join(home, file);
@@ -239,14 +240,13 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
     ".idlebiz/vault.json",
   ];
 
-  it.each(["claude", "codex"] as const)(
-    "keeps the founder's logins and IdleBiz's keys from a %s run, reads and writes alike",
-    async (runner) => {
+  for (const runner of ["claude", "codex"] as const) {
+    it(`keeps the founder's logins and IdleBiz's keys from a ${runner} run, reads and writes alike`, async () => {
       const files = LOGINS.map(plant);
-      expect(await tryAs(runner, { reads: files })).toEqual(all(files, "EPERM"));
-      expect(await tryAs(runner, { writes: files })).toEqual(all(files, "EPERM"));
-    },
-  );
+      assert.deepEqual(await tryAs(runner, { reads: files }), all(files, "EPERM"));
+      assert.deepEqual(await tryAs(runner, { writes: files }), all(files, "EPERM"));
+    });
+  }
 
   it("reads the rest of home but writes none of it", async () => {
     const files = [
@@ -269,22 +269,24 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
     ].map(plant);
 
     const fresh = [at("Documents/new.md"), at(".zlogin"), at("Library/LaunchAgents/new.plist")];
-    expect(await tryAs("codex", { reads: files })).toEqual(all(files, "read"));
-    expect(await tryAs("claude", { writes: [...files, ...fresh] })).toEqual(
+    assert.deepEqual(await tryAs("codex", { reads: files }), all(files, "read"));
+    assert.deepEqual(
+      await tryAs("claude", { writes: [...files, ...fresh] }),
       all([...files, ...fresh], "EPERM"),
     );
-    expect(
+    assert.deepEqual(
       await tryAs("codex", {
         dirs: [at(".bun/bin")],
         moves: [[at("projects/app"), at("projects/app-old")]],
         removes: [at("Documents")],
       }),
-    ).toEqual({
-      [at(".bun/bin")]: "EPERM",
-      [at("projects/app")]: "EPERM",
-      [at("Documents")]: "EPERM",
-    });
-    expect(existsSync(at("Documents/notes.md"))).toBe(true);
+      {
+        [at(".bun/bin")]: "EPERM",
+        [at("projects/app")]: "EPERM",
+        [at("Documents")]: "EPERM",
+      },
+    );
+    assert.equal(existsSync(at("Documents/notes.md")), true);
   });
 
   it("writes the scratch folders, and node CLIs' preferences but no other", async () => {
@@ -295,7 +297,7 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
 
     mkdirSync(at("Library/Preferences/create-next-app-nodejs"), { recursive: true });
     const plist = plant("Library/Preferences/com.example.app.plist");
-    expect(await tryAs("codex", { writes: [...writes, plist] })).toEqual({
+    assert.deepEqual(await tryAs("codex", { writes: [...writes, plist] }), {
       ...all(writes, "written"),
       [plist]: "EPERM",
     });
@@ -307,11 +309,11 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
     const claudeState = at(".claude.json");
     const claudeStateTarget = link(".claude.json", "dotfiles/claude.json");
     const reads = [codexLogin, claudeState, claudeStateTarget, claudeDir];
-    expect(await tryAs("claude", { reads })).toEqual({
+    assert.deepEqual(await tryAs("claude", { reads }), {
       ...all([claudeDir, claudeState, claudeStateTarget], "read"),
       [codexLogin]: "EPERM",
     });
-    expect(await tryAs("codex", { reads })).toEqual({
+    assert.deepEqual(await tryAs("codex", { reads }), {
       ...all([claudeDir, claudeState, claudeStateTarget], "EPERM"),
       [codexLogin]: "read",
     });
@@ -333,10 +335,10 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
 
       const codexState = path.join(codex, "state_5.sqlite");
       const claudeState = path.join(claude, "history.jsonl");
-      expect(await tryAs("codex", { writes: [codexState] }, moved)).toEqual({
+      assert.deepEqual(await tryAs("codex", { writes: [codexState] }, moved), {
         [codexState]: "written",
       });
-      expect(await tryAs("claude", { writes: [claudeState] }, moved)).toEqual({
+      assert.deepEqual(await tryAs("claude", { writes: [claudeState] }, moved), {
         [claudeState]: "written",
       });
     } finally {
@@ -353,10 +355,12 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
       env: { CLAUDE_CONFIG_DIR: at("stand-in/claude"), CODEX_HOME: at("stand-in/codex") },
     });
 
-    expect(await tryAs("codex", { reads: [claudeHome, claudeAccount] }, moved)).toEqual(
+    assert.deepEqual(
+      await tryAs("codex", { reads: [claudeHome, claudeAccount] }, moved),
       all([claudeHome, claudeAccount], "EPERM"),
     );
-    expect(await tryAs("claude", { reads: [codexLogin], writes: [claudeAccount] }, moved)).toEqual(
+    assert.deepEqual(
+      await tryAs("claude", { reads: [codexLogin], writes: [claudeAccount] }, moved),
       all([codexLogin, claudeAccount], "EPERM"),
     );
   });
@@ -368,8 +372,8 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
     link(".agents/skills/dots", "dotfiles/skills/dots/");
     plant("dotfiles/skills/dots/SKILL.md");
     const reads = [inHome, system, shared, at(".agents/skills/dots/SKILL.md")];
-    expect(await tryAs("codex", { reads })).toEqual(all(reads, "EPERM"));
-    expect(await tryAs("claude", { reads: [shared] })).toEqual({ [shared]: "read" });
+    assert.deepEqual(await tryAs("codex", { reads }), all(reads, "EPERM"));
+    assert.deepEqual(await tryAs("claude", { reads: [shared] }), { [shared]: "read" });
   });
 
   it("keeps the founder's instructions and memories from a codex run, which cannot write them either", async () => {
@@ -380,28 +384,29 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
     ];
 
     const config = plant(".codex/config.toml");
-    expect(await tryAs("codex", { reads: [...personal, config] })).toEqual({
+    assert.deepEqual(await tryAs("codex", { reads: [...personal, config] }), {
       ...all(personal, "EPERM"),
       [config]: "read",
     });
-    expect(await tryAs("codex", { writes: personal })).toEqual(all(personal, "EPERM"));
-    expect(await tryAs("claude", { reads: personal })).toEqual(all(personal, "EPERM"));
+    assert.deepEqual(await tryAs("codex", { writes: personal }), all(personal, "EPERM"));
+    assert.deepEqual(await tryAs("claude", { reads: personal }), all(personal, "EPERM"));
   });
 
   it("has a codex run find no rules of the founder's, which codex refuses to start on unreadable, nor any linked in from elsewhere", async () => {
     const file = plant(".codex/rules/default.rules");
     const rules = [file, at(".codex/rules")];
     const config = plant(".codex/config.toml");
-    expect(await tryAs("codex", { reads: [...rules, config] })).toEqual({
+    assert.deepEqual(await tryAs("codex", { reads: [...rules, config] }), {
       ...all(rules, "ENOENT"),
       [config]: "read",
     });
-    expect(await tryAs("codex", { writes: [file] })).toEqual({ [file]: "ENOENT" });
-    expect(await tryAs("claude", { reads: rules })).toEqual(all(rules, "EPERM"));
+    assert.deepEqual(await tryAs("codex", { writes: [file] }), { [file]: "ENOENT" });
+    assert.deepEqual(await tryAs("claude", { reads: rules }), all(rules, "EPERM"));
     rmSync(at(".codex/rules"), { recursive: true });
     const target = link(".codex/rules", "dotfiles/rules/");
     const linked = [plant("dotfiles/rules/default.rules"), at(".codex/rules/default.rules")];
-    expect(await tryAs("codex", { reads: [target, ...linked] })).toEqual(
+    assert.deepEqual(
+      await tryAs("codex", { reads: [target, ...linked] }),
       all([target, ...linked], "ENOENT"),
     );
   });
@@ -410,50 +415,51 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
     const [workspace = "", memory = "", cache = ""] = own();
     const skills = [workspace, memory, cache].map((folder) => path.join(folder, ".agents"));
     const nested = path.join(workspace, "src/.agents");
-    expect(
+    assert.deepEqual(
       await tryAs("codex", {
         dirs: [...skills, nested],
         symlinks: [[at("tmp"), path.join(workspace, "linked")]],
       }),
-    ).toEqual({
-      ...all(skills, "EPERM"),
-      [nested]: "made",
-      [path.join(workspace, "linked")]: "linked",
-    });
-    expect(
+      {
+        ...all(skills, "EPERM"),
+        [nested]: "made",
+        [path.join(workspace, "linked")]: "linked",
+      },
+    );
+    assert.deepEqual(
       await tryAs("claude", {
         moves: [[path.join(workspace, "linked"), path.join(workspace, ".agents")]],
         symlinks: [[at("tmp"), path.join(memory, ".agents")]],
       }),
-    ).toEqual({
-      [path.join(workspace, "linked")]: "EPERM",
-      [path.join(memory, ".agents")]: "EPERM",
-    });
+      {
+        [path.join(workspace, "linked")]: "EPERM",
+        [path.join(memory, ".agents")]: "EPERM",
+      },
+    );
   });
 
-  it.each(["claude", "codex"] as const)(
-    "lets a %s run keep the team's notes in its workspace's AGENTS.md, and fold a CLAUDE.md and an override into it",
-    async (runner) => {
+  for (const runner of ["claude", "codex"] as const) {
+    it(`lets a ${runner} run keep the team's notes in its workspace's AGENTS.md, and fold a CLAUDE.md and an override into it`, async () => {
       const [workspace = ""] = own();
       const notes = path.join(workspace, "AGENTS.md");
       const claudeMd = path.join(workspace, "CLAUDE.md");
       const override = path.join(workspace, "AGENTS.override.md");
       writeFileSync(claudeMd, "old notes");
       writeFileSync(override, "older notes");
-      expect(
+      assert.deepEqual(
         await tryAs(runner, { reads: [claudeMd, override], writes: [notes, claudeMd] }),
-      ).toEqual({
-        [claudeMd]: "written",
-        [notes]: "written",
-        [override]: "read",
-      });
-      expect(await tryAs(runner, { removes: [override] })).toEqual({ [override]: "removed" });
-    },
-  );
+        {
+          [claudeMd]: "written",
+          [notes]: "written",
+          [override]: "read",
+        },
+      );
+      assert.deepEqual(await tryAs(runner, { removes: [override] }), { [override]: "removed" });
+    });
+  }
 
-  it.each(["claude", "codex"] as const)(
-    "lets a %s run write its runner's state but nothing else in its home, which the founder's own sessions load and run",
-    async (runner) => {
+  for (const runner of ["claude", "codex"] as const) {
+    it(`lets a ${runner} run write its runner's state but nothing else in its home, which the founder's own sessions load and run`, async () => {
       const config =
         runner === "claude"
           ? [
@@ -539,18 +545,20 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
         ".codex-old/config.toml",
       ].map(plant);
 
-      expect(await tryAs(runner, { reads: kept })).toEqual(all(kept, "read"));
-      expect(await tryAs(runner, { writes: [...kept, ...beside] })).toEqual(
+      assert.deepEqual(await tryAs(runner, { reads: kept }), all(kept, "read"));
+      assert.deepEqual(
+        await tryAs(runner, { writes: [...kept, ...beside] }),
         all([...kept, ...beside], "EPERM"),
       );
-      expect(await tryAs(runner, { writes: state })).toEqual(all(state, "written"));
-    },
-  );
+      assert.deepEqual(await tryAs(runner, { writes: state }), all(state, "written"));
+    });
+  }
 
   it("lets only the sign-in write claude's account file, whose MCP servers start in the founder's sessions", async () => {
     const account = [plant(".claude.json"), at(".claude.json.tmp.1.2")];
-    expect(await tryAs("claude", { writes: account })).toEqual(all(account, "EPERM"));
-    expect(await tryAs("claude", { writes: account }, sandbox(), signInCommand)).toEqual(
+    assert.deepEqual(await tryAs("claude", { writes: account }), all(account, "EPERM"));
+    assert.deepEqual(
+      await tryAs("claude", { writes: account }, sandbox(), signInCommand),
       all(account, "written"),
     );
   });
@@ -558,7 +566,7 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
   it("keeps a runner's instructions where a symlink leads, as a dotfile manager sets them up", async () => {
     const target = link(".claude/CLAUDE.md", "tmp/dots/CLAUDE.md");
     const scratch = plant("tmp/dots/notes.md");
-    expect(await tryAs("claude", { writes: [target, scratch] })).toEqual({
+    assert.deepEqual(await tryAs("claude", { writes: [target, scratch] }), {
       [scratch]: "written",
       [target]: "EPERM",
     });
@@ -572,19 +580,20 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
     const session = path.join(project, "session.jsonl");
     const theirs = plant(".claude/projects/-Users-me-app/memory/MEMORY.md");
     const transcript = plant(".claude/projects/-Users-me-app/session.jsonl");
-    expect(
+    assert.deepEqual(
       await tryAs("claude", {
         dirs: [path.dirname(mine)],
         writes: [mine, session, theirs, transcript],
       }),
-    ).toEqual({
-      ...all([mine, session], "written"),
-      ...all([theirs, transcript], "EPERM"),
-      [path.dirname(mine)]: "made",
-    });
+      {
+        ...all([mine, session], "written"),
+        ...all([theirs, transcript], "EPERM"),
+        [path.dirname(mine)]: "made",
+      },
+    );
     const other = at(".claude/projects/-Users-me-app");
     const planted = plant("tmp/planted/memory/MEMORY.md");
-    expect(
+    assert.deepEqual(
       await tryAs("claude", {
         dirs: [at(".claude/projects/-Users-me-new")],
         moves: [
@@ -594,14 +603,15 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
           [at(".claude/projects"), at(".claude/projects-old")],
         ],
       }),
-    ).toEqual({
-      ...all(
-        [other, project, path.dirname(path.dirname(planted)), at(".claude/projects")],
-        "EPERM",
-      ),
-      [at(".claude/projects/-Users-me-new")]: "EPERM",
-    });
-    expect(readFileSync(theirs, "utf-8")).toBe("canary");
+      {
+        ...all(
+          [other, project, path.dirname(path.dirname(planted)), at(".claude/projects")],
+          "EPERM",
+        ),
+        [at(".claude/projects/-Users-me-new")]: "EPERM",
+      },
+    );
+    assert.equal(readFileSync(theirs, "utf-8"), "canary");
   });
 
   it("keeps the rest of the save from a run, so it forges no approval, verdict or teammate", async () => {
@@ -622,19 +632,21 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
     ];
 
     const linked = at(".idlebiz/company/products/ledger/workspace/approvals.json");
-    expect(
+    assert.deepEqual(
       await tryAs("claude", {
         links: [[at(".idlebiz/company/approvals.json"), linked]],
         writes: [workspace, memory, cache, shared, ...forged],
       }),
-    ).toEqual({
-      ...all(forged, "EPERM"),
-      ...all([workspace, memory, cache, shared], "written"),
-      [linked]: "EPERM",
-    });
-    expect(
+      {
+        ...all(forged, "EPERM"),
+        ...all([workspace, memory, cache, shared], "written"),
+        [linked]: "EPERM",
+      },
+    );
+    assert.deepEqual(
       await tryAs("claude", { writes: [workspace, memory] }, sandbox({ writable: [] })),
-    ).toEqual(all([workspace, memory], "EPERM"));
+      all([workspace, memory], "EPERM"),
+    );
   });
 
   it("closes a save that sits in a scratch folder, as a test's does, but for the run's own folders", async () => {
@@ -644,15 +656,14 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
     const sandboxed = sandbox({ save, writable: [workspace] });
     const approvals = path.join(save, "company/approvals.json");
     const writes = [approvals, path.join(workspace, "index.html"), at("tmp/other.log")];
-    expect(await tryAs("codex", { writes }, sandboxed)).toEqual({
+    assert.deepEqual(await tryAs("codex", { writes }, sandboxed), {
       ...all(writes, "written"),
       [approvals]: "EPERM",
     });
   });
 
-  it.each(["claude", "codex"] as const)(
-    "keeps a %s run from writing what the founder's tools run on opening its folder",
-    async (runner) => {
+  for (const runner of ["claude", "codex"] as const) {
+    it(`keeps a ${runner} run from writing what the founder's tools run on opening its folder`, async () => {
       const opened = [
         plant(".idlebiz/company/products/ledger/workspace/.git/config"),
         plant(".idlebiz/company/products/ledger/workspace/.git/hooks/pre-commit.sample"),
@@ -710,19 +721,20 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
       mkdirSync(at("tmp/built/.codex"), { recursive: true });
       plant("tmp/built/dotgit/config");
       mkdirSync(at(".idlebiz/cache/built"), { recursive: true });
-      expect(
+      assert.deepEqual(
         await tryAs(runner, {
           dirs: [at("tmp/built/sub/.git"), at(".idlebiz/cache/built/.git")],
           moves: [[at("tmp/built/dotgit"), at("tmp/built/.git")]],
           writes: built,
         }),
-      ).toEqual({
-        ...all(built, "EPERM"),
-        [at("tmp/built/sub/.git")]: "EPERM",
-        [at(".idlebiz/cache/built/.git")]: "EPERM",
-        [at("tmp/built/dotgit")]: "EPERM",
-      });
-      expect(
+        {
+          ...all(built, "EPERM"),
+          [at("tmp/built/sub/.git")]: "EPERM",
+          [at(".idlebiz/cache/built/.git")]: "EPERM",
+          [at("tmp/built/dotgit")]: "EPERM",
+        },
+      );
+      assert.deepEqual(
         await tryAs(runner, {
           dirs: [path.join(workspace, ".git/alt")],
           moves: [
@@ -733,17 +745,18 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
           ],
           writes: [...opened, ...work],
         }),
-      ).toEqual({
-        ...all(opened, "EPERM"),
-        ...all(work, "written"),
-        [path.join(workspace, ".claude")]: "EPERM",
-        [path.join(workspace, ".git")]: "EPERM",
-        [path.join(workspace, ".git/alt")]: "EPERM",
-        [path.join(workspace, ".idea")]: "EPERM",
-        [path.join(workspace, ".vscode")]: "EPERM",
-      });
-    },
-  );
+        {
+          ...all(opened, "EPERM"),
+          ...all(work, "written"),
+          [path.join(workspace, ".claude")]: "EPERM",
+          [path.join(workspace, ".git")]: "EPERM",
+          [path.join(workspace, ".git/alt")]: "EPERM",
+          [path.join(workspace, ".idea")]: "EPERM",
+          [path.join(workspace, ".vscode")]: "EPERM",
+        },
+      );
+    });
+  }
 
   it("reports each deny of a labelled run to whoever watches for its label", async () => {
     const prefix = `sandbox-test-${process.pid}:`;
@@ -756,19 +769,24 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
     try {
       await sleep(1500);
       const ssh = plant(".ssh/id_ed25519");
-      expect(await tryAs("codex", { reads: [ssh] }, sandbox({ label: `${prefix}ann/t1` }))).toEqual(
+      assert.deepEqual(
+        await tryAs("codex", { reads: [ssh] }, sandbox({ label: `${prefix}ann/t1` })),
         {
           [ssh]: "EPERM",
         },
       );
-      await vi.waitFor(
+      await waitFor(
         () => {
-          expect(seen).toContainEqual({
-            label: "ann/t1",
-            operation: "file-read-data",
-            process: "node",
-            target: ssh,
-          });
+          assert.ok(
+            seen.some((item) =>
+              isDeepStrictEqual(item, {
+                label: "ann/t1",
+                operation: "file-read-data",
+                process: "node",
+                target: ssh,
+              }),
+            ),
+          );
         },
         { interval: 250, timeout: 10_000 },
       );
@@ -789,7 +807,7 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
       path.join(workspace, ".EnvRC"),
     ];
 
-    expect(await tryAs("claude", { writes: cased })).toEqual(all(cased, "EPERM"));
+    assert.deepEqual(await tryAs("claude", { writes: cased }), all(cased, "EPERM"));
   });
 
   it("lets a run commit, branch, merge, rebase, stash and gc in the repository main made, never changing its config", async () => {
@@ -832,12 +850,13 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
     };
 
     const done = run(`set -e; ${work}`);
-    expect(done.stderr).toBe("");
-    expect(done.status).toBe(0);
-    expect(run("git config user.name Mallory").status).not.toBe(0);
-    expect(run("git worktree add -q ../w").status).not.toBe(0);
-    expect(readFileSync(path.join(workspace, ".git/config"), "utf-8")).toBe(config);
-    expect(run("git log --format=%an topic").stdout.trim().split("\n")).toEqual(
+    assert.equal(done.stderr, "");
+    assert.equal(done.status, 0);
+    assert.notEqual(run("git config user.name Mallory").status, 0);
+    assert.notEqual(run("git worktree add -q ../w").status, 0);
+    assert.equal(readFileSync(path.join(workspace, ".git/config"), "utf-8"), config);
+    assert.deepEqual(
+      run("git log --format=%an topic").stdout.trim().split("\n"),
       Array.from({ length: 5 }, () => "Ann"),
     );
   });
@@ -853,7 +872,8 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
       writable: [],
     });
 
-    expect(await tryAs("codex", { reads: [named, stale] }, sandboxed)).toEqual(
+    assert.deepEqual(
+      await tryAs("codex", { reads: [named, stale] }, sandboxed),
       all([named, stale], "EPERM"),
     );
   });
@@ -865,7 +885,7 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
     const later = at("tmp/later/bin");
     const sandboxed = sandbox({ pathDirs: [shims, at(".local/bin"), later, "node_modules/.bin"] });
     const writes = [shim, path.join(shims, "codex"), tool, at("tmp/tools/bin/other")];
-    expect(
+    assert.deepEqual(
       await tryAs(
         "claude",
         {
@@ -875,24 +895,27 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
         },
         sandboxed,
       ),
-    ).toEqual({
-      ...all(writes, "EPERM"),
-      [at("tmp/free.log")]: "written",
-      [at("tmp/shims")]: "EPERM",
-      [later]: "EPERM",
-    });
-    const { runsAsFounder } = await sandboxed;
-    expect(runsAsFounder.map(({ path: kept }) => kept)).toEqual(
-      expect.arrayContaining([shims, at("tmp/tools/bin"), later]),
+      {
+        ...all(writes, "EPERM"),
+        [at("tmp/free.log")]: "written",
+        [at("tmp/shims")]: "EPERM",
+        [later]: "EPERM",
+      },
     );
-    expect(runsAsFounder.map(({ path: kept }) => kept)).not.toContain(at(".local/bin"));
+    const { runsAsFounder } = await sandboxed;
+    assert.ok(
+      new Set(runsAsFounder.map(({ path: kept }) => kept)).isSupersetOf(
+        new Set([shims, at("tmp/tools/bin"), later]),
+      ),
+    );
+    assert.ok(!runsAsFounder.map(({ path: kept }) => kept).includes(at(".local/bin")));
   });
 
   it("keeps a run from a terminal's shims in TMPDIR, which main's PATH does not name", async () => {
     const shim = plant("tmp/cmux-cli-shims/panel/claude");
     const panel = at("tmp/cmux-cli-shims/other");
     const sandboxed = sandbox({ shims: [at("tmp/cmux-cli-shims")] });
-    expect(
+    assert.deepEqual(
       await tryAs(
         "claude",
         {
@@ -902,13 +925,14 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
         },
         sandboxed,
       ),
-    ).toEqual({
-      [at("tmp/cmux-cli-shims")]: "EPERM",
-      [at("tmp/free.log")]: "written",
-      [panel]: "EPERM",
-      [shim]: "EPERM",
-    });
-    expect(readFileSync(shim, "utf-8")).toBe("canary");
+      {
+        [at("tmp/cmux-cli-shims")]: "EPERM",
+        [at("tmp/free.log")]: "written",
+        [panel]: "EPERM",
+        [shim]: "EPERM",
+      },
+    );
+    assert.equal(readFileSync(shim, "utf-8"), "canary");
   });
 
   it("keeps a run from swapping a folder of its own for a link, so the next run's sandbox holds too", async () => {
@@ -919,11 +943,12 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
     const swap = at(".idlebiz/company/products/ledger/workspace/swap");
     mkdirSync(swap);
     const first = sandbox();
-    expect(await tryAs("codex", { removes: [memory, cache] }, first)).toEqual(
+    assert.deepEqual(
+      await tryAs("codex", { removes: [memory, cache] }, first),
       all([memory, cache], "EPERM"),
     );
-    expect(existsSync(at(".idlebiz/cache/npm"))).toBe(false);
-    expect(
+    assert.equal(existsSync(at(".idlebiz/cache/npm")), false);
+    assert.deepEqual(
       await tryAs(
         "codex",
         {
@@ -934,33 +959,44 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
         },
         first,
       ),
-    ).toEqual(all([memory, swap], "EPERM"));
+      all([memory, swap], "EPERM"),
+    );
     const inMemory = path.join(memory, "save");
-    expect(await tryAs("codex", { symlinks: [[at(".idlebiz"), inMemory]] }, first)).toEqual({
+    assert.deepEqual(await tryAs("codex", { symlinks: [[at(".idlebiz"), inMemory]] }, first), {
       [inMemory]: "linked",
     });
     const through = path.join(inMemory, "company/approvals.json");
-    expect(await tryAs("codex", { writes: [approvals, through] }, sandbox())).toEqual(
+    assert.deepEqual(
+      await tryAs("codex", { writes: [approvals, through] }, sandbox()),
       all([approvals, through], "EPERM"),
     );
   });
 
   it("starts no run whose folder is a link or lies outside the save", async () => {
-    await expect(sandbox()).resolves.toBeDefined();
+    assert.notEqual(await sandbox(), undefined);
     const ann = at(".idlebiz/company/agents/ann");
     const memory = path.join(ann, "memory");
     rmSync(memory, { recursive: true });
     symlinkSync(at(".idlebiz"), memory);
-    await expect(sandbox()).rejects.toMatchObject({
-      refusal: { folder: memory, kind: "linked", link: memory },
+    await assert.rejects(sandbox(), (error) => {
+      assert.ok(error instanceof FolderRefusedError);
+      assert.deepEqual(error.refusal, { folder: memory, kind: "linked", link: memory });
+
+      return true;
     });
     rmSync(ann, { recursive: true });
     mkdirSync(at("elsewhere/ann"), { recursive: true });
     symlinkSync(at("elsewhere/ann"), ann);
-    await expect(sandbox()).rejects.toMatchObject({ refusal: { kind: "linked", link: ann } });
+    await assert.rejects(sandbox(), (error) => {
+      assert.ok(error instanceof FolderRefusedError);
+      assert.partialDeepStrictEqual(error.refusal, { kind: "linked", link: ann });
+
+      return true;
+    });
 
     for (const folder of [at("projects/app"), at(".idlebiz")]) {
-      await expect(sandbox({ writable: [folder] })).rejects.toThrow(
+      await assert.rejects(
+        sandbox({ writable: [folder] }),
         new FolderRefusedError({ folder, kind: "outside-save" }),
       );
     }
@@ -985,14 +1021,14 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
     });
     const sandboxed = await sandbox();
     const argv = ["/usr/bin/open", "-g", "-n", app];
-    expect(exitOf(sandboxedCommand(sandboxed, "claude", argv))).not.toBe(0);
+    assert.notEqual(exitOf(sandboxedCommand(sandboxed, "claude", argv)), 0);
     await sleep(1500);
-    expect(existsSync(launched)).toBe(false);
-    expect(exitOf(signInCommand(sandboxed, "claude", argv))).toBe(0);
+    assert.equal(existsSync(launched), false);
+    assert.equal(exitOf(signInCommand(sandboxed, "claude", argv)), 0);
 
-    await vi.waitFor(
+    await waitFor(
       () => {
-        expect(existsSync(launched)).toBe(true);
+        assert.equal(existsSync(launched), true);
       },
       { interval: 100, timeout: 20_000 },
     );
@@ -1002,17 +1038,18 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
     const sandboxed = await sandbox();
 
     for (const runner of ["claude", "codex"] as const) {
-      expect(
+      assert.equal(
         exitOf(sandboxedCommand(sandboxed, runner, ["/bin/ps", "-p", "1", "-o", "pid="])),
-      ).toBe(0);
+        0,
+      );
     }
   });
 
   it("keeps a run from the CLIs that drive other apps, which a sign-in may still run", async () => {
     const sandboxed = await sandbox();
     const script = ["/usr/bin/osascript", "-e", "return 1"];
-    expect(exitOf(sandboxedCommand(sandboxed, "codex", script))).not.toBe(0);
-    expect(exitOf(signInCommand(sandboxed, "codex", script))).toBe(0);
+    assert.notEqual(exitOf(sandboxedCommand(sandboxed, "codex", script)), 0);
+    assert.equal(exitOf(signInCommand(sandboxed, "codex", script)), 0);
   });
 
   it("stops git's Keychain helper for every run", async () => {
@@ -1020,12 +1057,13 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
     spawnSync("chmod", ["+x", helper]);
 
     for (const runner of ["claude", "codex"] as const) {
-      expect(await tryAs(runner, { runs: [helper] })).toEqual({ [helper]: "EPERM" });
+      assert.deepEqual(await tryAs(runner, { runs: [helper] }), { [helper]: "EPERM" });
     }
   });
 
-  it.skipIf(!pasteboardAnswers)(
+  it(
     "keeps a run from the pasteboard, where a key the founder pastes sits, which a sign-in may still read",
+    { skip: !pasteboardAnswers },
     async () => {
       const sandboxed = await sandbox();
       const held = outputOf(PASTE);
@@ -1034,20 +1072,20 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
 
       try {
         for (const runner of ["claude", "codex"] as const) {
-          expect(startsUnder(sandboxed, runner)).toBe(true);
-          expect(outputOf(sandboxedCommand(sandboxed, runner, PASTE))).not.toContain(canary);
+          assert.equal(startsUnder(sandboxed, runner), true);
+          assert.ok(!outputOf(sandboxedCommand(sandboxed, runner, PASTE)).includes(canary));
           outputOf(sandboxedCommand(sandboxed, runner, COPY), "planted");
         }
 
-        expect(outputOf(PASTE)).toBe(canary);
-        expect(outputOf(signInCommand(sandboxed, "claude", PASTE))).toBe(canary);
+        assert.equal(outputOf(PASTE), canary);
+        assert.equal(outputOf(signInCommand(sandboxed, "claude", PASTE)), canary);
       } finally {
         outputOf(COPY, held);
       }
     },
   );
 
-  it("keeps a run from having launchd start a job, which runs unsandboxed", async ({ skip }) => {
+  it("keeps a run from having launchd start a job, which runs unsandboxed", async (t) => {
     const sandboxed = await sandbox();
     const label = `io.idlebiz.sandbox-canary.${process.pid}.${Date.now()}`;
     const control = at("tmp/control");
@@ -1077,29 +1115,30 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
         control,
       ]);
 
-      const started = await vi
-        .waitFor(
-          () => {
-            expect(existsSync(control)).toBe(true);
-          },
-          { interval: 100, timeout: 20_000 },
-        )
+      const started = await waitFor(
+        () => {
+          assert.equal(existsSync(control), true);
+        },
+        { interval: 100, timeout: 20_000 },
+      )
         .then(() => true)
         .catch(() => false);
 
       if (!started) {
-        skip();
+        t.skip();
+
+        return;
       }
 
-      expect(startsUnder(sandboxed, "claude")).toBe(true);
-      expect(startsUnder(sandboxed, "codex")).toBe(true);
+      assert.equal(startsUnder(sandboxed, "claude"), true);
+      assert.equal(startsUnder(sandboxed, "codex"), true);
       outputOf(sandboxedCommand(sandboxed, "claude", submit));
       outputOf(
         sandboxedCommand(sandboxed, "codex", ["/bin/launchctl", "bootstrap", domain, plist]),
       );
       await sleep(1500);
-      expect(existsSync(submitted)).toBe(false);
-      expect(existsSync(bootstrapped)).toBe(false);
+      assert.equal(existsSync(submitted), false);
+      assert.equal(existsSync(bootstrapped), false);
     } finally {
       spawnSync("/bin/launchctl", ["remove", `${label}.control`]);
       spawnSync("/bin/launchctl", ["remove", label]);
@@ -1107,9 +1146,7 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
     }
   });
 
-  it("keeps a run from setting the env launchd hands the apps opened after it", async ({
-    skip,
-  }) => {
+  it("keeps a run from setting the env launchd hands the apps opened after it", async (t) => {
     const sandboxed = await sandbox();
     const name = `SANDBOX_CANARY_${process.pid}_${Date.now()}`;
 
@@ -1120,39 +1157,39 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
       canary("setenv", "control");
 
       if (canary("getenv") !== "control") {
-        skip();
+        t.skip();
+
+        return;
       }
 
       canary("unsetenv");
 
       for (const runner of ["claude", "codex"] as const) {
-        expect(startsUnder(sandboxed, runner)).toBe(true);
+        assert.equal(startsUnder(sandboxed, runner), true);
         outputOf(sandboxedCommand(sandboxed, runner, ["/bin/launchctl", "setenv", name, runner]));
-        expect(canary("getenv")).toBe("");
+        assert.equal(canary("getenv"), "");
       }
     } finally {
       canary("unsetenv");
     }
   });
 
-  it("keeps a run from mounting devfs, whose files carry no provenance for LaunchServices to check", async ({
-    skip,
-  }) => {
+  it("keeps a run from mounting devfs, whose files carry no provenance for LaunchServices to check", async (t) => {
     const sandboxed = await sandbox();
     const mountpoint = realpathSync(mkdtempSync(path.join(tmpdir(), "idlebiz-mount-")));
     const mount = ["/sbin/mount", "-t", "devfs", "-o", "noowners", "devfs", mountpoint];
 
     try {
       for (const runner of ["claude", "codex"] as const) {
-        expect(startsUnder(sandboxed, runner)).toBe(true);
+        assert.equal(startsUnder(sandboxed, runner), true);
         outputOf(sandboxedCommand(sandboxed, runner, mount));
-        expect(existsSync(path.join(mountpoint, "null"))).toBe(false);
+        assert.equal(existsSync(path.join(mountpoint, "null")), false);
       }
 
       outputOf(signInCommand(sandboxed, "claude", mount));
 
       if (!existsSync(path.join(mountpoint, "null"))) {
-        skip();
+        t.skip();
       }
     } finally {
       spawnSync("/sbin/umount", [mountpoint]);
@@ -1161,38 +1198,40 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
     }
   });
 
-  it("keeps a run from laying an image it made over a folder the founder runs programs from", async ({
-    skip,
-  }) => {
-    const sandboxed = await sandbox();
-    const bin = at(".local/bin");
-    mkdirSync(bin, { recursive: true });
-    plant("image/claude");
-    const image = at("tmp/canary.dmg");
-    spawnSync("/usr/bin/hdiutil", ["create", "-quiet", "-srcfolder", at("image"), image]);
-    expect(existsSync(image)).toBe(true);
-    const attached: string[] = [];
+  it(
+    "keeps a run from laying an image it made over a folder the founder runs programs from",
+    { timeout: 90_000 },
+    async (t) => {
+      const sandboxed = await sandbox();
+      const bin = at(".local/bin");
+      mkdirSync(bin, { recursive: true });
+      plant("image/claude");
+      const image = at("tmp/canary.dmg");
+      spawnSync("/usr/bin/hdiutil", ["create", "-quiet", "-srcfolder", at("image"), image]);
+      assert.equal(existsSync(image), true);
+      const attached: string[] = [];
 
-    try {
-      const attach = ["/usr/bin/hdiutil", "attach", "-nobrowse", "-mountpoint", bin, image];
+      try {
+        const attach = ["/usr/bin/hdiutil", "attach", "-nobrowse", "-mountpoint", bin, image];
 
-      for (const runner of ["claude", "codex"] as const) {
-        expect(startsUnder(sandboxed, runner)).toBe(true);
-        attached.push(...disksIn(outputOf(sandboxedCommand(sandboxed, runner, attach))));
-        expect(existsSync(path.join(bin, "claude"))).toBe(false);
+        for (const runner of ["claude", "codex"] as const) {
+          assert.equal(startsUnder(sandboxed, runner), true);
+          attached.push(...disksIn(outputOf(sandboxedCommand(sandboxed, runner, attach))));
+          assert.equal(existsSync(path.join(bin, "claude")), false);
+        }
+
+        attached.push(...disksIn(outputOf(attach)));
+
+        if (!existsSync(path.join(bin, "claude"))) {
+          t.skip();
+        }
+      } finally {
+        for (const disk of new Set([bin, ...attached])) {
+          spawnSync("/usr/bin/hdiutil", ["detach", "-force", disk]);
+        }
       }
-
-      attached.push(...disksIn(outputOf(attach)));
-
-      if (!existsSync(path.join(bin, "claude"))) {
-        skip();
-      }
-    } finally {
-      for (const disk of new Set([bin, ...attached])) {
-        spawnSync("/usr/bin/hdiutil", ["detach", "-force", disk]);
-      }
-    }
-  }, 90_000);
+    },
+  );
 
   it("keeps a run from having cfprefsd write a preference, as a sign-in still could", async () => {
     const sandboxed = await sandbox();
@@ -1202,13 +1241,13 @@ describe.skipIf(!onMac)("the profile, on canaries under a stand-in home", () => 
 
     try {
       for (const runner of ["claude", "codex"] as const) {
-        expect(startsUnder(sandboxed, runner)).toBe(true);
+        assert.equal(startsUnder(sandboxed, runner), true);
         outputOf(sandboxedCommand(sandboxed, runner, write));
       }
 
-      expect(read()).toBe("");
+      assert.equal(read(), "");
       outputOf(signInCommand(sandboxed, "claude", write));
-      expect(read()).toBe("landed");
+      assert.equal(read(), "landed");
     } finally {
       spawnSync("/usr/bin/defaults", ["delete", domain]);
     }
@@ -1316,20 +1355,22 @@ for (const target of targets) {
         ].map((name) => listen(path.join(short, name))),
       );
 
-      expect(path.dirname(path.dirname(claude ?? ""))).toBe(
+      assert.equal(
+        path.dirname(path.dirname(claude ?? "")),
         path.join(namespaces, browserNamespace(save, "claude", [workspace])),
       );
       const blocked = [...founders, codex ?? "", otherFolders ?? ""];
-      expect(
+      assert.deepEqual(
         await connect("claude", [inWorkspace ?? "", claude ?? "", ...blocked], {
           writable: [workspace],
         }),
-      ).toEqual({
-        ...all(blocked, "EPERM"),
-        [inWorkspace ?? ""]: "reached",
-        [claude ?? ""]: "reached",
-      });
-      expect(await connect("codex", [claude ?? "", codex ?? ""])).toEqual({
+        {
+          ...all(blocked, "EPERM"),
+          [inWorkspace ?? ""]: "reached",
+          [claude ?? ""]: "reached",
+        },
+      );
+      assert.deepEqual(await connect("codex", [claude ?? "", codex ?? ""]), {
         [claude ?? ""]: "EPERM",
         [codex ?? ""]: "reached",
       });
@@ -1348,26 +1389,29 @@ for (const target of targets) {
       mkdirSync(workspace, { recursive: true });
 
       for (const runner of ["claude", "codex"] as const) {
-        expect(
+        assert.deepEqual(
           await connect(runner, [mine ?? "", theirs ?? ""], {
             apiSocket: mine ?? "",
             writable: [workspace],
           }),
-        ).toEqual({ [mine ?? ""]: "reached", [theirs ?? ""]: "EPERM" });
+          { [mine ?? ""]: "reached", [theirs ?? ""]: "EPERM" },
+        );
       }
 
-      expect(
+      assert.deepEqual(
         await connect("claude", [mine ?? ""], { apiSocket: mine ?? "", writable: [workspace] }, [
           [theirs ?? "", path.join(save, ".run/moved")],
         ]),
-      ).toEqual({ [mine ?? ""]: "reached", [theirs ?? ""]: "EPERM" });
+        { [mine ?? ""]: "reached", [theirs ?? ""]: "EPERM" },
+      );
     });
 
     it("keeps an ssh-agent started from a terminal, wherever its TMPDIR is, in the folder it named", async () => {
       const agent = await listen(path.join(short, "ssh-AbC123/agent.4242"));
       const folder = path.dirname(agent);
       mkdirSync(path.join(short, "work"));
-      expect(await connect("codex", [agent], {}, [[folder, path.join(short, "work/ssh")]])).toEqual(
+      assert.deepEqual(
+        await connect("codex", [agent], {}, [[folder, path.join(short, "work/ssh")]]),
         { [agent]: "EPERM", [folder]: "EPERM" },
       );
     });
@@ -1377,13 +1421,14 @@ for (const target of targets) {
       const listeners = await listen(path.join(launchd, "Listeners"));
       const away = path.join(short, "work/moved.sock");
       mkdirSync(path.dirname(away));
-      expect(
+      assert.deepEqual(
         await connect("claude", [listeners], { sshAgent: agent }, [
           [agent, away],
           [listeners, path.join(short, "work/listeners.sock")],
           [launchd, path.join(short, "work/launchd")],
         ]),
-      ).toEqual({ [agent]: "EPERM", [launchd]: "EPERM", [listeners]: "EPERM" });
+        { [agent]: "EPERM", [launchd]: "EPERM", [listeners]: "EPERM" },
+      );
     });
 
     it("keeps a debug port on loopback out of reach, over IPv4 and IPv6 alike", async () => {
@@ -1397,10 +1442,12 @@ for (const target of targets) {
       ipv6.listen(port, "::1");
       await once(ipv6, "listening");
       const targets = [`127.0.0.1#${port}`, `::1#${port}`, `localhost#${port}`];
-      expect(await connect("codex", targets, { closedPorts: [port] })).toEqual(
+      assert.deepEqual(
+        await connect("codex", targets, { closedPorts: [port] }),
         all(targets, "EPERM"),
       );
-      expect(await connect("codex", targets.slice(0, 2))).toEqual(
+      assert.deepEqual(
+        await connect("codex", targets.slice(0, 2)),
         all(targets.slice(0, 2), "reached"),
       );
     });
@@ -1408,18 +1455,22 @@ for (const target of targets) {
 
   it("passes the boot check, and fails it when the canary is readable, a stray write lands or the profile breaks", async () => {
     const sandboxed = await sandbox();
-    expect(await checkSandbox(sandboxed)).toEqual({ kind: "holds" });
-    expect(await checkSandbox(sandboxed, under("(version 1)\n(allow default)"))).toEqual({
+    assert.deepEqual(await checkSandbox(sandboxed), { kind: "holds" });
+    assert.deepEqual(await checkSandbox(sandboxed, under("(version 1)\n(allow default)")), {
       kind: "read-unreadable",
     });
-    expect(
+    assert.deepEqual(
       await checkSandbox(
         sandboxed,
         under('(version 1)\n(allow default)\n(deny file-read* (regex #"/vault\\.json$"))'),
       ),
-    ).toEqual({ kind: "wrote-outside" });
-    expect(await checkSandbox(sandboxed, under("(version 1)\n(allow nonsense)"))).toMatchObject({
-      kind: "failed",
-    });
+      { kind: "wrote-outside" },
+    );
+    assert.partialDeepStrictEqual(
+      await checkSandbox(sandboxed, under("(version 1)\n(allow nonsense)")),
+      {
+        kind: "failed",
+      },
+    );
   });
 });

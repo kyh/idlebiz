@@ -1,5 +1,6 @@
 import { createServer } from "node:net";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, describe, it } from "node:test";
 import { z } from "zod";
 import { listening } from "./listening.ts";
 
@@ -25,20 +26,23 @@ describe("listening", () => {
   it("rejects with the error that stops the listen", async () => {
     const { port } = await onLoopback("the holder");
     const second = createServer();
-    await expect(
+    await assert.rejects(
       listening(second, "the second", () => {
         second.listen(port, "127.0.0.1");
       }),
-    ).rejects.toThrow("EADDRINUSE");
+      /EADDRINUSE/u,
+    );
   });
 
-  it("reports an error past the listen rather than throw it", async () => {
-    const logged = vi.spyOn(console, "error");
+  it("reports an error past the listen rather than throw it", async (t) => {
+    const logged = t.mock.method(console, "error");
     const { server } = await onLoopback("the test's server");
     server.emit("error", new Error("accept failed"));
     server.emit("error", new Error("accept failed again"));
-    expect(logged).toHaveBeenCalledTimes(2);
-    expect(logged).toHaveBeenLastCalledWith("[the test's server]", expect.any(Error));
-    logged.mockRestore();
+    assert.equal(logged.mock.callCount(), 2);
+    const last = logged.mock.calls.at(-1);
+    assert.equal(last?.arguments[0], "[the test's server]");
+    assert.ok(last?.arguments[1] instanceof Error);
+    logged.mock.restore();
   });
 });

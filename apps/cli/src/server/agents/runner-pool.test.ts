@@ -2,7 +2,9 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { addUsage, zeroUsage } from "@repo/agent-driver/events";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { after, afterEach, beforeEach, describe, it } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import type { AuthFlowEvent, RunOutcome } from "@repo/domain/domain";
 import { SANDBOX } from "@repo/sandbox/fixture";
 import type { Sandbox } from "@repo/sandbox/profile";
@@ -52,13 +54,13 @@ describe("addUsage", () => {
   it("counts both attempts of a retried turn, dollars as already priced", () => {
     const stale = { cachedTokens: 1, costUsd: 0.02, inputTokens: 10, outputTokens: 0 };
     const fresh = { cachedTokens: 5, costUsd: 0.5, inputTokens: 200, outputTokens: 40 };
-    expect(addUsage(stale, fresh)).toEqual({
+    assert.deepEqual(addUsage(stale, fresh), {
       cachedTokens: 6,
       costUsd: 0.52,
       inputTokens: 210,
       outputTokens: 40,
     });
-    expect(addUsage(zeroUsage(), fresh)).toEqual(fresh);
+    assert.deepEqual(addUsage(zeroUsage(), fresh), fresh);
   });
 });
 
@@ -74,22 +76,22 @@ describe("outcomeOf", () => {
   const signedOut = { error: refusedLogin.error, kind: "signedOut" } as const;
 
   it("is how the turn left its runner when nothing was asked", () => {
-    expect(outcomeOf({ kind: "done" }, null, false)).toEqual({ kind: "done" });
-    expect(outcomeOf(resting, null, false)).toEqual(resting);
-    expect(outcomeOf(failure, null, false)).toEqual(failure);
-    expect(outcomeOf(signedOut, null, false)).toEqual(signedOut);
+    assert.deepEqual(outcomeOf({ kind: "done" }, null, false), { kind: "done" });
+    assert.deepEqual(outcomeOf(resting, null, false), resting);
+    assert.deepEqual(outcomeOf(failure, null, false), failure);
+    assert.deepEqual(outcomeOf(signedOut, null, false), signedOut);
   });
 
   it("waits on the founder whenever something was asked, however the turn ended", () => {
     const ask = { question: "Ship it?", type: "question" } as const;
-    expect(outcomeOf(resting, ask, false)).toEqual({ ask, kind: "blocked" });
-    expect(outcomeOf(failure, ask, true)).toEqual({ ask, kind: "blocked" });
+    assert.deepEqual(outcomeOf(resting, ask, false), { ask, kind: "blocked" });
+    assert.deepEqual(outcomeOf(failure, ask, true), { ask, kind: "blocked" });
   });
 
   it("does not hold the task to a turn the app stopped, unless it finished anyway", () => {
-    expect(outcomeOf(failure, null, true)).toEqual({ kind: "interrupted" });
-    expect(outcomeOf(signedOut, null, true)).toEqual({ kind: "interrupted" });
-    expect(outcomeOf({ kind: "done" }, null, true)).toEqual({ kind: "done" });
+    assert.deepEqual(outcomeOf(failure, null, true), { kind: "interrupted" });
+    assert.deepEqual(outcomeOf(signedOut, null, true), { kind: "interrupted" });
+    assert.deepEqual(outcomeOf({ kind: "done" }, null, true), { kind: "done" });
   });
 });
 
@@ -109,43 +111,47 @@ describe("a limit a turn hit", () => {
     const pool = poolOf();
     const until = Date.now() + 60_000;
     pool.heed("claude", { ...limited, reportedReset: until });
-    expect(pool.restingRunner("claude")).toBe(until);
-    expect(pool.restingRunner("codex")).toBeNull();
-    expect(pool.restingRunners()).toEqual({ claude: until });
+    assert.equal(pool.restingRunner("claude"), until);
+    assert.equal(pool.restingRunner("codex"), null);
+    assert.deepEqual(pool.restingRunners(), { claude: until });
   });
 
   it("wakes a runner once its limit has lifted", () => {
     const pool = poolOf();
     pool.heed("codex", { ...limited, reportedReset: Date.now() - 1 });
-    expect(pool.restingRunner("codex")).toBeNull();
-    expect(pool.restingRunners()).not.toHaveProperty("codex");
+    assert.equal(pool.restingRunner("codex"), null);
+    assert.ok(!("codex" in pool.restingRunners()));
   });
 
   it("rests a runner half an hour when its provider named no reset", () => {
     const pool = poolOf();
     const before = Date.now();
     const outcome = pool.heed("claude", limited);
-    expect(outcome).toMatchObject({ cause: "usage-limit", error: limited.error, kind: "resting" });
-    expect(untilOf(outcome)).toBeGreaterThanOrEqual(before + hour / 2);
-    expect(untilOf(outcome)).toBeLessThanOrEqual(Date.now() + hour / 2);
-    expect(pool.restingRunner("claude")).toBe(untilOf(outcome));
+    assert.partialDeepStrictEqual(outcome, {
+      cause: "usage-limit",
+      error: limited.error,
+      kind: "resting",
+    });
+    assert.ok(untilOf(outcome) >= before + hour / 2);
+    assert.ok(untilOf(outcome) <= Date.now() + hour / 2);
+    assert.equal(pool.restingRunner("claude"), untilOf(outcome));
   });
 
   it("never rests a runner past 12 hours, whatever reset was named", () => {
     const pool = poolOf();
     const before = Date.now();
     const outcome = pool.heed("claude", { ...limited, reportedReset: before + 72 * hour });
-    expect(untilOf(outcome)).toBeGreaterThanOrEqual(before + 12 * hour);
-    expect(untilOf(outcome)).toBeLessThanOrEqual(Date.now() + 12 * hour);
+    assert.ok(untilOf(outcome) >= before + 12 * hour);
+    assert.ok(untilOf(outcome) <= Date.now() + 12 * hour);
   });
 
   it("fails the task, resting no runner, on any failure that is not the runner's", () => {
     const pool = poolOf();
-    expect(pool.heed("codex", failed)).toEqual({ error: failed.error, kind: "failed" });
+    assert.deepEqual(pool.heed("codex", failed), { error: failed.error, kind: "failed" });
     const spent = { class: "context", error: "context window exceeded", kind: "failed" } as const;
-    expect(pool.heed("codex", spent)).toEqual({ error: spent.error, kind: "failed" });
-    expect(pool.restingRunners()).toEqual({});
-    expect(pool.heed("codex", { kind: "completed" })).toEqual({ kind: "done" });
+    assert.deepEqual(pool.heed("codex", spent), { error: spent.error, kind: "failed" });
+    assert.deepEqual(pool.restingRunners(), {});
+    assert.deepEqual(pool.heed("codex", { kind: "completed" }), { kind: "done" });
   });
 });
 
@@ -156,13 +162,13 @@ describe("an overloaded provider", () => {
   const restAfterOverload = () => {
     const before = Date.now();
     const until = untilOf(pool.heed("codex", overloaded));
-    expect(pool.restingRunner("codex")).toBe(until);
+    assert.equal(pool.restingRunner("codex"), until);
 
     return Math.round((until - before) / minute);
   };
 
   it("rests the runner for a minute, doubling with each in a row up to a quarter hour", () => {
-    expect([1, 2, 3, 4, 5, 6].map(restAfterOverload)).toEqual([1, 2, 4, 8, 15, 15]);
+    assert.deepEqual([1, 2, 3, 4, 5, 6].map(restAfterOverload), [1, 2, 4, 8, 15, 15]);
   });
 
   it("starts at a minute again once a turn ends another way", () => {
@@ -174,20 +180,20 @@ describe("an overloaded provider", () => {
       return Math.round((untilOf(fresh.heed("claude", overloaded)) - before) / minute);
     };
 
-    expect(rest()).toBe(1);
-    expect(rest()).toBe(2);
+    assert.equal(rest(), 1);
+    assert.equal(rest(), 2);
     const held = fresh.restingRunner("claude");
     fresh.heed("claude", failed);
-    expect(untilOf(fresh.heed("claude", overloaded))).toBe(held);
-    expect(rest()).toBe(2);
+    assert.equal(untilOf(fresh.heed("claude", overloaded)), held);
+    assert.equal(rest(), 2);
   });
 
   it("never shortens a usage limit's rest, which a turn still in flight may end under", () => {
     const fresh = poolOf();
     const lifts = Date.now() + 3 * 3_600_000;
     fresh.heed("claude", { ...limited, reportedReset: lifts });
-    expect(fresh.heed("claude", overloaded)).toMatchObject({ until: lifts });
-    expect(outcomeOf(fresh.heed("claude", overloaded), null, false)).toMatchObject({
+    assert.partialDeepStrictEqual(fresh.heed("claude", overloaded), { until: lifts });
+    assert.partialDeepStrictEqual(outcomeOf(fresh.heed("claude", overloaded), null, false), {
       kind: "resting",
       until: lifts,
     });
@@ -212,9 +218,9 @@ describe("a provider refusing access no sign-in repairs", () => {
     } as const;
 
     const rests = [1, 2, 3, 4, 5].map(() => restOf(pool.heed("claude", accessRefused), Date.now()));
-    expect(rests).toEqual([1, 2, 4, 8, 15]);
-    expect(pool.needsSignIn(signedInClaude)).toBe(false);
-    expect(outcomeOf(pool.heed("claude", accessRefused), null, false)).toMatchObject({
+    assert.deepEqual(rests, [1, 2, 4, 8, 15]);
+    assert.equal(pool.needsSignIn(signedInClaude), false);
+    assert.partialDeepStrictEqual(outcomeOf(pool.heed("claude", accessRefused), null, false), {
       cause: "access-denied",
       error: accessRefused.error,
       kind: "resting",
@@ -223,28 +229,28 @@ describe("a provider refusing access no sign-in repairs", () => {
 
   it("shares one streak with an overload, which a turn ending another way starts over", () => {
     const pool = poolOf();
-    expect(restOf(pool.heed("codex", overloaded), Date.now())).toBe(1);
-    expect(restOf(pool.heed("codex", accessRefused), Date.now())).toBe(2);
+    assert.equal(restOf(pool.heed("codex", overloaded), Date.now()), 1);
+    assert.equal(restOf(pool.heed("codex", accessRefused), Date.now()), 2);
     pool.heed("codex", failed);
     const held = pool.restingRunner("codex");
-    expect(pool.heed("codex", accessRefused)).toMatchObject({ until: held });
+    assert.partialDeepStrictEqual(pool.heed("codex", accessRefused), { until: held });
   });
 });
 
 describe("a rest the last launch left", () => {
   const box = mkdtempSync(path.join(tmpdir(), "idlebiz-rest-"));
   const file = path.join(box, "state", "runner-rest.json");
-  afterAll(() => rmSync(box, { force: true, recursive: true }));
+  after(() => rmSync(box, { force: true, recursive: true }));
 
   it("holds after a restart, so no parked task spawns once to be refused", async () => {
     const lifts = Date.now() + 3_600_000;
     poolOf({ restFile: () => file }).heed("claude", { ...limited, reportedReset: lifts });
-    expect(JSON.parse(readFileSync(file, "utf-8"))).toEqual({ claude: lifts });
+    assert.deepEqual(JSON.parse(readFileSync(file, "utf-8")), { claude: lifts });
 
     const restarted = poolOf({ restFile: () => file });
     restarted.init();
     await restarted.sandboxRefusal();
-    expect(restarted.restingRunners()).toEqual({ claude: lifts });
+    assert.deepEqual(restarted.restingRunners(), { claude: lifts });
   });
 
   it("drops a rest that lifted while the app was closed, and reads a missing or broken file as none", async () => {
@@ -252,21 +258,22 @@ describe("a rest the last launch left", () => {
     const restarted = poolOf({ restFile: () => file });
     restarted.init();
     await restarted.sandboxRefusal();
-    expect(Object.keys(restarted.restingRunners())).toEqual(["codex"]);
+    assert.deepEqual(Object.keys(restarted.restingRunners()), ["codex"]);
 
     writeFileSync(file, "{ not json");
     const broken = poolOf({ restFile: () => file });
     broken.init();
-    expect(broken.restingRunners()).toEqual({});
+    assert.deepEqual(broken.restingRunners(), {});
 
     const missing = poolOf({ restFile: () => path.join(box, "missing", "runner-rest.json") });
     missing.init();
-    expect(missing.restingRunners()).toEqual({});
+    assert.deepEqual(missing.restingRunners(), {});
 
     const none = poolOf();
     none.init();
-    expect(none.restingRunners()).toEqual({});
-    expect(none.heed("codex", { ...limited, reportedReset: Date.now() + 60_000 }).kind).toBe(
+    assert.deepEqual(none.restingRunners(), {});
+    assert.equal(
+      none.heed("codex", { ...limited, reportedReset: Date.now() + 60_000 }).kind,
       "resting",
     );
   });
@@ -278,25 +285,29 @@ describe("memoryAfter", () => {
   const ran = { id: "ran", workspace: "/save/products/b/workspace" };
 
   it("remembers the session the turn ran, where it ran, holding the instructions it was given", () => {
-    expect(
+    assert.deepEqual(
       memoryAfter({ end: { kind: "completed" }, sessionId: "ran" }, stored, "new", ran.workspace),
-    ).toEqual({ instructionsDigest: "new", session: ran });
-    expect(memoryAfter({ end: failed, sessionId: "ran" }, stored, "new", ran.workspace)).toEqual({
+      { instructionsDigest: "new", session: ran },
+    );
+    assert.deepEqual(memoryAfter({ end: failed, sessionId: "ran" }, stored, "new", ran.workspace), {
       instructionsDigest: "new",
       session: ran,
     });
   });
 
   it("leaves what was stored when the turn opened no session", () => {
-    expect(memoryAfter({ end: failed }, stored, "new", ran.workspace)).toEqual(stored);
+    assert.deepEqual(memoryAfter({ end: failed }, stored, "new", ran.workspace), stored);
   });
 
   it("forgets a session only a new one can follow", () => {
     const spent = { class: "context", error: "context window exceeded", kind: "failed" } as const;
-    expect(memoryAfter({ end: spent, sessionId: "kept" }, stored, "new", kept.workspace)).toEqual({
-      instructionsDigest: null,
-      session: null,
-    });
+    assert.deepEqual(
+      memoryAfter({ end: spent, sessionId: "kept" }, stored, "new", kept.workspace),
+      {
+        instructionsDigest: null,
+        session: null,
+      },
+    );
   });
 });
 
@@ -304,12 +315,12 @@ describe("resumeIn", () => {
   const session = { id: "s1", workspace: "/save/products/a/workspace" };
 
   it("resumes a session in the folder it began in", () => {
-    expect(resumeIn(session, "/save/products/a/workspace")).toBe("s1");
+    assert.equal(resumeIn(session, "/save/products/a/workspace"), "s1");
   });
 
   it("starts fresh in any other folder, where claude could not record the turn", () => {
-    expect(resumeIn(session, "/save/products/b/workspace")).toBeUndefined();
-    expect(resumeIn(null, "/save/products/a/workspace")).toBeUndefined();
+    assert.equal(resumeIn(session, "/save/products/b/workspace"), undefined);
+    assert.equal(resumeIn(null, "/save/products/a/workspace"), undefined);
   });
 });
 
@@ -355,7 +366,7 @@ describe("a sandbox the boot check refuses", () => {
 
   const holding: SandboxState = { kind: "sandboxed" };
 
-  it("starts no run and says why, then checks again when the CLIs are looked for again", async () => {
+  it("starts no run and says why, then checks again when the CLIs are looked for again", async (t) => {
     const verdicts = [refused, holding];
     let checks = 0;
 
@@ -367,26 +378,28 @@ describe("a sandbox the boot check refuses", () => {
       },
     });
 
-    const logged = vi.spyOn(console, "error");
+    const logged = t.mock.method(console, "error");
 
     try {
       pool.init();
-      expect(pool.runsSandboxed()).toBe(false);
-      expect(await pool.sandboxRefusal()).toBe("sandbox-exec timed out, so none will start.");
-      expect(pool.runsSandboxed()).toBe(false);
-      expect(logged).toHaveBeenCalledWith(
-        "[sandbox]",
-        "sandbox-exec timed out, so none will start.",
+      assert.equal(pool.runsSandboxed(), false);
+      assert.equal(await pool.sandboxRefusal(), "sandbox-exec timed out, so none will start.");
+      assert.equal(pool.runsSandboxed(), false);
+      assert.ok(
+        logged.mock.calls.some(
+          ({ arguments: [label, detail] }) =>
+            label === "[sandbox]" && detail === "sandbox-exec timed out, so none will start.",
+        ),
       );
 
       await pool.refresh();
 
-      expect(await pool.sandboxRefusal()).toBeNull();
-      expect(pool.runsSandboxed()).toBe(true);
+      assert.equal(await pool.sandboxRefusal(), null);
+      assert.equal(pool.runsSandboxed(), true);
       await pool.refresh();
-      expect(checks).toBe(2);
+      assert.equal(checks, 2);
     } finally {
-      logged.mockRestore();
+      logged.mock.restore();
     }
   });
 });
@@ -400,7 +413,7 @@ const anyRunnerUnder = async (resolveSandbox: () => Promise<Sandbox>) => {
   return await pool.hasAnyRunner();
 };
 
-describe.skipIf(!onMac)("the sandbox a run starts under", () => {
+describe("the sandbox a run starts under", { skip: !onMac }, () => {
   withoutClis();
   let canary = "";
   beforeEach(() => {
@@ -418,23 +431,32 @@ describe.skipIf(!onMac)("the sandbox a run starts under", () => {
       unreadable: [{ match: "subpath", path: canary }],
     }) satisfies Sandbox;
 
-  it("finds a CLI only under its sandbox, and none with no sandbox", async () => {
-    expect(await anyRunnerUnder(() => Promise.resolve(sandboxing()))).toBe(true);
-    expect(await anyRunnerUnder(() => Promise.resolve({ ...SANDBOX, unreadable: [] }))).toBe(false);
-    const logged = vi.spyOn(console, "error");
+  it("finds a CLI only under its sandbox, and none with no sandbox", async (t) => {
+    assert.equal(await anyRunnerUnder(() => Promise.resolve(sandboxing())), true);
+    assert.equal(
+      await anyRunnerUnder(() => Promise.resolve({ ...SANDBOX, unreadable: [] })),
+      false,
+    );
+    const logged = t.mock.method(console, "error");
 
     try {
-      expect(await anyRunnerUnder(() => Promise.reject(new Error("no sandbox")))).toBe(false);
-      expect(logged).toHaveBeenCalledWith("[probe]", new Error("no sandbox"));
+      assert.equal(await anyRunnerUnder(() => Promise.reject(new Error("no sandbox"))), false);
+      assert.ok(
+        logged.mock.calls.some(
+          ({ arguments: [label, detail] }) =>
+            label === "[probe]" && isDeepStrictEqual(detail, new Error("no sandbox")),
+        ),
+      );
     } finally {
-      logged.mockRestore();
+      logged.mock.restore();
     }
   });
 
-  it("signs a CLI in under its runner's sandbox, free to open the browser, and not at all while the sandbox is refused", async () => {
+  it("signs a CLI in under its runner's sandbox, free to open the browser, and not at all while the sandbox is refused", async (t) => {
     const sandboxed = poolOf({ resolveSandbox: () => Promise.resolve(sandboxing()) });
     sandboxed.init();
-    expect(await sandboxed.sandboxedSignIn("codex", ["codex", "login"])).toEqual(
+    assert.deepEqual(
+      await sandboxed.sandboxedSignIn("codex", ["codex", "login"]),
       signInCommand(sandboxing(), "codex", ["codex", "login"]),
     );
 
@@ -443,16 +465,17 @@ describe.skipIf(!onMac)("the sandbox a run starts under", () => {
       resolveSandbox: () => Promise.resolve(sandboxing()),
     });
 
-    const logged = vi.spyOn(console, "error");
+    const logged = t.mock.method(console, "error");
 
     try {
       refused.init();
-      await expect(refused.sandboxedSignIn("claude", ["claude", "auth", "login"])).rejects.toThrow(
-        "no sandbox-exec here.",
+      await assert.rejects(
+        refused.sandboxedSignIn("claude", ["claude", "auth", "login"]),
+        /no sandbox-exec here\./u,
       );
-      expect(await refused.hasAnyRunner()).toBe(false);
+      assert.equal(await refused.hasAnyRunner(), false);
     } finally {
-      logged.mockRestore();
+      logged.mock.restore();
     }
   });
 
@@ -475,14 +498,14 @@ describe.skipIf(!onMac)("the sandbox a run starts under", () => {
       })(),
     );
     await Promise.resolve();
-    expect(checked).toBe(0);
-    expect(pool.runsSandboxed()).toBe(false);
+    assert.equal(checked, 0);
+    assert.equal(pool.runsSandboxed(), false);
 
     shellAnswered.resolve(null);
 
-    expect(await pool.sandboxRefusal()).toBeNull();
-    expect(checked).toBe(1);
-    expect(pool.runsSandboxed()).toBe(true);
+    assert.equal(await pool.sandboxRefusal(), null);
+    assert.equal(checked, 1);
+    assert.equal(pool.runsSandboxed(), true);
   });
 
   it("is resolved again for every run, and none starts without one", async () => {
@@ -499,24 +522,24 @@ describe.skipIf(!onMac)("the sandbox a run starts under", () => {
     });
 
     pool.init();
-    expect(await pool.hasAnyRunner()).toBe(true);
-    await expect(pool.completeOneShot("hire")).rejects.toThrow("no sandbox 2");
-    await expect(pool.completeOneShot("hire")).rejects.toThrow("no sandbox 3");
+    assert.equal(await pool.hasAnyRunner(), true);
+    await assert.rejects(pool.completeOneShot("hire"), /no sandbox 2/u);
+    await assert.rejects(pool.completeOneShot("hire"), /no sandbox 3/u);
   });
 
   it("reads a runner whose login a turn found refused as signed out, however often its stored login is read again", async () => {
     storedLoginClaude(0);
     const pool = poolOf();
     pool.init();
-    expect(await pool.hasAnyRunner()).toBe(true);
-    expect(await pool.signedOut()).toEqual(["codex"]);
+    assert.equal(await pool.hasAnyRunner(), true);
+    assert.deepEqual(await pool.signedOut(), ["codex"]);
 
     pool.heed("claude", refusedLogin);
 
-    expect(pool.signedIn("claude")).toBe(false);
-    expect(await pool.hasAnyRunner()).toBe(false);
+    assert.equal(pool.signedIn("claude"), false);
+    assert.equal(await pool.hasAnyRunner(), false);
     await pool.refresh();
-    expect(await pool.signedOut()).toEqual(["claude", "codex"]);
+    assert.deepEqual(await pool.signedOut(), ["claude", "codex"]);
   });
 
   it("signs a refused login in again, though its stored login reads as signed in, and counts it only once that sign-in succeeds", async () => {
@@ -526,16 +549,16 @@ describe.skipIf(!onMac)("the sandbox a run starts under", () => {
     pool.heed("claude", refusedLogin);
     const heard: AuthFlowEvent[] = [];
     await startLogin(pool, (e) => heard.push(e));
-    expect(heard).toContainEqual(signingIn);
-    expect(heard).not.toContainEqual({ type: "done" });
-    expect(pool.signedIn("claude")).toBe(false);
+    assert.ok(heard.some((item) => isDeepStrictEqual(item, signingIn)));
+    assert.ok(!heard.some((item) => isDeepStrictEqual(item, { type: "done" })));
+    assert.equal(pool.signedIn("claude"), false);
 
     storedLoginClaude(0);
     heard.length = 0;
     await startLogin(pool, (e) => heard.push(e));
-    expect(heard).toContainEqual(signingIn);
-    expect(heard).toContainEqual({ type: "done" });
-    expect(await pool.signedOut()).toEqual(["codex"]);
+    assert.ok(heard.some((item) => isDeepStrictEqual(item, signingIn)));
+    assert.ok(heard.some((item) => isDeepStrictEqual(item, { type: "done" })));
+    assert.deepEqual(await pool.signedOut(), ["codex"]);
   });
 
   it("lets a task's run write only its own folders in the save, and the hiring one-shot none", async () => {
@@ -568,18 +591,19 @@ describe.skipIf(!onMac)("the sandbox a run starts under", () => {
       call: () => Promise.reject(new Error("called a tool without a test asking for it")),
     };
 
-    await expect(pool.completeOneShot("hire")).rejects.toThrow("no sandbox");
+    await assert.rejects(pool.completeOneShot("hire"), /no sandbox/u);
     await controlPlane.start();
 
     try {
-      await expect(
+      await assert.rejects(
         pool.runTask(emp, company, task, () => {}, tools, new AbortController().signal),
-      ).rejects.toThrow("no sandbox");
+        /no sandbox/u,
+      );
     } finally {
       controlPlane.stop();
     }
 
-    expect(asked).toEqual([
+    assert.deepEqual(asked, [
       [],
       [],
       [

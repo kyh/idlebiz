@@ -1,7 +1,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { claudeUserSettings } from "./claude-user-settings.ts";
 
 describe("claudeUserSettings", () => {
@@ -37,7 +38,7 @@ describe("claudeUserSettings", () => {
     };
 
     settle(JSON.stringify(settings));
-    expect(await claudeUserSettings(configDir)).toEqual({
+    assert.deepEqual(await claudeUserSettings(configDir), {
       env: {
         ANTHROPIC_VERTEX_PROJECT_ID: "acme",
         AWS_BEARER_TOKEN_BEDROCK: "bedrock-token",
@@ -60,23 +61,23 @@ describe("claudeUserSettings", () => {
     };
 
     settle(JSON.stringify({ ...choice, availableModels: ["haiku"], theme: "dark" }));
-    expect(await claudeUserSettings(configDir)).toEqual({ env: {}, settings: choice });
+    assert.deepEqual(await claudeUserSettings(configDir), { env: {}, settings: choice });
   });
 
   it("leaves out a model choice claude could not read, and still signs in", async () => {
     settle(JSON.stringify({ apiKeyHelper: "~/bin/key", effortLevel: 3, model: ["haiku"] }));
-    expect(await claudeUserSettings(configDir)).toEqual({
+    assert.deepEqual(await claudeUserSettings(configDir), {
       env: {},
-      settings: { apiKeyHelper: "~/bin/key" },
+      settings: { apiKeyHelper: "~/bin/key", effortLevel: undefined, model: undefined },
     });
   });
 
   it("carries nothing from settings that are missing or that claude could not read either", async () => {
     const none = { env: {}, settings: {} };
-    expect(await claudeUserSettings(configDir)).toEqual(none);
+    assert.deepEqual(await claudeUserSettings(configDir), none);
     settle("{ not json");
-    expect(await claudeUserSettings(configDir)).toEqual(none);
+    assert.deepEqual(await claudeUserSettings(configDir), none);
     settle(JSON.stringify({ apiKeyHelper: 7, env: "CLAUDE_CODE_USE_BEDROCK=1" }));
-    expect(await claudeUserSettings(configDir)).toEqual(none);
+    assert.deepEqual(await claudeUserSettings(configDir), none);
   });
 });

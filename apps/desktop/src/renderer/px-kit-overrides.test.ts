@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { compile } from "tailwindcss";
-import { expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { it } from "node:test";
 
 const require = createRequire(import.meta.url);
 const tailwindRoot = path.dirname(require.resolve("tailwindcss/package.json"));
@@ -114,7 +115,7 @@ it("puts no Tailwind utility beside a kit class that sets the same property", as
     ),
   );
 
-  expect(overridden).toEqual([]);
+  assert.deepEqual(overridden, []);
 });
 
 it("puts no hex in a renderer class string: a colour there is one of the kit's tokens", () => {
@@ -126,5 +127,5 @@ it("puts no hex in a renderer class string: a colour there is one of the kit's t
       ),
     );
 
-  expect(own).toEqual([]);
+  assert.deepEqual(own, []);
 });

@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { runAcpTurn } from "./acp-session.ts";
 import type { AcpTurnOptions } from "./acp-session.ts";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
 
 const scriptedAgent = (capabilities: string, resumeAnswer: string) => `
 const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\\n");
@@ -54,7 +55,7 @@ const turn = (agentScript: string, prompt: AcpTurnOptions["prompt"] = () => "wor
 describe("resuming a stored session", () => {
   it("resumes when the agent advertises session/resume", async () => {
     const result = await turn(scriptedAgent(resumable, accepted));
-    expect(result).toMatchObject({
+    assert.partialDeepStrictEqual(result, {
       end: { kind: "completed" },
       resumed: true,
       sessionId: "stored",
@@ -63,7 +64,7 @@ describe("resuming a stored session", () => {
 
   it("starts fresh when the agent can only load sessions, not resume them", async () => {
     const result = await turn(scriptedAgent(JSON.stringify({ loadSession: true }), accepted));
-    expect(result).toMatchObject({
+    assert.partialDeepStrictEqual(result, {
       end: { kind: "completed" },
       resumed: false,
       sessionId: "fresh",
@@ -73,7 +74,7 @@ describe("resuming a stored session", () => {
   it("starts fresh when the agent rejects the stored session", async () => {
     const rejected = JSON.stringify({ error: { code: -32_002, message: "Resource not found" } });
     const result = await turn(scriptedAgent(resumable, rejected));
-    expect(result).toMatchObject({
+    assert.partialDeepStrictEqual(result, {
       end: { kind: "completed" },
       resumed: false,
       sessionId: "fresh",
@@ -88,11 +89,11 @@ describe("the turn's text", () => {
 
   it("is told the stored session was resumed", async () => {
     const { summary } = await turn(scriptedAgent(resumable, accepted), sayResumed);
-    expect(summary).toBe("resumed: true");
+    assert.equal(summary, "resumed: true");
   });
 
   it("is told it was not when the resume falls back to a fresh session", async () => {
     const { summary } = await turn(scriptedAgent(resumable, rejected), sayResumed);
-    expect(summary).toBe("resumed: false");
+    assert.equal(summary, "resumed: false");
   });
 });

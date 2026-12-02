@@ -4,7 +4,8 @@ import path from "node:path";
 import { runAcpTurn } from "./acp-session.ts";
 import type { AcpAgent, AcpTurnOptions } from "./acp-session.ts";
 import type { ToolAsk } from "./tool-ask.ts";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { z } from "zod";
 import { jsonRecordSchema, parseJson } from "@repo/domain/json";
 
@@ -94,27 +95,23 @@ const paramsOf = (method: string) => requestsSent().find((r) => r.method === met
 describe("the session mode", () => {
   it("is set before the prompt on a fresh session", async () => {
     const { end } = await turn(scriptedAgent({}));
-    expect(end.kind).toBe("completed");
-    expect(requestsSent().map((r) => r.method)).toEqual([
-      "initialize",
-      "session/new",
-      "session/set_mode",
-      "session/prompt",
-    ]);
-    expect(paramsOf("session/set_mode")).toEqual({ modeId: "default", sessionId: "fresh" });
+    assert.equal(end.kind, "completed");
+    assert.deepEqual(
+      requestsSent().map((r) => r.method),
+      ["initialize", "session/new", "session/set_mode", "session/prompt"],
+    );
+    assert.deepEqual(paramsOf("session/set_mode"), { modeId: "default", sessionId: "fresh" });
   });
 
   it("is set again on a resumed session, which comes back in its default", async () => {
     const { end, resumed } = await turn(scriptedAgent({}), { resumeSessionId: "stored" });
-    expect(end.kind).toBe("completed");
-    expect(resumed).toBe(true);
-    expect(requestsSent().map((r) => r.method)).toEqual([
-      "initialize",
-      "session/resume",
-      "session/set_mode",
-      "session/prompt",
-    ]);
-    expect(paramsOf("session/set_mode")).toEqual({ modeId: "default", sessionId: "stored" });
+    assert.equal(end.kind, "completed");
+    assert.equal(resumed, true);
+    assert.deepEqual(
+      requestsSent().map((r) => r.method),
+      ["initialize", "session/resume", "session/set_mode", "session/prompt"],
+    );
+    assert.deepEqual(paramsOf("session/set_mode"), { modeId: "default", sessionId: "stored" });
   });
 
   it("fails the turn before it prompts when the agent refuses it", async () => {
@@ -123,12 +120,16 @@ describe("the session mode", () => {
     });
 
     const { end } = await turn(scriptedAgent({ setMode: refusal }));
-    expect(end).toEqual({
+    assert.deepEqual(end, {
       class: "other",
       error: "Mode default is not available in this session",
       kind: "failed",
     });
-    expect(requestsSent().map((r) => r.method)).not.toContain("session/prompt");
+    assert.ok(
+      !requestsSent()
+        .map((r) => r.method)
+        .includes("session/prompt"),
+    );
   });
 });
 
@@ -137,12 +138,12 @@ describe("the options a session is given", () => {
 
   it("ride on a new session", async () => {
     await turn(scriptedAgent({}), { sessionMeta });
-    expect(paramsOf("session/new")).toMatchObject({ _meta: sessionMeta });
+    assert.partialDeepStrictEqual(paramsOf("session/new"), { _meta: sessionMeta });
   });
 
   it("ride on a resumed session", async () => {
     await turn(scriptedAgent({}), { resumeSessionId: "stored", sessionMeta });
-    expect(paramsOf("session/resume")).toMatchObject({ _meta: sessionMeta });
+    assert.partialDeepStrictEqual(paramsOf("session/resume"), { _meta: sessionMeta });
   });
 });
 
@@ -163,8 +164,8 @@ describe("answering a permission ask", () => {
       },
     });
 
-    expect(asks).toEqual([{ command: "git push", kind: "shell" }]);
-    expect(parseJson(summary)).toEqual({ optionId: "once", outcome: "selected" });
+    assert.deepEqual(asks, [{ command: "git push", kind: "shell" }]);
+    assert.deepEqual(parseJson(summary), { optionId: "once", outcome: "selected" });
   });
 
   it("cancels, never signing for always, when no one-time option is offered", async () => {
@@ -174,7 +175,7 @@ describe("answering a permission ask", () => {
       onPermission: () => Promise.resolve({ allow: true }),
     });
 
-    expect(parseJson(summary)).toEqual({ outcome: "cancelled" });
+    assert.deepEqual(parseJson(summary), { outcome: "cancelled" });
   });
 
   it("refuses once, though a lasting refusal is offered first", async () => {
@@ -188,7 +189,7 @@ describe("answering a permission ask", () => {
       onPermission: () => Promise.resolve({ allow: false }),
     });
 
-    expect(parseJson(summary)).toEqual({ optionId: "no", outcome: "selected" });
+    assert.deepEqual(parseJson(summary), { optionId: "no", outcome: "selected" });
   });
 
   it("tells an ask still waiting on the founder that the turn is over", async () => {
@@ -207,8 +208,8 @@ describe("answering a permission ask", () => {
         }),
     });
 
-    expect(end.kind === "failed" ? end.error : end.kind).toContain("session limit");
-    expect(toldOver).toBe(true);
+    assert.ok((end.kind === "failed" ? end.error : end.kind).includes("session limit"));
+    assert.equal(toldOver, true);
   });
 });
 
@@ -237,8 +238,8 @@ describe("a tool call the agent announces", () => {
       },
     );
 
-    expect(end.kind).toBe("completed");
-    expect(titles).toEqual([title]);
-    expect(asks).toEqual([{ kind: "unknown", title }]);
+    assert.equal(end.kind, "completed");
+    assert.deepEqual(titles, [title]);
+    assert.deepEqual(asks, [{ kind: "unknown", title }]);
   });
 });

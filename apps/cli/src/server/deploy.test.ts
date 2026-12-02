@@ -12,7 +12,8 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { RUN_IDLE_TIMEOUT_MS } from "./agents/runner-pool.ts";
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { after, afterEach, beforeEach, describe, it } from "node:test";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
 import { DEPLOY_TIMEOUT_MS } from "./tool-specs.ts";
@@ -178,13 +179,13 @@ afterEach(() => {
   rmSync(workspace, { force: true, recursive: true });
 });
 
-afterAll(() => {
+after(() => {
   rmSync(scratch, { force: true, recursive: true });
 });
 
 describe("deploying through Vercel's API", () => {
   it("answers well inside the run's idle watchdog, since the agent's call waits on it in silence", () => {
-    expect(DEPLOY_TIMEOUT_MS * 2).toBeLessThanOrEqual(RUN_IDLE_TIMEOUT_MS);
+    assert.ok(DEPLOY_TIMEOUT_MS * 2 <= RUN_IDLE_TIMEOUT_MS);
   });
 
   it("uploads what the CLI would, deploys it to production in the bound project, and waits for its domain", async () => {
@@ -199,37 +200,42 @@ describe("deploying through Vercel's API", () => {
     put("node_modules/left-pad/index.js", "module.exports = 1;");
     const vercel = fakeVercel({ states: [{ readyState: "BUILDING" }, LIVE] });
 
-    await expect(deployBound()).resolves.toEqual({
+    assert.deepEqual(await deployBound(), {
       alias: "https://acme.vercel.app",
       kind: "deployed",
       project: BINDING,
       url: "https://acme-abc123.vercel.app",
     });
     const [deployment] = vercel.created;
-    expect(deployment?.files.map((f) => f.file)).toEqual([
-      ".env",
-      ".vercelignore",
-      "index.html",
-      "src/app.js",
-    ]);
-    expect(deployment).toMatchObject({ name: "acme", project: "prj_1", target: "production" });
-    expect(vercel.stored.get(sha1("<h1>acme</h1>"))?.toString()).toBe("<h1>acme</h1>");
-    expect(vercel.calls.map((c) => c.route)).toEqual([
-      "POST /v13/deployments",
-      "POST /v2/files",
-      "POST /v2/files",
-      "POST /v2/files",
-      "POST /v2/files",
-      "POST /v13/deployments",
-      "GET /v13/deployments/dpl_1",
-    ]);
+    assert.deepEqual(
+      deployment?.files.map((f) => f.file),
+      [".env", ".vercelignore", "index.html", "src/app.js"],
+    );
+    assert.partialDeepStrictEqual(deployment, {
+      name: "acme",
+      project: "prj_1",
+      target: "production",
+    });
+    assert.equal(vercel.stored.get(sha1("<h1>acme</h1>"))?.toString(), "<h1>acme</h1>");
+    assert.deepEqual(
+      vercel.calls.map((c) => c.route),
+      [
+        "POST /v13/deployments",
+        "POST /v2/files",
+        "POST /v2/files",
+        "POST /v2/files",
+        "POST /v2/files",
+        "POST /v13/deployments",
+        "GET /v13/deployments/dpl_1",
+      ],
+    );
 
     for (const { auth, query } of vercel.calls) {
-      expect(auth).toBe(`Bearer ${TOKEN}`);
-      expect(query.teamId).toBe("team_1");
+      assert.equal(auth, `Bearer ${TOKEN}`);
+      assert.equal(query.teamId, "team_1");
     }
 
-    expect(vercel.calls[0]?.query.skipAutoDetectionConfirmation).toBe("1");
+    assert.equal(vercel.calls[0]?.query.skipAutoDetectionConfirmation, "1");
   });
 
   it("runs nothing the folder holds: a vercel.ts, at the top or in a root directory, is one more file Vercel builds", async () => {
@@ -243,13 +249,12 @@ describe("deploying through Vercel's API", () => {
     );
     const vercel = fakeVercel();
 
-    await expect(deployBound()).resolves.toMatchObject({ kind: "deployed" });
-    expect(vercel.created[0]?.files.map((f) => f.file)).toEqual([
-      "app/vercel.mjs",
-      "package.json",
-      "vercel.ts",
-    ]);
-    expect(existsSync(marker)).toBe(false);
+    assert.partialDeepStrictEqual(await deployBound(), { kind: "deployed" });
+    assert.deepEqual(
+      vercel.created[0]?.files.map((f) => f.file),
+      ["app/vercel.mjs", "package.json", "vercel.ts"],
+    );
+    assert.equal(existsSync(marker), false);
   });
 
   it("uploads a symlink as the path it holds, never the file it names", async () => {
@@ -258,16 +263,16 @@ describe("deploying through Vercel's API", () => {
     symlinkSync(secret, path.join(workspace, "leak.json"));
     const vercel = fakeVercel();
 
-    await expect(deployBound()).resolves.toMatchObject({ kind: "deployed" });
+    assert.partialDeepStrictEqual(await deployBound(), { kind: "deployed" });
     const [link] = vercel.created[0]?.files ?? [];
-    expect(link).toMatchObject({
+    assert.partialDeepStrictEqual(link, {
       file: "leak.json",
       mode: lstatSync(path.join(workspace, "leak.json")).mode,
     });
-    expect(vercel.stored.get(link?.sha ?? "")?.toString()).toBe(secret);
+    assert.equal(vercel.stored.get(link?.sha ?? "")?.toString(), secret);
 
     for (const body of vercel.stored.values()) {
-      expect(body.toString()).not.toContain("sk_live_founder");
+      assert.ok(!body.toString().includes("sk_live_founder"));
     }
   });
 
@@ -276,43 +281,49 @@ describe("deploying through Vercel's API", () => {
     execFileSync("/usr/bin/mkfifo", [path.join(workspace, "pipe")]);
     const vercel = fakeVercel();
 
-    await expect(deployBound()).resolves.toMatchObject({ kind: "deployed" });
-    expect(vercel.created[0]?.files.map((f) => f.file)).toEqual(["index.html"]);
+    assert.partialDeepStrictEqual(await deployBound(), { kind: "deployed" });
+    assert.deepEqual(
+      vercel.created[0]?.files.map((f) => f.file),
+      ["index.html"],
+    );
   });
 
   it("refuses a file that changed after it was read, rather than ship what was never checked", async () => {
     put("index.html", "v1");
     const vercel = fakeVercel({ beforeAskingForFiles: () => put("index.html", "v2") });
 
-    await expect(deployBound()).resolves.toEqual({
+    assert.deepEqual(await deployBound(), {
       kind: "failed",
       project: null,
       reason:
         "index.html changed while it was being deployed: let the team finish writing, then deploy again.",
     });
-    expect(vercel.stored.size).toBe(0);
-    expect(vercel.created).toEqual([]);
+    assert.equal(vercel.stored.size, 0);
+    assert.deepEqual(vercel.created, []);
   });
 
   it("puts a product bound to nothing into a new project named for it, and names that project", async () => {
     put("index.html", "hi");
     const vercel = fakeVercel();
 
-    await expect(deployNew()).resolves.toMatchObject({
+    assert.partialDeepStrictEqual(await deployNew(), {
       kind: "deployed",
       project: { projectId: "prj_new", projectName: "acme", teamId: null },
     });
-    expect(vercel.calls[0]?.route).toBe("GET /v9/projects/acme");
-    expect(vercel.created[0]).not.toHaveProperty("project");
-    expect(vercel.created[0]?.name).toBe("acme");
-    expect(vercel.calls.every((c) => c.query.teamId === undefined)).toBe(true);
+    assert.equal(vercel.calls[0]?.route, "GET /v9/projects/acme");
+    assert.ok(!Object.hasOwn(vercel.created[0] ?? {}, "project"));
+    assert.equal(vercel.created[0]?.name, "acme");
+    assert.equal(
+      vercel.calls.every((c) => c.query.teamId === undefined),
+      true,
+    );
   });
 
   it("binds a new project to the team Vercel put it in", async () => {
     put("index.html", "hi");
     fakeVercel({ states: [{ ...LIVE, ownerId: "team_kai" }] });
 
-    await expect(deployNew()).resolves.toMatchObject({
+    assert.partialDeepStrictEqual(await deployNew(), {
       kind: "deployed",
       project: { projectId: "prj_new", projectName: "acme", teamId: "team_kai" },
     });
@@ -322,8 +333,11 @@ describe("deploying through Vercel's API", () => {
     put("index.html", "hi");
     const vercel = fakeVercel({ projectExists: true });
 
-    await expect(deployNew()).resolves.toEqual({ kind: "name-taken", name: "acme" });
-    expect(vercel.calls.map((c) => c.route)).toEqual(["GET /v9/projects/acme"]);
+    assert.deepEqual(await deployNew(), { kind: "name-taken", name: "acme" });
+    assert.deepEqual(
+      vercel.calls.map((c) => c.route),
+      ["GET /v9/projects/acme"],
+    );
   });
 
   it("says why a build failed in Vercel's words, and which project it was in", async () => {
@@ -335,7 +349,7 @@ describe("deploying through Vercel's API", () => {
       ],
     });
 
-    await expect(deployNew()).resolves.toEqual({
+    assert.deepEqual(await deployNew(), {
       kind: "failed",
       project: { projectId: "prj_new", projectName: "acme", teamId: null },
       reason:
@@ -353,14 +367,14 @@ describe("deploying through Vercel's API", () => {
       { kind: "env", name: "OPENAI_API_KEY", product: "acme", value: key },
     ]);
 
-    expect(result).toEqual({
+    assert.deepEqual(result, {
       kind: "failed",
       project: null,
       reason:
         "Nothing was deployed: src/ai.js holds the value set_env set as OPENAI_API_KEY on acme, and a deploy would publish it. Take it out of the folder, read it from process.env.OPENAI_API_KEY instead, then deploy again.",
     });
-    expect(JSON.stringify(result)).not.toContain(key);
-    expect(vercel.calls).toEqual([]);
+    assert.ok(!JSON.stringify(result).includes(key));
+    assert.deepEqual(vercel.calls, []);
   });
 
   it("finds the same leak before the founder is asked, and none in a folder it cannot read", async () => {
@@ -373,11 +387,12 @@ describe("deploying through Vercel's API", () => {
 
     put("src/ai.js", held.value);
 
-    await expect(unshippableIn(workspace, [held])).resolves.toContain(
-      "Nothing was deployed: src/ai.js holds the value set_env set as OPENAI_API_KEY on acme",
+    assert.match(
+      (await unshippableIn(workspace, [held])) ?? "",
+      /Nothing was deployed: src\/ai\.js holds the value set_env set as OPENAI_API_KEY on acme/u,
     );
-    await expect(unshippableIn(workspace, [])).resolves.toBeNull();
-    await expect(unshippableIn(path.join(workspace, "gone"), [held])).resolves.toBeNull();
+    assert.equal(await unshippableIn(workspace, []), null);
+    assert.equal(await unshippableIn(path.join(workspace, "gone"), [held]), null);
   });
 
   it("refuses a folder holding a key IdleBiz itself uses, naming only the key", async () => {
@@ -388,8 +403,8 @@ describe("deploying through Vercel's API", () => {
       { kind: "held", name: "STRIPE_SECRET_KEY", value: key },
     ]);
 
-    expect(leak).toContain("src/pay.js holds IdleBiz's own STRIPE_SECRET_KEY");
-    expect(leak).not.toContain(key);
+    assert.ok(leak?.includes("src/pay.js holds IdleBiz's own STRIPE_SECRET_KEY"));
+    assert.ok(!leak?.includes(key));
   });
 
   it("scans only what it uploads, and no value too short to be a key", async () => {
@@ -399,13 +414,17 @@ describe("deploying through Vercel's API", () => {
     put("node_modules/cache/key.txt", key);
     const vercel = fakeVercel();
 
-    await expect(
-      deployBound([
+    assert.partialDeepStrictEqual(
+      await deployBound([
         { kind: "env", name: "OPENAI_API_KEY", product: "acme", value: key },
         { kind: "env", name: "FLAG", product: "acme", value: "on" },
       ]),
-    ).resolves.toMatchObject({ kind: "deployed" });
-    expect(vercel.created[0]?.files.map((f) => f.file)).toEqual(["index.html"]);
+      { kind: "deployed" },
+    );
+    assert.deepEqual(
+      vercel.created[0]?.files.map((f) => f.file),
+      ["index.html"],
+    );
   });
 
   it("refuses a value written into a file after the folder was read", async () => {
@@ -413,10 +432,11 @@ describe("deploying through Vercel's API", () => {
     put("index.html", "v1");
     const vercel = fakeVercel({ beforeAskingForFiles: () => put("index.html", key) });
 
-    await expect(
-      deployBound([{ kind: "env", name: "OPENAI_API_KEY", product: "acme", value: key }]),
-    ).resolves.toMatchObject({ kind: "failed" });
-    expect([...vercel.stored.values()].map(String)).not.toContain(key);
+    assert.partialDeepStrictEqual(
+      await deployBound([{ kind: "env", name: "OPENAI_API_KEY", product: "acme", value: key }]),
+      { kind: "failed" },
+    );
+    assert.ok(![...vercel.stored.values()].map(String).includes(key));
   });
 
   it("answers a call Vercel turns down with its reason, never the key", async () => {
@@ -426,11 +446,11 @@ describe("deploying through Vercel's API", () => {
     });
 
     const result = await deployBound();
-    expect(result).toEqual({
+    assert.deepEqual(result, {
       kind: "failed",
       project: null,
       reason: "Vercel turned the deploy down (403): Not authorized",
     });
-    expect(JSON.stringify(result)).not.toContain(TOKEN);
+    assert.ok(!JSON.stringify(result).includes(TOKEN));
   });
 });

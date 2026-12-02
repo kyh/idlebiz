@@ -2,7 +2,8 @@ import { once } from "node:events";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { z } from "zod";
 import { MainLateError, startMain } from "./main-process.ts";
 import type { MainHost } from "./main-process.ts";
@@ -111,27 +112,25 @@ describe("main as the shell's child", () => {
   it("relays both ways and stops through quit", async () => {
     const { hearing, hi, logged, main, wasLost } = started();
 
-    await expect(hi).resolves.toStrictEqual({ n: 1 });
-    await expect(main.request("echo", { a: [1, 2] }, z.unknown(), WAIT_MS)).resolves.toStrictEqual({
+    assert.deepEqual(await hi, { n: 1 });
+    assert.deepEqual(await main.request("echo", { a: [1, 2] }, z.unknown(), WAIT_MS), {
       a: [1, 2],
     });
-    await expect(main.request("refuse", null, z.unknown(), WAIT_MS)).rejects.toThrow("no");
+    await assert.rejects(main.request("refuse", null, z.unknown(), WAIT_MS), /no/u);
 
     const pong = hearing("pong");
     main.notify("ask", "x");
 
-    await expect(pong).resolves.toStrictEqual({ pinged: "x" });
+    assert.deepEqual(await pong, { pinged: "x" });
 
     await main.stop();
 
-    expect(main.exited()).toBe(true);
-    expect(wasLost()).toBe(false);
-    await expect(main.request("echo", null, z.unknown(), WAIT_MS)).rejects.toThrow(
-      "main is not running",
-    );
-    expect(logged).toContain("main is up");
-    expect(logged).toContain("[main] not a message");
-    expect(logged).toContain("main exited (code 0)");
+    assert.equal(main.exited(), true);
+    assert.equal(wasLost(), false);
+    await assert.rejects(main.request("echo", null, z.unknown(), WAIT_MS), /main is not running/u);
+    assert.ok(logged.includes("main is up"));
+    assert.ok(logged.includes("[main] not a message"));
+    assert.ok(logged.includes("main exited (code 0)"));
   });
 
   it("stops a main that stopped reading all the same", async () => {
@@ -147,7 +146,7 @@ describe("main as the shell's child", () => {
 
     await main.stop();
 
-    expect(main.exited()).toBe(true);
+    assert.equal(main.exited(), true);
   });
 
   it("fails what waits on a main that exits unasked, and says it is lost", async () => {
@@ -156,8 +155,8 @@ describe("main as the shell's child", () => {
     const hanging = main.request("hang", null, z.unknown(), WAIT_MS * 5);
     main.notify("die", null);
 
-    await expect(lost).resolves.toBe(3);
-    await expect(hanging).rejects.toThrow("main is gone");
+    assert.equal(await lost, 3);
+    await assert.rejects(hanging, /main is gone/u);
     await main.stop();
   });
 
@@ -165,12 +164,10 @@ describe("main as the shell's child", () => {
     const { hi, logged, main, wasLost } = started();
     await hi;
 
-    await expect(main.boot("hello", null, z.null(), GRACE_MS)).rejects.toBeInstanceOf(
-      MainLateError,
-    );
-    expect(main.exited()).toBe(true);
-    expect(wasLost()).toBe(false);
-    expect(logged).toContain("[shell] main did not boot within 0.3 seconds; killing it");
+    await assert.rejects(main.boot("hello", null, z.null(), GRACE_MS), MainLateError);
+    assert.equal(main.exited(), true);
+    assert.equal(wasLost(), false);
+    assert.ok(logged.includes("[shell] main did not boot within 0.3 seconds; killing it"));
   });
 
   it("ends a main whose boot never ends when a quit comes during it", async () => {
@@ -182,8 +179,8 @@ describe("main as the shell's child", () => {
 
     await main.stop();
 
-    expect(main.exited()).toBe(true);
-    await expect(hello).rejects.toThrow("main is gone");
+    assert.equal(main.exited(), true);
+    await assert.rejects(hello, /main is gone/u);
   });
 
   it("makes a stop asked while another is under way wait for main to exit", async () => {
@@ -196,7 +193,7 @@ describe("main as the shell's child", () => {
 
     await second;
 
-    expect(main.exited()).toBe(true);
+    assert.equal(main.exited(), true);
     await first;
   });
 });

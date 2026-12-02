@@ -4,7 +4,9 @@ import { once } from "node:events";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { after, describe, it } from "node:test";
+import { waitFor } from "@repo/test-support/wait-for";
 
 const checkout = mkdtempSync(path.join(tmpdir(), "idlebiz-devkill-"));
 const script = path.join(checkout, "apps/desktop/scripts/devkill.sh");
@@ -20,7 +22,7 @@ const started: ChildProcess[] = [];
 
 const alive = (child: ChildProcess) => child.exitCode === null && child.signalCode === null;
 
-afterAll(() => {
+after(() => {
   for (const child of started) {
     child.kill("SIGKILL");
   }
@@ -57,8 +59,8 @@ describe("devkill", () => {
     await devkill();
     await exited(dev);
 
-    expect(alive(dev)).toBe(false);
-    expect(alive(e2e)).toBe(true);
+    assert.equal(alive(dev), false);
+    assert.equal(alive(e2e), true);
   });
 
   it("stops what the dev supervisor started, whatever its command line", async () => {
@@ -78,9 +80,9 @@ describe("devkill", () => {
     await devkill();
     await exited(supervisor);
 
-    expect(alive(supervisor)).toBe(false);
-    await vi.waitFor(() => {
-      expect(() => process.kill(pid, 0)).toThrow();
+    assert.equal(alive(supervisor), false);
+    await waitFor(() => {
+      assert.throws(() => process.kill(pid, 0));
     });
   });
 });

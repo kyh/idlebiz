@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { betToDoc, docToBet } from "./bet-codec.ts";
 import { parseDoc, serializeDoc } from "./frontmatter.ts";
 import type { Bet, BetClaim, BetState } from "@repo/domain/bets";
@@ -33,24 +34,26 @@ describe("bet codec", () => {
     { closedAt: 9, kind: "killed", moved: null, reason: "no source ever reported users" },
   ];
 
-  it.each(states)("round-trips a $kind bet through BET.md", (state) => {
-    expect(docToBet(written(bet(state)))).toEqual(bet(state));
-  });
+  for (const state of states) {
+    it(`round-trips a ${state.kind} bet through BET.md`, () => {
+      assert.deepEqual(docToBet(written(bet(state))), bet(state));
+    });
+  }
 
   it("round-trips a revenue bet, which owns a tag and no path", () => {
     const revenue = bet({ kind: "open" }, { metric: "revenue" });
-    expect(docToBet(written(revenue))).toEqual(revenue);
+    assert.deepEqual(docToBet(written(revenue)), revenue);
   });
 
   it("reads a bet whose reading carries no time as never read", () => {
     const doc = written(bet({ kind: "measuring", until: 99 }));
     delete doc.metadata.readAt;
-    expect(docToBet(doc).readAt).toBeNull();
+    assert.equal(docToBet(doc).readAt, null);
   });
 
   it("refuses a bet on a number it does not know", () => {
     const doc = written(bet({ kind: "open" }));
     doc.metadata.metric = "vibes";
-    expect(() => docToBet(doc)).toThrow("metadata.metric");
+    assert.throws(() => docToBet(doc), /metadata\.metric/u);
   });
 });

@@ -1,16 +1,19 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { shellWords } from "../test-support/shell-words.ts";
 import { shellQuote } from "./shell-quote.ts";
 
 describe("shellQuote", () => {
-  it.each([
+  for (const value of [
     "plain",
     "two words",
     `{"question":"Can't we ship?"}`,
     "it's $HOME, `pwd` and \\n",
     "'",
     "",
-  ])("hands a shell %j back as one word", (value) => {
-    expect(shellWords(`echo ${shellQuote(value)}`)).toEqual(["echo", value]);
-  });
+  ]) {
+    it(`hands a shell ${JSON.stringify(value)} back as one word`, () => {
+      assert.deepEqual(shellWords(`echo ${shellQuote(value)}`), ["echo", value]);
+    });
+  }
 });

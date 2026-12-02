@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import {
   DEFAULT_POLICY,
   KILL_GRACE_MS,
@@ -66,11 +67,11 @@ const ASKING_ALL_ALONG = 0;
 
 describe("judge", () => {
   it("leaves an open bet alone while it has budget and no result", () => {
-    expect(judge(bet({ reading: 20 }), 0, ASKING_ALL_ALONG)).toEqual({ kind: "open" });
+    assert.deepEqual(judge(bet({ reading: 20 }), 0, ASKING_ALL_ALONG), { kind: "open" });
   });
 
   it("wins the moment what it claims reaches the target", () => {
-    expect(judge(bet({ reading: 50 }), 7, ASKING_ALL_ALONG)).toEqual({
+    assert.deepEqual(judge(bet({ reading: 50 }), 7, ASKING_ALL_ALONG), {
       closedAt: 7,
       kind: "won",
       moved: 50,
@@ -78,25 +79,30 @@ describe("judge", () => {
   });
 
   it("does not start the clock just because the budget is spent", () => {
-    expect(judge(bet({ reading: 20, spentUsd: 5 }), 0, ASKING_ALL_ALONG)).toEqual({ kind: "open" });
+    assert.deepEqual(judge(bet({ reading: 20, spentUsd: 5 }), 0, ASKING_ALL_ALONG), {
+      kind: "open",
+    });
   });
 
   it("kills a bet whose window closed short", () => {
-    expect(judge(bet({ readAt: 10, reading: 20, state: measuring }), 10, null)).toMatchObject({
-      kind: "killed",
-      moved: 20,
-      reason: "it brought 20 of 50 users",
-    });
+    assert.partialDeepStrictEqual(
+      judge(bet({ readAt: 10, reading: 20, state: measuring }), 10, null),
+      {
+        kind: "killed",
+        moved: 20,
+        reason: "it brought 20 of 50 users",
+      },
+    );
   });
 
   it("kills nothing on a reading taken before its window closed", () => {
     const stale = bet({ readAt: 9, reading: 20, state: measuring });
-    expect(judge(stale, 10, ASKING_ALL_ALONG)).toBe(measuring);
-    expect(judge(stale, CLOSES_AGAIN - 1, ASKING_ALL_ALONG)).toBe(measuring);
+    assert.equal(judge(stale, 10, ASKING_ALL_ALONG), measuring);
+    assert.equal(judge(stale, CLOSES_AGAIN - 1, ASKING_ALL_ALONG), measuring);
   });
 
   it("wins on the first reading after the window closed, if it reached the target", () => {
-    expect(judge(bet({ readAt: 12, reading: 50, state: measuring }), 13, null)).toEqual({
+    assert.deepEqual(judge(bet({ readAt: 12, reading: 50, state: measuring }), 13, null), {
       closedAt: 13,
       kind: "won",
       moved: 50,
@@ -104,34 +110,35 @@ describe("judge", () => {
   });
 
   it("kills on the last reading once a second window passed without a fresh one, naming the source", () => {
-    expect(
+    assert.partialDeepStrictEqual(
       judge(bet({ readAt: 9, reading: 20, state: measuring }), CLOSES_AGAIN, ASKING_ALL_ALONG),
-    ).toMatchObject({
-      kind: "killed",
-      moved: 20,
-      reason: "Vercel sent no reading in the 24h after its window closed",
-    });
+      {
+        kind: "killed",
+        moved: 20,
+        reason: "Vercel sent no reading in the 24h after its window closed",
+      },
+    );
   });
 
   it("calls a source dead only once the pulse has asked it through the grace", () => {
     const stale = bet({ readAt: 9, reading: 20, state: measuring });
     const wokeAt = CLOSES_AGAIN + 5 * HOUR;
-    expect(judge(stale, wokeAt, null)).toBe(measuring);
-    expect(judge(stale, wokeAt, wokeAt)).toBe(measuring);
-    expect(judge(stale, wokeAt + KILL_GRACE_MS - 1, wokeAt)).toBe(measuring);
-    expect(judge(stale, wokeAt + KILL_GRACE_MS, wokeAt)).toMatchObject({ kind: "killed" });
+    assert.equal(judge(stale, wokeAt, null), measuring);
+    assert.equal(judge(stale, wokeAt, wokeAt), measuring);
+    assert.equal(judge(stale, wokeAt + KILL_GRACE_MS - 1, wokeAt), measuring);
+    assert.partialDeepStrictEqual(judge(stale, wokeAt + KILL_GRACE_MS, wokeAt), { kind: "killed" });
   });
 
   it("kills a bet nothing could ever measure, naming the source that never answered", () => {
     const visits = bet({ state: measuring });
     const money = bet({ claim: { metric: "revenue" }, state: measuring });
-    expect(judge(visits, CLOSES_AGAIN - 1, ASKING_ALL_ALONG)).toBe(measuring);
-    expect(judge(visits, CLOSES_AGAIN, ASKING_ALL_ALONG)).toMatchObject({
+    assert.equal(judge(visits, CLOSES_AGAIN - 1, ASKING_ALL_ALONG), measuring);
+    assert.partialDeepStrictEqual(judge(visits, CLOSES_AGAIN, ASKING_ALL_ALONG), {
       kind: "killed",
       moved: null,
       reason: "Vercel never reported its users",
     });
-    expect(judge(money, CLOSES_AGAIN, ASKING_ALL_ALONG)).toMatchObject({
+    assert.partialDeepStrictEqual(judge(money, CLOSES_AGAIN, ASKING_ALL_ALONG), {
       moved: null,
       reason: "Stripe never reported its revenue",
     });
@@ -139,7 +146,7 @@ describe("judge", () => {
 
   it("never reopens a verdict", () => {
     const won: BetState = { closedAt: 1, kind: "won", moved: 50 };
-    expect(judge(bet({ state: won }), 99, ASKING_ALL_ALONG)).toBe(won);
+    assert.equal(judge(bet({ state: won }), 99, ASKING_ALL_ALONG), won);
   });
 });
 
@@ -148,33 +155,33 @@ const landing = (id: string, landingPath: string, productId = "app") =>
 
 describe("claimsCollide", () => {
   it("lets bets with paths of their own run side by side", () => {
-    expect(claimsCollide(landing("a", "/b/a"), landing("b", "/b/ab"))).toBe(false);
+    assert.equal(claimsCollide(landing("a", "/b/a"), landing("b", "/b/ab")), false);
   });
 
   it("refuses a path another bet already covers, from above or below", () => {
-    expect(claimsCollide(landing("a", "/guides"), landing("b", "/guides/late-fees"))).toBe(true);
-    expect(claimsCollide(landing("a", "/guides/late-fees/"), landing("b", "/guides"))).toBe(true);
-    expect(claimsCollide(landing("a", "/"), landing("b", "/b/b"))).toBe(true);
+    assert.equal(claimsCollide(landing("a", "/guides"), landing("b", "/guides/late-fees")), true);
+    assert.equal(claimsCollide(landing("a", "/guides/late-fees/"), landing("b", "/guides")), true);
+    assert.equal(claimsCollide(landing("a", "/"), landing("b", "/b/b")), true);
   });
 
   it("never collides across products, or over money, which is tagged per bet", () => {
-    expect(claimsCollide(landing("a", "/"), landing("b", "/", "site"))).toBe(false);
+    assert.equal(claimsCollide(landing("a", "/"), landing("b", "/", "site")), false);
     const revenue = bet({ claim: { metric: "revenue" }, id: "r" });
-    expect(claimsCollide(revenue, bet({ claim: { metric: "revenue" }, id: "r2" }))).toBe(false);
-    expect(claimsCollide(revenue, landing("a", "/"))).toBe(false);
+    assert.equal(claimsCollide(revenue, bet({ claim: { metric: "revenue" }, id: "r2" })), false);
+    assert.equal(claimsCollide(revenue, landing("a", "/")), false);
   });
 });
 
 describe("namedPathRefusal", () => {
   it("refuses the whole site and every /b/ path, which get visitors no new bet brought", () => {
     for (const path of ["/", "//", "/b", "/b/", "/b/launch", "/b/launch/deep"]) {
-      expect(namedPathRefusal(path)).toContain(`${path} would count visitors`);
+      assert.ok(namedPathRefusal(path)?.includes(`${path} would count visitors`));
     }
   });
 
   it("lets a bet name a section of its own", () => {
-    expect(namedPathRefusal("/guides")).toBeNull();
-    expect(namedPathRefusal("/blog")).toBeNull();
+    assert.equal(namedPathRefusal("/guides"), null);
+    assert.equal(namedPathRefusal("/blog"), null);
   });
 });
 
@@ -182,28 +189,28 @@ describe("holdsItsPath", () => {
   const killed: BetState = { closedAt: 1, kind: "killed", moved: 0, reason: "dud" };
 
   it("holds every live bet's path, and a section a closed bet named", () => {
-    expect(holdsItsPath(landing("a", "/b/a"))).toBe(true);
-    expect(holdsItsPath({ ...landing("a", "/guides"), state: killed })).toBe(true);
+    assert.equal(holdsItsPath(landing("a", "/b/a")), true);
+    assert.equal(holdsItsPath({ ...landing("a", "/guides"), state: killed }), true);
   });
 
   it("frees a closed bet's /b/ path, and a revenue bet's", () => {
-    expect(holdsItsPath({ ...landing("a", "/b/a"), state: killed })).toBe(false);
-    expect(holdsItsPath(bet({ claim: { metric: "revenue" }, state: killed }))).toBe(false);
+    assert.equal(holdsItsPath({ ...landing("a", "/b/a"), state: killed }), false);
+    assert.equal(holdsItsPath(bet({ claim: { metric: "revenue" }, state: killed })), false);
   });
 });
 
 describe("hasRoomFor", () => {
   it("counts runs in flight against the budget before they bill", () => {
     const halfSpent = bet({ budgetUsd: 3, spentUsd: 1.5 });
-    expect(hasRoomFor(halfSpent, 1, 1)).toBe(true);
-    expect(hasRoomFor(halfSpent, 2, 1)).toBe(false);
-    expect(hasRoomFor(halfSpent, 2, 0)).toBe(true);
+    assert.equal(hasRoomFor(halfSpent, 1, 1), true);
+    assert.equal(hasRoomFor(halfSpent, 2, 1), false);
+    assert.equal(hasRoomFor(halfSpent, 2, 0), true);
   });
 
   it("has none once the budget is spent, or the bet has stopped taking work", () => {
-    expect(hasRoomFor(bet({ spentUsd: 5 }), 0, 1)).toBe(false);
-    expect(hasRoomFor(bet({ state: measuring }), 0, 1)).toBe(false);
-    expect(hasRoomFor(bet({ state: verdict(60, 1) }), 0, 1)).toBe(false);
+    assert.equal(hasRoomFor(bet({ spentUsd: 5 }), 0, 1), false);
+    assert.equal(hasRoomFor(bet({ state: measuring }), 0, 1), false);
+    assert.equal(hasRoomFor(bet({ state: verdict(60, 1) }), 0, 1), false);
   });
 });
 
@@ -219,7 +226,7 @@ describe("allocate", () => {
       { explore: 0 },
     );
 
-    expect(pick).toEqual({ betId: "app-next", kind: "work" });
+    assert.deepEqual(pick, { betId: "app-next", kind: "work" });
   });
 
   it("spreads idle hands across bets", () => {
@@ -231,7 +238,7 @@ describe("allocate", () => {
       DEFAULT_POLICY,
     );
 
-    expect(pick).toEqual({ betId: "two", kind: "work" });
+    assert.deepEqual(pick, { betId: "two", kind: "work" });
   });
 
   it("counts runs in flight against the budget before they bill", () => {
@@ -240,7 +247,7 @@ describe("allocate", () => {
       DEFAULT_POLICY,
     );
 
-    expect(pick.kind).toBe("propose");
+    assert.equal(pick.kind, "propose");
   });
 
   it("sends nobody to a bet waiting on the founder", () => {
@@ -249,24 +256,24 @@ describe("allocate", () => {
       DEFAULT_POLICY,
     );
 
-    expect(pick.kind).toBe("propose");
+    assert.equal(pick.kind, "propose");
   });
 
   it("has the lead settle a spent-out bet before opening another", () => {
-    expect(allocate(ledger([bet({ id: "dry", spentUsd: 5 })], ["app"]), DEFAULT_POLICY)).toEqual({
+    assert.deepEqual(allocate(ledger([bet({ id: "dry", spentUsd: 5 })], ["app"]), DEFAULT_POLICY), {
       betId: "dry",
       kind: "settle",
     });
   });
 
   it("does not ask a lead already waiting on the founder to open another", () => {
-    expect(allocate({ ...ledger([]), proposalPending: true }, DEFAULT_POLICY)).toEqual({
+    assert.deepEqual(allocate({ ...ledger([]), proposalPending: true }, DEFAULT_POLICY), {
       kind: "wait",
     });
   });
 
   it("does not ask a lead whose last proposal came to nothing to open another", () => {
-    expect(allocate({ ...ledger([]), proposalIdle: true }, DEFAULT_POLICY)).toEqual({
+    assert.deepEqual(allocate({ ...ledger([]), proposalIdle: true }, DEFAULT_POLICY), {
       kind: "wait",
     });
   });
@@ -275,17 +282,17 @@ describe("allocate", () => {
     const dry = [bet({ id: "dry", spentUsd: 5 })];
     const settling = { ...ledger(dry, ["app"]), busy: new Map([["dry", 1]]) };
     const blocked = { ...ledger(dry, ["app"]), stalled: new Set(["dry"]) };
-    expect(allocate(settling, DEFAULT_POLICY).kind).not.toBe("settle");
-    expect(allocate(blocked, DEFAULT_POLICY).kind).not.toBe("settle");
+    assert.notEqual(allocate(settling, DEFAULT_POLICY).kind, "settle");
+    assert.notEqual(allocate(blocked, DEFAULT_POLICY).kind, "settle");
   });
 
   it("ignores bets on a killed product", () => {
-    expect(allocate(ledger([bet({ productId: "gone" })]), DEFAULT_POLICY).kind).toBe("propose");
+    assert.equal(allocate(ledger([bet({ productId: "gone" })]), DEFAULT_POLICY).kind, "propose");
   });
 
   it("asks for new ground after a run of losses", () => {
     const losses = [0, 1, 2].map((i) => closed(`l${i}`, "app", i * HOUR, 0));
-    expect(allocate(ledger(losses), DEFAULT_POLICY)).toMatchObject({
+    assert.partialDeepStrictEqual(allocate(ledger(losses), DEFAULT_POLICY), {
       kind: "propose",
       widen: true,
     });
@@ -298,7 +305,7 @@ describe("allocate", () => {
       unread("u", "app", 2 * HOUR),
     ];
 
-    expect(allocate(ledger(losses), DEFAULT_POLICY)).toMatchObject({
+    assert.partialDeepStrictEqual(allocate(ledger(losses), DEFAULT_POLICY), {
       kind: "propose",
       widen: false,
     });
@@ -317,11 +324,11 @@ describe("allocate", () => {
       { explore: 0 },
     );
 
-    expect(pick).toEqual({ betId: "app-next", kind: "work" });
+    assert.deepEqual(pick, { betId: "app-next", kind: "work" });
   });
 
   it("proposes on the best proven product otherwise", () => {
-    expect(allocate(ledger([closed("a", "site", 0, 100)]), { explore: 0 })).toEqual({
+    assert.deepEqual(allocate(ledger([closed("a", "site", 0, 100)]), { explore: 0 }), {
       kind: "propose",
       newProduct: true,
       productId: "site",
@@ -331,7 +338,7 @@ describe("allocate", () => {
 
   it("asks for a new product when the only one carries all the live bets it can", () => {
     const full = ["one", "two", "three"].map((id) => bet({ id, state: measuring }));
-    expect(allocate(ledger(full, ["app"]), DEFAULT_POLICY)).toEqual({
+    assert.deepEqual(allocate(ledger(full, ["app"]), DEFAULT_POLICY), {
       kind: "propose",
       newProduct: true,
       productId: null,
@@ -342,7 +349,7 @@ describe("allocate", () => {
   it("asks for new ground on a product it has, never a new one, once the portfolio is full", () => {
     const products = ["app", "b", "c", "d", "e"];
     const losses = [0, 1, 2].map((i) => closed(`l${i}`, "app", i * HOUR, 0));
-    expect(allocate(ledger(losses, products), DEFAULT_POLICY)).toEqual({
+    assert.deepEqual(allocate(ledger(losses, products), DEFAULT_POLICY), {
       kind: "propose",
       newProduct: false,
       productId: "b",
@@ -352,9 +359,9 @@ describe("allocate", () => {
 
   it("counts only live bets against a product's room", () => {
     const live = ["one", "two"].map((id) => bet({ id, state: measuring }));
-    expect(productHasRoom([...live, closed("done", "app", 0, 0)], "app")).toBe(true);
-    expect(productHasRoom([...live, bet({ id: "three", state: measuring })], "app")).toBe(false);
-    expect(productHasRoom([...live, bet({ id: "three", state: measuring })], "site")).toBe(true);
+    assert.equal(productHasRoom([...live, closed("done", "app", 0, 0)], "app"), true);
+    assert.equal(productHasRoom([...live, bet({ id: "three", state: measuring })], "app"), false);
+    assert.equal(productHasRoom([...live, bet({ id: "three", state: measuring })], "site"), true);
   });
 
   it("waits when the portfolio is full and every product carries all it can", () => {
@@ -366,13 +373,13 @@ describe("allocate", () => {
       ),
     );
 
-    expect(allocate(ledger(full, products), DEFAULT_POLICY)).toEqual({ kind: "wait" });
+    assert.deepEqual(allocate(ledger(full, products), DEFAULT_POLICY), { kind: "wait" });
   });
 });
 
 describe("dream", () => {
   it("keeps the incumbent on thin history", () => {
-    expect(dream(DEFAULT_POLICY, [closed("a", "app", 0, 100)])).toBe(DEFAULT_POLICY);
+    assert.equal(dream(DEFAULT_POLICY, [closed("a", "app", 0, 100)]), DEFAULT_POLICY);
   });
 
   it("never swaps to a policy that replays worse", () => {
@@ -381,7 +388,7 @@ describe("dream", () => {
     );
 
     const next = dream(DEFAULT_POLICY, history);
-    expect(next.explore).toBeLessThanOrEqual(DEFAULT_POLICY.explore);
+    assert.ok(next.explore <= DEFAULT_POLICY.explore);
   });
 
   const early = ["e0", "e1", "e2", "e3"].map((id, i) => closed(id, "app", i * HOUR, 40));
@@ -397,7 +404,7 @@ describe("dream", () => {
   );
 
   it("swaps to an explore weight that replays better", () => {
-    expect(dream(DEFAULT_POLICY, [...early, ...late])).toEqual({ explore: 2 });
+    assert.deepEqual(dream(DEFAULT_POLICY, [...early, ...late]), { explore: 2 });
   });
 
   it("counts no bet a source never read toward the history it needs", () => {
@@ -405,13 +412,16 @@ describe("dream", () => {
       b.productId === "app" ? unread(b.id, "app", b.createdAt) : b,
     );
 
-    expect(dream(DEFAULT_POLICY, [...early, ...unreadApp])).toEqual({ explore: 1 });
+    assert.deepEqual(dream(DEFAULT_POLICY, [...early, ...unreadApp]), { explore: 1 });
   });
 
   it("leaves a bet no source ever read out of the replay", () => {
-    expect(dream(DEFAULT_POLICY, [unread("u", "site", 10 * HOUR - 1), ...early, ...late])).toEqual({
-      explore: 2,
-    });
+    assert.deepEqual(
+      dream(DEFAULT_POLICY, [unread("u", "site", 10 * HOUR - 1), ...early, ...late]),
+      {
+        explore: 2,
+      },
+    );
   });
 
   it("a free win cannot pick the policy", () => {
@@ -437,6 +447,6 @@ describe("dream", () => {
         }),
       );
 
-    expect(dream(DEFAULT_POLICY, withB1At(0))).toEqual(dream(DEFAULT_POLICY, withB1At(1)));
+    assert.deepEqual(dream(DEFAULT_POLICY, withB1At(0)), dream(DEFAULT_POLICY, withB1At(1)));
   });
 });

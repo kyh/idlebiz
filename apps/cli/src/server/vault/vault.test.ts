@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { RefusalError } from "../refusal.ts";
 import { tempSave } from "../test-support/save.ts";
 import { fileVault, keychainVault } from "../test-support/vault.ts";
@@ -13,6 +14,9 @@ import {
   setSecret,
   vaultFile,
 } from "./vault.ts";
+import { restoreEnv, stubEnv } from "@repo/test-support/env";
+
+afterEach(restoreEnv);
 
 tempSave();
 
@@ -22,56 +26,56 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.unstubAllEnvs();
+  restoreEnv();
 });
 
 describe("a development launch's vault.json", () => {
   it("is seeded at boot when missing, readable by the founder alone, saying the keys stay with IdleBiz", () => {
-    expect(readFileSync(vaultFile(), "utf-8")).toContain("never given to your employees");
-    expect(statSync(vaultFile()).mode.toString(8).slice(-3)).toBe("600");
+    assert.ok(readFileSync(vaultFile(), "utf-8").includes("never given to your employees"));
+    assert.equal(statSync(vaultFile()).mode.toString(8).slice(-3), "600");
   });
 
   it("keeps the other keys and the notes when one is set or deleted", async () => {
     writeFileSync(vaultFile(), '{"STRIPE_SECRET_KEY":"1","_readme":"mine"}');
 
     await setSecret("VERCEL_TOKEN", "2");
-    expect(getSecret("STRIPE_SECRET_KEY")).toBe("1");
-    expect(getSecret("VERCEL_TOKEN")).toBe("2");
+    assert.equal(getSecret("STRIPE_SECRET_KEY"), "1");
+    assert.equal(getSecret("VERCEL_TOKEN"), "2");
 
     await deleteSecret("VERCEL_TOKEN");
-    expect(getSecret("STRIPE_SECRET_KEY")).toBe("1");
-    expect(getSecret("VERCEL_TOKEN")).toBeNull();
-    expect(readFileSync(vaultFile(), "utf-8")).toContain('"_readme": "mine"');
+    assert.equal(getSecret("STRIPE_SECRET_KEY"), "1");
+    assert.equal(getSecret("VERCEL_TOKEN"), null);
+    assert.ok(readFileSync(vaultFile(), "utf-8").includes('"_readme": "mine"'));
   });
 
   it("uses a key pasted into it at once", () => {
     writeFileSync(vaultFile(), '{"VERCEL_TOKEN":"pasted"}');
-    expect(getSecret("VERCEL_TOKEN")).toBe("pasted");
+    assert.equal(getSecret("VERCEL_TOKEN"), "pasted");
   });
 
   it("forgets a key set blank", async () => {
     await setSecret("VERCEL_TOKEN", "2");
     await setSecret("VERCEL_TOKEN", "");
-    expect(getSecret("VERCEL_TOKEN")).toBeNull();
-    expect(hasSecret("VERCEL_TOKEN")).toBe(false);
+    assert.equal(getSecret("VERCEL_TOKEN"), null);
+    assert.equal(hasSecret("VERCEL_TOKEN"), false);
   });
 
   it("reads only a name IdleBiz holds or set_env kept", () => {
     writeFileSync(vaultFile(), '{"VERCEL_TOKEN":"1","ENV/acme/site/DATABASE_URL":"postgres://x"}');
     // @ts-expect-error -- a misspelt name reads as no key, so it must not compile
-    expect(getSecret("VERCEL_TOKN")).toBeNull();
-    expect(secretsUnder("ENV/acme/")).toEqual(new Map([["site/DATABASE_URL", "postgres://x"]]));
+    assert.equal(getSecret("VERCEL_TOKN"), null);
+    assert.deepEqual(secretsUnder("ENV/acme/"), new Map([["site/DATABASE_URL", "postgres://x"]]));
   });
 
   it("keeps every key out of this process's env, and so every run's", async () => {
-    vi.stubEnv("PRINTFUL_TOKEN", "from the shell");
+    stubEnv("PRINTFUL_TOKEN", "from the shell");
     const before = process.env.VERCEL_TOKEN;
 
     await setSecret("VERCEL_TOKEN", "saved");
     await deleteSecret("PRINTFUL_TOKEN");
 
-    expect(process.env.VERCEL_TOKEN).toBe(before);
-    expect(process.env.PRINTFUL_TOKEN).toBe("from the shell");
+    assert.equal(process.env.VERCEL_TOKEN, before);
+    assert.equal(process.env.PRINTFUL_TOKEN, "from the shell");
   });
 
   describe("broken by hand", () => {
@@ -82,15 +86,15 @@ describe("a development launch's vault.json", () => {
     });
 
     it("is reported at boot and left as the founder wrote it", () => {
-      expect(fileVault()?.where).toBe(vaultFile());
-      expect(getSecret("STRIPE_SECRET_KEY")).toBeNull();
-      expect(readFileSync(vaultFile(), "utf-8")).toBe(broken);
+      assert.equal(fileVault()?.where, vaultFile());
+      assert.equal(getSecret("STRIPE_SECRET_KEY"), null);
+      assert.equal(readFileSync(vaultFile(), "utf-8"), broken);
     });
 
     it("refuses a change over it, as a sentence", async () => {
-      await expect(setSecret("VERCEL_TOKEN", "2")).rejects.toThrow(RefusalError);
-      await expect(deleteSecret("STRIPE_SECRET_KEY")).rejects.toThrow("it will not be overwritten");
-      expect(readFileSync(vaultFile(), "utf-8")).toBe(broken);
+      await assert.rejects(setSecret("VERCEL_TOKEN", "2"), RefusalError);
+      await assert.rejects(deleteSecret("STRIPE_SECRET_KEY"), /it will not be overwritten/u);
+      assert.equal(readFileSync(vaultFile(), "utf-8"), broken);
     });
   });
 });
@@ -100,8 +104,8 @@ describe("a packaged launch's Keychain", () => {
     writeFileSync(vaultFile(), '{"VERCEL_TOKEN":"from the file"}');
     keychainVault({ keys: { STRIPE_SECRET_KEY: "sk_live_founder1234" } });
 
-    expect(getSecret("STRIPE_SECRET_KEY")).toBe("sk_live_founder1234");
-    expect(getSecret("VERCEL_TOKEN")).toBeNull();
+    assert.equal(getSecret("STRIPE_SECRET_KEY"), "sk_live_founder1234");
+    assert.equal(getSecret("VERCEL_TOKEN"), null);
   });
 
   it("asks the shell to keep each change, and holds it once kept", async () => {
@@ -110,14 +114,14 @@ describe("a packaged launch's Keychain", () => {
     await setSecret("STRIPE_SECRET_KEY", "sk_live_founder1234");
     await setSecret("VERCEL_TOKEN", "");
 
-    expect(calls).toEqual([
+    assert.deepEqual(calls, [
       ["STRIPE_SECRET_KEY", "sk_live_founder1234"],
       ["VERCEL_TOKEN", null],
     ]);
-    expect(getSecret("STRIPE_SECRET_KEY")).toBe("sk_live_founder1234");
-    expect(getSecret("VERCEL_TOKEN")).toBeNull();
-    expect(existsSync(vaultFile())).toBe(true);
-    expect(readFileSync(vaultFile(), "utf-8")).not.toContain("sk_live_founder1234");
+    assert.equal(getSecret("STRIPE_SECRET_KEY"), "sk_live_founder1234");
+    assert.equal(getSecret("VERCEL_TOKEN"), null);
+    assert.equal(existsSync(vaultFile()), true);
+    assert.ok(!readFileSync(vaultFile(), "utf-8").includes("sk_live_founder1234"));
   });
 
   it("keeps what it held when the Keychain refuses a change, saying why", async () => {
@@ -128,31 +132,35 @@ describe("a packaged launch's Keychain", () => {
 
     const setting = setSecret("VERCEL_TOKEN", "new_token_0000");
 
-    await expect(setting).rejects.toThrow(RefusalError);
-    await expect(setting).rejects.toThrow(
-      "IdleBiz could not keep VERCEL_TOKEN: User interaction is not allowed.",
+    await assert.rejects(setting, RefusalError);
+    await assert.rejects(
+      setting,
+      /IdleBiz could not keep VERCEL_TOKEN: User interaction is not allowed\./u,
     );
-    expect(getSecret("VERCEL_TOKEN")).toBe("old_token_0000");
+    assert.equal(getSecret("VERCEL_TOKEN"), "old_token_0000");
   });
 
   it("names a key it would not give, which still counts as held until replaced", async () => {
     const { problem } = keychainVault({ refused: ["STRIPE_SECRET_KEY", "SOMETHING_ELSE"] });
 
-    expect(problem?.cause.message).toBe(
+    assert.equal(
+      problem?.cause.message,
       "The Keychain would not give IdleBiz STRIPE_SECRET_KEY. Enter each again in the app.",
     );
-    expect(getSecret("STRIPE_SECRET_KEY")).toBeNull();
-    expect(hasSecret("STRIPE_SECRET_KEY")).toBe(true);
+    assert.equal(getSecret("STRIPE_SECRET_KEY"), null);
+    assert.equal(hasSecret("STRIPE_SECRET_KEY"), true);
 
     await setSecret("STRIPE_SECRET_KEY", "sk_live_again5678");
-    expect(getSecret("STRIPE_SECRET_KEY")).toBe("sk_live_again5678");
+    assert.equal(getSecret("STRIPE_SECRET_KEY"), "sk_live_again5678");
   });
 
   it("says so when the Keychain would not list its keys at all", () => {
-    expect(keychainVault({ listed: false }).problem?.cause.message).toContain(
-      "The Keychain would not list IdleBiz's keys",
+    assert.ok(
+      keychainVault({ listed: false }).problem?.cause.message.includes(
+        "The Keychain would not list IdleBiz's keys",
+      ),
     );
-    expect(getSecret("STRIPE_SECRET_KEY")).toBeNull();
+    assert.equal(getSecret("STRIPE_SECRET_KEY"), null);
   });
 
   it("forgets every key on a reset, a refused one too", async () => {
@@ -163,12 +171,12 @@ describe("a packaged launch's Keychain", () => {
 
     await clearVault();
 
-    expect(calls.map(([name]) => name).toSorted()).toEqual([
+    assert.deepEqual(calls.map(([name]) => name).toSorted(), [
       "ENV/acme/site/DATABASE_URL",
       "STRIPE_SECRET_KEY",
       "VERCEL_TOKEN",
     ]);
-    expect(hasSecret("STRIPE_SECRET_KEY")).toBe(false);
-    expect(heldKeyIn("old_token_0000")).toBeNull();
+    assert.equal(hasSecret("STRIPE_SECRET_KEY"), false);
+    assert.equal(heldKeyIn("old_token_0000"), null);
   });
 });

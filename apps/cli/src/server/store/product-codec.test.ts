@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { rootDir, productWorkspace } from "../paths.ts";
 import type { Product } from "@repo/domain/domain";
 import { parseDoc, serializeDoc } from "./frontmatter.ts";
@@ -36,7 +37,7 @@ const gadget: Product = {
 };
 
 describe("product codec", () => {
-  it.each<Product>([
+  for (const product of [
     widget,
     gadget,
     {
@@ -51,13 +52,15 @@ describe("product codec", () => {
       vercel: { projectId: "prj_2", projectName: "personal", teamId: null },
       workspaceDir: productWorkspace("personal-team"),
     },
-  ])("round-trips $id", (product) => {
-    expect(roundTrip(product)).toEqual(product);
-  });
+  ] satisfies Product[]) {
+    it(`round-trips ${product.id}`, () => {
+      assert.deepEqual(roundTrip(product), product);
+    });
+  }
 
   it("writes no workspace, which its slug alone places", () => {
     const written = serializeDoc(productToDoc(widget));
-    expect(written).not.toContain("workspace");
-    expect(written).not.toContain(rootDir());
+    assert.ok(!written.includes("workspace"));
+    assert.ok(!written.includes(rootDir()));
   });
 });

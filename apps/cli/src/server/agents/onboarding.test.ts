@@ -1,13 +1,19 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import type { RunnerProbe } from "@repo/agent-driver/detect";
 import type { Argv } from "@repo/agent-driver/registry";
 import type { AuthFlowEvent } from "@repo/domain/domain";
 import { SYSTEM_PATH } from "../lib/founder-env.ts";
 import { running } from "../test-support/processes.ts";
 import { CLAUDE_INSTALLER, cancelLogin, startLogin } from "./onboarding.ts";
+import { waitFor } from "@repo/test-support/wait-for";
+import { restoreEnv, stubEnv } from "@repo/test-support/env";
+
+afterEach(restoreEnv);
 
 const LOGIN_URL = { type: "url", url: "https://claude.test/oauth/authorize" } as const;
 const CANCELLED = { message: "Setup cancelled.", type: "error" } as const;
@@ -79,16 +85,16 @@ const LAUNCHD_SET = [
 
 const setByLaunchd = (base: string) => {
   for (const name of LAUNCHD_SET) {
-    vi.stubEnv(name, path.join(base, "planted"));
+    stubEnv(name, path.join(base, "planted"));
   }
 };
 
 const pidsIn = (file: string) => readFileSync(file, "utf-8").split(" ").map(Number);
 
 const goneIn = async (file: string) => {
-  await vi.waitFor(
+  await waitFor(
     () => {
-      expect(pidsIn(file).filter(running)).toEqual([]);
+      assert.deepEqual(pidsIn(file).filter(running), []);
     },
     { interval: 100, timeout: 5000 },
   );
@@ -97,12 +103,15 @@ const goneIn = async (file: string) => {
 describe("Claude Code's installer", () => {
   it("names each program it runs by its path, reads no .curlrc, and fails with its download", () => {
     const [shell, flag, script = ""] = CLAUDE_INSTALLER;
-    expect([shell, flag]).toEqual(["/bin/bash", "-c"]);
+    assert.deepEqual([shell, flag], ["/bin/bash", "-c"]);
     const [options, pipeline = ""] = script.split(";");
-    expect(options).toBe("set -o pipefail");
+    assert.equal(options, "set -o pipefail");
     const commands = pipeline.split("|").map((command) => command.trim().split(" "));
-    expect(commands.map(([program]) => program)).toEqual(["/usr/bin/curl", "/bin/bash"]);
-    expect(commands[0]?.[1]).toBe("-q");
+    assert.deepEqual(
+      commands.map(([program]) => program),
+      ["/usr/bin/curl", "/bin/bash"],
+    );
+    assert.equal(commands[0]?.[1], "-q");
   });
 });
 
@@ -115,7 +124,7 @@ describe("a CLI's sign-in", () => {
 
   afterEach(() => {
     cancelLogin(() => {});
-    vi.unstubAllEnvs();
+    restoreEnv();
     rmSync(base, { force: true, recursive: true });
   });
 
@@ -124,27 +133,29 @@ describe("a CLI's sign-in", () => {
     await startLogin(signedOutClaude([process.execPath, "-e", "console.log('Logged in')"]), (e) =>
       heard.push(e),
     );
-    expect(heard).toContainEqual({ message: "Logged in", type: "progress" });
-    expect(heard.at(-1)).toEqual({ type: "done" });
+    assert.ok(
+      heard.some((item) => isDeepStrictEqual(item, { message: "Logged in", type: "progress" })),
+    );
+    assert.deepEqual(heard.at(-1), { type: "done" });
   });
 
   it("is stopped with what it started when cancelled, and ends in an error that frees the next", async () => {
     const pids = path.join(base, "pids");
     const heard: AuthFlowEvent[] = [];
     const settled = startLogin(neverFinishing(pids), (e) => heard.push(e), QUICK);
-    await vi.waitFor(() => {
-      expect(heard).toContainEqual(LOGIN_URL);
+    await waitFor(() => {
+      assert.ok(heard.some((item) => isDeepStrictEqual(item, LOGIN_URL)));
     });
-    expect(pidsIn(pids).every(running)).toBe(true);
+    assert.equal(pidsIn(pids).every(running), true);
 
     cancelLogin((e) => heard.push(e));
     await settled;
 
-    expect(heard.at(-1)).toEqual(CANCELLED);
+    assert.deepEqual(heard.at(-1), CANCELLED);
     await goneIn(pids);
     const after: AuthFlowEvent[] = [];
     cancelLogin((e) => after.push(e));
-    expect(after).toEqual([{ message: "No setup was under way.", type: "error" }]);
+    assert.deepEqual(after, [{ message: "No setup was under way.", type: "error" }]);
   });
 
   it("ends at once when cancelled while it is still looking for the CLIs", async () => {
@@ -161,65 +172,71 @@ describe("a CLI's sign-in", () => {
     cancelLogin((e) => heard.push(e));
     await settled;
 
-    expect(heard).toEqual([CANCELLED]);
-    expect(performance.now() - started).toBeLessThan(1000);
+    assert.deepEqual(heard, [CANCELLED]);
+    assert.ok(performance.now() - started < 1000);
   });
 
   it("says it was cancelled when cancelled while it installs a CLI", async () => {
     const heard: AuthFlowEvent[] = [];
     const installing = noneInstalled([process.execPath, "-e", "setInterval(() => {}, 1000)"]);
     const settled = startLogin(installing, (e) => heard.push(e));
-    await vi.waitFor(() => {
-      expect(heard).toContainEqual({
-        message: "No coding CLI found — installing Claude Code…",
-        type: "progress",
-      });
+    await waitFor(() => {
+      assert.ok(
+        heard.some((item) =>
+          isDeepStrictEqual(item, {
+            message: "No coding CLI found — installing Claude Code…",
+            type: "progress",
+          }),
+        ),
+      );
     });
 
     cancelLogin((e) => heard.push(e));
     await settled;
 
-    expect(heard.at(-1)).toEqual(CANCELLED);
+    assert.deepEqual(heard.at(-1), CANCELLED);
   });
 
   it("installs a CLI on the account's names, the system's PATH and the founder's proxies alone", async () => {
     setByLaunchd(base);
-    vi.stubEnv("HOME", base);
-    vi.stubEnv("HTTPS_PROXY", "http://proxy.test:3128");
-    vi.stubEnv("PATH", `${path.join(base, "bin")}:${SYSTEM_PATH}`);
+    stubEnv("HOME", base);
+    stubEnv("HTTPS_PROXY", "http://proxy.test:3128");
+    stubEnv("PATH", `${path.join(base, "bin")}:${SYSTEM_PATH}`);
     const heard: AuthFlowEvent[] = [];
 
     await startLogin(noneInstalled(PRINTS_ITS_ENV), (e) => heard.push(e));
 
-    expect(namesIn(heard)).toEqual(expect.arrayContaining(["HOME", "HTTPS_PROXY", "PATH"]));
-    expect(namesIn(heard).filter((name) => LAUNCHD_SET.some((set) => set === name))).toEqual([]);
-    expect(printed(heard)).toContain(`PATH is ${SYSTEM_PATH}`);
+    assert.ok(new Set(namesIn(heard)).isSupersetOf(new Set(["HOME", "HTTPS_PROXY", "PATH"])));
+    assert.deepEqual(
+      namesIn(heard).filter((name) => LAUNCHD_SET.some((set) => set === name)),
+      [],
+    );
+    assert.ok(printed(heard).includes(`PATH is ${SYSTEM_PATH}`));
   });
 
   it("signs a CLI in on the account's names, main's PATH, the proxies and its runner's own settings alone", async () => {
     setByLaunchd(base);
-    vi.stubEnv("HOME", base);
-    vi.stubEnv("HTTPS_PROXY", "http://proxy.test:3128");
-    vi.stubEnv("PATH", `${path.join(base, "bin")}:${SYSTEM_PATH}`);
-    vi.stubEnv("CLAUDE_CONFIG_DIR", path.join(base, "claude"));
-    vi.stubEnv("ANTHROPIC_MODEL", "opus");
-    vi.stubEnv("CODEX_HOME", path.join(base, "codex"));
+    stubEnv("HOME", base);
+    stubEnv("HTTPS_PROXY", "http://proxy.test:3128");
+    stubEnv("PATH", `${path.join(base, "bin")}:${SYSTEM_PATH}`);
+    stubEnv("CLAUDE_CONFIG_DIR", path.join(base, "claude"));
+    stubEnv("ANTHROPIC_MODEL", "opus");
+    stubEnv("CODEX_HOME", path.join(base, "codex"));
     const heard: AuthFlowEvent[] = [];
 
     await startLogin(signedOutClaude(PRINTS_ITS_ENV), (e) => heard.push(e));
 
-    expect(namesIn(heard)).toEqual(
-      expect.arrayContaining([
-        "ANTHROPIC_MODEL",
-        "CLAUDE_CONFIG_DIR",
-        "HOME",
-        "HTTPS_PROXY",
-        "PATH",
-      ]),
+    assert.ok(
+      new Set(namesIn(heard)).isSupersetOf(
+        new Set(["ANTHROPIC_MODEL", "CLAUDE_CONFIG_DIR", "HOME", "HTTPS_PROXY", "PATH"]),
+      ),
     );
-    expect(namesIn(heard)).not.toContain("CODEX_HOME");
-    expect(namesIn(heard).filter((name) => LAUNCHD_SET.some((set) => set === name))).toEqual([]);
-    expect(printed(heard)).toContain(`PATH is ${path.join(base, "bin")}:${SYSTEM_PATH}`);
+    assert.ok(!namesIn(heard).includes("CODEX_HOME"));
+    assert.deepEqual(
+      namesIn(heard).filter((name) => LAUNCHD_SET.some((set) => set === name)),
+      [],
+    );
+    assert.ok(printed(heard).includes(`PATH is ${path.join(base, "bin")}:${SYSTEM_PATH}`));
   });
 
   it("is stopped with what it started once its time is up, and says so", async () => {
@@ -227,8 +244,8 @@ describe("a CLI's sign-in", () => {
     const heard: AuthFlowEvent[] = [];
     await startLogin(neverFinishing(pids), (e) => heard.push(e), { ...QUICK, deadlineMs: 1500 });
 
-    expect(heard).toContainEqual(LOGIN_URL);
-    expect(heard.at(-1)).toEqual({
+    assert.ok(heard.some((item) => isDeepStrictEqual(item, LOGIN_URL)));
+    assert.deepEqual(heard.at(-1), {
       message: "The sign-in to Claude Code timed out — sign in again.",
       type: "error",
     });
@@ -241,22 +258,22 @@ describe("a CLI's sign-in", () => {
     const heardFirst: AuthFlowEvent[] = [];
     const heardSecond: AuthFlowEvent[] = [];
     const firstSettled = startLogin(neverFinishing(first), (e) => heardFirst.push(e), QUICK);
-    await vi.waitFor(() => {
-      expect(heardFirst).toContainEqual(LOGIN_URL);
+    await waitFor(() => {
+      assert.ok(heardFirst.some((item) => isDeepStrictEqual(item, LOGIN_URL)));
     });
 
     const secondSettled = startLogin(neverFinishing(second), (e) => heardSecond.push(e), QUICK);
     await firstSettled;
-    expect(heardFirst.at(-1)).toEqual(LOGIN_URL);
-    await vi.waitFor(() => {
-      expect(heardSecond).toContainEqual(LOGIN_URL);
+    assert.deepEqual(heardFirst.at(-1), LOGIN_URL);
+    await waitFor(() => {
+      assert.ok(heardSecond.some((item) => isDeepStrictEqual(item, LOGIN_URL)));
     });
     await goneIn(first);
-    expect(pidsIn(second).every(running)).toBe(true);
+    assert.equal(pidsIn(second).every(running), true);
 
     cancelLogin((e) => heardSecond.push(e));
     await secondSettled;
-    expect(heardSecond.at(-1)).toEqual(CANCELLED);
+    assert.deepEqual(heardSecond.at(-1), CANCELLED);
     await goneIn(second);
   });
 });

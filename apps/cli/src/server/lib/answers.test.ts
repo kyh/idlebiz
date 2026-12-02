@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import { ValidationError } from "@orpc/contract";
-import { describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { z } from "zod";
 import { RefusalError } from "../refusal.ts";
 import { answerOf } from "./answers.ts";
@@ -8,27 +9,30 @@ import { answerOf } from "./answers.ts";
 const seatCap = "the office is at its 12-seat cap";
 
 describe("the answer to a call that threw", () => {
-  it("turns a refusal into the store's bare sentence, and reports nothing", () => {
-    const log = vi.spyOn(console, "error");
+  it("turns a refusal into the store's bare sentence, and reports nothing", (t) => {
+    const log = t.mock.method(console, "error");
     const answer = answerOf(new RefusalError(seatCap), "employees.direct");
-    expect(answer).toBeInstanceOf(ORPCError);
-    expect(answer.code).toBe("CONFLICT");
-    expect(answer.message).toBe(seatCap);
-    expect(log).not.toHaveBeenCalled();
+    assert.ok(answer instanceof ORPCError);
+    assert.equal(answer.code, "CONFLICT");
+    assert.equal(answer.message, seatCap);
+    assert.equal(log.mock.callCount(), 0);
   });
 
-  it("answers a fault with its message too, and reports it", () => {
-    const log = vi.spyOn(console, "error");
+  it("answers a fault with its message too, and reports it", (t) => {
+    const log = t.mock.method(console, "error");
     const fault = new Error("EACCES: permission denied");
     const answer = answerOf(fault, "save.openFolder");
-    expect(answer.code).toBe("INTERNAL_SERVER_ERROR");
-    expect(answer.message).toBe(fault.message);
-    expect(log).toHaveBeenCalledExactlyOnceWith("[rpc]", fault);
+    assert.equal(answer.code, "INTERNAL_SERVER_ERROR");
+    assert.equal(answer.message, fault.message);
+    assert.deepEqual(
+      log.mock.calls.map((call) => call.arguments),
+      [["[rpc]", fault]],
+    );
   });
 
   it("passes an answer oRPC already worded as it is", () => {
     const missing = new ORPCError("NOT_FOUND", { message: "no such procedure" });
-    expect(answerOf(missing, "nowhere")).toBe(missing);
+    assert.equal(answerOf(missing, "nowhere"), missing);
   });
 });
 
@@ -51,19 +55,19 @@ describe("an input its schema refuses", () => {
     return answerOf(new ORPCError("BAD_REQUEST", { cause: invalid }), "team.post");
   };
 
-  it("tells the founder the limit text went over, and reports nothing", () => {
-    const log = vi.spyOn(console, "error");
+  it("tells the founder the limit text went over, and reports nothing", (t) => {
+    const log = t.mock.method(console, "error");
     const answer = refusalOf("x".repeat(2100));
-    expect(answer.code).toBe("CONFLICT");
-    expect(answer.message).toBe("Keep it to 2000 characters or fewer.");
-    expect(log).not.toHaveBeenCalled();
+    assert.equal(answer.code, "CONFLICT");
+    assert.equal(answer.message, "Keep it to 2000 characters or fewer.");
+    assert.equal(log.mock.callCount(), 0);
   });
 
-  it("answers any other misfit as a fault, and reports it", () => {
-    const log = vi.spyOn(console, "error");
+  it("answers any other misfit as a fault, and reports it", (t) => {
+    const log = t.mock.method(console, "error");
     const answer = refusalOf(7);
-    expect(answer.code).toBe("BAD_REQUEST");
-    expect(answer.message).toMatch(/^\[rpc:team\.post\] input validation failed/u);
-    expect(log).toHaveBeenCalledOnce();
+    assert.equal(answer.code, "BAD_REQUEST");
+    assert.match(answer.message, /^\[rpc:team\.post\] input validation failed/u);
+    assert.equal(log.mock.callCount(), 1);
   });
 });

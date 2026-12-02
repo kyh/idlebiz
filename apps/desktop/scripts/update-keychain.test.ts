@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { cdhashIn, parseSearchList, partitionList } from "./update-keychain.ts";
 
 const LISTED = `    "/Users/runner/Library/Keychains/login.keychain-db"
@@ -19,19 +20,19 @@ Signature=adhoc
 
 describe("the update smoke's keychain", () => {
   it("reads the search list as security prints it, a quoted path a line", () => {
-    expect(parseSearchList(LISTED)).toStrictEqual([
+    assert.deepEqual(parseSearchList(LISTED), [
       "/Users/runner/Library/Keychains/login.keychain-db",
       "/Users/runner/Library/Keychains/with space.keychain-db",
     ]);
-    expect(parseSearchList("")).toStrictEqual([]);
+    assert.deepEqual(parseSearchList(""), []);
   });
 
   it("reads an ad-hoc app's code identity from its CDHash line alone", () => {
-    expect(cdhashIn(DESCRIBED)).toBe("0123456789abcdef0123456789abcdef01234567");
-    expect(() => cdhashIn("Signature=adhoc\n")).toThrow(/no CDHash/u);
+    assert.equal(cdhashIn(DESCRIBED), "0123456789abcdef0123456789abcdef01234567");
+    assert.throws(() => cdhashIn("Signature=adhoc\n"), /no CDHash/u);
   });
 
   it("lets in security's own partitions and each pack's cdhash", () => {
-    expect(partitionList(["aa", "bb"])).toBe("apple-tool:,apple:,cdhash:aa,cdhash:bb");
+    assert.equal(partitionList(["aa", "bb"]), "apple-tool:,apple:,cdhash:aa,cdhash:bb");
   });
 });

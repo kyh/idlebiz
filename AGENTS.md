@@ -109,7 +109,7 @@ log show --last 60m --style compact --predicate 'sender == "Sandbox"' | grep -E 
 unused locals and parameters). Every workspace's tsconfig extends it and adds only what is its own
 (`lib`, `types`, `include`, `jsx`, and `apps/web`'s Next plugin). There are no tsconfig `paths`:
 `apps/web` and `apps/desktop` alias `#/*` to `./src/*` in their `package.json` `imports`, which
-Node, TypeScript, Turbopack, Vite and vitest all read ([Node: subpath
+Node, TypeScript, Turbopack and Vite all read ([Node: subpath
 imports](https://nodejs.org/api/packages.html#subpath-imports)), so code imports
 `#/lib/site-config.ts`, `#/renderer/api.ts`; another workspace's code goes through its `exports`.
 The code the page runs (the renderer, `@repo/domain`, `@repo/contract`) extends
@@ -149,7 +149,7 @@ End-to-end suite — `pnpm e2e` builds the page and main, then drives them with 
 (`apps/cli/src/dev-host/host.ts`), which answers main's asks of a native app as the shell would, and
 opens the built page main serves on the handoff link main hands it, as the shell's window opens.
 `pnpm -F @repo/e2e e2e` reruns it on the last build. The shell itself (the window, the menu-bar
-icon, the Keychain, the login item) is Electron's, held by its vitest suites, driven packaged by
+icon, the Keychain, the login item) is Electron's, held by its node suites, driven packaged by
 `pnpm smoke:desktop` and `pnpm smoke:update`, and looked at by hand. What the suite covers is its
 tests, in `tools/e2e/src/*.test.ts`. It is not part of `pnpm verify`; `pnpm check:mac` runs it, and
 fails on any skip:
@@ -310,7 +310,7 @@ rather than crashing boot.
   ([Keys and what spends them](docs/keys.md)).
 - The shell's env reaches main, but for every `NODE_*` and `OPENSSL_*` variable, which the shell
   and the dev host both drop (`main_env`, `mainEnv`): none loads code into main, and no `NODE_ENV`
-  of a terminal's or vitest's reaches the runs, which inherit main's env less its
+  of a terminal's or a test runner's reaches the runs, which inherit main's env less its
   credential-shaped names, as in a terminal launch
   ([A run's env, login and notes](docs/runs.md#a-runs-env-login-and-notes)). A packaged launch
   takes HOME, SHELL, USER, LOGNAME, TMPDIR and PATH from the system and drops the switches below

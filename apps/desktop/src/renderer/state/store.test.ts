@@ -1,7 +1,10 @@
+import { isDeepStrictEqual } from "node:util";
 import { setImmediate as settle } from "node:timers/promises";
 import { QueryObserver } from "@tanstack/react-query";
 import type { DataTag, QueryKey, QueryObserverOptions } from "@tanstack/react-query";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, describe, it, mock } from "node:test";
+import { freshModules } from "@repo/test-support/fresh-modules";
 import type { ActivityEvent } from "@repo/domain/activity";
 import type {
   AuthFlowEvent,
@@ -378,8 +381,8 @@ const fakeOffice = (heard: (message: keyof OfficeMessages) => void = () => {}) =
 const stops: (() => void)[] = [];
 
 const freshPage = async (api: FakeMain["api"]) => {
-  vi.stubGlobal("fetch", api);
-  vi.resetModules();
+  mock.method(globalThis, "fetch", api);
+  freshModules();
   const store = await import("#/renderer/state/store.ts");
   const queries = await import("#/renderer/state/queries.ts");
 
@@ -440,6 +443,8 @@ describe("store", () => {
     for (const stop of stops.splice(0)) {
       stop();
     }
+
+    mock.restoreAll();
   });
 
   it("asks main once for the company, the roster and the tasks as the window and the office boot", async () => {
@@ -448,14 +453,14 @@ describe("store", () => {
     shown(queries.companyQuery);
     store.initStore();
     const read = await queries.read(queries.companyQuery);
-    expect(read?.id).toBe("co");
+    assert.equal(read?.id, "co");
     shown(queries.employeesQuery);
     shown(queries.openTasksQuery);
     await settle();
     await Promise.all([queries.read(queries.employeesQuery), queries.read(queries.openTasksQuery)]);
-    expect(asked("company.get")).toBe(1);
-    expect(asked("employees.list")).toBe(1);
-    expect(asked("tasks.list")).toBe(1);
+    assert.equal(asked("company.get"), 1);
+    assert.equal(asked("employees.list"), 1);
+    assert.equal(asked("tasks.list"), 1);
   });
 
   it("asks main nothing again as its first stream opens, though the window's reads landed first", async () => {
@@ -471,10 +476,10 @@ describe("store", () => {
     ]);
     store.initStore();
     await settle();
-    expect(opened()).toBe(1);
-    expect(asked("company.get")).toBe(1);
-    expect(asked("employees.list")).toBe(1);
-    expect(asked("tasks.list")).toBe(1);
+    assert.equal(opened(), 1);
+    assert.equal(asked("company.get"), 1);
+    assert.equal(asked("employees.list"), 1);
+    assert.equal(asked("tasks.list"), 1);
   });
 
   it("keeps a run's patch when a read of the roster asked for before it lands after it", async () => {
@@ -482,18 +487,18 @@ describe("store", () => {
     const { queries, shown, store } = await freshStore(api);
     const roster = shown(queries.employeesQuery);
     await answer("employees.list");
-    expect(rosterOf(roster())).toBe("lead:idle");
+    assert.equal(rosterOf(roster()), "lead:idle");
 
     const refreshed = store.refresh();
     await settle();
     main.employees = [employee("lead", "working")];
     await emit(started("lead"));
-    expect(rosterOf(roster())).toBe("lead:working");
+    assert.equal(rosterOf(roster()), "lead:working");
     await answer("employees.list");
     await refreshed;
-    expect(rosterOf(roster())).toBe("lead:working");
+    assert.equal(rosterOf(roster()), "lead:working");
     await answer("employees.list");
-    expect(rosterOf(roster())).toBe("lead:working");
+    assert.equal(rosterOf(roster()), "lead:working");
   });
 
   it("answers a rest heard during the first read of it with the read the rest asked for", async () => {
@@ -504,9 +509,9 @@ describe("store", () => {
     main.resting = { claude: 5, codex: 9 };
     await emit(napping("claude", 5));
     await answer("agents.resting");
-    expect(restOf(resting())).toBe("");
+    assert.equal(restOf(resting()), "");
     await answer("agents.resting");
-    expect(restOf(resting())).toBe("claude:5 codex:9");
+    assert.equal(restOf(resting()), "claude:5 codex:9");
   });
 
   it("keeps a cap the founder saved while a read of the company asked for earlier is in flight", async () => {
@@ -518,10 +523,10 @@ describe("store", () => {
     const refreshed = store.refresh();
     await settle();
     await store.setMaxAgents(6);
-    expect(held()?.maxAgents).toBe(6);
+    assert.equal(held()?.maxAgents, 6);
     await answer("company.get");
     await refreshed;
-    expect(held()?.maxAgents).toBe(6);
+    assert.equal(held()?.maxAgents, 6);
   });
 
   it("walks a hire in when a run's patch cancelled the read that found them", async () => {
@@ -536,13 +541,13 @@ describe("store", () => {
     await emit(hired("mae"));
     main.employees = [employee("lead", "working"), employee("mae")];
     await emit(started("lead"));
-    expect(rosterOf(roster())).toBe("lead:working");
+    assert.equal(rosterOf(roster()), "lead:working");
     await answerAll("employees.list");
-    expect(walkedIn()).toEqual([employee("mae")]);
-    expect(rosterOf(roster())).toBe("lead:working mae:idle");
+    assert.deepEqual(walkedIn(), [employee("mae")]);
+    assert.equal(rosterOf(roster()), "lead:working mae:idle");
   });
 
-  it("logs an event it could not apply, and sends it to main's log, never leaving it unhandled", async () => {
+  it("logs an event it could not apply, and sends it to main's log, never leaving it unhandled", async (t) => {
     const { api, emit, faults, main } = fakeMain([]);
     const { store } = await freshStore(api);
     const fault = new Error("the scene is gone");
@@ -557,19 +562,25 @@ describe("store", () => {
         on: () => {},
       },
     });
-    const logged = vi.spyOn(console, "error");
+    const logged = t.mock.method(console, "error");
 
     try {
       main.employees = [employee("lead"), employee("mae")];
       await emit(hired("mae"));
-      expect(logged).toHaveBeenCalledWith("Could not apply an activity event", fault);
+      assert.ok(
+        logged.mock.calls.some(
+          ({ arguments: [label, detail] }) =>
+            label === "Could not apply an activity event" && isDeepStrictEqual(detail, fault),
+        ),
+      );
       await settle();
-      expect(faults.map(({ message, where }) => `${where}: ${message}`)).toEqual([
-        "activity: the scene is gone",
-      ]);
-      expect(faults[0]?.stack).toContain("store.test");
+      assert.deepEqual(
+        faults.map(({ message, where }) => `${where}: ${message}`),
+        ["activity: the scene is gone"],
+      );
+      assert.ok(faults[0]?.stack?.includes("store.test"));
     } finally {
-      logged.mockRestore();
+      logged.mock.restore();
     }
   });
 
@@ -578,10 +589,13 @@ describe("store", () => {
     const { shown } = await freshStore(api);
     const room = shown(orpc.team.messages.queryOptions({ input: { limit: FEED_LINES } }));
     await settle();
-    expect(room()).toEqual([]);
+    assert.deepEqual(room(), []);
     main.room = [{ createdAt: 1, from: { kind: "founder" }, id: 1, text: "hi" }];
     await emit(said(1, "hi"));
-    expect(room()?.map((m) => m.text)).toEqual(["hi"]);
+    assert.deepEqual(
+      room()?.map((m) => m.text),
+      ["hi"],
+    );
   });
 
   it("tells the office who waits on the founder each time an event moves the tasks", async () => {
@@ -594,7 +608,7 @@ describe("store", () => {
     await emit(raised("lead"));
     main.tasks = [];
     await emit({ ...stamp, employeeId: "lead", kind: "status", message: "queued" });
-    expect(heard).toEqual(["", "lead", ""]);
+    assert.deepEqual(heard, ["", "lead", ""]);
   });
 
   it("opens the office once a login finishes, though the launch probe found no CLI", async () => {
@@ -603,12 +617,12 @@ describe("store", () => {
     const { queries, shown } = await freshStore(api);
     const auth = shown(queries.authQuery);
     await settle();
-    expect(auth()?.ok).toBe(false);
+    assert.equal(auth()?.ok, false);
     await login({ message: "No signed-in coding CLI yet.", type: "error" });
-    expect(auth()?.ok).toBe(false);
+    assert.equal(auth()?.ok, false);
     main.authed = true;
     await login({ type: "done" });
-    expect(auth()?.ok).toBe(true);
+    assert.equal(auth()?.ok, true);
   });
 
   it("names a runner a turn found refused while another is still signed in, until a sign-in clears it", async () => {
@@ -617,37 +631,37 @@ describe("store", () => {
     const auth = shown(queries.authQuery);
     main.signedOut = ["codex"];
     await emit(refused("lead"));
-    expect(auth()).toEqual({ ok: true, signedOut: ["codex"] });
+    assert.deepEqual(auth(), { ok: true, signedOut: ["codex"] });
     await login({ type: "done" });
-    expect(auth()?.signedOut).toEqual(["codex"]);
+    assert.deepEqual(auth()?.signedOut, ["codex"]);
     main.signedOut = [];
     await login({ type: "done" });
-    expect(auth()?.signedOut).toEqual([]);
+    assert.deepEqual(auth()?.signedOut, []);
   });
 
-  it("refuses a retry while main still cannot read the company, and holds it once one lands", async () => {
+  it("refuses a retry while main still cannot read the company, and holds it once one lands", async (t) => {
     const { api, main } = fakeMain([]);
     main.down = true;
-    const logged = vi.spyOn(console, "error");
+    const logged = t.mock.method(console, "error");
 
     try {
       const { queries, shown, store } = await freshStore(api);
       const held = shown(queries.companyQuery);
       await settle();
-      expect(held()).toBeUndefined();
-      await expect(store.refresh()).rejects.toThrow("main went away");
+      assert.equal(held(), undefined);
+      await assert.rejects(store.refresh(), /main went away/u);
       main.down = false;
       await store.refresh();
-      expect(held()?.id).toBe("co");
+      assert.equal(held()?.id, "co");
     } finally {
-      logged.mockRestore();
+      logged.mock.restore();
     }
   });
 
-  it("boots the office again, once, when main answers after the window could not reach it", async () => {
+  it("boots the office again, once, when main answers after the window could not reach it", async (t) => {
     const { api, main } = fakeMain([]);
     main.down = true;
-    const logged = vi.spyOn(console, "error");
+    const logged = t.mock.method(console, "error");
 
     try {
       const { store, windowShows } = await freshStore(api);
@@ -656,21 +670,21 @@ describe("store", () => {
       const shows = windowShows();
       await settle();
       store.bootShown(shows());
-      expect(shows()).toBe("unreachable");
-      await expect(store.refresh()).rejects.toThrow("main went away");
+      assert.equal(shows(), "unreachable");
+      await assert.rejects(store.refresh(), /main went away/u);
       store.bootShown(shows());
       main.down = false;
       const retried = store.refresh();
       store.bootShown(shows());
-      expect(shows()).toBe("loading");
+      assert.equal(shows(), "loading");
       await retried;
       store.bootShown(shows());
-      expect(shows()).toBe("office");
-      expect(toldOf("company-ready")).toBe(1);
+      assert.equal(shows(), "office");
+      assert.equal(toldOf("company-ready"), 1);
       store.bootShown(shows());
-      expect(toldOf("company-ready")).toBe(1);
+      assert.equal(toldOf("company-ready"), 1);
     } finally {
-      logged.mockRestore();
+      logged.mock.restore();
     }
   });
 
@@ -683,13 +697,13 @@ describe("store", () => {
     store.bootShown(shows());
     await settle();
     store.bootShown(shows());
-    expect(shows()).toBe("office");
-    expect(toldOf("company-ready")).toBe(0);
+    assert.equal(shows(), "office");
+    assert.equal(toldOf("company-ready"), 0);
   });
 
-  it("asks main for everything again once its events come back, since what it sent meanwhile is lost", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout"] });
-    const logged = vi.spyOn(console, "error");
+  it("asks main for everything again once its events come back, since what it sent meanwhile is lost", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const logged = t.mock.method(console, "error");
 
     try {
       const { api, calls, drop, main, opened } = fakeMain([]);
@@ -697,31 +711,37 @@ describe("store", () => {
       const roster = shown(queries.employeesQuery);
       const auth = shown(queries.authQuery);
       await settle();
-      expect(rosterOf(roster())).toBe("lead:idle");
+      assert.equal(rosterOf(roster()), "lead:idle");
       await drop();
-      expect(logged).toHaveBeenCalledWith("Lost main's events", expect.any(Error));
+      assert.ok(
+        logged.mock.calls.some(
+          ({ arguments: [label, detail] }) =>
+            label === "Lost main's events" && detail instanceof Error,
+        ),
+      );
       main.employees = [employee("lead", "working")];
       main.signedOut = ["codex"];
       const before = calls().length;
-      await vi.advanceTimersByTimeAsync(999);
-      expect(opened()).toBe(1);
-      await vi.advanceTimersByTimeAsync(1);
+      t.mock.timers.tick(999);
       await settle();
-      expect(opened()).toBe(2);
+      assert.equal(opened(), 1);
+      t.mock.timers.tick(1);
+      await settle();
+      await settle();
+      assert.equal(opened(), 2);
       const reopened = calls().slice(before);
-      expect(reopened[0]).toBe("events");
-      expect(reopened).toContain("employees.list");
-      expect(rosterOf(roster())).toBe("lead:working");
-      expect(auth()?.signedOut).toEqual(["codex"]);
+      assert.equal(reopened[0], "events");
+      assert.ok(reopened.includes("employees.list"));
+      assert.equal(rosterOf(roster()), "lead:working");
+      assert.deepEqual(auth()?.signedOut, ["codex"]);
     } finally {
-      logged.mockRestore();
-      vi.useRealTimers();
+      logged.mock.restore();
     }
   });
 
-  it("sets the office right by main's roster and tasks once its events come back", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout"] });
-    const logged = vi.spyOn(console, "error");
+  it("sets the office right by main's roster and tasks once its events come back", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const logged = t.mock.method(console, "error");
 
     try {
       const { api, drop, main } = fakeMain([]);
@@ -741,22 +761,22 @@ describe("store", () => {
       });
 
       store.setGame(game);
-      expect(resynced).toEqual([]);
+      assert.deepEqual(resynced, []);
       await drop();
       main.employees = [employee("lead", "working"), employee("mae")];
       main.tasks = [asking("mae")];
-      await vi.advanceTimersByTimeAsync(1000);
+      t.mock.timers.tick(1000);
       await settle();
-      expect(resynced).toEqual(["lead:working mae:idle | mae"]);
+      await settle();
+      assert.deepEqual(resynced, ["lead:working mae:idle | mae"]);
     } finally {
-      logged.mockRestore();
-      vi.useRealTimers();
+      logged.mock.restore();
     }
   });
 
-  it("sets the office right only once the events its stream brought meanwhile are applied", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout"] });
-    const logged = vi.spyOn(console, "error");
+  it("sets the office right only once the events its stream brought meanwhile are applied", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const logged = t.mock.method(console, "error");
 
     try {
       const { answerAll, api, drop, emit, main } = fakeMain(["employees.list"]);
@@ -776,14 +796,14 @@ describe("store", () => {
       store.setGame(game);
       await drop();
       main.employees = [employee("lead"), employee("mae")];
-      await vi.advanceTimersByTimeAsync(1000);
+      t.mock.timers.tick(1000);
+      await settle();
       await emit(hired("mae"));
       await answerAll("employees.list");
       await settle();
-      expect(told).toEqual(["spawn-employee lead:idle mae:idle", "resynced lead:idle mae:idle"]);
+      assert.deepEqual(told, ["spawn-employee lead:idle mae:idle", "resynced lead:idle mae:idle"]);
     } finally {
-      logged.mockRestore();
-      vi.useRealTimers();
+      logged.mock.restore();
     }
   });
 });

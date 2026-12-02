@@ -1,22 +1,23 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { walkGridOf } from "#/renderer/game/office-grid.ts";
 import { facingToward, randomFloor, stepToward } from "./movement.ts";
 
 describe("facingToward", () => {
   it("faces along the dominant axis", () => {
-    expect(facingToward(5, 1)).toBe("right");
-    expect(facingToward(-5, 1)).toBe("left");
-    expect(facingToward(1, -5)).toBe("up");
-    expect(facingToward(1, 5)).toBe("down");
+    assert.equal(facingToward(5, 1), "right");
+    assert.equal(facingToward(-5, 1), "left");
+    assert.equal(facingToward(1, -5), "up");
+    assert.equal(facingToward(1, 5), "down");
   });
 
   it("goes sideways on a diagonal, so held WASD keeps the same rule", () => {
-    expect(facingToward(3, 3)).toBe("right");
-    expect(facingToward(-3, -3)).toBe("left");
+    assert.equal(facingToward(3, 3), "right");
+    assert.equal(facingToward(-3, -3), "left");
   });
 
   it("faces the room when there is nowhere to go", () => {
-    expect(facingToward(0, 0)).toBe("down");
+    assert.equal(facingToward(0, 0), "down");
   });
 });
 
@@ -24,26 +25,26 @@ describe("stepToward", () => {
   const from = { x: 10, y: 10 };
 
   it("arrives when the waypoint is within reach", () => {
-    expect(stepToward(from, { x: 13, y: 14 }, 5)).toEqual({ kind: "arrive" });
-    expect(stepToward(from, from, 0)).toEqual({ kind: "arrive" });
+    assert.deepEqual(stepToward(from, { x: 13, y: 14 }, 5), { kind: "arrive" });
+    assert.deepEqual(stepToward(from, from, 0), { kind: "arrive" });
   });
 
   it("closes exactly `reach` px along the line to the waypoint, facing it", () => {
     const step = stepToward(from, { x: 40, y: 50 }, 5);
-    expect(step.kind).toBe("advance");
+    assert.equal(step.kind, "advance");
 
     if (step.kind !== "advance") {
       return;
     }
 
-    expect(Math.hypot(step.dx, step.dy)).toBeCloseTo(5);
-    expect(step.dx / step.dy).toBeCloseTo(30 / 40);
-    expect(step.facing).toBe("down");
+    assert.ok(Math.abs(Math.hypot(step.dx, step.dy) - 5) < 0.005);
+    assert.ok(Math.abs(step.dx / step.dy - 30 / 40) < 0.005);
+    assert.equal(step.facing, "down");
   });
 
   it("faces the way it is going", () => {
     const step = stepToward(from, { x: -100, y: 12 }, 1);
-    expect(step.kind === "advance" && step.facing).toBe("left");
+    assert.equal(step.kind === "advance" && step.facing, "left");
   });
 });
 
@@ -63,7 +64,7 @@ describe("randomFloor", () => {
 
   it("returns a node centre the body can stand on", () => {
     const spot = randomFloor(grid, at, 48, () => 0.5);
-    expect(spot).toEqual({ x: 24, y: 24 });
+    assert.deepEqual(spot, { x: 24, y: 24 });
   });
 
   it("keeps sampling until a walkable node turns up", () => {
@@ -77,11 +78,14 @@ describe("randomFloor", () => {
       return draw;
     });
 
-    expect(spot).toEqual({ x: 24, y: 24 });
-    expect(i).toBe(6);
+    assert.deepEqual(spot, { x: 24, y: 24 });
+    assert.equal(i, 6);
   });
 
   it("gives up rather than return a wall", () => {
-    expect(randomFloor(grid, at, 48, () => 0)).toBeNull();
+    assert.equal(
+      randomFloor(grid, at, 48, () => 0),
+      null,
+    );
   });
 });

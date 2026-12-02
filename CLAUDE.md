@@ -126,13 +126,15 @@ orient a reader and link into them, never telling a mechanic again.
   - `no-await-in-loop` is off: sequential awaits are deliberate (ordered agent turns, paced writes).
   - `consistent-return` is off: a bare `return` in a `T | undefined` helper is deliberate.
   - `no-confusing-void-expression` is off: `() => set(x)` is the house style for handlers.
+  - `no-floating-promises` lets `node:test`'s `describe` and `it` go unawaited: the runner awaits
+    each, and its own docs call them so.
   - `promise-function-async`, `strict-void-return` are off: a dropped or misplaced promise is
     `no-floating-promises`' and `no-misused-promises`' to catch.
   - `strict-boolean-expressions` is off: truthiness checks on optionals are idiomatic here.
   - `switch-exhaustiveness-check` takes a `default` as exhaustive: a default is how a consumer says
     every other kind means nothing to it.
   - `import/extensions` is on everywhere, for relative and `#/` imports: node runs the scripts by
-    stripping types, where an extensionless import, which `tsc` and vitest both pass, fails only
+    stripping types, where an extensionless import, which `tsc` passes, fails only
     when the pack or a smoke runs, and one rule for the whole repo leaves nothing to track.
   - landmines' allow maps: the gate, stand-in-runner and Mac sandbox suites keep their raised
     timeouts, since each drives a real CLI or macOS service; and `machine.mac.test.ts` keeps three
@@ -148,6 +150,9 @@ orient a reader and link into them, never telling a mechanic again.
   with `satisfies` at the return or a typed variable, which recursion needs. A switch that names
   every case ends in `default: return unreachable(x)` (`@repo/domain/errors`), so a case added to
   the union fails to compile there.
+- **Tests run on Node's own runner** (`node --test`, `node:assert/strict`), never vitest, but for a
+  suite that renders a component, which Node cannot run as JSX: such a suite is a `.test.tsx`, and
+  only `apps/web`'s `vitest` runs it. `practices-testing` says how and links each guide.
 - **Tests run the real thing**: requests are answered through MSW (`test-support/network.ts`,
   strict, so one nothing answers fails), spies only observe, a wait is on a signal, and a test is
   a `.test.ts` beside its subject. A package exports each entrypoint by name, never `./*`.

@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
-import rawLayout from "#/renderer/game/office-design.json";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import rawLayout from "#/renderer/game/office-design.json" with { type: "json" };
 import { authoredGrid, bodyBlockedAt, findPath } from "#/renderer/game/office-grid.ts";
 import { officeLayoutSchema } from "#/renderer/game/office-layout-schema.ts";
 import { OFFICE } from "./office-layout.ts";
@@ -11,10 +12,10 @@ const publicDir = path.resolve(import.meta.dirname, "../../../public");
 
 describe("the bundled office", () => {
   it("has a collision grid of the size it claims", () => {
-    expect(layout.collision).toHaveLength(layout.rows);
+    assert.equal(layout.collision.length, layout.rows);
 
     for (const row of layout.collision) {
-      expect(row).toHaveLength(layout.cols);
+      assert.equal(row.length, layout.cols);
     }
   });
 
@@ -23,18 +24,18 @@ describe("the bundled office", () => {
       (file) => !existsSync(path.join(publicDir, file)),
     );
 
-    expect(missing).toEqual([]);
+    assert.deepEqual(missing, []);
   });
 
   it("places the founder where they can step", () => {
-    expect(bodyBlockedAt(OFFICE.grid, OFFICE.spawn.x, OFFICE.spawn.y)).toBe(false);
+    assert.equal(bodyBlockedAt(OFFICE.grid, OFFICE.spawn.x, OFFICE.spawn.y), false);
   });
 
   it("lets a walker from spawn reach every seat, point of interest and door", () => {
     const grid = authoredGrid(layout);
     const spots = [layout.door, ...layout.seats, ...layout.pois];
     const unreachable = spots.filter((spot) => findPath(grid, layout.spawn, spot) === null);
-    expect(unreachable).toEqual([]);
+    assert.deepEqual(unreachable, []);
   });
 
   it("walks idlers onto the exact spot of every point of interest and the door", () => {
@@ -44,6 +45,6 @@ describe("the bundled office", () => {
       return end?.x !== spot.x || end.y !== spot.y;
     });
 
-    expect(missed).toEqual([]);
+    assert.deepEqual(missed, []);
   });
 });

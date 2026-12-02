@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { beforeEach, describe, it } from "node:test";
 import { RefusalError } from "./refusal.ts";
 import { getSecret, heldKeyIn, heldKeys, setSecret } from "./vault/vault.ts";
 import {
@@ -56,24 +57,27 @@ describe("saving the Printful token", () => {
 
     await savePrintfulToken(TOKEN);
 
-    expect(asked.map(({ url }) => url)).toEqual([
-      "https://api.printful.com/v2/oauth-scopes",
-      "https://api.printful.com/v2/stores",
-    ]);
-    expect(asked[0]?.headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
-    expect(keychain.calls).toEqual([["PRINTFUL_TOKEN", TOKEN]]);
-    expect(JSON.parse(readFileSync(storeFile, "utf-8"))).toEqual({ id: 42, name: "Acme Prints" });
-    expect(printfulTokenStatus()).toEqual({ last4: "abcd", state: "set", store: "Acme Prints" });
-    expect(printfulCredential()).toEqual({ storeId: 42, token: TOKEN });
+    assert.deepEqual(
+      asked.map(({ url }) => url),
+      ["https://api.printful.com/v2/oauth-scopes", "https://api.printful.com/v2/stores"],
+    );
+    assert.equal(asked[0]?.headers.get("authorization"), `Bearer ${TOKEN}`);
+    assert.deepEqual(keychain.calls, [["PRINTFUL_TOKEN", TOKEN]]);
+    assert.deepEqual(JSON.parse(readFileSync(storeFile, "utf-8")), { id: 42, name: "Acme Prints" });
+    assert.deepEqual(printfulTokenStatus(), { last4: "abcd", state: "set", store: "Acme Prints" });
+    assert.deepEqual(printfulCredential(), { storeId: 42, token: TOKEN });
   });
 
   it("holds the bare token from every deploy and reply, and never the store", async () => {
     printful();
     await savePrintfulToken(TOKEN);
 
-    expect(heldKeyIn(`const printful = "${TOKEN}";`)).toBe("PRINTFUL_TOKEN");
-    expect(heldKeyIn('{"id":42,"name":"Acme Prints"}')).toBeNull();
-    expect(heldKeys().map(({ name }) => name)).toEqual(["PRINTFUL_TOKEN"]);
+    assert.equal(heldKeyIn(`const printful = "${TOKEN}";`), "PRINTFUL_TOKEN");
+    assert.equal(heldKeyIn('{"id":42,"name":"Acme Prints"}'), null);
+    assert.deepEqual(
+      heldKeys().map(({ name }) => name),
+      ["PRINTFUL_TOKEN"],
+    );
   });
 
   describe("when the token can't be kept", () => {
@@ -81,11 +85,11 @@ describe("saving the Printful token", () => {
       printful();
       keychainVault({ refusing: "the Keychain refused" });
 
-      await expect(savePrintfulToken(TOKEN)).rejects.toThrow("the Keychain refused");
+      await assert.rejects(savePrintfulToken(TOKEN), /the Keychain refused/u);
 
-      expect(existsSync(storeFile)).toBe(false);
-      expect(getSecret("PRINTFUL_TOKEN")).toBeNull();
-      expect(printfulTokenStatus()).toEqual({ state: "unset" });
+      assert.equal(existsSync(storeFile), false);
+      assert.equal(getSecret("PRINTFUL_TOKEN"), null);
+      assert.deepEqual(printfulTokenStatus(), { state: "unset" });
     });
 
     it("keeps the token saved before with its own store", async () => {
@@ -94,37 +98,44 @@ describe("saving the Printful token", () => {
       printful({ stores: { data: [{ id: 7, name: "Other Prints", type: "native" }] } });
       keychainVault({ keys: { PRINTFUL_TOKEN: TOKEN }, refusing: "the Keychain refused" });
 
-      await expect(savePrintfulToken("pf_other_token_00000000000wxyz")).rejects.toThrow(
-        "the Keychain refused",
+      await assert.rejects(
+        savePrintfulToken("pf_other_token_00000000000wxyz"),
+        /the Keychain refused/u,
       );
 
-      expect(printfulCredential()).toEqual({ storeId: 42, token: TOKEN });
-      expect(printfulTokenStatus()).toEqual({ last4: "abcd", state: "set", store: "Acme Prints" });
+      assert.deepEqual(printfulCredential(), { storeId: 42, token: TOKEN });
+      assert.deepEqual(printfulTokenStatus(), {
+        last4: "abcd",
+        state: "set",
+        store: "Acme Prints",
+      });
     });
   });
 
-  it.each([
+  for (const { said, status, why } of [
     { said: "which happens once one expires", status: 401, why: "a token Printful turns away" },
     { said: "Printful answered 500: no", status: 500, why: "a token Printful couldn't check" },
-  ])("refuses $why, keeping the token saved before", async ({ said, status }) => {
-    printful();
-    await savePrintfulToken(TOKEN);
-    printful({ status });
+  ]) {
+    it(`refuses ${why}, keeping the token saved before`, async () => {
+      printful();
+      await savePrintfulToken(TOKEN);
+      printful({ status });
 
-    const saving = savePrintfulToken("pf_mistyped_token_000000000000");
+      const saving = savePrintfulToken("pf_mistyped_token_000000000000");
 
-    await expect(saving).rejects.toThrow(RefusalError);
-    await expect(saving).rejects.toThrow(said);
-    expect(getSecret("PRINTFUL_TOKEN")).toBe(TOKEN);
-  });
+      await assert.rejects(saving, RefusalError);
+      await assert.rejects(saving, ({ message }: Error) => message.includes(said));
+      assert.equal(getSecret("PRINTFUL_TOKEN"), TOKEN);
+    });
+  }
 
   it("refuses a token that can only read orders", async () => {
     printful({ scopes: { data: [{ name: "View orders", value: "orders/read" }] } });
-    await expect(savePrintfulToken(TOKEN)).rejects.toThrow('"View and manage orders" scope');
-    expect(printfulTokenStatus()).toEqual({ state: "unset" });
+    await assert.rejects(savePrintfulToken(TOKEN), /"View and manage orders" scope/u);
+    assert.deepEqual(printfulTokenStatus(), { state: "unset" });
   });
 
-  it.each([
+  for (const { said, stores } of [
     { said: "reaches no Printful store", stores: { data: [] } },
     {
       said: "reaches 2 Printful stores",
@@ -139,31 +150,38 @@ describe("saving the Printful token", () => {
       said: "reaches 30 Printful stores",
       stores: { data: [{ id: 1, name: "A", type: "native" }], paging: { total: 30 } },
     },
-  ])("refuses a token that $said", async ({ said, stores }) => {
-    printful({ stores });
-    await expect(savePrintfulToken(TOKEN)).rejects.toThrow(said);
-    expect(printfulTokenStatus()).toEqual({ state: "unset" });
-  });
+  ]) {
+    it(`refuses a token that ${said}`, async () => {
+      printful({ stores });
+      await assert.rejects(savePrintfulToken(TOKEN), (error: Error) =>
+        error.message.includes(said),
+      );
+      assert.deepEqual(printfulTokenStatus(), { state: "unset" });
+    });
+  }
 
   it("refuses a token while Printful is out of reach, saving nothing", async () => {
     failFetch();
-    await expect(savePrintfulToken(TOKEN)).rejects.toThrow(
-      "Printful couldn't be reached (fetch failed) — nothing was saved; try again.",
+    await assert.rejects(
+      savePrintfulToken(TOKEN),
+      /Printful couldn't be reached \(fetch failed\) — nothing was saved; try again\./u,
     );
-    expect(printfulTokenStatus()).toEqual({ state: "unset" });
+    assert.deepEqual(printfulTokenStatus(), { state: "unset" });
   });
 
-  it.each([
+  for (const { token, what } of [
     { token: "short", what: "a token cut short" },
     { token: "pf founder token with spaces", what: "a token with spaces" },
     { token: "pf_founder_token​000000000", what: "a token with an invisible character" },
-  ])("refuses $what without asking Printful or echoing it", async ({ token }) => {
-    const asked = printful();
-    const saving = savePrintfulToken(token);
-    await expect(saving).rejects.toThrow("That isn't a Printful token");
-    await expect(saving).rejects.not.toThrow(token);
-    expect(asked).toEqual([]);
-  });
+  ]) {
+    it(`refuses ${what} without asking Printful or echoing it`, async () => {
+      const asked = printful();
+      const saving = savePrintfulToken(token);
+      await assert.rejects(saving, /That isn't a Printful token/u);
+      await assert.rejects(saving, ({ message }: Error) => !message.includes(token));
+      assert.deepEqual(asked, []);
+    });
+  }
 });
 
 describe("removing the Printful token", () => {
@@ -174,21 +192,21 @@ describe("removing the Printful token", () => {
 
     await removePrintfulToken();
 
-    expect(printfulTokenStatus()).toEqual({ state: "unset" });
-    expect(printfulCredential()).toBeNull();
-    expect(existsSync(storeFile)).toBe(false);
-    expect(getSecret("STRIPE_SECRET_KEY")).toBe("sk_live_founder");
+    assert.deepEqual(printfulTokenStatus(), { state: "unset" });
+    assert.equal(printfulCredential(), null);
+    assert.equal(existsSync(storeFile), false);
+    assert.equal(getSecret("STRIPE_SECRET_KEY"), "sk_live_founder");
   });
 
   it("counts a token without its store as none", async () => {
     await setSecret("PRINTFUL_TOKEN", TOKEN);
-    expect(printfulTokenStatus()).toEqual({ state: "unset" });
-    expect(printfulCredential()).toBeNull();
+    assert.deepEqual(printfulTokenStatus(), { state: "unset" });
+    assert.equal(printfulCredential(), null);
   });
 
   it("counts a store without its token as none", () => {
     writeFileSync(storeFile, JSON.stringify({ id: 42, name: "Acme Prints" }));
-    expect(printfulTokenStatus()).toEqual({ state: "unset" });
-    expect(printfulCredential()).toBeNull();
+    assert.deepEqual(printfulTokenStatus(), { state: "unset" });
+    assert.equal(printfulCredential(), null);
   });
 });

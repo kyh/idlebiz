@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import type { LoadReport } from "@repo/domain/domain";
 import { notingSandbox } from "./sandbox.ts";
 
@@ -10,7 +11,7 @@ describe("notingSandbox", () => {
   };
 
   it("tells the founder beside the save's notes why no run starts", () => {
-    expect(notingSandbox(report, "sandbox-exec timed out, so none will start.")).toEqual({
+    assert.deepEqual(notingSandbox(report, "sandbox-exec timed out, so none will start."), {
       skipped: [
         ...report.skipped,
         {
@@ -24,6 +25,6 @@ describe("notingSandbox", () => {
   });
 
   it("adds nothing while runs start sandboxed", () => {
-    expect(notingSandbox(report, null)).toBe(report);
+    assert.equal(notingSandbox(report, null), report);
   });
 });

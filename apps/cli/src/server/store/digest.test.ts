@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { emptyDigest, foldDigest } from "./digest.ts";
 import type { BlockedAsk } from "@repo/domain/domain";
 
@@ -15,8 +16,8 @@ describe("folding the digest", () => {
       d = foldDigest(d, { ...inRun, createdAt: i, kind: "ship", message: `ship ${i}` }) ?? d;
     }
 
-    expect(d.shipped).toBe(12);
-    expect(d.ships).toEqual(["ship 7", "ship 8", "ship 9", "ship 10", "ship 11"]);
+    assert.equal(d.shipped, 12);
+    assert.deepEqual(d.ships, ["ship 7", "ship 8", "ship 9", "ship 10", "ship 11"]);
   });
 
   it("sums runs and what they cost", () => {
@@ -38,24 +39,26 @@ describe("folding the digest", () => {
         payload: { costUsd: 0.5, outcome: done, settled: "done", summary: "" },
       });
 
-    expect(twice).toMatchObject({ runs: 2, spentUsd: 0.75 });
+    assert.partialDeepStrictEqual(twice, { runs: 2, spentUsd: 0.75 });
   });
 
   it("counts the actions handed to the founder, not their questions", () => {
-    expect(
+    assert.partialDeepStrictEqual(
       asked({
         action: "Buy acme.dev",
         draft: null,
         instructions: "Any registrar.",
         type: "action",
       }),
-    ).toMatchObject({ actions: 1 });
-    expect(asked({ question: "Monthly or yearly?", type: "question" })).toBeNull();
+      { actions: 1 },
+    );
+    assert.equal(asked({ question: "Monthly or yearly?", type: "question" }), null);
   });
 
   it("leaves alone what it does not count", () => {
-    expect(
+    assert.equal(
       foldDigest(emptyDigest(0), { ...inRun, createdAt: 1, kind: "message", message: "hi" }),
-    ).toBeNull();
+      null,
+    );
   });
 });

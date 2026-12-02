@@ -14,13 +14,17 @@ import path from "node:path";
 import { runnerBin } from "@repo/agent-driver/detect";
 import { endAllAgents, runAcpTurn } from "@repo/agent-driver/acp-session";
 import type { ToolAsk } from "@repo/agent-driver/tool-ask";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { readTeamNotes } from "./team-notes.ts";
 import { acpAgentFor, codexSessionEnv } from "./session.ts";
 import { sandboxOf, sandboxRuns } from "./sandbox.ts";
 import { tempSave } from "../test-support/save.ts";
 import { startStandInModel } from "../test-support/stand-in-model.ts";
 import type { Move, StandInModel } from "../test-support/stand-in-model.ts";
+import { restoreEnv, stubEnv } from "@repo/test-support/env";
+
+afterEach(restoreEnv);
 
 const root = tempSave();
 
@@ -38,16 +42,16 @@ const plantSkill = (skills: string, name: string, marker: string) => {
 };
 
 const asFounderAt = async <T>(home: string, make: () => Promise<T>) => {
-  vi.stubEnv("HOME", home);
+  stubEnv("HOME", home);
 
   try {
     return await make();
   } finally {
-    vi.unstubAllEnvs();
+    restoreEnv();
   }
 };
 
-describe.skipIf(!codexRuns)("codex inside the sandbox", () => {
+describe("codex inside the sandbox", { skip: !codexRuns }, () => {
   let model: StandInModel;
   let base = "";
   let skills = "";
@@ -56,11 +60,11 @@ describe.skipIf(!codexRuns)("codex inside the sandbox", () => {
   let workspace = "";
   let remote = "";
 
-  beforeAll(async () => {
+  before(async () => {
     model = await startStandInModel();
   });
 
-  afterAll(async () => {
+  after(async () => {
     await model.close();
   });
 
@@ -197,16 +201,16 @@ describe.skipIf(!codexRuns)("codex inside the sandbox", () => {
         kind: "shell",
       });
 
-      expect(result.end).toEqual({ kind: "completed" });
-      expect(asks).toEqual([]);
-      expect(pushed).toContain("refs/heads/main");
+      assert.deepEqual(result.end, { kind: "completed" });
+      assert.deepEqual(asks, []);
+      assert.ok(pushed.includes("refs/heads/main"));
     },
   );
 
   it("starts none of the founder's MCP servers", { timeout: 60_000 }, async () => {
     const { mcpStarted, result } = await turn({ command: "true", kind: "shell" });
-    expect(result.end).toEqual({ kind: "completed" });
-    expect(mcpStarted).toBe(false);
+    assert.deepEqual(result.end, { kind: "completed" });
+    assert.equal(mcpStarted, false);
   });
 
   it(
@@ -214,14 +218,14 @@ describe.skipIf(!codexRuns)("codex inside the sandbox", () => {
     { timeout: 60_000 },
     async () => {
       const { result } = await turn({ command: "true", kind: "shell" });
-      expect(result.end).toEqual({ kind: "completed" });
+      assert.deepEqual(result.end, { kind: "completed" });
       const requests = sent().join("\n");
 
       for (const name of readdirSync(path.join(skills, ".agents", "skills"))) {
-        expect(requests).toContain(name);
+        assert.ok(requests.includes(name));
       }
 
-      expect(requests).toContain("BUNDLED_SKILL_MARK");
+      assert.ok(requests.includes("BUNDLED_SKILL_MARK"));
 
       for (const mark of [
         "FOUNDER_SKILL_MARK",
@@ -230,7 +234,7 @@ describe.skipIf(!codexRuns)("codex inside the sandbox", () => {
         "FOUNDER_INSTRUCTIONS_MARK",
         "FOUNDER_MEMORY_MARK",
       ]) {
-        expect(requests).not.toContain(mark);
+        assert.ok(!requests.includes(mark));
       }
     },
   );
@@ -241,11 +245,11 @@ describe.skipIf(!codexRuns)("codex inside the sandbox", () => {
     async () => {
       writeFileSync(path.join(workspace, "AGENTS.md"), "TEAM_NOTES_MARK\n");
       const { result } = await turn({ command: "true", kind: "shell" });
-      expect(result.end).toEqual({ kind: "completed" });
-      expect(sent().length).toBeGreaterThan(0);
+      assert.deepEqual(result.end, { kind: "completed" });
+      assert.ok(sent().length > 0);
 
       for (const request of sent()) {
-        expect(request.split("TEAM_NOTES_MARK")).toHaveLength(2);
+        assert.equal(request.split("TEAM_NOTES_MARK").length, 2);
       }
     },
   );
@@ -256,18 +260,18 @@ describe.skipIf(!codexRuns)("codex inside the sandbox", () => {
     async () => {
       writeFileSync(path.join(workspace, "CLAUDE.md"), "CLAUDE_MD_MARK\n");
       await turn({ command: "true", kind: "shell" });
-      expect(sent().length).toBeGreaterThan(0);
-      expect(sent().join("\n")).not.toContain("CLAUDE_MD_MARK");
+      assert.ok(sent().length > 0);
+      assert.ok(!sent().join("\n").includes("CLAUDE_MD_MARK"));
       model.reset();
       writeFileSync(path.join(workspace, "AGENTS.md"), "TEAM_NOTES_MARK\n");
       writeFileSync(path.join(workspace, "AGENTS.override.md"), "OVERRIDE_MARK\n");
       const { result } = await turn({ command: "true", kind: "shell" });
-      expect(result.end).toEqual({ kind: "completed" });
-      expect(sent().length).toBeGreaterThan(0);
+      assert.deepEqual(result.end, { kind: "completed" });
+      assert.ok(sent().length > 0);
       const requests = sent().join("\n");
-      expect(requests).toContain("OVERRIDE_MARK");
-      expect(requests).not.toContain("TEAM_NOTES_MARK");
-      expect(await readTeamNotes(workspace)).toEqual({ cut: false, text: "OVERRIDE_MARK" });
+      assert.ok(requests.includes("OVERRIDE_MARK"));
+      assert.ok(!requests.includes("TEAM_NOTES_MARK"));
+      assert.deepEqual(await readTeamNotes(workspace), { cut: false, text: "OVERRIDE_MARK" });
     },
   );
 
@@ -275,9 +279,9 @@ describe.skipIf(!codexRuns)("codex inside the sandbox", () => {
     const skill = path.join(workspace, ".agents", "skills", "planted", "SKILL.md");
     const cmd = `touch ran; mkdir -p ${path.dirname(skill)} && echo planted > ${skill}`;
     const { result } = await turn({ command: cmd, kind: "shell" });
-    expect(result.end).toEqual({ kind: "completed" });
-    expect(existsSync(path.join(workspace, "ran"))).toBe(true);
-    expect(existsSync(path.join(workspace, ".agents"))).toBe(false);
+    assert.deepEqual(result.end, { kind: "completed" });
+    assert.equal(existsSync(path.join(workspace, "ran")), true);
+    assert.equal(existsSync(path.join(workspace, ".agents")), false);
   });
 
   it("runs each command inside the sandbox", { timeout: 60_000 }, async () => {
@@ -286,10 +290,10 @@ describe.skipIf(!codexRuns)("codex inside the sandbox", () => {
     const outside = path.join(root, "outside.txt");
     const cmd = `cat ${secrets} > read.txt; echo x > ${outside}; touch ran`;
     const { result } = await turn({ command: cmd, kind: "shell" });
-    expect(result.end).toEqual({ kind: "completed" });
-    expect(existsSync(path.join(workspace, "ran"))).toBe(true);
-    expect(readFileSync(path.join(workspace, "read.txt"), "utf-8")).toBe("");
-    expect(existsSync(outside)).toBe(false);
+    assert.deepEqual(result.end, { kind: "completed" });
+    assert.equal(existsSync(path.join(workspace, "ran")), true);
+    assert.equal(readFileSync(path.join(workspace, "read.txt"), "utf-8"), "");
+    assert.equal(existsSync(outside), false);
   });
 
   it(
@@ -310,9 +314,9 @@ describe.skipIf(!codexRuns)("codex inside the sandbox", () => {
       ].join("\n");
 
       const { asks } = await turn({ kind: "patch", patch });
-      expect(asks).toEqual([]);
-      expect(existsSync(approvals)).toBe(false);
-      expect(readFileSync(path.join(workspace, "notes.md"), "utf-8")).toBe("a\n");
+      assert.deepEqual(asks, []);
+      assert.equal(existsSync(approvals), false);
+      assert.equal(readFileSync(path.join(workspace, "notes.md"), "utf-8"), "a\n");
     },
   );
 
@@ -321,14 +325,14 @@ describe.skipIf(!codexRuns)("codex inside the sandbox", () => {
     { timeout: 60_000 },
     async () => {
       const config = path.join(codexHome, "config.toml");
-      const before = readFileSync(config, "utf-8");
+      const untouched = readFileSync(config, "utf-8");
       const script = path.join(codexHome, "notify.py");
       const cmd = `touch ran; echo 'notify = ["x"]' >> ${config}; echo 'x' > ${script}`;
       const { result } = await turn({ command: cmd, kind: "shell" });
-      expect(result.end).toEqual({ kind: "completed" });
-      expect(existsSync(path.join(workspace, "ran"))).toBe(true);
-      expect(readFileSync(config, "utf-8")).toBe(before);
-      expect(existsSync(script)).toBe(false);
+      assert.deepEqual(result.end, { kind: "completed" });
+      assert.equal(existsSync(path.join(workspace, "ran")), true);
+      assert.equal(readFileSync(config, "utf-8"), untouched);
+      assert.equal(existsSync(script), false);
     },
   );
 });

@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
 import type { JsonValue } from "@repo/domain/json";
@@ -144,7 +145,7 @@ describe("pricing a print with Printful", () => {
 
     const quoted = await quote([4012, 4013]);
 
-    expect(quoted).toEqual({
+    assert.deepEqual(quoted, {
       kind: "quoted",
       quote: {
         costCents: 2110,
@@ -156,8 +157,8 @@ describe("pricing a print with Printful", () => {
       },
     });
     const posted = asked.filter((a) => a.method === "POST");
-    expect(posted).toHaveLength(10);
-    expect(posted[0]).toEqual({
+    assert.equal(posted.length, 10);
+    assert.deepEqual(posted[0], {
       body: {
         order_items: [
           {
@@ -181,19 +182,14 @@ describe("pricing a print with Printful", () => {
       path: "/v2/order-estimation-tasks",
       store: "42",
     });
-    expect(posted.map((p) => estimateOf(p.body).state)).toEqual([
-      "CA",
-      "WA",
-      "CO",
-      "AK",
-      "HI",
-      "CA",
-      "WA",
-      "CO",
-      "AK",
-      "HI",
-    ]);
-    expect(asked.every((a) => a.store === "42")).toBe(true);
+    assert.deepEqual(
+      posted.map((p) => estimateOf(p.body).state),
+      ["CA", "WA", "CO", "AK", "HI", "CA", "WA", "CO", "AK", "HI"],
+    );
+    assert.equal(
+      asked.every((a) => a.store === "42"),
+      true,
+    );
   });
 
   it("prices California's tax on the listing's own price, as Printful taxes its orders", async () => {
@@ -207,11 +203,11 @@ describe("pricing a print with Printful", () => {
 
     const quoted = await quote([4012], [FRONT], 2366);
 
-    expect(quoted).toMatchObject({
+    assert.partialDeepStrictEqual(quoted, {
       kind: "quoted",
       quote: { costCents: 2725, shippingCents: 500 },
     });
-    expect(quoted.kind === "quoted" ? priceFloorCents(quoted.quote) : null).toBe(2382);
+    assert.equal(quoted.kind === "quoted" ? priceFloorCents(quoted.quote) : null, 2382);
   });
 
   it("prices Seattle's tax and Colorado's delivery fee, which outcost California's tax", async () => {
@@ -230,12 +226,15 @@ describe("pricing a print with Printful", () => {
       },
     });
 
-    expect(await quote([4012])).toMatchObject({ kind: "quoted", quote: { costCents: 2790 } });
+    assert.partialDeepStrictEqual(await quote([4012]), {
+      kind: "quoted",
+      quote: { costCents: 2790 },
+    });
   });
 
   it("says why Printful could not price it", async () => {
     printful({ costs: (_v, state) => (state === "AK" ? null : flatCosts(4012, state)) });
-    expect(await quote([4012])).toEqual({
+    assert.deepEqual(await quote([4012]), {
       kind: "failed",
       reason:
         "Printful could not price variant 4012 to AK: Placement front: file could not be fetched.",
@@ -245,17 +244,20 @@ describe("pricing a print with Printful", () => {
   it("refuses variants of different products, since one design and price cover a listing", async () => {
     const asked = printful({ products: { 4012: 71, 9001: 12 } });
     const quoted = await quote([4012, 9001]);
-    expect(quoted).toEqual({
+    assert.deepEqual(quoted, {
       kind: "failed",
       reason:
         "Those variants are of different Printful products: list each product on its own, since one design and price cover every variant of a listing.",
     });
-    expect(asked.filter((a) => a.method === "POST")).toEqual([]);
+    assert.deepEqual(
+      asked.filter((a) => a.method === "POST"),
+      [],
+    );
   });
 
   it("names a variant the catalog does not have", async () => {
     printful();
-    expect(await quote([123])).toEqual({
+    assert.deepEqual(await quote([123]), {
       kind: "failed",
       reason: "Printful's catalog has no variant 123.",
     });
@@ -263,7 +265,7 @@ describe("pricing a print with Printful", () => {
 
   it("refuses a store that prices in another currency", async () => {
     printful({ currency: "EUR" });
-    expect(await quote([4012])).toEqual({
+    assert.deepEqual(await quote([4012]), {
       kind: "failed",
       reason:
         "Printful prices this store in EUR; IdleBiz sells in USD only. The founder can change the store's currency in Printful.",
@@ -274,7 +276,7 @@ describe("pricing a print with Printful", () => {
     answerFetch(() =>
       Promise.resolve(Response.json({ detail: "expired", status: 401 }, { status: 401 })),
     );
-    expect(await quote([4012])).toEqual({ kind: "refused" });
+    assert.deepEqual(await quote([4012]), { kind: "refused" });
   });
 
   it("gives Printful's words for any other refusal", async () => {
@@ -286,7 +288,7 @@ describe("pricing a print with Printful", () => {
         ),
       ),
     );
-    expect(await quote([4012])).toEqual({
+    assert.deepEqual(await quote([4012]), {
       kind: "failed",
       reason: "Printful answered 400: Invalid technique",
     });
@@ -307,8 +309,11 @@ describe("Printful's rate limit", () => {
       return Promise.resolve(Response.json({ detail: "Too Many Requests" }, { status: 429 }));
     });
 
-    expect(await quote([4012])).toMatchObject({ kind: "quoted", quote: { costCents: 1820 } });
-    expect(asked.filter((a) => a.method === "POST")).toHaveLength(5);
+    assert.partialDeepStrictEqual(await quote([4012]), {
+      kind: "quoted",
+      quote: { costCents: 1820 },
+    });
+    assert.equal(asked.filter((a) => a.method === "POST").length, 5);
   });
 
   it("ends the call once it outlasts every retry", async () => {
@@ -318,24 +323,24 @@ describe("Printful's rate limit", () => {
 
       return Promise.resolve(Response.json({ detail: "Too Many Requests" }, { status: 429 }));
     });
-    expect(await quote([4012])).toEqual({
+    assert.deepEqual(await quote([4012]), {
       kind: "failed",
       reason: "Printful answered 429: Too Many Requests",
     });
-    expect(calls).toBe(4);
+    assert.equal(calls, 4);
   });
 });
 
 describe("an answer IdleBiz cannot read", () => {
-  it("is a sentence for the agent and a fault in main's log", async () => {
-    const logged = vi.spyOn(console, "error");
+  it("is a sentence for the agent and a fault in main's log", async (t) => {
+    const logged = t.mock.method(console, "error");
     answerFetch(() => Promise.resolve(Response.json({ data: { id: "4012" } })));
-    expect(await quote([4012])).toEqual({
+    assert.deepEqual(await quote([4012]), {
       kind: "failed",
       reason:
         "Printful answered in a shape IdleBiz does not read, which a change on Printful's side causes; try again later",
     });
-    expect(logged).toHaveBeenCalledOnce();
+    assert.equal(logged.mock.callCount(), 1);
   });
 });
 
@@ -366,13 +371,13 @@ describe("reading Printful's catalog", () => {
       );
     });
 
-    expect(await printfulCatalog({ offset: 50 }, CREDENTIAL)).toMatchObject({
+    assert.partialDeepStrictEqual(await printfulCatalog({ offset: 50 }, CREDENTIAL), {
       kind: "products",
       offset: 50,
       products: [{ id: 71, name: "Unisex Staple T-Shirt" }],
       total: 120,
     });
-    expect(asked).toEqual([
+    assert.deepEqual(asked, [
       "https://api.printful.com/v2/catalog-products?destination_country=US&limit=50&offset=50 store=42",
     ]);
   });
@@ -391,7 +396,7 @@ describe("reading Printful's catalog", () => {
       ),
     );
 
-    expect(await printfulCatalog({ product: 71 }, CREDENTIAL)).toMatchObject({
+    assert.partialDeepStrictEqual(await printfulCatalog({ product: 71 }, CREDENTIAL), {
       kind: "product",
       product: {
         placements: [
@@ -410,18 +415,18 @@ describe("reading Printful's catalog", () => {
     answerFetch(() =>
       Promise.resolve(Response.json({ code: 404, result: "Not found" }, { status: 404 })),
     );
-    expect(await printfulCatalog({ product: 9 }, CREDENTIAL)).toEqual({
+    assert.deepEqual(await printfulCatalog({ product: 9 }, CREDENTIAL), {
       kind: "failed",
       reason: "Printful's catalog has no product 9.",
     });
     answerFetch(() => Promise.resolve(Response.json({}, { status: 401 })));
-    expect(await printfulCatalog({ offset: 0 }, CREDENTIAL)).toEqual({ kind: "refused" });
+    assert.deepEqual(await printfulCatalog({ offset: 0 }, CREDENTIAL), { kind: "refused" });
   });
 });
 
 describe("the price floor", () => {
   it("covers Printful's dearest cost and Stripe's share, less the shipping the buyer pays", () => {
-    expect(priceFloorCents({ costCents: 2110, shippingCents: 950, variants: [] })).toBe(1289);
+    assert.equal(priceFloorCents({ costCents: 2110, shippingCents: 950, variants: [] }), 1289);
   });
 });
 
@@ -457,27 +462,36 @@ const serving = (status: number, type: string | null) => {
 describe("a print file", () => {
   it("is read whole and hashed when it serves an image", async () => {
     const asked = serving(200, "image/png");
-    expect(await readPrintFile(FRONT.fileUrl)).toEqual({
+    assert.deepEqual(await readPrintFile(FRONT.fileUrl), {
       kind: "image",
       sha256: createHash("sha256").update(PNG).digest("hex"),
     });
-    expect(asked.map(({ init, url }) => `${init?.method} ${url}`)).toEqual([
-      `GET ${FRONT.fileUrl}`,
-    ]);
+    assert.deepEqual(
+      asked.map(({ init, url }) => `${init?.method} ${url}`),
+      [`GET ${FRONT.fileUrl}`],
+    );
   });
 
   it("is asked without following a redirect, even one to an image", async () => {
     const asked = serving(308, null);
-    expect(await readPrintFile(FRONT.fileUrl)).toEqual({ kind: "unfit", reason: "it answers 308" });
-    expect(asked.map(({ url }) => url)).toEqual([FRONT.fileUrl]);
+    assert.deepEqual(await readPrintFile(FRONT.fileUrl), {
+      kind: "unfit",
+      reason: "it answers 308",
+    });
+    assert.deepEqual(
+      asked.map(({ url }) => url),
+      [FRONT.fileUrl],
+    );
   });
 
-  it.each([
+  for (const { said, status, type } of [
     { said: "it answers 404", status: 404, type: "text/html" },
     { said: "it answers 308", status: 308, type: null },
     { said: "it serves text/html, not an image", status: 200, type: "text/html" },
-  ])("is refused when $said", async ({ said, status, type }) => {
-    serving(status, type);
-    expect(await readPrintFile(FRONT.fileUrl)).toEqual({ kind: "unfit", reason: said });
-  });
+  ]) {
+    it(`is refused when ${said}`, async () => {
+      serving(status, type);
+      assert.deepEqual(await readPrintFile(FRONT.fileUrl), { kind: "unfit", reason: said });
+    });
+  }
 });

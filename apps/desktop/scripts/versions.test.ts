@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
 
@@ -12,6 +13,6 @@ const versionOf = (packageDir: string) =>
 describe("the release's version", () => {
   it("is the same in the app and the server it ships", () => {
     const desktop = path.resolve(import.meta.dirname, "..");
-    expect(versionOf(path.resolve(desktop, "..", "cli"))).toBe(versionOf(desktop));
+    assert.equal(versionOf(path.resolve(desktop, "..", "cli")), versionOf(desktop));
   });
 });

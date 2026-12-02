@@ -3,7 +3,8 @@ import { once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { SOCKET_PATH_MAX_BYTES, socketDirs } from "./control-plane.ts";
 import { claimDir, claimSave } from "./save-claim.ts";
 
@@ -38,9 +39,9 @@ describe("the claim a main holds its save by", () => {
 
   it("refuses a second main on the same save, saying why, until the first lets it go", async () => {
     const first = await claimSave(root, home);
-    await expect(claimSave(root, home)).rejects.toThrow(ALREADY_OPEN);
+    await assert.rejects(claimSave(root, home), ALREADY_OPEN);
     first.release();
-    expect(readdirSync(claimDir(root, home))).toEqual([]);
+    assert.deepEqual(readdirSync(claimDir(root, home)), []);
     const next = await claimSave(root, home);
     next.release();
   });
@@ -54,15 +55,15 @@ describe("the claim a main holds its save by", () => {
 
     try {
       await once(holder.stdout, "data");
-      await expect(claimSave(root, home)).rejects.toThrow(ALREADY_OPEN);
+      await assert.rejects(claimSave(root, home), ALREADY_OPEN);
     } finally {
       holder.kill("SIGKILL");
       await once(holder, "exit");
     }
 
-    expect(existsSync(socket)).toBe(true);
+    assert.equal(existsSync(socket), true);
     const next = await claimSave(root, home);
-    expect(existsSync(socket)).toBe(false);
+    assert.equal(existsSync(socket), false);
     next.release();
   });
 
@@ -70,7 +71,7 @@ describe("the claim a main holds its save by", () => {
     const file = crashedFile();
     writeFileSync(file, "");
     const next = await claimSave(root, home);
-    expect(existsSync(file)).toBe(false);
+    assert.equal(existsSync(file), false);
     next.release();
   });
 
@@ -79,7 +80,7 @@ describe("the claim a main holds its save by", () => {
     writeFileSync(file, "");
     const first = await claimSave(root, home);
     rmSync(file, { force: true });
-    await expect(claimSave(root, home)).rejects.toThrow(ALREADY_OPEN);
+    await assert.rejects(claimSave(root, home), ALREADY_OPEN);
     first.release();
   });
 
@@ -90,7 +91,7 @@ describe("the claim a main holds its save by", () => {
       writeFileSync(crashedFile(), "");
       const claims = await claimTogether();
       const held = claims.filter((claim) => claim.status === "fulfilled");
-      expect(held.length).toBeLessThanOrEqual(1);
+      assert.ok(held.length <= 1);
 
       for (const claim of held) {
         claim.value.release();
@@ -98,14 +99,15 @@ describe("the claim a main holds its save by", () => {
       }
     }
 
-    expect(holders).toBeGreaterThan(0);
+    assert.ok(holders > 0);
   });
 
   it("claims a save whose path is too long for a socket beside the runs' folder in HOME", () => {
     const deep = path.join(box, "s".repeat(SOCKET_PATH_MAX_BYTES));
-    expect(claimDir(root, home)).toBe(path.join(root, ".main"));
-    expect(claimDir(deep, home)).toBe(`${socketDirs(deep, home).aside}.main`);
-    expect(() => claimDir(deep, path.join(box, "h".repeat(SOCKET_PATH_MAX_BYTES)))).toThrow(
+    assert.equal(claimDir(root, home), path.join(root, ".main"));
+    assert.equal(claimDir(deep, home), `${socketDirs(deep, home).aside}.main`);
+    assert.throws(
+      () => claimDir(deep, path.join(box, "h".repeat(SOCKET_PATH_MAX_BYTES))),
       /could not claim its save/u,
     );
   });

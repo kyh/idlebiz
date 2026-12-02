@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { bodyBlockedAt, findPath, nearestFloor, walkGridOf } from "./office-grid.ts";
 import type { OfficeLayoutData } from "./office-layout-schema.ts";
 
@@ -32,39 +33,39 @@ describe("walk grid", () => {
   const grid = walkGridOf(office(OPEN));
 
   it("blocks a body whose corners touch a solid cell", () => {
-    expect(bodyBlockedAt(grid, 24, 24)).toBe(false);
-    expect(bodyBlockedAt(grid, 72, 24)).toBe(true);
-    expect(bodyBlockedAt(grid, -4, 24)).toBe(true);
+    assert.equal(bodyBlockedAt(grid, 24, 24), false);
+    assert.equal(bodyBlockedAt(grid, 72, 24), true);
+    assert.equal(bodyBlockedAt(grid, -4, 24), true);
   });
 
   it("snaps a blocked target to the nearest walkable node", () => {
-    expect(nearestFloor(grid, 104, 24)).toEqual({ x: 120, y: 24 });
-    expect(nearestFloor(grid, 8, 8)).toEqual({ x: 24, y: 24 });
+    assert.deepEqual(nearestFloor(grid, 104, 24), { x: 120, y: 24 });
+    assert.deepEqual(nearestFloor(grid, 8, 8), { x: 24, y: 24 });
   });
 
   it("paths through the corridor and ends exactly on a target the body fits at", () => {
     const path = findPath(grid, spawn, eastSpot);
-    expect(path?.at(-1)).toEqual(eastSpot);
+    assert.deepEqual(path?.at(-1), eastSpot);
 
     for (const p of path ?? []) {
-      expect(bodyBlockedAt(grid, p.x, p.y), `${p.x},${p.y}`).toBe(false);
+      assert.equal(bodyBlockedAt(grid, p.x, p.y), false, `${p.x},${p.y}`);
     }
   });
 
   it("ends on the snapped node when the target itself is blocked", () => {
     const path = findPath(grid, spawn, { x: 104, y: 24 });
-    expect(path?.at(-1)).toEqual({ x: 120, y: 24 });
+    assert.deepEqual(path?.at(-1), { x: 120, y: 24 });
   });
 
   it("walks as close as the wall allows when the room beyond is sealed", () => {
     const path = findPath(walkGridOf(office(SEALED)), spawn, eastSpot);
-    expect(path?.at(-1)).toEqual({ x: 56, y: 24 });
+    assert.deepEqual(path?.at(-1), { x: 56, y: 24 });
   });
 
   it("makes a seat's chair solid and seals floor no body can probe", () => {
     const seated = walkGridOf(office(OPEN, eastSeat));
-    expect(bodyBlockedAt(seated, eastSpot.x, eastSpot.y)).toBe(true);
+    assert.equal(bodyBlockedAt(seated, eastSpot.x, eastSpot.y), true);
     const pocketed = walkGridOf(office(SEALED));
-    expect(pocketed.solid[1]?.[7]).toBe(true);
+    assert.equal(pocketed.solid[1]?.[7], true);
   });
 });

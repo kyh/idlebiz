@@ -1,14 +1,15 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { askForInbox, takeOpening } from "./inbox-opening.ts";
 
 describe("the Inbox a menu click asks for", () => {
   it("is opened once, by the first look after the click", () => {
-    expect(takeOpening()).toBeNull();
+    assert.equal(takeOpening(), null);
 
     askForInbox();
     askForInbox();
 
-    expect(takeOpening()).toBe("inbox");
-    expect(takeOpening()).toBeNull();
+    assert.equal(takeOpening(), "inbox");
+    assert.equal(takeOpening(), null);
   });
 });

@@ -1,0 +1,20 @@
+{
+  "name": "@repo/test-support",
+  "version": "0.1.0",
+  "private": true,
+  "description": "What node:test leaves to the suites: polling an assertion until it holds, env vars a test puts back, and modules loaded anew with fresh state",
+  "type": "module",
+  "exports": {
+    "./env": "./src/env.ts",
+    "./fresh-modules": "./src/fresh-modules.ts",
+    "./wait-for": "./src/wait-for.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf .cache .turbo"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

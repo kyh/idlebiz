@@ -5,7 +5,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { runAcpTurn } from "./acp-session.ts";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { z } from "zod";
 import { CLAUDE_RATE_LIMITED_UPDATE } from "./claude-rate-limit.fixture.ts";
 
@@ -115,9 +116,13 @@ describe("how a turn ends", () => {
   it("fails on a usage limit when the agent refuses the prompt for one, with the reset its text names", async () => {
     const before = Date.now();
     const { end } = await turn(agentThat(claudeLimited()));
-    expect(end).toMatchObject({ class: "usage-limit", error: CLAUDE_LIMIT, kind: "failed" });
-    expect(resetOf(end)).toBeGreaterThanOrEqual(before + 2 * 3_600_000);
-    expect(resetOf(end)).toBeLessThan(before + 3 * 3_600_000);
+    assert.partialDeepStrictEqual(end, {
+      class: "usage-limit",
+      error: CLAUDE_LIMIT,
+      kind: "failed",
+    });
+    assert.ok(resetOf(end) >= before + 2 * 3_600_000);
+    assert.ok(resetOf(end) < before + 3 * 3_600_000);
   });
 
   it("reports the reset claude's usage update named, over what its text names", async () => {
@@ -137,7 +142,7 @@ describe("how a turn ends", () => {
       agentThat(`process.stdout.write(${JSON.stringify(`${line}\n`)});\n${claudeLimited()}`),
     );
 
-    expect(end).toMatchObject({
+    assert.partialDeepStrictEqual(end, {
       class: "usage-limit",
       kind: "failed",
       reportedReset: lifts * 1000,
@@ -146,7 +151,7 @@ describe("how a turn ends", () => {
 
   it("reports no reset when the turn was refused before claude named one, nor its text", async () => {
     const { end } = await turn(agentThat(claudeLimited("You've hit your usage limit")));
-    expect(end).toEqual({
+    assert.deepEqual(end, {
       class: "usage-limit",
       error: "You've hit your usage limit",
       kind: "failed",
@@ -164,7 +169,7 @@ describe("how a turn ends", () => {
     });
 
     const { end } = await turn(scriptedAgent(refusal));
-    expect(end).toEqual({
+    assert.deepEqual(end, {
       class: "overloaded",
       error: "API Error: 529 Overloaded",
       kind: "failed",
@@ -179,19 +184,19 @@ describe("how a turn ends", () => {
     });
 
     const { end } = await turn(scriptedAgent(refusal));
-    expect(end).toEqual({ class: "access-denied", error: message, kind: "failed" });
+    assert.deepEqual(end, { class: "access-denied", error: message, kind: "failed" });
   });
 
   it("fails as the task's own when the watchdog ends it, though its text names a session limit", async () => {
     const { end } = await turn(scriptedAgent(null), 200);
-    expect(end).toMatchObject({ class: "other", kind: "failed" });
-    expect(end.kind === "failed" ? end.error : end.kind).toContain("session limit");
+    assert.partialDeepStrictEqual(end, { class: "other", kind: "failed" });
+    assert.ok((end.kind === "failed" ? end.error : end.kind).includes("session limit"));
   });
 
   it("leads with the agent's stop reason, then what it said on stderr", async () => {
     const stopped = JSON.stringify({ result: { stopReason: "refusal" } });
     const { end } = await turn(scriptedAgent(stopped, "You've hit your usage limit"));
-    expect(end).toEqual({
+    assert.deepEqual(end, {
       class: "other",
       error: "agent stopped: refusal\nYou've hit your usage limit",
       kind: "failed",
@@ -201,7 +206,7 @@ describe("how a turn ends", () => {
   it("fails on the session's context, never completing, when the agent stops at the output cap", async () => {
     const stopped = JSON.stringify({ result: { stopReason: "max_tokens" } });
     const { end } = await turn(scriptedAgent(stopped));
-    expect(end).toEqual({ class: "context", error: "agent stopped: max_tokens", kind: "failed" });
+    assert.deepEqual(end, { class: "context", error: "agent stopped: max_tokens", kind: "failed" });
   });
 });
 
@@ -212,7 +217,7 @@ describe("a turn whose runner's login was refused", () => {
     });
 
     const { end } = await turn(scriptedAgent(refusal));
-    expect(end).toEqual({ class: "auth", error: "Authentication required", kind: "failed" });
+    assert.deepEqual(end, { class: "auth", error: "Authentication required", kind: "failed" });
   });
 
   it("fails on auth when the provider refused the login claude sent", async () => {
@@ -223,25 +228,25 @@ describe("a turn whose runner's login was refused", () => {
     });
 
     const { end } = await turn(scriptedAgent(refusal));
-    expect(end).toEqual({ class: "auth", error: message, kind: "failed" });
+    assert.deepEqual(end, { class: "auth", error: message, kind: "failed" });
   });
 
   it("fails on auth on codex's typed failure that only a login clears", async () => {
     const title = "unexpected status 401 Unauthorized";
     const { end } = await turn(failingAgent(typedError("access", ["login"], title)));
-    expect(end).toEqual({ class: "auth", error: title, kind: "failed" });
+    assert.deepEqual(end, { class: "auth", error: title, kind: "failed" });
   });
 });
 
 describe("a turn whose agent dies mid-prompt", () => {
   it("fails with what the agent said on stderr, not the connection it dropped", async () => {
     const { end } = await turn(agentThat(panics));
-    expect(end).toEqual({ class: "other", error: PANIC, kind: "failed" });
+    assert.deepEqual(end, { class: "other", error: PANIC, kind: "failed" });
   });
 
   it("fails on the agent's exit though a child of its own holds its pipes open", async () => {
     const { end } = await turn(agentThat(`${orphans}\n${panics}`));
-    expect(end).toEqual({ class: "other", error: PANIC, kind: "failed" });
+    assert.deepEqual(end, { class: "other", error: PANIC, kind: "failed" });
   });
 
   it("fails at once with the agent's own error when it answers the prompt with one", async () => {
@@ -250,7 +255,7 @@ process.stderr.write("shutting down");
 setTimeout(() => process.exit(1), 200);`;
 
     const { end } = await turn(agentThat(answers));
-    expect(end).toEqual({ class: "other", error: "Internal error", kind: "failed" });
+    assert.deepEqual(end, { class: "other", error: "Internal error", kind: "failed" });
   });
 });
 
@@ -280,7 +285,7 @@ describe("a turn whose agent's output breaks", () => {
 
       stdout.destroy(new Error("stdout broke"));
       const { end } = await ending;
-      expect(end).toEqual({ class: "other", error: "stdout broke", kind: "failed" });
+      assert.deepEqual(end, { class: "other", error: "stdout broke", kind: "failed" });
     } finally {
       unsubscribe("child_process", onSpawn);
     }
@@ -292,11 +297,11 @@ describe("a turn the agent ended on a typed failure", () => {
     const title = "You've hit your usage limit. Try again in 2 hours.";
     const before = Date.now();
     const { end } = await turn(failingAgent(typedError("limit", [], title)));
-    expect(end).toMatchObject({ class: "usage-limit", error: title, kind: "failed" });
-    expect(resetOf(end)).toBeGreaterThanOrEqual(before + 2 * 3_600_000);
+    assert.partialDeepStrictEqual(end, { class: "usage-limit", error: title, kind: "failed" });
+    assert.ok(resetOf(end) >= before + 2 * 3_600_000);
 
     const rate = await turn(failingAgent(typedError("limit", ["retry"], "Rate limit reached")));
-    expect(rate.end).toEqual({
+    assert.deepEqual(rate.end, {
       class: "usage-limit",
       error: "Rate limit reached",
       kind: "failed",
@@ -307,22 +312,22 @@ describe("a turn the agent ended on a typed failure", () => {
   it("fails on an overloaded service, apart from a usage limit", async () => {
     const title = "Selected model is at capacity. Please try a different model.";
     const { end } = await turn(failingAgent(typedError("service", ["retry"], title)));
-    expect(end).toEqual({ class: "overloaded", error: title, kind: "failed" });
+    assert.deepEqual(end, { class: "overloaded", error: title, kind: "failed" });
   });
 
   it("fails as the task's own on a service fault typed exactly as an overload but not one", async () => {
     const { end } = await turn(failingAgent(typedError("service", ["retry"], "Turn failed")));
-    expect(end).toEqual({ class: "other", error: "Turn failed", kind: "failed" });
+    assert.deepEqual(end, { class: "other", error: "Turn failed", kind: "failed" });
   });
 
   it("fails as the task's own on an internal error, with what the agent said on stderr", async () => {
     const title = "Codex encountered an internal error.";
     const internal = typedError("service", ["retry", "new_session"], title);
     const { end } = await turn(failingAgent(internal));
-    expect(end).toEqual({ class: "other", error: title, kind: "failed" });
+    assert.deepEqual(end, { class: "other", error: title, kind: "failed" });
 
     const logged = await turn(failingAgent(internal, "ResponseError: turn/start failed"));
-    expect(logged.end).toEqual({
+    assert.deepEqual(logged.end, {
       class: "other",
       error: `${title}\nResponseError: turn/start failed`,
       kind: "failed",
@@ -336,24 +341,24 @@ describe("a turn the agent ended on a typed failure", () => {
       failingAgent(typedError("limit", ["new_session"], title)),
     );
 
-    expect(end).toEqual({ class: "context", error: title, kind: "failed" });
-    expect(sessionId).toBe("s1");
+    assert.deepEqual(end, { class: "context", error: title, kind: "failed" });
+    assert.equal(sessionId, "s1");
   });
 
   it("fails, keeping the session, on any other error", async () => {
     const refused = await turn(failingAgent(typedError("request", [], "Bad request")));
-    expect(refused.end).toEqual({ class: "other", error: "Bad request", kind: "failed" });
+    assert.deepEqual(refused.end, { class: "other", error: "Bad request", kind: "failed" });
 
     const lost = await turn(
       failingAgent(typedError("connection", ["retry", "new_session"], "Connection lost")),
     );
 
-    expect(lost.end).toEqual({ class: "other", error: "Connection lost", kind: "failed" });
+    assert.deepEqual(lost.end, { class: "other", error: "Connection lost", kind: "failed" });
   });
 
   it("completes when the agent reports no failure, or only a warning the turn got past", async () => {
     const clean = await turn(scriptedAgent(JSON.stringify({ result: { stopReason: "end_turn" } })));
-    expect(clean.end).toEqual({ kind: "completed" });
+    assert.deepEqual(clean.end, { kind: "completed" });
 
     const warning = failingAgent({
       ...typedError("service", [], "Reconnecting…"),
@@ -361,6 +366,6 @@ describe("a turn the agent ended on a typed failure", () => {
     });
 
     const { end } = await turn(warning);
-    expect(end).toEqual({ kind: "completed" });
+    assert.deepEqual(end, { kind: "completed" });
   });
 });

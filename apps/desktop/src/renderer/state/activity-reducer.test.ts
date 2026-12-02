@@ -1,6 +1,7 @@
 import { partialMatchKey } from "@tanstack/react-query";
 import type { QueryKey } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import type { ActivityEvent } from "@repo/domain/activity";
 import type { Employee, RunOutcome, TeamMessage } from "@repo/domain/domain";
 import { orpc } from "#/renderer/api.ts";
@@ -71,7 +72,7 @@ describe("reduceActivity", () => {
       payload: { ask: { question: "Ship it?", type: "question" } },
     };
 
-    expect(reduceActivity(held, ask).refetch).toEqual(TASKS);
+    assert.deepEqual(reduceActivity(held, ask).refetch, TASKS);
   });
 
   it("says in #team what a teammate waits on the founder for", () => {
@@ -89,7 +90,7 @@ describe("reduceActivity", () => {
       },
     };
 
-    expect(reduceActivity(held, ask).heard.feed).toEqual([{ event: ask, kind: "news" }]);
+    assert.deepEqual(reduceActivity(held, ask).heard.feed, [{ event: ask, kind: "news" }]);
   });
 
   it("clears a resolved ask from the inbox the moment it resumes", () => {
@@ -101,7 +102,7 @@ describe("reduceActivity", () => {
       taskId: "t1",
     };
 
-    expect(reduceActivity(held, resumed).refetch).toEqual(TASKS);
+    assert.deepEqual(reduceActivity(held, resumed).refetch, TASKS);
   });
 
   it("refetches only what an event moved", () => {
@@ -119,13 +120,13 @@ describe("reduceActivity", () => {
       payload: { productId: "side", reason: "dud" },
     };
 
-    expect(reduceActivity(held, pulse).refetch).toEqual([
+    assert.deepEqual(reduceActivity(held, pulse).refetch, [
       orpc.company.key(),
       orpc.products.key(),
       orpc.bets.key(),
       orpc.stripe.keyStatus.key(),
     ]);
-    expect(reduceActivity(held, killed).refetch).toEqual([
+    assert.deepEqual(reduceActivity(held, killed).refetch, [
       orpc.products.key(),
       orpc.bets.key(),
       ...TASKS,
@@ -139,9 +140,9 @@ describe("reduceActivity", () => {
       payload: { productId: "side" },
     };
 
-    expect(reduceActivity(held, named).refetch).toEqual([orpc.products.key()]);
+    assert.deepEqual(reduceActivity(held, named).refetch, [orpc.products.key()]);
     const said: ActivityEvent = { ...stamp, ...inRun, kind: "message", message: "On it" };
-    expect(reduceActivity(held, said).refetch).toEqual([]);
+    assert.deepEqual(reduceActivity(held, said).refetch, []);
   });
 
   it("fetches again what it patched, for what the read it cancelled carried", () => {
@@ -154,10 +155,10 @@ describe("reduceActivity", () => {
       payload: { cause: "usage-limit", error: "You've hit your limit", runner: "claude", until: 5 },
     };
 
-    expect(reduceActivity(held, started).refetch).toEqual([orpc.employees.list.key()]);
+    assert.deepEqual(reduceActivity(held, started).refetch, [orpc.employees.list.key()]);
     const rested = reduceActivity(held, napping);
-    expect(rested.patch.resting?.({ codex: 9 })).toEqual({ claude: 5, codex: 9 });
-    expect(rested.refetch).toEqual([orpc.agents.resting.key()]);
+    assert.deepEqual(rested.patch.resting?.({ codex: 9 }), { claude: 5, codex: 9 });
+    assert.deepEqual(rested.refetch, [orpc.agents.resting.key()]);
   });
 
   it("refetches the work a bet dropped when it stopped taking any", () => {
@@ -168,7 +169,7 @@ describe("reduceActivity", () => {
       payload: { betId: "launch-post", state: { kind: "measuring", until: 1 } },
     };
 
-    expect(reduceActivity(held, measured).refetch).toEqual([orpc.bets.key(), ...TASKS]);
+    assert.deepEqual(reduceActivity(held, measured).refetch, [orpc.bets.key(), ...TASKS]);
   });
 
   it("reads an employee's open work again on any event that can move it, theirs or the company's", () => {
@@ -203,8 +204,8 @@ describe("reduceActivity", () => {
 
     for (const moved of moves) {
       const step = reduceActivity(held, moved);
-      expect(refetches(step, dialogue), moved.kind).toBe(true);
-      expect(refetches(step, options), moved.kind).toBe(true);
+      assert.equal(refetches(step, dialogue), true, moved.kind);
+      assert.equal(refetches(step, options), true, moved.kind);
     }
   });
 
@@ -218,16 +219,20 @@ describe("reduceActivity", () => {
     };
 
     const step = reduceActivity(held, line);
-    expect(refetches(step, orpc.team.messages.queryKey({ input: { limit: FEED_LINES } }))).toBe(
+    assert.equal(
+      refetches(step, orpc.team.messages.queryKey({ input: { limit: FEED_LINES } })),
       true,
     );
-    expect(refetches(step, orpc.tasks.shipped.queryKey())).toBe(false);
+    assert.equal(refetches(step, orpc.tasks.shipped.queryKey()), false);
   });
 
   it("sets to work the one employee a run starts for, and nobody else", () => {
     const started: ActivityEvent = { ...stamp, ...inRun, kind: "run.start" };
     const { patch } = reduceActivity(held, started);
-    expect(patch.employees?.(roster).map((e) => e.status)).toEqual(["working", "idle"]);
+    assert.deepEqual(
+      patch.employees?.(roster).map((e) => e.status),
+      ["working", "idle"],
+    );
   });
 
   it("idles an employee whose run ended", () => {
@@ -239,13 +244,17 @@ describe("reduceActivity", () => {
     };
 
     const { patch } = reduceActivity(held, ended);
-    expect(patch.employees?.([working]).map((e) => e.status)).toEqual(["idle"]);
+    assert.deepEqual(
+      patch.employees?.([working]).map((e) => e.status),
+      ["idle"],
+    );
   });
 
   it("asks again whether any CLI is signed in once a run found its runner signed out", () => {
     const refused = endedOn({ error: "Failed to authenticate", kind: "signedOut" });
-    expect(reduceActivity(held, refused).recheckAuth).toBe(true);
-    expect(reduceActivity(held, endedOn({ error: "boom", kind: "failed" })).recheckAuth).toBe(
+    assert.equal(reduceActivity(held, refused).recheckAuth, true);
+    assert.equal(
+      reduceActivity(held, endedOn({ error: "boom", kind: "failed" })).recheckAuth,
       false,
     );
   });
@@ -259,7 +268,7 @@ describe("reduceActivity", () => {
       taskId: "t2",
     };
 
-    expect(reduceActivity(held, queued).patch.employees).toBeUndefined();
+    assert.equal(reduceActivity(held, queued).patch.employees, undefined);
   });
 
   it("walks a hire in only after the roster is fresh", () => {
@@ -271,8 +280,8 @@ describe("reduceActivity", () => {
     };
 
     const step = reduceActivity(held, hired);
-    expect(refetches(step, orpc.employees.list.queryKey())).toBe(true);
-    expect(step.roster).toEqual({ employeeId: "sam", hired: true });
+    assert.equal(refetches(step, orpc.employees.list.queryKey()), true);
+    assert.deepEqual(step.roster, { employeeId: "sam", hired: true });
   });
 
   it("keeps the feed to its last three hundred", () => {
@@ -288,9 +297,9 @@ describe("reduceActivity", () => {
       { ...stamp, ...inRun, id: 999, kind: "run.start" },
     );
 
-    expect(heard.activity).toHaveLength(300);
-    expect(heard.activity.at(-1)?.id).toBe(999);
-    expect(heard.activity[0]?.id).toBe(1);
+    assert.equal(heard.activity.length, 300);
+    assert.equal(heard.activity.at(-1)?.id, 999);
+    assert.equal(heard.activity[0]?.id, 1);
   });
 
   it("keeps the team's lines in the feed while tool calls churn the ring", () => {
@@ -317,12 +326,12 @@ describe("reduceActivity", () => {
       };
 
       const { heard } = reduceActivity({ ...held, activity, feed }, call);
-      expect(heard.feed).toBeUndefined();
+      assert.equal(heard.feed, undefined);
       ({ activity } = heard);
     }
 
-    expect(activity.map((e) => e.id)).not.toContain(line.id);
-    expect(feed).toEqual([
+    assert.ok(!activity.map((e) => e.id).includes(line.id));
+    assert.deepEqual(feed, [
       { createdAt: 0, from: { kind: "founder" }, id: 7, kind: "room", text: "ship it" },
     ]);
   });
@@ -346,7 +355,7 @@ describe("reduceActivity", () => {
     };
 
     const feed = reduceActivity({ ...held, feed: opened }, echoed).heard.feed ?? [];
-    expect(feed.map(feedKey)).toEqual(["room 3", "news 1", "room 4"]);
+    assert.deepEqual(feed.map(feedKey), ["room 3", "news 1", "room 4"]);
   });
 
   it("keeps the feed to its last thirty lines", () => {
@@ -356,8 +365,9 @@ describe("reduceActivity", () => {
     };
 
     const feed = reduceActivity(full, shipped(30)).heard.feed ?? [];
-    expect(feed).toHaveLength(30);
-    expect(feed.map((line) => (line.kind === "news" ? line.event.id : null))).toEqual(
+    assert.equal(feed.length, 30);
+    assert.deepEqual(
+      feed.map((line) => (line.kind === "news" ? line.event.id : null)),
       Array.from({ length: 30 }, (_, i) => i + 1),
     );
   });

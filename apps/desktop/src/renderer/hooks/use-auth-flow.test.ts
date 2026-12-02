@@ -1,4 +1,5 @@
-import { expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { it } from "node:test";
 import type { AuthFlowEvent } from "@repo/domain/domain";
 import { nextAttempt, withStart } from "./use-auth-flow.ts";
 import type { Attempt } from "./use-auth-flow.ts";
@@ -23,7 +24,7 @@ it("keeps a signed-out runner's terminal command when another runner makes the s
     { type: "done" },
   ]);
 
-  expect(auth).toEqual({
+  assert.deepEqual(auth, {
     lines: [
       "Signing in to Codex — your browser will open…",
       instruction,
@@ -40,16 +41,16 @@ it("keeps the last four lines of a long attempt", () => {
     ),
   );
 
-  expect(auth).toEqual({ lines: ["b", "c", "d", "e"], phase: "logging-in" });
+  assert.deepEqual(auth, { lines: ["b", "c", "d", "e"], phase: "logging-in" });
 });
 
 it("fails a login whose start main refused, before any event could say so", () => {
   const started: Attempt = { lines: [], phase: "logging-in" };
-  expect(withStart(started, { kind: "failed", message: "main is gone" })).toEqual({
+  assert.deepEqual(withStart(started, { kind: "failed", message: "main is gone" }), {
     lines: ["Hmm — main is gone"],
     phase: "login-failed",
   });
-  expect(withStart(started, { kind: "sending" })).toBe(started);
+  assert.equal(withStart(started, { kind: "sending" }), started);
   const heard = nextAttempt(started, { message: "Signing in…", type: "progress" });
-  expect(withStart(heard, { kind: "failed", message: "late" })).toBe(heard);
+  assert.equal(withStart(heard, { kind: "failed", message: "late" }), heard);
 });

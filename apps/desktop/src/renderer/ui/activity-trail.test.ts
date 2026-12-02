@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import type { ActivityEvent } from "@repo/domain/activity";
 import { trailOf } from "./activity-trail.ts";
 
@@ -27,6 +28,9 @@ describe("trailOf", () => {
       },
     ];
 
-    expect(trailOf(mine, said).map((a) => a.id)).toEqual([2, 3]);
+    assert.deepEqual(
+      trailOf(mine, said).map((a) => a.id),
+      [2, 3],
+    );
   });
 });

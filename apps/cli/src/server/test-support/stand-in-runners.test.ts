@@ -7,7 +7,8 @@ import type { RunnerProbe } from "@repo/agent-driver/detect";
 import type { Argv } from "@repo/agent-driver/registry";
 import { RUNNER_IDS } from "@repo/domain/runners";
 import type { RunnerId } from "@repo/domain/runners";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { after, afterEach, before, describe, it } from "node:test";
 import { realPathOf, sandboxFor } from "@repo/sandbox/machine";
 import { inside, sandboxedCommand } from "@repo/sandbox/profile";
 import { sandboxOf } from "../agents/sandbox.ts";
@@ -16,21 +17,24 @@ import { tempSave } from "./save.ts";
 import { startStandInModel } from "./stand-in-model.ts";
 import type { StandInModel } from "./stand-in-model.ts";
 import { bundledCli, isProviderEnv, standInRunnerEnv } from "./stand-in-runners.ts";
+import { restoreEnv, stubEnv } from "@repo/test-support/env";
+
+afterEach(restoreEnv);
 
 tempSave();
 
 const asMainWith = (env: Readonly<Record<string, string>>, home: string) => {
   for (const name of Object.keys(process.env)) {
     if (isProviderEnv(name) && !(name in env)) {
-      vi.stubEnv(name, undefined);
+      stubEnv(name, undefined);
     }
   }
 
   for (const [name, value] of Object.entries(env)) {
-    vi.stubEnv(name, value);
+    stubEnv(name, value);
   }
 
-  vi.stubEnv("HOME", home);
+  stubEnv("HOME", home);
 };
 
 const asItIs = (_runner: RunnerId, argv: Argv) => argv;
@@ -47,21 +51,21 @@ describe("the CLIs the adapters bundle, on the stand-in", () => {
   let scratch = "";
   let home = "";
 
-  beforeAll(async () => {
+  before(async () => {
     model = await startStandInModel();
     scratch = await mkdtemp(path.join(tmpdir(), "idlebiz-stand-in-runners-"));
     home = path.join(scratch, "home");
     await mkdir(home);
   });
 
-  afterAll(async () => {
+  after(async () => {
     await model.close();
     await rm(scratch, { force: true, recursive: true });
   });
 
   it("finds each CLI where its adapter would", async () => {
     for (const runner of RUNNER_IDS) {
-      await expect(access(bundledCli(runner), constants.X_OK)).resolves.toBeUndefined();
+      assert.equal(await access(bundledCli(runner), constants.X_OK), undefined);
     }
   });
 
@@ -74,18 +78,21 @@ describe("the CLIs the adapters bundle, on the stand-in", () => {
 
     asMainWith(env, home);
     const probes = await probeRunners(runnerEnv, asItIs);
-    expect(readiness(probes)).toEqual([
+    assert.deepEqual(readiness(probes), [
       { authed: true, id: "claude", installed: true },
       { authed: true, id: "codex", installed: true },
     ]);
-    expect(probes.map(({ bin }) => bin)).toEqual([bundledCli("claude"), bundledCli("codex")]);
-    expect(model.leaks).toEqual([]);
-    expect(model.unexpected).toEqual([]);
+    assert.deepEqual(
+      probes.map(({ bin }) => bin),
+      [bundledCli("claude"), bundledCli("codex")],
+    );
+    assert.deepEqual(model.leaks, []);
+    assert.deepEqual(model.unexpected, []);
   });
 
-  it.runIf(process.platform === "darwin")(
+  it(
     "signs both in under each runner's sandbox, as boot looks for them",
-    { timeout: 90_000 },
+    { skip: process.platform !== "darwin", timeout: 90_000 },
     async () => {
       const env = await standInRunnerEnv({
         model,
@@ -100,11 +107,11 @@ describe("the CLIs the adapters bundle, on the stand-in", () => {
         sandboxedCommand(sandbox, runner, argv),
       );
 
-      expect(readiness(probes)).toEqual([
+      assert.deepEqual(readiness(probes), [
         { authed: true, id: "claude", installed: true },
         { authed: true, id: "codex", installed: true },
       ]);
-      expect(model.leaks).toEqual([]);
+      assert.deepEqual(model.leaks, []);
     },
   );
 
@@ -133,17 +140,17 @@ describe("the CLIs the adapters bundle, on the stand-in", () => {
       homes.some((at) => inside(kept, at)),
     );
 
-    expect(keptOverHome).toEqual([]);
+    assert.deepEqual(keptOverHome, []);
   });
 
   it("points a runner it was not asked for at nothing, so no CLI of this machine's is looked for", async () => {
     const left = path.join(scratch, "claude-only");
     const env = await standInRunnerEnv({ model, runners: ["claude"], scratch: left });
-    expect(env.CODEX_BIN).toBe(path.join(left, "absent", "no-codex"));
-    expect(env.CODEX_HOME).toBeUndefined();
+    assert.equal(env.CODEX_BIN, path.join(left, "absent", "no-codex"));
+    assert.equal(env.CODEX_HOME, undefined);
     asMainWith(env, home);
     const probes = await probeRunners(runnerEnv, asItIs);
-    expect(readiness(probes)).toEqual([
+    assert.deepEqual(readiness(probes), [
       { authed: true, id: "claude", installed: true },
       { authed: false, id: "codex", installed: false },
     ]);

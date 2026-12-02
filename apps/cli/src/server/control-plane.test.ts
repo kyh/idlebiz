@@ -3,7 +3,8 @@ import { request } from "node:http";
 import type { OutgoingHttpHeaders } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
 import { ControlPlane, SOCKET_PATH_MAX_BYTES, runSocketPath, socketDirs } from "./control-plane.ts";
 import type { ToolOutcome } from "./tool-specs.ts";
 
@@ -12,9 +13,9 @@ const root = path.join(box, "save");
 const home = path.join(box, "home");
 const controlPlane = new ControlPlane(() => root, home);
 
-beforeAll(() => controlPlane.start());
+before(() => controlPlane.start());
 
-afterAll(() => {
+after(() => {
   controlPlane.stop();
   rmSync(box, { force: true, recursive: true });
 });
@@ -80,9 +81,8 @@ const call = (
   });
 
 describe("run-scoped control-plane requests", () => {
-  it.each([false, true])(
-    "checks the run token after reading the body (released: %s)",
-    async (released) => {
+  for (const released of [false, true]) {
+    it(`checks the run token after reading the body (released: ${String(released)})`, async () => {
       const calls: string[] = [];
 
       const handle = await controlPlane.registerRun((name, raw) => {
@@ -104,15 +104,16 @@ describe("run-scoped control-plane requests", () => {
           },
         );
 
-        expect(status).toBe(released ? 401 : 200);
-        expect(calls).toEqual(
+        assert.equal(status, released ? 401 : 200);
+        assert.deepEqual(
+          calls,
           released ? [] : ['create_product {"description":"Ships widgets","name":"Widget"}'],
         );
       } finally {
         handle.release();
       }
-    },
-  );
+    });
+  }
 
   it("refuses a request still reading its body when the plane stops", async () => {
     const calls: string[] = [];
@@ -134,8 +135,8 @@ describe("run-scoped control-plane requests", () => {
         },
       );
 
-      expect(status).toBe(401);
-      expect(calls).toEqual([]);
+      assert.equal(status, 401);
+      assert.deepEqual(calls, []);
     } finally {
       handle.release();
       await controlPlane.start();
@@ -154,11 +155,11 @@ describe("run-scoped control-plane requests", () => {
 
     try {
       const answer = call(handle.socket, "/v1/deploy", handle.env.IDLEBIZ_RUN_TOKEN, "{}");
-      expect(await called).toBe("deploy");
+      assert.equal(await called, "deploy");
       finish({ kind: "done", text: "Deployed Acme to production: https://acme.vercel.app" });
       const res = await answer;
-      expect(res.status).toBe(200);
-      expect(JSON.parse(res.body)).toEqual({
+      assert.equal(res.status, 200);
+      assert.deepEqual(JSON.parse(res.body), {
         kind: "done",
         ok: true,
         text: "Deployed Acme to production: https://acme.vercel.app",
@@ -168,27 +169,29 @@ describe("run-scoped control-plane requests", () => {
     }
   });
 
-  it.each([
+  for (const [why, body] of [
     ["heavier than a call may send", JSON.stringify({ name: "KEY", value: "x".repeat(70_000) })],
     ["not JSON", "{name: KEY}"],
-  ])("refuses a request %s as the caller's to fix", async (_why, body) => {
-    const calls: string[] = [];
+  ] as const) {
+    it(`refuses a request ${why} as the caller's to fix`, async () => {
+      const calls: string[] = [];
 
-    const handle = await controlPlane.registerRun((name) => {
-      calls.push(name);
+      const handle = await controlPlane.registerRun((name) => {
+        calls.push(name);
 
-      return done("set");
+        return done("set");
+      });
+
+      try {
+        const res = await call(handle.socket, "/v1/set_env", handle.env.IDLEBIZ_RUN_TOKEN, body);
+        assert.equal(res.status, 400);
+        assert.partialDeepStrictEqual(JSON.parse(res.body), { ok: false });
+        assert.deepEqual(calls, []);
+      } finally {
+        handle.release();
+      }
     });
-
-    try {
-      const res = await call(handle.socket, "/v1/set_env", handle.env.IDLEBIZ_RUN_TOKEN, body);
-      expect(res.status).toBe(400);
-      expect(JSON.parse(res.body)).toMatchObject({ ok: false });
-      expect(calls).toEqual([]);
-    } finally {
-      handle.release();
-    }
-  });
+  }
 
   it("knows a run by the socket it was reached on: another run's token there is refused", async () => {
     const heard: string[] = [];
@@ -206,10 +209,10 @@ describe("run-scoped control-plane requests", () => {
     });
 
     try {
-      expect(lead.socket).not.toBe(teammate.socket);
-      expect(lead.env.IDLEBIZ_RUN_TOKEN).not.toBe(teammate.env.IDLEBIZ_RUN_TOKEN);
+      assert.notEqual(lead.socket, teammate.socket);
+      assert.notEqual(lead.env.IDLEBIZ_RUN_TOKEN, teammate.env.IDLEBIZ_RUN_TOKEN);
       const crossed = await call(teammate.socket, "/v1/open_bet", lead.env.IDLEBIZ_RUN_TOKEN, "{}");
-      expect(crossed.status).toBe(401);
+      assert.equal(crossed.status, 401);
 
       const own = await call(
         teammate.socket,
@@ -218,8 +221,8 @@ describe("run-scoped control-plane requests", () => {
         "{}",
       );
 
-      expect(own.status).toBe(200);
-      expect(heard).toEqual(["teammate read_team_chat"]);
+      assert.equal(own.status, 200);
+      assert.deepEqual(heard, ["teammate read_team_chat"]);
     } finally {
       lead.release();
       teammate.release();
@@ -228,11 +231,11 @@ describe("run-scoped control-plane requests", () => {
 
   it("makes each socket the founder's alone, in a folder only the founder's user opens, and removes it when the run settles", async () => {
     const handle = await controlPlane.registerRun(() => done("never"));
-    expect(path.dirname(handle.socket)).toBe(socketDirs(root, home).inSave);
-    expect(handle.env.IDLEBIZ_API_SOCKET).toBe(handle.socket);
-    expect(statSync(handle.socket).isSocket()).toBe(true);
-    expect(permissions(handle.socket)).toBe("600");
-    expect(permissions(path.dirname(handle.socket))).toBe("700");
+    assert.equal(path.dirname(handle.socket), socketDirs(root, home).inSave);
+    assert.equal(handle.env.IDLEBIZ_API_SOCKET, handle.socket);
+    assert.equal(statSync(handle.socket).isSocket(), true);
+    assert.equal(permissions(handle.socket), "600");
+    assert.equal(permissions(path.dirname(handle.socket)), "700");
     const token = handle.env.IDLEBIZ_RUN_TOKEN;
 
     const missing = await Promise.all([
@@ -241,15 +244,19 @@ describe("run-scoped control-plane requests", () => {
       call(handle.socket, "/v1/read_team_chat", token, null),
     ]);
 
-    expect(missing.map(({ status }) => status)).toEqual([404, 404, 404]);
+    assert.deepEqual(
+      missing.map(({ status }) => status),
+      [404, 404, 404],
+    );
     handle.release();
-    expect(existsSync(handle.socket)).toBe(false);
+    assert.equal(existsSync(handle.socket), false);
   });
 
   it("sweeps what a crash left behind at start, and hands a run no socket once stopped", async () => {
     controlPlane.stop();
-    await expect(controlPlane.registerRun(() => done("never"))).rejects.toThrow(
-      "control plane not started",
+    await assert.rejects(
+      controlPlane.registerRun(() => done("never")),
+      /control plane not started/u,
     );
     const { inSave, aside } = socketDirs(root, home);
 
@@ -259,12 +266,12 @@ describe("run-scoped control-plane requests", () => {
     }
 
     await controlPlane.start();
-    expect(existsSync(path.join(inSave, "stale"))).toBe(false);
-    expect(existsSync(path.join(aside, "stale"))).toBe(false);
+    assert.equal(existsSync(path.join(inSave, "stale")), false);
+    assert.equal(existsSync(path.join(aside, "stale")), false);
     const handle = await controlPlane.registerRun(() => done("never"));
-    expect(existsSync(handle.socket)).toBe(true);
+    assert.equal(existsSync(handle.socket), true);
     controlPlane.stop();
-    expect(existsSync(handle.socket)).toBe(false);
+    assert.equal(existsSync(handle.socket), false);
     await controlPlane.start();
   });
 });
@@ -273,7 +280,8 @@ describe("runSocketPath", () => {
   const id = "0123456789ab";
 
   it("puts a run's socket in the save, hidden from the company list", () => {
-    expect(runSocketPath("/Users/me/.idlebiz", "/Users/me", id)).toBe(
+    assert.equal(
+      runSocketPath("/Users/me/.idlebiz", "/Users/me", id),
       `/Users/me/.idlebiz/.run/${id}`,
     );
   });
@@ -281,22 +289,24 @@ describe("runSocketPath", () => {
   it("puts it in a folder in HOME named for the save when the save's path is too long", () => {
     const long = `/Users/me/${"deep/".repeat(20)}save`;
     const socket = runSocketPath(long, "/Users/me", id);
-    expect(socket).toBe(path.join(socketDirs(long, "/Users/me").aside, id));
-    expect(socket.startsWith("/Users/me/.idlebiz-run/")).toBe(true);
-    expect(Buffer.byteLength(socket)).toBeLessThanOrEqual(SOCKET_PATH_MAX_BYTES);
-    expect(path.dirname(runSocketPath(`${long}2`, "/Users/me", id))).not.toBe(path.dirname(socket));
+    assert.equal(socket, path.join(socketDirs(long, "/Users/me").aside, id));
+    assert.equal(socket.startsWith("/Users/me/.idlebiz-run/"), true);
+    assert.ok(Buffer.byteLength(socket) <= SOCKET_PATH_MAX_BYTES);
+    assert.notEqual(path.dirname(runSocketPath(`${long}2`, "/Users/me", id)), path.dirname(socket));
   });
 
   it("refuses, naming macOS's limit, when neither fits", () => {
     const long = `/Users/${"x".repeat(100)}`;
-    expect(() => runSocketPath(`${long}/.idlebiz`, long, id)).toThrow(
-      `longer than the ${SOCKET_PATH_MAX_BYTES} bytes macOS allows`,
+    assert.throws(
+      () => runSocketPath(`${long}/.idlebiz`, long, id),
+      ({ message }: Error) =>
+        message.includes(`longer than the ${SOCKET_PATH_MAX_BYTES} bytes macOS allows`),
     );
   });
 
   it("counts bytes, not characters", () => {
     const save = `/${"é".repeat(45)}`;
-    expect(save.length + "/.run/".length + id.length).toBeLessThanOrEqual(SOCKET_PATH_MAX_BYTES);
-    expect(runSocketPath(save, "/Users/me", id).startsWith("/Users/me/.idlebiz-run/")).toBe(true);
+    assert.ok(save.length + "/.run/".length + id.length <= SOCKET_PATH_MAX_BYTES);
+    assert.equal(runSocketPath(save, "/Users/me", id).startsWith("/Users/me/.idlebiz-run/"), true);
   });
 });

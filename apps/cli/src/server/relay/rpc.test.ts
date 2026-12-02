@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { z } from "zod";
 import { createPeer } from "./rpc.ts";
 import type { Peer } from "./rpc.ts";
@@ -31,8 +32,8 @@ describe("the relay's JSON-RPC peer", () => {
     const { a, b } = pair();
     b.handle("double", z.object({ n: z.number() }), ({ n }) => n * 2);
     a.handle("greet", z.string(), (name) => `hello ${name}`);
-    await expect(a.request("double", { n: 21 }, z.number())).resolves.toBe(42);
-    await expect(b.request("greet", "founder", z.string())).resolves.toBe("hello founder");
+    assert.equal(await a.request("double", { n: 21 }, z.number()), 42);
+    assert.equal(await b.request("greet", "founder", z.string()), "hello founder");
   });
 
   it("answers a refusal, never a hang: an unknown method, a bad payload, a handler's throw", async () => {
@@ -40,9 +41,9 @@ describe("the relay's JSON-RPC peer", () => {
     b.handle("strict", z.object({ n: z.number() }), () => {
       throw new Error("not today");
     });
-    await expect(a.request("missing", null, z.null())).rejects.toThrow(/no method missing/u);
-    await expect(a.request("strict", { n: "1" }, z.null())).rejects.toThrow(/expected number/u);
-    await expect(a.request("strict", { n: 1 }, z.null())).rejects.toThrow("not today");
+    await assert.rejects(a.request("missing", null, z.null()), /no method missing/u);
+    await assert.rejects(a.request("strict", { n: "1" }, z.null()), /expected number/u);
+    await assert.rejects(a.request("strict", { n: 1 }, z.null()), /not today/u);
   });
 
   it("delivers notifications its listener parses, and hands every other line to stray", () => {
@@ -54,8 +55,8 @@ describe("the relay's JSON-RPC peer", () => {
     a.notify("nobody", null);
     b.receive("not json");
     b.receive(JSON.stringify({ id: 99, jsonrpc: "2.0", result: null }));
-    expect(heard).toEqual([true]);
-    expect(strays).toHaveLength(4);
+    assert.deepEqual(heard, [true]);
+    assert.equal(strays.length, 4);
   });
 
   it("takes an answer with neither a result nor an error as no answer at all", async () => {
@@ -69,8 +70,8 @@ describe("the relay's JSON-RPC peer", () => {
 
     const asked = asker.request("host.copyText", { text: "x" }, z.null());
     asker.receive(JSON.stringify({ id: 1, jsonrpc: "2.0" }));
-    await expect(asked).rejects.toThrow(/neither one result nor one error/u);
-    expect(written).toHaveLength(1);
+    await assert.rejects(asked, /neither one result nor one error/u);
+    assert.equal(written.length, 1);
   });
 
   it("says a listener's throw, and keeps reading", () => {
@@ -85,8 +86,8 @@ describe("the relay's JSON-RPC peer", () => {
     });
     a.notify("tray", "refused");
     a.notify("tray", "fine");
-    expect(failures).toEqual(["b:tray: over budget"]);
-    expect(heard).toEqual(["fine"]);
+    assert.deepEqual(failures, ["b:tray: over budget"]);
+    assert.deepEqual(heard, ["fine"]);
   });
 
   it("fails what is in flight, and what is asked after, once the other end is gone", async () => {
@@ -100,7 +101,7 @@ describe("the relay's JSON-RPC peer", () => {
 
     const asked = lonely.request("hello", null, z.null());
     lonely.close("the shell is gone");
-    await expect(asked).rejects.toThrow("the shell is gone");
-    await expect(lonely.request("hello", null, z.null())).rejects.toThrow("the shell is gone");
+    await assert.rejects(asked, /the shell is gone/u);
+    await assert.rejects(lonely.request("hello", null, z.null()), /the shell is gone/u);
   });
 });

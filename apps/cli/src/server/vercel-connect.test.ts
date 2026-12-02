@@ -1,4 +1,5 @@
-import { expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { it } from "node:test";
 import * as store from "./store/store.ts";
 import { getSecret, setSecret } from "./vault/vault.ts";
 import {
@@ -55,16 +56,17 @@ const vercelAccount = (override: Override = () => null) => {
 it("rejects an unknown product before replacing the founder's credential", async () => {
   await setSecret("VERCEL_TOKEN", "existing-token");
 
-  await expect(
+  await assert.rejects(
     connectVercel({
       productId: "missing",
       projectId: "prj_new",
       projectName: "new-project",
       token: "replacement-token",
     }),
-  ).rejects.toThrow("no product missing");
+    /no product missing/u,
+  );
 
-  expect(getSecret("VERCEL_TOKEN")).toBe("existing-token");
+  assert.equal(getSecret("VERCEL_TOKEN"), "existing-token");
 });
 
 it("unbinds the active product without removing the token every product deploys with", async () => {
@@ -79,8 +81,8 @@ it("unbinds the active product without removing the token every product deploys 
   disconnectVercel(product.id);
   store.initStore();
 
-  expect(store.requireProduct(product.id).vercel).toBeNull();
-  expect(getSecret("VERCEL_TOKEN")).toBe("shared-token");
+  assert.equal(store.requireProduct(product.id).vercel, null);
+  assert.equal(getSecret("VERCEL_TOKEN"), "shared-token");
 });
 
 it("binds a product with the saved token when none is given, leaving it as it was", async () => {
@@ -89,8 +91,8 @@ it("binds a product with the saved token when none is given, leaving it as it wa
 
   await connectVercel({ productId: product.id, projectId: "prj_acme", projectName: "acme" });
 
-  expect(store.requireProduct(product.id).vercel?.projectId).toBe("prj_acme");
-  expect(getSecret("VERCEL_TOKEN")).toBe("saved-token");
+  assert.equal(store.requireProduct(product.id).vercel?.projectId, "prj_acme");
+  assert.equal(getSecret("VERCEL_TOKEN"), "saved-token");
 });
 
 it("saves a token with no project picked, leaving the product for its first deploy to bind", async () => {
@@ -98,28 +100,31 @@ it("saves a token with no project picked, leaving the product for its first depl
 
   const connection = await saveVercelToken({ productId: product.id, token: "fresh-token" });
 
-  expect(getSecret("VERCEL_TOKEN")).toBe("fresh-token");
-  expect(store.requireProduct(product.id).vercel).toBeNull();
-  expect(connection).toEqual({ kind: "token" });
+  assert.equal(getSecret("VERCEL_TOKEN"), "fresh-token");
+  assert.equal(store.requireProduct(product.id).vercel, null);
+  assert.deepEqual(connection, { kind: "token" });
 });
 
 it("answers every product with the first token, however it is saved, and only the one bound after", async () => {
   const product = foundProduct();
 
-  expect([
-    await connectVercel({
-      productId: product.id,
-      projectId: "prj_a",
-      projectName: "a",
-      token: "first",
-    }),
-    await saveVercelToken({ productId: product.id, token: "second" }),
-    await connectVercel({ productId: product.id, projectId: "prj_b", projectName: "b" }),
-  ]).toEqual([
-    { kind: "token" },
-    { kind: "product", productId: product.id },
-    { kind: "product", productId: product.id },
-  ]);
+  assert.deepEqual(
+    [
+      await connectVercel({
+        productId: product.id,
+        projectId: "prj_a",
+        projectName: "a",
+        token: "first",
+      }),
+      await saveVercelToken({ productId: product.id, token: "second" }),
+      await connectVercel({ productId: product.id, projectId: "prj_b", projectName: "b" }),
+    ],
+    [
+      { kind: "token" },
+      { kind: "product", productId: product.id },
+      { kind: "product", productId: product.id },
+    ],
+  );
 });
 
 it("lists the saved token's projects when none is given", async () => {
@@ -128,41 +133,41 @@ it("lists the saved token's projects when none is given", async () => {
 
   const listed = await listVercelProjects();
 
-  expect(listed).toEqual({
+  assert.deepEqual(listed, {
     account: "kai",
     kind: "loaded",
     projects: [{ id: "prj_acme", name: "acme" }],
   });
-  expect(new Set(tokens)).toEqual(new Set(["Bearer saved-token"]));
-  expect(getSecret("VERCEL_TOKEN")).toBe("saved-token");
+  assert.deepEqual(new Set(tokens), new Set(["Bearer saved-token"]));
+  assert.equal(getSecret("VERCEL_TOKEN"), "saved-token");
 });
 
 it("lists nothing, and asks Vercel nothing, with no token given or saved", async () => {
   const tokens = vercelAccount();
 
-  await expect(listVercelProjects()).resolves.toEqual({ kind: "refused" });
-  expect(tokens).toEqual([]);
+  assert.deepEqual(await listVercelProjects(), { kind: "refused" });
+  assert.deepEqual(tokens, []);
 });
 
 const status = (code: number) => Promise.resolve(new Response("{}", { status: code }));
 
 it("rejects a token Vercel refuses", async () => {
   vercelAccount(({ pathname }) => (pathname === "/v2/user" ? status(403) : null));
-  await expect(listVercelProjects("revoked")).resolves.toEqual({ kind: "refused" });
+  assert.deepEqual(await listVercelProjects("revoked"), { kind: "refused" });
 
   vercelAccount(({ pathname }) => (pathname === "/v2/user" ? status(401) : null));
-  await expect(listVercelProjects("mistyped")).resolves.toEqual({ kind: "refused" });
+  assert.deepEqual(await listVercelProjects("mistyped"), { kind: "refused" });
 });
 
 it("tells Vercel out of reach apart from a refused token", async () => {
   vercelAccount(() => Promise.reject(new TypeError("fetch failed")));
-  await expect(listVercelProjects("offline")).resolves.toEqual({
+  assert.deepEqual(await listVercelProjects("offline"), {
     kind: "unreachable",
     reason: "fetch failed",
   });
 
   vercelAccount(() => Promise.reject(new DOMException("timed out", "TimeoutError")));
-  await expect(listVercelProjects("slow")).resolves.toMatchObject({ kind: "unreachable" });
+  assert.partialDeepStrictEqual(await listVercelProjects("slow"), { kind: "unreachable" });
 });
 
 const twoTeams: Override = ({ pathname, teamId }) => {
@@ -180,18 +185,18 @@ const twoTeams: Override = ({ pathname, teamId }) => {
 it("fails the listing when one team is down, rather than listing it short", async () => {
   vercelAccount((call) => (call.teamId === "team_a" ? status(500) : twoTeams(call)));
 
-  await expect(listVercelProjects("token")).resolves.toMatchObject({ kind: "unreachable" });
+  assert.partialDeepStrictEqual(await listVercelProjects("token"), { kind: "unreachable" });
 });
 
 it("keeps every other project when the token is refused one team", async () => {
   vercelAccount((call) => (call.teamId === "team_a" ? status(403) : twoTeams(call)));
 
-  await expect(listVercelProjects("token")).resolves.toEqual({
+  assert.deepEqual(await listVercelProjects("token"), {
     account: "kai",
     kind: "loaded",
     projects: [
       { id: "prj_acme", name: "acme" },
-      { id: "prj_team_b", name: "team_b", teamId: "team_b" },
+      { id: "prj_team_b", name: "team_b", teamId: "team_b", teamName: undefined },
     ],
   });
 });
@@ -201,12 +206,12 @@ it("lists a team-scoped token's projects when it is refused the personal account
     call.pathname === "/v9/projects" && call.teamId === null ? status(403) : twoTeams(call),
   );
 
-  await expect(listVercelProjects("token")).resolves.toEqual({
+  assert.deepEqual(await listVercelProjects("token"), {
     account: "kai",
     kind: "loaded",
     projects: [
-      { id: "prj_team_a", name: "team_a", teamId: "team_a" },
-      { id: "prj_team_b", name: "team_b", teamId: "team_b" },
+      { id: "prj_team_a", name: "team_a", teamId: "team_a", teamName: undefined },
+      { id: "prj_team_b", name: "team_b", teamId: "team_b", teamName: undefined },
     ],
   });
 });
@@ -214,7 +219,7 @@ it("lists a team-scoped token's projects when it is refused the personal account
 it("lists a token's own projects when it is refused the team list", async () => {
   vercelAccount(({ pathname }) => (pathname === "/v2/teams" ? status(403) : null));
 
-  await expect(listVercelProjects("token")).resolves.toEqual({
+  assert.deepEqual(await listVercelProjects("token"), {
     account: "kai",
     kind: "loaded",
     projects: [{ id: "prj_acme", name: "acme" }],
@@ -239,7 +244,7 @@ it("names the team of a project that shares its name with a personal one", async
       : Promise.resolve(Response.json({ projects: [{ id: `prj_${teamId}`, name: "acme" }] }));
   });
 
-  await expect(listVercelProjects("token")).resolves.toEqual({
+  assert.deepEqual(await listVercelProjects("token"), {
     account: "kai",
     kind: "loaded",
     projects: [
@@ -268,7 +273,7 @@ it("lists a project the personal account and its team both return once, under th
         );
   });
 
-  await expect(listVercelProjects("token")).resolves.toEqual({
+  assert.deepEqual(await listVercelProjects("token"), {
     account: "kai",
     kind: "loaded",
     projects: [

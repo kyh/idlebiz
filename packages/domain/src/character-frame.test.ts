@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { SHEET_COLUMNS, SIT_START, STRIP_FRAMES, WALK_START } from "./character-frame.ts";
 
 describe("a sheet's strips", () => {
@@ -9,6 +10,6 @@ describe("a sheet's strips", () => {
       (start) => (start % SHEET_COLUMNS) + STRIP_FRAMES > SHEET_COLUMNS,
     );
 
-    expect(wrapping).toEqual([]);
+    assert.deepEqual(wrapping, []);
   });
 });

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import type { HireProposal } from "@repo/domain/hire";
 import { START, failureOf, nextFlow, sceneOf } from "./onboarding-flow.ts";
 import type { Flow, FlowEvent } from "./onboarding-flow.ts";
@@ -52,27 +53,27 @@ describe("the founding flow", () => {
       forward(),
     ]);
 
-    expect(founding).toEqual({ hires, step: "finalize" });
+    assert.deepEqual(founding, { hires, step: "finalize" });
   });
 
   it("waits on the intro while the CLI is still being checked", () => {
     const intro = replay([forward()]);
-    expect(nextFlow(intro, forward("checking"))).toBe(intro);
-    expect(nextFlow(intro, forward("signed-out"))).toEqual({ step: "auth" });
-    expect(nextFlow(intro, forward("signed-in"))).toEqual({ step: "founder" });
+    assert.equal(nextFlow(intro, forward("checking")), intro);
+    assert.deepEqual(nextFlow(intro, forward("signed-out")), { step: "auth" });
+    assert.deepEqual(nextFlow(intro, forward("signed-in")), { step: "founder" });
   });
 
   it("moves the auth step on only once a CLI signs in", () => {
     const auth: Flow = { step: "auth" };
-    expect(nextFlow(auth, forward("signed-out"))).toBe(auth);
-    expect(nextFlow(auth, { kind: "signed-in" })).toEqual({ step: "founder" });
+    assert.equal(nextFlow(auth, forward("signed-out")), auth);
+    assert.deepEqual(nextFlow(auth, { kind: "signed-in" }), { step: "founder" });
   });
 
   it("holds a name step until something is typed", () => {
     const founder: Flow = { step: "founder" };
-    expect(nextFlow(founder, { ...forward(), founderName: "  " })).toBe(founder);
+    assert.equal(nextFlow(founder, { ...forward(), founderName: "  " }), founder);
     const company: Flow = { step: "company" };
-    expect(nextFlow(company, { ...forward(), companyName: "" })).toBe(company);
+    assert.equal(nextFlow(company, { ...forward(), companyName: "" }), company);
   });
 
   it("refuses back on the team, the budget and the founding", () => {
@@ -85,19 +86,19 @@ describe("the founding flow", () => {
     ];
 
     for (const flow of steps) {
-      expect(nextFlow(flow, { kind: "back" })).toBe(flow);
+      assert.equal(nextFlow(flow, { kind: "back" }), flow);
     }
 
-    expect(nextFlow({ step: "pitch" }, { kind: "back" })).toEqual({ step: "biztype" });
+    assert.deepEqual(nextFlow({ step: "pitch" }, { kind: "back" }), { step: "biztype" });
   });
 
   it("clears the team and goes back to the pitch on a rewrite", () => {
-    expect(nextFlow(failedFlow, { kind: "rewrite" })).toEqual({ step: "pitch" });
+    assert.deepEqual(nextFlow(failedFlow, { kind: "rewrite" }), { step: "pitch" });
   });
 
   it("casts again on a search again, from a cast team or a failed one", () => {
     for (const flow of [castFlow, failedFlow]) {
-      expect(nextFlow(flow, { kind: "recast" })).toEqual({
+      assert.deepEqual(nextFlow(flow, { kind: "recast" }), {
         step: "team",
         team: { kind: "casting" },
       });
@@ -106,28 +107,28 @@ describe("the founding flow", () => {
 
   it("lands a casting's result only while it is casting", () => {
     const casting: Flow = { step: "team", team: { kind: "casting" } };
-    expect(nextFlow(casting, { kind: "cast-failed", message: "busy" })).toEqual({
+    assert.deepEqual(nextFlow(casting, { kind: "cast-failed", message: "busy" }), {
       step: "team",
       team: { kind: "failed", message: "busy" },
     });
-    expect(nextFlow(castFlow, { hires: [], kind: "cast" })).toBe(castFlow);
+    assert.equal(nextFlow(castFlow, { hires: [], kind: "cast" }), castFlow);
   });
 
   it("founds only with somebody to found it with", () => {
     const empty: Flow = { failure: null, hires: [], step: "budget" };
-    expect(nextFlow(empty, forward())).toBe(empty);
+    assert.equal(nextFlow(empty, forward()), empty);
   });
 
   it("returns a refused founding to the budget with main's reason", () => {
     const refused = nextFlow({ hires, step: "finalize" }, { kind: "found-failed", message: "no" });
-    expect(refused).toEqual({ failure: "no", hires, step: "budget" });
-    expect(failureOf(refused)).toBe("no");
-    expect(failureOf(nextFlow(refused, forward()))).toBeNull();
+    assert.deepEqual(refused, { failure: "no", hires, step: "budget" });
+    assert.equal(failureOf(refused), "no");
+    assert.equal(failureOf(nextFlow(refused, forward())), null);
   });
 
   it("starts the cursor over when a search again recasts the team", () => {
     const recast = nextFlow(castFlow, { kind: "recast" });
-    expect(sceneOf(recast)).not.toBe(sceneOf(castFlow));
-    expect(sceneOf(nextFlow(recast, { hires, kind: "cast" }))).toBe(sceneOf(castFlow));
+    assert.notEqual(sceneOf(recast), sceneOf(castFlow));
+    assert.equal(sceneOf(nextFlow(recast, { hires, kind: "cast" })), sceneOf(castFlow));
   });
 });

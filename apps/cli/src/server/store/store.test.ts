@@ -8,7 +8,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it, mock } from "node:test";
 import type { ActivityEvent } from "@repo/domain/activity";
 import { UNNAMED_PRODUCT_DESCRIPTION } from "@repo/domain/domain";
 import { activityEvents, publishActivity } from "../activity.ts";
@@ -71,11 +72,14 @@ describe("the shipping log", () => {
     const task = store.createTask({ origin: "founder", title: "Ship it" });
     finish(task.id, emp.id, "shipped");
 
-    expect(existsSync(path.join(tasksDir(), task.id))).toBe(false);
-    expect(existsSync(path.join(shippedDir(), task.id, "TASK.md"))).toBe(true);
-    expect(store.listOpenTasks()).toEqual([]);
-    expect(store.getTask(task.id)).toBeNull();
-    expect(store.listShippedTasks().map((t) => t.id)).toEqual([task.id]);
+    assert.equal(existsSync(path.join(tasksDir(), task.id)), false);
+    assert.equal(existsSync(path.join(shippedDir(), task.id, "TASK.md")), true);
+    assert.deepEqual(store.listOpenTasks(), []);
+    assert.equal(store.getTask(task.id), null);
+    assert.deepEqual(
+      store.listShippedTasks().map((t) => t.id),
+      [task.id],
+    );
   });
 
   it("reads the shipping log from disk only when asked, and boot shelves done work left in the queue", () => {
@@ -93,15 +97,19 @@ describe("the shipping log", () => {
     renameSync(strandedPkg, path.join(tasksDir(), stranded.id));
 
     store.initStore();
-    expect(existsSync(path.join(tasksDir(), stranded.id))).toBe(false);
-    expect(existsSync(strandedPkg)).toBe(true);
-    expect(store.listOpenTasks().map((t) => t.id)).toEqual([open.id]);
-    expect(
+    assert.equal(existsSync(path.join(tasksDir(), stranded.id)), false);
+    assert.equal(existsSync(strandedPkg), true);
+    assert.deepEqual(
+      store.listOpenTasks().map((t) => t.id),
+      [open.id],
+    );
+    assert.deepEqual(
       store
         .listShippedTasks()
         .map((t) => t.id)
         .toSorted(),
-    ).toEqual([stranded.id, shipped.id].toSorted());
+      [stranded.id, shipped.id].toSorted(),
+    );
   });
 
   it("never hands a new task a slug the shipping log already holds", () => {
@@ -110,11 +118,11 @@ describe("the shipping log", () => {
 
     for (const slug of ["same-title", "same-title-2"]) {
       const task = store.createTask({ origin: "founder", title: "Same title" });
-      expect(task.id).toBe(slug);
+      assert.equal(task.id, slug);
       finish(task.id, emp.id, "done");
     }
 
-    expect(store.createTask({ origin: "founder", title: "Same title" }).id).toBe("same-title-3");
+    assert.equal(store.createTask({ origin: "founder", title: "Same title" }).id, "same-title-3");
   });
 });
 
@@ -122,20 +130,20 @@ describe("products", () => {
   it("founds a company with its first product's code in its package and a shared/ beside it", () => {
     const co = foundAcme();
     const [first, ...rest] = store.listProducts();
-    expect(rest).toEqual([]);
-    expect(first?.name).toBe(co.name);
-    expect(first?.workspaceDir).toBe(productWorkspace(first?.id ?? ""));
-    expect(co.workspaceDir).toBe(sharedDir());
-    expect(existsSync(first?.workspaceDir ?? "")).toBe(true);
-    expect(existsSync(co.workspaceDir)).toBe(true);
-    expect(existsSync(path.join(productsDir(), first?.id ?? "", "PRODUCT.md"))).toBe(true);
+    assert.deepEqual(rest, []);
+    assert.equal(first?.name, co.name);
+    assert.equal(first?.workspaceDir, productWorkspace(first?.id ?? ""));
+    assert.equal(co.workspaceDir, sharedDir());
+    assert.equal(existsSync(first?.workspaceDir ?? ""), true);
+    assert.equal(existsSync(co.workspaceDir), true);
+    assert.equal(existsSync(path.join(productsDir(), first?.id ?? "", "PRODUCT.md")), true);
   });
 
   it("founds a company with no pitch, its first product left for the team to name", () => {
     foundAcme([], { mission: null });
     store.initStore();
-    expect(store.getCompany()?.mission).toBeNull();
-    expect(store.listProducts()[0]?.description).toBe(UNNAMED_PRODUCT_DESCRIPTION);
+    assert.equal(store.getCompany()?.mission, null);
+    assert.equal(store.listProducts()[0]?.description, UNNAMED_PRODUCT_DESCRIPTION);
   });
 
   it("names a product the lead picked, keeping its slug, on disk and in every agent's instructions", () => {
@@ -149,49 +157,56 @@ describe("products", () => {
       name: " Ledgerly ",
     });
 
-    expect(named).toMatchObject({
+    assert.partialDeepStrictEqual(named, {
       description: "Invoices that chase themselves.",
       id,
       name: "Ledgerly",
     });
     store.initStore();
-    expect(store.getProduct(id)).toMatchObject({
+    assert.partialDeepStrictEqual(store.getProduct(id), {
       description: "Invoices that chase themselves.",
       name: "Ledgerly",
     });
-    expect(store.employeeInstructions(emp.id)).toContain(
-      `**Ledgerly** (\`${id}\`) — Invoices that chase themselves.`,
+    assert.ok(
+      store
+        .employeeInstructions(emp.id)
+        .includes(`**Ledgerly** (\`${id}\`) — Invoices that chase themselves.`),
     );
   });
 
-  it.each([
+  for (const [what, draft] of [
     ["an empty name", { description: "x", name: "  " }],
     ["a name past 80 characters", { description: "x", name: "n".repeat(81) }],
     ["an empty description", { description: "", name: "Ledgerly" }],
     ["a description past 600 characters", { description: "d".repeat(601), name: "Ledgerly" }],
     ["the unnamed placeholder", { description: UNNAMED_PRODUCT_DESCRIPTION, name: "Ledgerly" }],
-  ])("refuses to name a product with %s", (_what, draft) => {
-    foundAcme();
-    const [first] = store.listProducts();
-    expect(() => store.nameProduct(first?.id ?? "", draft)).toThrow(RefusalError);
-    expect(store.listProducts()[0]?.name).toBe(first?.name);
-  });
+  ] as const) {
+    it(`refuses to name a product with ${what}`, () => {
+      foundAcme();
+      const [first] = store.listProducts();
+      assert.throws(() => store.nameProduct(first?.id ?? "", draft), RefusalError);
+      assert.equal(store.listProducts()[0]?.name, first?.name);
+    });
+  }
 
   it("refuses to name a product it does not have, or one it retired", () => {
     foundAcme();
     const gadget = store.createProduct({ description: "x", name: "Gadget" });
     store.killProduct(gadget.id, "dud", null);
     const draft = { description: "x", name: "Ledgerly" };
-    expect(() => store.nameProduct("nope", draft)).toThrow('No product "nope" here');
-    expect(() => store.nameProduct(gadget.id, draft)).toThrow(`${gadget.id} is retired`);
+    assert.throws(() => store.nameProduct("nope", draft), /No product "nope" here/u);
+    assert.throws(
+      () => store.nameProduct(gadget.id, draft),
+      ({ message }: Error) => message.includes(`${gadget.id} is retired`),
+    );
   });
 
   it("gives a save without a shared folder one at boot", () => {
     const co = foundAcme();
     rmSync(co.workspaceDir, { recursive: true });
     store.initStore();
-    expect(store.getCompany()?.workspaceDir).toBe(sharedDir());
-    expect(existsSync(co.workspaceDir)).toBe(true);
+    assert.equal(store.getCompany()?.workspaceDir, sharedDir());
+    assert.equal(existsSync(co.workspaceDir), true);
   });
 
   it("gives a later product its own workspace and tells every agent about it", () => {
@@ -203,10 +218,10 @@ describe("products", () => {
       name: "Gadget",
     });
 
-    expect(gadget.workspaceDir).toBe(productWorkspace(gadget.id));
-    expect(existsSync(gadget.workspaceDir)).toBe(true);
-    expect(store.employeeInstructions(emp.id)).toContain(gadget.workspaceDir);
-    expect(store.attentionProduct()?.id).toBe(store.listProducts()[0]?.id);
+    assert.equal(gadget.workspaceDir, productWorkspace(gadget.id));
+    assert.equal(existsSync(gadget.workspaceDir), true);
+    assert.ok(store.employeeInstructions(emp.id).includes(gadget.workspaceDir));
+    assert.equal(store.attentionProduct()?.id, store.listProducts()[0]?.id);
   });
 
   it("attributes a ship to the product the task named, and turns autopilot to the other", () => {
@@ -217,11 +232,11 @@ describe("products", () => {
     const task = store.createTask({ origin: "founder", productId: gadget.id, title: "Ship it" });
     finish(task.id, emp.id, "done");
     store.recordShip(task.productId, "shipped");
-    expect(store.getProduct(gadget.id)?.ships).toBe(1);
-    expect(store.getProduct(first?.id ?? "")?.ships).toBe(0);
-    expect(store.getCompany()?.ships).toBe(1);
-    expect(store.attentionProduct()?.id).toBe(first?.id);
-    expect(store.listShippedTasks()[0]?.productId).toBe(gadget.id);
+    assert.equal(store.getProduct(gadget.id)?.ships, 1);
+    assert.equal(store.getProduct(first?.id ?? "")?.ships, 0);
+    assert.equal(store.getCompany()?.ships, 1);
+    assert.equal(store.attentionProduct()?.id, first?.id);
+    assert.equal(store.listShippedTasks()[0]?.productId, gadget.id);
   });
 
   it("refuses to bind a product to a Vercel project another product holds", () => {
@@ -230,9 +245,9 @@ describe("products", () => {
     const gadget = store.createProduct({ description: "x", name: "Gadget" });
     const binding = { projectId: "prj_1", projectName: "site", teamId: null };
     store.setProductVercel(first?.id ?? "", binding);
-    expect(() => store.setProductVercel(gadget.id, binding)).toThrow(RefusalError);
-    expect(store.getProduct(gadget.id)?.vercel).toBeNull();
-    expect(store.setProductVercel(first?.id ?? "", binding).vercel).toEqual(binding);
+    assert.throws(() => store.setProductVercel(gadget.id, binding), RefusalError);
+    assert.equal(store.getProduct(gadget.id)?.vercel, null);
+    assert.deepEqual(store.setProductVercel(first?.id ?? "", binding).vercel, binding);
   });
 });
 
@@ -245,13 +260,13 @@ describe("a write that fails", () => {
     const undo = refuseWritesTo(taskFile(task.id));
 
     try {
-      expect(() => store.lockTaskForRun(task.id, "run-1")).toThrow();
+      assert.throws(() => store.lockTaskForRun(task.id, "run-1"));
     } finally {
       undo();
     }
 
-    expect(store.getTask(task.id)?.state.kind).toBe("queued");
-    expect(store.lockTaskForRun(task.id, "run-2")?.state).toMatchObject({
+    assert.equal(store.getTask(task.id)?.state.kind, "queued");
+    assert.partialDeepStrictEqual(store.lockTaskForRun(task.id, "run-2")?.state, {
       kind: "running",
       runId: "run-2",
     });
@@ -266,12 +281,12 @@ describe("a write that fails", () => {
     const undo = refuseWritesTo(taskFile(task.id));
 
     try {
-      expect(() => store.failTask(task.id, "run-1", "boom")).toThrow();
+      assert.throws(() => store.failTask(task.id, "run-1", "boom"));
     } finally {
       undo();
     }
 
-    expect(store.getTask(task.id)).toMatchObject({
+    assert.partialDeepStrictEqual(store.getTask(task.id), {
       attempts: 1,
       state: { kind: "queued", lastError: "boom" },
     });
@@ -286,36 +301,42 @@ describe("founding publication", () => {
     });
     const files = saveSnapshot(companyDir());
 
-    expect(files.has("COMPANY.md")).toBe(true);
-    expect(files.has("products/acme/PRODUCT.md")).toBe(true);
-    expect(files.has("agents/priya/AGENTS.md")).toBe(true);
-    expect(files.has("agents/mae/AGENTS.md")).toBe(true);
-    expect(files.has("routines/business-review/ROUTINE.md")).toBe(false);
-    expect(files.has("routines/playtest-session/ROUTINE.md")).toBe(true);
-    expect(files.get("agents/mae/AGENTS.md")).toContain("**hire**");
+    assert.equal(files.has("COMPANY.md"), true);
+    assert.equal(files.has("products/acme/PRODUCT.md"), true);
+    assert.equal(files.has("agents/priya/AGENTS.md"), true);
+    assert.equal(files.has("agents/mae/AGENTS.md"), true);
+    assert.equal(files.has("routines/business-review/ROUTINE.md"), false);
+    assert.equal(files.has("routines/playtest-session/ROUTINE.md"), true);
+    assert.ok(files.get("agents/mae/AGENTS.md")?.includes("**hire**"));
 
     for (const body of files.values()) {
-      expect(body).not.toContain(".founding-");
+      assert.ok(!body.includes(".founding-"));
     }
 
-    expect(existsSync(productWorkspace("acme"))).toBe(true);
-    expect(files.get("agents/priya/AGENTS.md")).toContain(productWorkspace("acme"));
-    expect(readdirSync(root).filter((entry) => entry.startsWith(".founding-"))).toEqual([]);
+    assert.equal(existsSync(productWorkspace("acme")), true);
+    assert.ok(files.get("agents/priya/AGENTS.md")?.includes(productWorkspace("acme")));
+    assert.deepEqual(
+      readdirSync(root).filter((entry) => entry.startsWith(".founding-")),
+      [],
+    );
 
-    expect(store.initStore()).toEqual({ skipped: [] });
-    expect(store.getCompany()?.leaderId).toBe("mae");
-    expect(
+    assert.deepEqual(store.initStore(), { skipped: [] });
+    assert.equal(store.getCompany()?.leaderId, "mae");
+    assert.deepEqual(
       store
         .listEmployees()
         .map((employee) => employee.id)
         .toSorted(),
-    ).toEqual(["mae", "priya"]);
-    expect(store.listRoutines().map((r) => r.id)).toEqual(["playtest-session"]);
+      ["mae", "priya"],
+    );
+    assert.deepEqual(
+      store.listRoutines().map((r) => r.id),
+      ["playtest-session"],
+    );
   });
 
-  it.each([false, true])(
-    "ignores an interrupted stage with COMPANY.md present: %s",
-    (hasCompanyFile) => {
+  for (const hasCompanyFile of [false, true]) {
+    it(`ignores an interrupted stage with COMPANY.md present: ${String(hasCompanyFile)}`, () => {
       const staging = path.join(root, ".founding-interrupted");
       mkdirSync(path.join(staging, "agents", "priya"), { recursive: true });
       writeFileSync(path.join(staging, "agents", "priya", "AGENTS.md"), "partial employee");
@@ -333,30 +354,32 @@ describe("founding publication", () => {
 
       const before = saveSnapshot(staging);
 
-      expect(store.initStore()).toEqual({ skipped: [] });
-      expect(store.getCompany()).toBeNull();
-      expect(existsSync(companyDir())).toBe(false);
+      assert.deepEqual(store.initStore(), { skipped: [] });
+      assert.equal(store.getCompany(), null);
+      assert.equal(existsSync(companyDir()), false);
 
       foundAcme([], { budget: { capUsd: 0, mode: "capped" } });
 
-      expect(store.getCompany()?.id).toBe("acme");
-      expect(existsSync(companyFile())).toBe(true);
-      expect(saveSnapshot(staging)).toEqual(before);
-      expect(readdirSync(root).filter((entry) => entry.startsWith(".founding-"))).toEqual([
-        ".founding-interrupted",
-      ]);
-    },
-  );
+      assert.equal(store.getCompany()?.id, "acme");
+      assert.equal(existsSync(companyFile()), true);
+      assert.deepEqual(saveSnapshot(staging), before);
+      assert.deepEqual(
+        readdirSync(root).filter((entry) => entry.startsWith(".founding-")),
+        [".founding-interrupted"],
+      );
+    });
+  }
 });
 
 describe("the one company a root holds", () => {
   it("refuses to act with no company loaded", () => {
-    expect(store.getCompany()).toBeNull();
-    expect(store.getEmployee("nobody")).toBeNull();
-    expect(store.listQueuedTasks()).toEqual([]);
-    expect(() => store.listEmployees()).toThrow("no company is loaded");
-    expect(() => store.createTask({ origin: "founder", title: "No" })).toThrow(
-      "no company is loaded",
+    assert.equal(store.getCompany(), null);
+    assert.equal(store.getEmployee("nobody"), null);
+    assert.deepEqual(store.listQueuedTasks(), []);
+    assert.throws(() => store.listEmployees(), /no company is loaded/u);
+    assert.throws(
+      () => store.createTask({ origin: "founder", title: "No" }),
+      /no company is loaded/u,
     );
   });
 
@@ -364,15 +387,14 @@ describe("the one company a root holds", () => {
     foundAcme();
     const before = saveSnapshot(companyDir());
 
-    expect(() => foundAcme()).toThrow("already active");
+    assert.throws(() => foundAcme(), /already active/u);
 
-    expect(store.getCompany()?.name).toBe("Acme");
-    expect(saveSnapshot(companyDir())).toEqual(before);
+    assert.equal(store.getCompany()?.name, "Acme");
+    assert.deepEqual(saveSnapshot(companyDir()), before);
   });
 
-  it.each(["a COMPANY.md that does not parse", "no COMPANY.md"])(
-    "starts no company, and founds none over it, when the save holds %s",
-    (failure) => {
+  for (const failure of ["a COMPANY.md that does not parse", "no COMPANY.md"]) {
+    it(`starts no company, and founds none over it, when the save holds ${failure}`, () => {
       foundAcme([], { budget: { capUsd: 0, mode: "capped" } });
       const employee = store.createEmployee(recruit("Priya"));
       const task = store.createTask({ origin: "founder", title: "Waiting" });
@@ -388,26 +410,27 @@ describe("the one company a root holds", () => {
 
       const report = store.initStore();
 
-      expect(report.skipped).toEqual([
-        expect.objectContaining({ kind: "company", newerBuild: false, path: companyFile() }),
+      assert.equal(report.skipped.length, 1);
+      assert.partialDeepStrictEqual(report.skipped, [
+        { kind: "company", newerBuild: false, path: companyFile() },
       ]);
-      expect(store.getCompany()).toBeNull();
-      expect(store.listQueuedTasks()).toEqual([]);
+      assert.equal(store.getCompany(), null);
+      assert.deepEqual(store.listQueuedTasks(), []);
       scheduler.tick();
-      expect(() => foundAcme()).toThrow("loaded or repaired");
-      expect(saveSnapshot(companyDir())).toEqual(before);
-    },
-  );
+      assert.throws(() => foundAcme(), /loaded or repaired/u);
+      assert.deepEqual(saveSnapshot(companyDir()), before);
+    });
+  }
 
   it("founds beside a save of this build's format moved out of company/", () => {
     foundAcme();
     renameSync(companyDir(), path.join(root, "old-acme"));
 
-    expect(store.initStore()).toEqual({ skipped: [] });
+    assert.deepEqual(store.initStore(), { skipped: [] });
     foundAcme();
 
-    expect(store.getCompany()?.name).toBe("Acme");
-    expect(existsSync(path.join(root, "old-acme", "COMPANY.md"))).toBe(true);
+    assert.equal(store.getCompany()?.name, "Acme");
+    assert.equal(existsSync(path.join(root, "old-acme", "COMPANY.md")), true);
   });
 });
 
@@ -416,7 +439,7 @@ describe("the digest", () => {
 
   it("folds what happens after a look, and reading it is the next look", () => {
     foundAcme();
-    expect(store.takeDigest()).toBeNull();
+    assert.equal(store.takeDigest(), null);
     store.logActivity({ ...inRun, createdAt: 1, kind: "ship", message: "v0 shipped" }, true);
     store.logActivity(
       {
@@ -447,7 +470,7 @@ describe("the digest", () => {
     );
     store.logActivity({ ...inRun, createdAt: 5, kind: "message", message: "not counted" }, true);
 
-    expect(store.takeDigest()).toMatchObject({
+    assert.partialDeepStrictEqual(store.takeDigest(), {
       dead: 1,
       hired: ["Mira"],
       released: [],
@@ -456,7 +479,7 @@ describe("the digest", () => {
       ships: ["v0 shipped"],
       spentUsd: 0.25,
     });
-    expect(store.takeDigest()).toMatchObject({ runs: 0, shipped: 0, ships: [] });
+    assert.partialDeepStrictEqual(store.takeDigest(), { runs: 0, shipped: 0, ships: [] });
   });
 
   it("survives a restart mid-absence", () => {
@@ -464,10 +487,10 @@ describe("the digest", () => {
     store.markSeen(1234);
     store.logActivity({ ...inRun, createdAt: 2000, kind: "ship", message: "while closed" }, true);
     store.initStore();
-    expect(store.takeDigest()).toMatchObject({ ships: ["while closed"], since: 1234 });
+    assert.partialDeepStrictEqual(store.takeDigest(), { ships: ["while closed"], since: 1234 });
   });
 
-  it("still counts, and the event still goes out, when its file cannot be written", () => {
+  it("still counts, and the event still goes out, when its file cannot be written", (t) => {
     foundAcme();
     store.markSeen(1);
     rmSync(sinceLastLookFile());
@@ -479,7 +502,7 @@ describe("the digest", () => {
     };
 
     activityEvents.on("activity", listen);
-    const logged = vi.spyOn(console, "error");
+    const logged = t.mock.method(console, "error");
 
     try {
       publishActivity({
@@ -487,14 +510,19 @@ describe("the digest", () => {
         kind: "run.end",
         payload: { costUsd: 0.25, outcome: { kind: "done" }, settled: "done", summary: "done" },
       });
-      expect(store.takeDigest()).toMatchObject({ runs: 1, since: 1, spentUsd: 0.25 });
-      expect(logged).toHaveBeenCalledWith("[save the digest]", expect.any(Error));
+      assert.partialDeepStrictEqual(store.takeDigest(), { runs: 1, since: 1, spentUsd: 0.25 });
+      assert.ok(
+        logged.mock.calls.some(
+          ({ arguments: [label, detail] }) =>
+            label === "[save the digest]" && detail instanceof Error,
+        ),
+      );
     } finally {
       activityEvents.off("activity", listen);
-      logged.mockRestore();
+      logged.mock.restore();
     }
 
-    expect(heard).toEqual(["run.end"]);
+    assert.deepEqual(heard, ["run.end"]);
   });
 });
 
@@ -509,9 +537,9 @@ describe("what a run leaves behind", () => {
     const session = { id: "session-1", workspace: company.workspaceDir };
     store.noteRunEnd(emp.id, { instructionsDigest: "told-1", session });
 
-    expect(readFileSync(instructions, "utf-8")).toBe(before);
+    assert.equal(readFileSync(instructions, "utf-8"), before);
     store.initStore();
-    expect(store.getEmployee(emp.id)).toMatchObject({
+    assert.partialDeepStrictEqual(store.getEmployee(emp.id), {
       instructionsDigest: "told-1",
       lastRunMetrics: { revenueUsd: 12.5, users: null },
       session,
@@ -523,13 +551,13 @@ describe("what a run leaves behind", () => {
     const emp = store.createEmployee(recruit("Priya"));
     const quiet = store.createTask({ origin: "founder", title: "Quiet" });
     finish(quiet.id, emp.id, "");
-    expect(store.getEmployee(emp.id)?.lastShip).toBeNull();
+    assert.equal(store.getEmployee(emp.id)?.lastShip, null);
 
     const task = store.createTask({ origin: "founder", title: "Ship it" });
     finish(task.id, emp.id, "x".repeat(600));
     store.initStore();
 
-    expect(store.getEmployee(emp.id)?.lastShip).toEqual({
+    assert.deepEqual(store.getEmployee(emp.id)?.lastShip, {
       summary: "x".repeat(500),
       taskId: task.id,
       title: "Ship it",
@@ -546,7 +574,10 @@ describe("what a run leaves behind", () => {
 
     store.settleTask(task.id, "run-1", { kind: "done", summary: "shipped" });
 
-    expect(store.shippingLog().map((t) => t.id)).toEqual([task.id]);
+    assert.deepEqual(
+      store.shippingLog().map((t) => t.id),
+      [task.id],
+    );
   });
 });
 
@@ -559,12 +590,15 @@ describe("recently shipped", () => {
     }
 
     store.markSeen(1);
-    expect(readdirSync(path.join(companyDir(), "state")).toSorted()).toEqual([
+    assert.deepEqual(readdirSync(path.join(companyDir(), "state")).toSorted(), [
       "recent-ships.json",
       "since-last-look.json",
     ]);
     store.initStore();
-    expect(store.recentShips()).toEqual(Array.from({ length: 6 }, (_, i) => `ship ${i + 2}`));
+    assert.deepEqual(
+      store.recentShips(),
+      Array.from({ length: 6 }, (_, i) => `ship ${i + 2}`),
+    );
   });
 });
 
@@ -583,15 +617,14 @@ describe("work a hand edit leaves no run or nobody holding", () => {
 
     store.initStore();
 
-    expect(store.getTask(t.id)).toMatchObject({
+    assert.partialDeepStrictEqual(store.getTask(t.id), {
       attempts: 0,
       state: { kind: "queued", lastError: "run lock lost", nextAttemptAt: null },
     });
   });
 
-  it.each(["queued", "running"])(
-    "gives a %s task nobody holds back as work to pick up",
-    (status) => {
+  for (const status of ["queued", "running"]) {
+    it(`gives a ${status} task nobody holds back as work to pick up`, () => {
       foundAcme([hire("Mae"), hire("Priya")]);
       const t = store.createTask({ assigneeId: "priya", origin: "founder", title: "Ship it" });
       store.claimTask(t.id, "priya");
@@ -604,9 +637,12 @@ describe("work a hand edit leaves no run or nobody holding", () => {
 
       store.initStore();
 
-      expect(store.getTask(t.id)).toMatchObject({ assigneeId: null, state: { kind: "todo" } });
-    },
-  );
+      assert.partialDeepStrictEqual(store.getTask(t.id), {
+        assigneeId: null,
+        state: { kind: "todo" },
+      });
+    });
+  }
 });
 
 describe("an answered ask", () => {
@@ -617,17 +653,20 @@ describe("an answered ask", () => {
 
     const next = store.resolveBlockedWithAnswer(ask.id, "yes");
 
-    expect(next).toMatchObject({ assigneeId: "priya", priority: "high" });
-    expect(store.getTask(ask.id)).toBeNull();
-    expect(existsSync(path.join(shippedDir(), ask.id, "TASK.md"))).toBe(true);
-    expect(store.shippingLog()).toEqual([]);
-    expect(store.getCompany()?.ships).toBe(0);
+    assert.partialDeepStrictEqual(next, { assigneeId: "priya", priority: "high" });
+    assert.equal(store.getTask(ask.id), null);
+    assert.equal(existsSync(path.join(shippedDir(), ask.id, "TASK.md")), true);
+    assert.deepEqual(store.shippingLog(), []);
+    assert.equal(store.getCompany()?.ships, 0);
 
     store.initStore();
-    expect(store.listShippedTasks()).toMatchObject([
+    assert.partialDeepStrictEqual(store.listShippedTasks(), [
       { id: ask.id, state: { by: next?.id, kind: "superseded" } },
     ]);
-    expect(store.listOpenTasks().map((t) => t.id)).toEqual([next?.id]);
+    assert.deepEqual(
+      store.listOpenTasks().map((t) => t.id),
+      [next?.id],
+    );
   });
 
   it("drops its continuation once dead when its bet measures, since no retry of it would run", () => {
@@ -653,7 +692,7 @@ describe("an answered ask", () => {
 
     store.measureBet(bet.id, 0);
 
-    expect(stateOf(next.id)).toEqual({ kind: "dropped", reason: "bet is measuring" });
+    assert.deepEqual(stateOf(next.id), { kind: "dropped", reason: "bet is measuring" });
   });
 
   it("hands its continuation the reason it existed", () => {
@@ -664,7 +703,7 @@ describe("an answered ask", () => {
     const next = store.resolveBlockedWithAnswer(ask.id, "yes");
     store.initStore();
 
-    expect(next && store.getTask(next.id)?.origin).toBe("routine");
+    assert.equal(next && store.getTask(next.id)?.origin, "routine");
   });
 
   it("is named on its continuation, so measuring, parking, a restart and a release read no history", () => {
@@ -680,7 +719,7 @@ describe("an answered ask", () => {
         throw new Error("the answer went nowhere");
       }
 
-      expect(next.answers).toBe(ask.id);
+      assert.equal(next.answers, ask.id);
       store.claimTask(next.id, "priya");
       store.lockTaskForRun(next.id, runId);
 
@@ -695,30 +734,31 @@ describe("an answered ask", () => {
     const historyRead = () => store.loadReport().skipped.some((s) => s.path === unreadable);
 
     store.measureBet(bet.id, 0);
-    expect(store.parkTask(parking, "run-2", 0, "usage limit")).toEqual({ kind: "parked" });
-    expect(historyRead()).toBe(false);
+    assert.deepEqual(store.parkTask(parking, "run-2", 0, "usage limit"), { kind: "parked" });
+    assert.equal(historyRead(), false);
     store.initStore();
-    expect(store.archiveEmployee("priya")).toMatchObject({ dropped: 0, rehomed: 2 });
-    expect(historyRead()).toBe(false);
+    assert.partialDeepStrictEqual(store.archiveEmployee("priya"), { dropped: 0, rehomed: 2 });
+    assert.equal(historyRead(), false);
 
-    expect(store.getTask(parking)).toMatchObject({ assigneeId: "mae", state: { kind: "queued" } });
-    expect(store.getTask(cutOff)).toMatchObject({
+    assert.partialDeepStrictEqual(store.getTask(parking), {
+      assigneeId: "mae",
+      state: { kind: "queued" },
+    });
+    assert.partialDeepStrictEqual(store.getTask(cutOff), {
       assigneeId: "mae",
       state: { kind: "queued", lastError: "Interrupted by app restart" },
     });
     store.listShippedTasks();
-    expect(historyRead()).toBe(true);
+    assert.equal(historyRead(), true);
   });
 });
 
 describe("the shipping log as served", () => {
   it("is one line per ship, newest first, with neither its brief nor an answered ask", () => {
     foundAcme([hire("Mae"), hire("Priya")]);
-    vi.useFakeTimers({ toFake: ["Date"] });
+    mock.timers.enable({ apis: ["Date"], now: 1000 });
 
     try {
-      vi.setSystemTime(1000);
-
       const first = store.createTask({
         description: "the brief it ran on",
         origin: "founder",
@@ -726,18 +766,18 @@ describe("the shipping log as served", () => {
       });
 
       finish(first.id, "priya", "one");
-      vi.setSystemTime(2000);
+      mock.timers.setTime(2000);
       const quiet = store.createTask({ origin: "founder", title: "Quiet" });
       finish(quiet.id, "priya", "");
       const ask = store.createTask({ origin: "founder", title: "Ask" });
       block(ask.id, "mae");
       store.resolveBlockedWithAnswer(ask.id, "yes");
-      vi.setSystemTime(3000);
+      mock.timers.setTime(3000);
       const second = store.createTask({ origin: "founder", title: "Second" });
       finish(second.id, "mae", "two");
       store.initStore();
 
-      expect(store.shippingLog()).toEqual([
+      assert.deepEqual(store.shippingLog(), [
         {
           assigneeId: "mae",
           completedAt: 3000,
@@ -756,7 +796,7 @@ describe("the shipping log as served", () => {
         },
       ]);
     } finally {
-      vi.useRealTimers();
+      mock.timers.reset();
     }
   });
 });
@@ -765,20 +805,20 @@ describe("founder approvals", () => {
   it("belong to the task they were given for, once", () => {
     foundAcme();
     store.grantApproval("continue-deploy", "vercel deploy --prod");
-    expect(store.holdsApproval("continue-deploy")).toBe(true);
-    expect(store.holdsApproval("someone-elses-task")).toBe(false);
-    expect(store.consumeApproval("someone-elses-task", "vercel deploy --prod")).toBe(false);
-    expect(store.consumeApproval("continue-deploy", "vercel deploy")).toBe(false);
-    expect(store.consumeApproval("continue-deploy", "vercel deploy --prod")).toBe(true);
-    expect(store.holdsApproval("continue-deploy")).toBe(false);
-    expect(store.consumeApproval("continue-deploy", "vercel deploy --prod")).toBe(false);
+    assert.equal(store.holdsApproval("continue-deploy"), true);
+    assert.equal(store.holdsApproval("someone-elses-task"), false);
+    assert.equal(store.consumeApproval("someone-elses-task", "vercel deploy --prod"), false);
+    assert.equal(store.consumeApproval("continue-deploy", "vercel deploy"), false);
+    assert.equal(store.consumeApproval("continue-deploy", "vercel deploy --prod"), true);
+    assert.equal(store.holdsApproval("continue-deploy"), false);
+    assert.equal(store.consumeApproval("continue-deploy", "vercel deploy --prod"), false);
   });
 
   it("leave with a task that ended without using them", () => {
     foundAcme();
     store.grantApproval("continue-deploy", "vercel deploy --prod");
     store.revokeApprovals("continue-deploy");
-    expect(store.consumeApproval("continue-deploy", "vercel deploy --prod")).toBe(false);
+    assert.equal(store.consumeApproval("continue-deploy", "vercel deploy --prod"), false);
   });
 
   it("leave with a run a restart ended, as they would had it settled", () => {
@@ -802,11 +842,11 @@ describe("founder approvals", () => {
     store.grantApproval(waiting.id, "vercel deploy --prod");
 
     store.initStore();
-    expect(store.getTask(t.id)?.state.kind).toBe("dead");
-    expect(store.holdsApproval(t.id)).toBe(false);
-    expect(store.claimTask(t.id, mae.id)?.state.kind).toBe("queued");
-    expect(store.consumeApproval(t.id, "git push origin main")).toBe(false);
-    expect(store.consumeApproval(waiting.id, "vercel deploy --prod")).toBe(true);
+    assert.equal(store.getTask(t.id)?.state.kind, "dead");
+    assert.equal(store.holdsApproval(t.id), false);
+    assert.equal(store.claimTask(t.id, mae.id)?.state.kind, "queued");
+    assert.equal(store.consumeApproval(t.id, "git push origin main"), false);
+    assert.equal(store.consumeApproval(waiting.id, "vercel deploy --prod"), true);
   });
 
   it("name a file that does not read at boot, and never write over it", () => {
@@ -815,21 +855,21 @@ describe("founder approvals", () => {
     writeFileSync(approvalsFile(), edited);
 
     const report = store.initStore();
-    expect(report.skipped).toEqual([
-      expect.objectContaining({ kind: "approvals", path: approvalsFile() }),
-    ]);
-    expect(store.holdsApproval("continue-deploy")).toBe(false);
-    expect(() => store.grantApproval("continue-deploy", "vercel deploy --prod")).toThrow(
-      "it will not be overwritten",
+    assert.equal(report.skipped.length, 1);
+    assert.partialDeepStrictEqual(report.skipped, [{ kind: "approvals", path: approvalsFile() }]);
+    assert.equal(store.holdsApproval("continue-deploy"), false);
+    assert.throws(
+      () => store.grantApproval("continue-deploy", "vercel deploy --prod"),
+      /it will not be overwritten/u,
     );
-    expect(readFileSync(approvalsFile(), "utf-8")).toBe(edited);
+    assert.equal(readFileSync(approvalsFile(), "utf-8"), edited);
   });
 });
 
 describe("the save format", () => {
   it("stamps what it writes", () => {
     foundAcme();
-    expect(parseDoc(readFileSync(companyFile(), "utf-8")).metadata.format).toBe(18);
+    assert.equal(parseDoc(readFileSync(companyFile(), "utf-8")).metadata.format, 18);
   });
 
   it("refuses a save a newer build wrote, and leaves it as it found it", () => {
@@ -839,13 +879,13 @@ describe("the save format", () => {
 
     const report = store.initStore();
 
-    expect(report.skipped[0]).toMatchObject({ kind: "company", newerBuild: true });
-    expect(report.skipped[0]?.error).toContain("newer IdleBiz");
-    expect(store.getCompany()).toBeNull();
-    expect(saveSnapshot(companyDir())).toEqual(before);
+    assert.partialDeepStrictEqual(report.skipped[0], { kind: "company", newerBuild: true });
+    assert.ok(report.skipped[0]?.error.includes("newer IdleBiz"));
+    assert.equal(store.getCompany(), null);
+    assert.deepEqual(saveSnapshot(companyDir()), before);
   });
 
-  it.each([
+  for (const { stamp, stamped } of [
     { stamp: () => restamp(10), stamped: "an older format" },
     {
       stamp: () => {
@@ -856,18 +896,20 @@ describe("the save format", () => {
       },
       stamped: "no format",
     },
-  ])("refuses a save stamped with $stamped, and leaves it as it found it", ({ stamp }) => {
-    foundAcme();
-    stamp();
-    const before = saveSnapshot(companyDir());
+  ]) {
+    it(`refuses a save stamped with ${stamped}, and leaves it as it found it`, () => {
+      foundAcme();
+      stamp();
+      const before = saveSnapshot(companyDir());
 
-    const report = store.initStore();
+      const report = store.initStore();
 
-    expect(report.skipped[0]).toMatchObject({ kind: "company", newerBuild: false });
-    expect(report.skipped[0]?.error).toContain("pre-release IdleBiz");
-    expect(store.getCompany()).toBeNull();
-    expect(saveSnapshot(companyDir())).toEqual(before);
-  });
+      assert.partialDeepStrictEqual(report.skipped[0], { kind: "company", newerBuild: false });
+      assert.ok(report.skipped[0]?.error.includes("pre-release IdleBiz"));
+      assert.equal(store.getCompany(), null);
+      assert.deepEqual(saveSnapshot(companyDir()), before);
+    });
+  }
 
   it("leaves alone a package written in a schema it does not read", () => {
     foundAcme();
@@ -878,23 +920,31 @@ describe("the save format", () => {
       '---\nname: "Foreign"\nschema: "agentcompanies/v9"\nslug: "foreign"\nmetadata:\n  intervalHours: 1\n---\nhi\n',
     );
     const report = store.initStore();
-    expect(report.skipped[0]?.error).toContain("agentcompanies/v9");
-    expect(store.listRoutines().map((r) => r.id)).not.toContain("foreign");
+    assert.ok(report.skipped[0]?.error.includes("agentcompanies/v9"));
+    assert.ok(
+      !store
+        .listRoutines()
+        .map((r) => r.id)
+        .includes("foreign"),
+    );
   });
 
   it("skips a routine it could not read, and leaves it as the founder wrote it", () => {
     foundAcme([], { businessType: "ecommerce", mission: "sell" });
     const dir = path.join(companyDir(), "routines");
-    expect(readdirSync(dir)).toEqual(["store-audit"]);
+    assert.deepEqual(readdirSync(dir), ["store-audit"]);
     const file = path.join(dir, "store-audit", "ROUTINE.md");
     const edited = "---\nbroken: [\n---\nMy own checklist.\n";
     writeFileSync(file, edited);
 
     const report = store.initStore();
-    expect(report.skipped.map((s) => s.kind)).toEqual(["routine"]);
-    expect(readFileSync(file, "utf-8")).toBe(edited);
-    expect(store.listRoutines()).toEqual([]);
-    expect(readdirSync(dir)).toEqual(["store-audit"]);
+    assert.deepEqual(
+      report.skipped.map((s) => s.kind),
+      ["routine"],
+    );
+    assert.equal(readFileSync(file, "utf-8"), edited);
+    assert.deepEqual(store.listRoutines(), []);
+    assert.deepEqual(readdirSync(dir), ["store-audit"]);
   });
 
   it("hands a leaver's dead letter to the lead it elects for a save that names none", () => {
@@ -906,8 +956,11 @@ describe("the save format", () => {
     writeFileSync(file, readFileSync(file, "utf-8").replace(/\n {2}leaderId: .*/u, ""));
 
     store.initStore();
-    expect(store.requireCompany().leaderId).toBe("mae");
-    expect(store.getTask(dead.id)).toMatchObject({ assigneeId: "mae", state: { kind: "dead" } });
+    assert.equal(store.requireCompany().leaderId, "mae");
+    assert.partialDeepStrictEqual(store.getTask(dead.id), {
+      assigneeId: "mae",
+      state: { kind: "dead" },
+    });
   });
 
   it("keeps a lead whose AGENTS.md it could not read, who leads again once it reads", () => {
@@ -923,15 +976,15 @@ describe("the save format", () => {
     writeFileSync(file, written.replace(/runner: "?claude"?/u, "runner: clod"));
     const company = readFileSync(companyFile(), "utf-8");
 
-    expect(store.initStore().skipped).toEqual([
-      expect.objectContaining({ kind: "employee", path: file }),
-    ]);
-    expect(store.requireCompany().leaderId).toBe(lead);
-    expect(readFileSync(companyFile(), "utf-8")).toBe(company);
+    const { skipped } = store.initStore();
+    assert.equal(skipped.length, 1);
+    assert.partialDeepStrictEqual(skipped, [{ kind: "employee", path: file }]);
+    assert.equal(store.requireCompany().leaderId, lead);
+    assert.equal(readFileSync(companyFile(), "utf-8"), company);
 
     writeFileSync(file, written);
     store.initStore();
-    expect(store.requireCompany().leaderId).toBe(lead);
-    expect(store.getEmployee(lead)).not.toBeNull();
+    assert.equal(store.requireCompany().leaderId, lead);
+    assert.notEqual(store.getEmployee(lead), null);
   });
 });

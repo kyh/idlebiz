@@ -1,18 +1,18 @@
 import { HttpResponse, http } from "msw/http";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll } from "vitest";
+import { after, afterEach, before } from "node:test";
 
 const network = setupServer();
 
 /** Intercepts every request this test file sends: one no answer covers fails its test. */
 export const interceptNetwork = () => {
-  beforeAll(() => {
+  before(() => {
     network.listen({ onUnhandledFrame: "error" });
   });
   afterEach(() => {
     network.resetHandlers();
   });
-  afterAll(() => {
+  after(() => {
     network.close();
   });
 };

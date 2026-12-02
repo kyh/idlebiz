@@ -1,11 +1,12 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 
 import { ogImagePath, pageMetadata } from "./page-metadata.ts";
 
 describe("pageMetadata", () => {
   it("gives X the page's own card, since twitter:* outranks og:* there", () => {
     const metadata = pageMetadata("/privacy", "Privacy", "What the site collects.");
-    expect(metadata.twitter).toEqual({
+    assert.deepEqual(metadata.twitter, {
       card: "summary_large_image",
       creator: "@kaiyuhsu",
       description: "What the site collects.",
@@ -22,12 +23,12 @@ describe("pageMetadata", () => {
   });
 
   it("points each page at its own share card", () => {
-    expect(ogImagePath("/")).toBe("/opengraph-image");
-    expect(ogImagePath("/terms")).toBe("/terms/opengraph-image");
+    assert.equal(ogImagePath("/"), "/opengraph-image");
+    assert.equal(ogImagePath("/terms"), "/terms/opengraph-image");
   });
 
   it("carries the office clip, absolute, on the home page alone", () => {
-    expect(pageMetadata("/", null).openGraph).toHaveProperty("videos", [
+    assert.deepEqual(pageMetadata("/", null).openGraph?.videos, [
       {
         height: 630,
         secureUrl: "https://idlebiz.com/og/og.mp4",
@@ -36,6 +37,6 @@ describe("pageMetadata", () => {
         width: 1200,
       },
     ]);
-    expect(pageMetadata("/about", "About").openGraph).not.toHaveProperty("videos");
+    assert.ok(!Object.hasOwn(pageMetadata("/about", "About").openGraph ?? {}, "videos"));
   });
 });
