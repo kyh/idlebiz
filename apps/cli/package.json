@@ -18,8 +18,7 @@
     "./host": "./src/server/host.ts",
     "./relay": "./src/server/relay/rpc.ts",
     "./stand-in-model": "./src/server/test-support/stand-in-model.ts",
-    "./stand-in-runners": "./src/server/test-support/stand-in-runners.ts",
-    "./task-file": "./src/server/test-support/task-file.ts"
+    "./stand-in-runners": "./src/server/test-support/stand-in-runners.ts"
   },
   "scripts": {
     "build": "vite build && node scripts/stage-page.ts",

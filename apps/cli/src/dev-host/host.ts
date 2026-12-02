@@ -51,13 +51,12 @@ const within = async <T>(answer: Promise<T>, ms: number, what: string) => {
 export interface DevHostOptions {
   /** The save main opens (`IDLEBIZ_ROOT_DIR`); the environment's when absent. */
   root?: string;
-  /** Node flags before main's entry: e2e preloads its stand-ins for the services main calls. */
-  nodeArgs?: readonly string[];
   /** More of main's environment, over what it inherits. */
   env?: NodeJS.ProcessEnv;
   /**
    * Which of the terminal's variables main inherits, besides the loaders it never does: every one
-   * when absent. e2e refuses the terminal's provider logins, so no run can bill a real one.
+   * when absent. The stand-in launch refuses the terminal's provider logins, so no run can bill a
+   * real one.
    */
   inherit?: (name: string) => boolean;
   /** Where the host's own lines and main's stderr go. */
@@ -191,7 +190,7 @@ export const startDevHost = async (options: DevHostOptions) => {
   };
 
   const startMain = async () => {
-    const child = spawn(process.execPath, [...(options.nodeArgs ?? []), SERVE_ENTRY, "serve"], {
+    const child = spawn(process.execPath, [SERVE_ENTRY, "serve"], {
       detached: true,
       env: mainEnv(options),
       stdio: ["pipe", "pipe", "pipe"],

@@ -18,7 +18,7 @@ scripts/          the pack: node, the server staged, signing, notices, the dmg, 
 
 Main itself — the store, the scheduler, the runs, the tools and the page server the window loads
 — is `apps/cli/src/server`, and `apps/cli/src/dev-host` runs it as the shell does, for a browser:
-`pnpm dev:browser` and e2e.
+`pnpm dev:browser`.
 
 ```sh
 pnpm dev:desktop   # the window, the page hot-reloaded, the shell and main rebuilt and restarted
@@ -35,7 +35,7 @@ How each part works is told once, in the repo's [AGENTS.md](../../AGENTS.md) and
 
 ## What is deliberately not here
 
-- **No WebDriver of the window.** The page and main are driven in Chromium (`tools/e2e`, the dev
-  host); the shell is held by its node suites, driven packaged by `pnpm smoke:desktop` and
+- **No WebDriver of the window, and no end-to-end suite.** The page and main are driven live with
+  agent-browser through the dev host; the shell is held by its node suites, driven packaged by `pnpm smoke:desktop` and
   `pnpm smoke:update`, and looked at by hand.
 - **No restart of main.** A main that dies says so in a box and the app quits: main owns the save.

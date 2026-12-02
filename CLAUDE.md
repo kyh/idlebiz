@@ -150,9 +150,10 @@ orient a reader and link into them, never telling a mechanic again.
   with `satisfies` at the return or a typed variable, which recursion needs. A switch that names
   every case ends in `default: return unreachable(x)` (`@repo/domain/errors`), so a case added to
   the union fails to compile there.
-- **Tests run on Node's own runner** (`node --test`, `node:assert/strict`), never vitest, but for a
-  suite that renders a component, which Node cannot run as JSX: such a suite is a `.test.tsx`, and
-  only `apps/web`'s `vitest` runs it. `practices-testing` says how and links each guide.
+- **Tests are node tests of substantial logic, and nothing else** (`node --test`,
+  `node:assert/strict`): no component tests, no end-to-end suite, no vitest. A component's or a
+  screen's logic lives in a `.ts` beside it for a node test to reach; what the player sees is
+  driven live and looked at. `practices-testing` says how and links each guide.
 - **Tests run the real thing**: requests are answered through MSW (`test-support/network.ts`,
   strict, so one nothing answers fails), spies only observe, a wait is on a signal, and a test is
   a `.test.ts` beside its subject. A package exports each entrypoint by name, never `./*`.

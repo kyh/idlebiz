@@ -18,7 +18,7 @@ value's `ENV/` name, so a misspelt name fails typecheck rather than reading as n
   Stripe and Printful in the Budget panel (under revenue). One the Keychain would not give reads as
   absent but held (`hasSecret`), so nothing that needs it acts as keyless; boot names it in
   Settings: enter it again. A reset deletes every item (`clearVault`).
-- Dev (any unpackaged launch, e2e too) keeps its keys in `<root>/vault.json`, plain text, seeded
+- Dev (any unpackaged launch) keeps its keys in `<root>/vault.json`, plain text, seeded
   with a note on first boot and read on every call, so a key pasted there is used at once: a
   development shell is ad-hoc signed, so the real Keychain would ask again after every rebuild and
   stall automation. It never touches the Keychain, so the installed app's keys never reach a dev
