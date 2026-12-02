@@ -1,7 +1,8 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { realPathOf, sandboxFor } from "./machine.ts";
 import { sandboxedCommand, signInCommand } from "./profile.ts";
 import type { Sandbox } from "./profile.ts";
@@ -24,9 +25,9 @@ describe("sandboxedCommand", () => {
       sandboxedCommand(SANDBOX, "claude", ["node", "a.js"]),
     );
 
-    expect([bin, flag]).toEqual(["/usr/bin/sandbox-exec", "-p"]);
-    expect(profile).toMatch(/^\(version 1\)\n\(allow default\)/u);
-    expect(runs).toEqual(["node", "a.js"]);
+    assert.deepEqual([bin, flag], ["/usr/bin/sandbox-exec", "-p"]);
+    assert.match(profile, /^\(version 1\)\n\(allow default\)/u);
+    assert.deepEqual(runs, ["node", "a.js"]);
   });
 
   it("hands every path over as a parameter, never quoted into the profile", () => {
@@ -36,8 +37,8 @@ describe("sandboxedCommand", () => {
       sandboxedCommand({ ...SANDBOX, unreadable: [{ match: "subpath", path: odd }] }, "claude", []),
     );
 
-    expect(profile).not.toContain('we"ird');
-    expect(denied("file-read* file-write*")).toEqual([odd, "/Users/me/.codex"]);
+    assert.ok(!profile.includes('we"ird'));
+    assert.deepEqual(denied("file-read* file-write*"), [odd, "/Users/me/.codex"]);
   });
 
   it("denies every write, then allows each runner the scratch folders and its own state, never the other's", () => {
@@ -45,29 +46,34 @@ describe("sandboxedCommand", () => {
     const codex = readBack(sandboxedCommand(SANDBOX, "codex", []));
 
     for (const { lines } of [claude, codex]) {
-      expect(lines.indexOf("(deny file-write*)")).toBeGreaterThan(-1);
-      expect(lines.indexOf("(deny file-write*)")).toBeLessThan(
-        lines.findIndex((line) => line.startsWith("(allow file-write* (subpath (param")),
+      assert.ok(lines.includes("(deny file-write*)"));
+      assert.ok(
+        lines.indexOf("(deny file-write*)") <
+          lines.findIndex((line) => line.startsWith("(allow file-write* (subpath (param")),
       );
     }
 
-    expect(claude.allowed("file-write*")).toEqual(
-      expect.arrayContaining([
-        "/private/tmp",
-        "/Users/me/.claude/sessions",
-        "/Users/me/.agent-browser/namespaces/idlebiz-c",
-      ]),
+    assert.ok(
+      new Set(claude.allowed("file-write*")).isSupersetOf(
+        new Set([
+          "/private/tmp",
+          "/Users/me/.claude/sessions",
+          "/Users/me/.agent-browser/namespaces/idlebiz-c",
+        ]),
+      ),
     );
-    expect(claude.allowed("file-write*")).not.toContain("/Users/me/.claude");
-    expect(claude.allowed("file-write*")).not.toContain("/Users/me/.codex/auth.json");
-    expect(claude.denied("file-read* file-write*")).toContain("/Users/me/.codex");
-    expect(codex.allowed("file-write*")).toContain("/Users/me/.codex/auth.json");
-    expect(codex.denied("file-read* file-write*")).toContain("/Users/me/.claude");
-    expect(claude.lineOf("deny", "file-write*", "/Users/me/.claude")).toBeLessThan(
-      claude.lineOf("allow", "file-write*", "/Users/me/.claude/sessions"),
+    assert.ok(!claude.allowed("file-write*").includes("/Users/me/.claude"));
+    assert.ok(!claude.allowed("file-write*").includes("/Users/me/.codex/auth.json"));
+    assert.ok(claude.denied("file-read* file-write*").includes("/Users/me/.codex"));
+    assert.ok(codex.allowed("file-write*").includes("/Users/me/.codex/auth.json"));
+    assert.ok(codex.denied("file-read* file-write*").includes("/Users/me/.claude"));
+    assert.ok(
+      claude.lineOf("deny", "file-write*", "/Users/me/.claude") <
+        claude.lineOf("allow", "file-write*", "/Users/me/.claude/sessions"),
     );
-    expect(claude.lineOf("allow", "file-write*", "/private/tmp")).toBeLessThan(
-      claude.lineOf("deny", "file-write*", "/Users/me/.claude"),
+    assert.ok(
+      claude.lineOf("allow", "file-write*", "/private/tmp") <
+        claude.lineOf("deny", "file-write*", "/Users/me/.claude"),
     );
   });
 
@@ -75,27 +81,30 @@ describe("sandboxedCommand", () => {
     const codex = readBack(sandboxedCommand(SANDBOX, "codex", []));
     const claude = readBack(sandboxedCommand(SANDBOX, "claude", []));
     const hidden = codex.lineOf("deny", "file-read* file-write*", "/Users/me/.codex/rules");
-    expect(codex.lines[hidden]).toMatch(/\(with errno ENOENT\)\)$/u);
-    expect(codex.lines.slice(hidden + 1).some((line) => line.includes("file-"))).toBe(false);
-    expect(claude.params).not.toContain("/Users/me/.codex/rules");
-    expect(claude.denied("file-read* file-write*")).toContain("/Users/me/.codex");
+    assert.match(codex.lines[hidden] ?? "", /\(with errno ENOENT\)\)$/u);
+    assert.equal(
+      codex.lines.slice(hidden + 1).some((line) => line.includes("file-")),
+      false,
+    );
+    assert.ok(!claude.params.includes("/Users/me/.codex/rules"));
+    assert.ok(claude.denied("file-read* file-write*").includes("/Users/me/.codex"));
   });
 
   it("closes the Keychain to codex runs whichever program asks, and leaves it to claude's", () => {
     const keychain = /\(deny mach-lookup \(global-name "com\.apple\.SecurityServer"\)/u;
     const claude = readBack(sandboxedCommand(SANDBOX, "claude", [])).profile;
     const codex = readBack(sandboxedCommand(SANDBOX, "codex", [])).profile;
-    expect(codex).toMatch(keychain);
-    expect(claude).not.toMatch(keychain);
-    expect(`${claude}${codex}`).not.toContain("/usr/bin/security");
+    assert.match(codex, keychain);
+    assert.doesNotMatch(claude, keychain);
+    assert.ok(!`${claude}${codex}`.includes("/usr/bin/security"));
   });
 
   it("closes the pasteboard, where the founder pastes a key, to every run whichever program asks, and leaves it to a sign-in", () => {
     const pasteboard = '(deny mach-lookup (global-name "com.apple.pasteboard.1"))';
 
     for (const runner of ["claude", "codex"] as const) {
-      expect(readBack(sandboxedCommand(SANDBOX, runner, [])).lines).toContain(pasteboard);
-      expect(readBack(signInCommand(SANDBOX, runner, [])).lines).not.toContain(pasteboard);
+      assert.ok(readBack(sandboxedCommand(SANDBOX, runner, [])).lines.includes(pasteboard));
+      assert.ok(!readBack(signInCommand(SANDBOX, runner, [])).lines.includes(pasteboard));
     }
   });
 
@@ -117,20 +126,25 @@ describe("sandboxedCommand", () => {
     const shim = lineOf("deny", "file-write*", "/private/tmp/shims");
     const opened = lines.findIndex((line) => line.includes('(require-not (regex #"/\\.git/'));
     const kept = lineOf("deny", "file-write-create file-write-unlink", WORKSPACE);
-    expect([scratch, save, reopened, shim, opened, kept].every((at) => at > -1)).toBe(true);
-    expect(scratch).toBeLessThan(save);
-    expect(save).toBeLessThan(reopened);
-    expect(reopened).toBeLessThan(shim);
-    expect(reopened).toBeLessThan(opened);
-    expect(reopened).toBeLessThan(kept);
-    expect(denied("file-write-create file-write-unlink")).toContain(WORKSPACE);
+    assert.equal(
+      [scratch, save, reopened, shim, opened, kept].every((at) => at > -1),
+      true,
+    );
+    assert.ok(scratch < save);
+    assert.ok(save < reopened);
+    assert.ok(reopened < shim);
+    assert.ok(reopened < opened);
+    assert.ok(reopened < kept);
+    assert.ok(denied("file-write-create file-write-unlink").includes(WORKSPACE));
     const home = lineOf("deny", "file-write*", "/Users/me/.claude");
-    expect(home).toBeGreaterThan(-1);
+    assert.ok(home > -1);
     const ownProject = lineOf("allow", "file-write*", "/Users/me/.claude/projects/-w");
-    expect(ownProject).toBeGreaterThan(home);
-    expect(ownProject).toBeLessThan(opened);
-    expect(readBack(sandboxedCommand(sandbox, "codex", [])).params).not.toContain(
-      "/Users/me/.claude/projects/-w",
+    assert.ok(ownProject > home);
+    assert.ok(ownProject < opened);
+    assert.ok(
+      !readBack(sandboxedCommand(sandbox, "codex", [])).params.includes(
+        "/Users/me/.claude/projects/-w",
+      ),
     );
   });
 
@@ -138,8 +152,8 @@ describe("sandboxedCommand", () => {
     const opensNothing = "(deny lsopen)";
 
     for (const runner of ["claude", "codex"] as const) {
-      expect(readBack(sandboxedCommand(SANDBOX, runner, [])).lines).toContain(opensNothing);
-      expect(readBack(signInCommand(SANDBOX, runner, [])).lines).not.toContain(opensNothing);
+      assert.ok(readBack(sandboxedCommand(SANDBOX, runner, [])).lines.includes(opensNothing));
+      assert.ok(!readBack(signInCommand(SANDBOX, runner, [])).lines.includes(opensNothing));
     }
   });
 
@@ -152,10 +166,12 @@ describe("sandboxedCommand", () => {
 
     for (const runner of ["claude", "codex"] as const) {
       const { lines } = readBack(sandboxedCommand(SANDBOX, runner, []));
-      expect(lines.filter((line) => /file-mount|job-creation|user-preference/u.test(line))).toEqual(
+      assert.deepEqual(
+        lines.filter((line) => /file-mount|job-creation|user-preference/u.test(line)),
         doneForIt,
       );
-      expect(readBack(signInCommand(SANDBOX, runner, [])).profile).not.toMatch(
+      assert.doesNotMatch(
+        readBack(signInCommand(SANDBOX, runner, [])).profile,
         /file-mount|job-creation|user-preference/u,
       );
     }
@@ -177,17 +193,18 @@ describe("sandboxedCommand", () => {
     );
 
     const none = lines.indexOf("(deny network-outbound (remote unix-socket))");
-    expect(none).toBeGreaterThan(-1);
-    expect(lines[none + 1]).toBe(
+    assert.notEqual(none, -1);
+    assert.equal(
+      lines[none + 1],
       '(allow network-outbound (remote unix-socket (literal "/private/var/run/mDNSResponder")) (remote unix-socket (literal "/private/var/run/syslog")))',
     );
-    expect(allowed("network-outbound")).toEqual([
+    assert.deepEqual(allowed("network-outbound"), [
       WORKSPACE,
       "/Users/me/.agent-browser/namespaces/idlebiz-c",
     ]);
-    expect(lineOf("allow", "network-outbound", WORKSPACE)).toBeGreaterThan(none);
-    expect(denied("file-write*")).toContain(agent);
-    expect(profile).toContain('(deny network-outbound (remote tcp "localhost:9222"))');
+    assert.ok(lineOf("allow", "network-outbound", WORKSPACE) > none);
+    assert.ok(denied("file-write*").includes(agent));
+    assert.ok(profile.includes('(deny network-outbound (remote tcp "localhost:9222"))'));
   });
 
   it("lets a run connect to its own line to the company, and names no other run's", () => {
@@ -197,13 +214,13 @@ describe("sandboxedCommand", () => {
       sandboxedCommand({ ...SANDBOX, apiSocket: [{ match: "subpath", path: own }] }, "codex", []),
     );
 
-    expect(allowed("network-outbound")).toEqual([
+    assert.deepEqual(allowed("network-outbound"), [
       "/Users/me/.agent-browser/namespaces/idlebiz-x",
       own,
     ]);
-    expect(denied("file-write*")).toContain("/Users/me/.idlebiz");
-    expect(allowed("file-write*")).not.toContain(own);
-    expect(readBack(sandboxedCommand(SANDBOX, "codex", [])).allowed("network-outbound")).toEqual([
+    assert.ok(denied("file-write*").includes("/Users/me/.idlebiz"));
+    assert.ok(!allowed("file-write*").includes(own));
+    assert.deepEqual(readBack(sandboxedCommand(SANDBOX, "codex", [])).allowed("network-outbound"), [
       "/Users/me/.agent-browser/namespaces/idlebiz-x",
     ]);
   });
@@ -214,16 +231,16 @@ describe("sandboxedCommand", () => {
     );
 
     const denies = labelled.lines.filter((line) => line.startsWith("(deny "));
-    expect(denies.length).toBeGreaterThan(10);
+    assert.ok(denies.length > 10);
 
     for (const line of denies) {
-      expect(line).toMatch(/ \(with message \(param "LABEL"\)\)\)$/u);
+      assert.match(line, / \(with message \(param "LABEL"\)\)\)$/u);
     }
 
-    expect(labelled.profile).not.toContain("run:ann");
+    assert.ok(!labelled.profile.includes("run:ann"));
     const argv = sandboxedCommand({ ...SANDBOX, label: "run:ann/t" }, "claude", ["true"]);
-    expect(argv.slice(-3)).toEqual(["-D", "LABEL=run:ann/t", "true"]);
-    expect(readBack(sandboxedCommand(SANDBOX, "claude", [])).profile).not.toContain("with message");
+    assert.deepEqual(argv.slice(-3), ["-D", "LABEL=run:ann/t", "true"]);
+    assert.ok(!readBack(sandboxedCommand(SANDBOX, "claude", [])).profile.includes("with message"));
   });
 
   it("leaves out a rule with nothing to reach, which would reach everything", () => {
@@ -254,14 +271,17 @@ describe("sandboxedCommand", () => {
     };
 
     const { lines } = readBack(sandboxedCommand(bare, "claude", []));
-    expect(lines.filter((line) => /^\((?:allow|deny) [\w* -]+\)$/u.test(line))).toEqual([
-      "(allow default)",
-      "(deny lsopen)",
-      "(deny file-mount file-unmount)",
-      "(deny job-creation)",
-      "(deny user-preference-write)",
-      "(deny file-write*)",
-    ]);
+    assert.deepEqual(
+      lines.filter((line) => /^\((?:allow|deny) [\w* -]+\)$/u.test(line)),
+      [
+        "(allow default)",
+        "(deny lsopen)",
+        "(deny file-mount file-unmount)",
+        "(deny job-creation)",
+        "(deny user-preference-write)",
+        "(deny file-write*)",
+      ],
+    );
   });
 });
 
@@ -296,23 +316,27 @@ describe("a runner's home moved out of HOME", () => {
     const moved = path.join(box, "stand-in/claude");
     const sandbox = await sandboxMoving({ CLAUDE_CONFIG_DIR: moved });
     const usual = [path.join(home, ".claude"), path.join(home, ".claude.json")];
-    expect(sandbox.runners.claude.home).toEqual([
+    assert.deepEqual(sandbox.runners.claude.home, [
       { match: "subpath", path: moved },
       { match: "subpath", path: path.join(home, ".claude") },
       { match: "prefix", path: path.join(home, ".claude.json") },
     ]);
-    expect(sandbox.runners.claude.account).toEqual([
+    assert.deepEqual(sandbox.runners.claude.account, [
       { match: "prefix", path: path.join(moved, ".claude.json") },
     ]);
-    expect(
-      readBack(sandboxedCommand(sandbox, "codex", [])).denied("file-read* file-write*"),
-    ).toEqual(expect.arrayContaining([moved, ...usual]));
-    expect(readBack(sandboxedCommand(sandbox, "claude", [])).denied("file-write*")).toEqual(
-      expect.arrayContaining(usual),
+    assert.ok(
+      new Set(
+        readBack(sandboxedCommand(sandbox, "codex", [])).denied("file-read* file-write*"),
+      ).isSupersetOf(new Set([moved, ...usual])),
+    );
+    assert.ok(
+      new Set(readBack(sandboxedCommand(sandbox, "claude", [])).denied("file-write*")).isSupersetOf(
+        new Set(usual),
+      ),
     );
     const signIn = readBack(signInCommand(sandbox, "claude", [])).allowed("file-write*");
-    expect(signIn).toContain(path.join(moved, ".claude.json"));
-    expect(signIn).not.toContain(path.join(home, ".claude.json"));
+    assert.ok(signIn.includes(path.join(moved, ".claude.json")));
+    assert.ok(!signIn.includes(path.join(home, ".claude.json")));
   });
 
   it("keeps codex's from claude's runs too, and names a home moved to where it was once", async () => {
@@ -323,14 +347,16 @@ describe("a runner's home moved out of HOME", () => {
       CODEX_HOME: moved,
     });
 
-    expect(sandbox.runners.codex.home).toEqual([
+    assert.deepEqual(sandbox.runners.codex.home, [
       { match: "subpath", path: moved },
       { match: "subpath", path: path.join(home, ".codex") },
     ]);
-    expect(
-      readBack(sandboxedCommand(sandbox, "claude", [])).denied("file-read* file-write*"),
-    ).toEqual(expect.arrayContaining([moved, path.join(home, ".codex")]));
-    expect(sandbox.runners.claude.home).toEqual([
+    assert.ok(
+      new Set(
+        readBack(sandboxedCommand(sandbox, "claude", [])).denied("file-read* file-write*"),
+      ).isSupersetOf(new Set([moved, path.join(home, ".codex")])),
+    );
+    assert.deepEqual(sandbox.runners.claude.home, [
       { match: "subpath", path: path.join(home, ".claude") },
       { match: "prefix", path: path.join(home, ".claude.json") },
     ]);
@@ -342,18 +368,22 @@ describe("a runner's home moved out of HOME", () => {
     symlinkSync(dotfiles, path.join(home, ".claude"));
     const sandbox = await sandboxMoving({ CLAUDE_CONFIG_DIR: dotfiles });
     const theirs = path.join(home, ".claude.json");
-    expect(sandbox.runners.claude.home).toEqual([
+    assert.deepEqual(sandbox.runners.claude.home, [
       { match: "subpath", path: dotfiles },
       { match: "prefix", path: theirs },
     ]);
-    expect(sandbox.runners.claude.account).toEqual([
+    assert.deepEqual(sandbox.runners.claude.account, [
       { match: "prefix", path: path.join(dotfiles, ".claude.json") },
     ]);
-    expect(
-      readBack(sandboxedCommand(sandbox, "codex", [])).denied("file-read* file-write*"),
-    ).toContain(theirs);
-    expect(readBack(sandboxedCommand(sandbox, "claude", [])).denied("file-write*")).toContain(
-      theirs,
+    assert.ok(
+      readBack(sandboxedCommand(sandbox, "codex", []))
+        .denied("file-read* file-write*")
+        .includes(theirs),
+    );
+    assert.ok(
+      readBack(sandboxedCommand(sandbox, "claude", []))
+        .denied("file-write*")
+        .includes(theirs),
     );
   });
 });
@@ -370,11 +400,12 @@ describe("realPathOf", () => {
   it("follows every symlink on the way, and keeps what does not exist yet as named", async () => {
     mkdirSync(path.join(box, "elsewhere"));
     symlinkSync(path.join(box, "elsewhere"), path.join(box, "link"));
-    expect(await realPathOf(path.join(box, "link"))).toBe(path.join(box, "elsewhere"));
-    expect(await realPathOf(path.join(box, "link/new/file.html"))).toBe(
+    assert.equal(await realPathOf(path.join(box, "link")), path.join(box, "elsewhere"));
+    assert.equal(
+      await realPathOf(path.join(box, "link/new/file.html")),
       path.join(box, "elsewhere/new/file.html"),
     );
     const linkedTmp = path.join(tmpdir(), path.basename(box));
-    expect(await realPathOf(linkedTmp)).toBe(box);
+    assert.equal(await realPathOf(linkedTmp), box);
   });
 });

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import type { Dir } from "@repo/domain/character-frame";
 import { lookOf } from "./npc-look.ts";
 import type { Activity, Emote, Phase, Situation, Stance } from "./npc-look.ts";
@@ -25,7 +26,7 @@ const still = (facing: Dir) => ({ facing, kind: "still" }) satisfies Stance;
 const typing = (facing: Dir) => ({ facing, kind: "typing" }) satisfies Stance;
 
 describe("lookOf, settled and standing still", () => {
-  it.each<[keyof typeof ACTIVITIES, boolean, Dir | null, Emote | null, Stance]>([
+  for (const [activity, asking, desk, emote, stance] of [
     ["idle", false, "up", null, still("down")],
     ["idle", false, null, null, still("down")],
     ["idle", true, "up", "alert", still("down")],
@@ -46,58 +47,66 @@ describe("lookOf, settled and standing still", () => {
     ["blocked", false, null, "alert", still("down")],
     ["blocked", true, "up", "alert", still("up")],
     ["blocked", true, null, "alert", still("down")],
-  ])("%s, asking %s, desk %s", (activity, asking, desk, emote, stance) => {
-    expect(lookOf(settled(ACTIVITIES[activity], asking, desk))).toEqual({ emote, stance });
-  });
+  ] satisfies [keyof typeof ACTIVITIES, boolean, Dir | null, Emote | null, Stance][]) {
+    it(`${activity}, asking ${String(asking)}, desk ${String(desk)}`, () => {
+      assert.deepEqual(lookOf(settled(ACTIVITIES[activity], asking, desk)), { emote, stance });
+    });
+  }
 });
 
 describe("lookOf, at a desk whose screen is not north of them", () => {
-  it.each<Dir>(["down", "left"])("works and waits facing the screen %s", (desk) => {
-    expect(lookOf(settled(ACTIVITIES.typing, false, desk)).stance).toEqual(typing(desk));
-    expect(lookOf(settled(ACTIVITIES.reading, false, desk)).stance).toEqual(still(desk));
-    expect(lookOf(settled(ACTIVITIES.blocked, false, desk)).stance).toEqual(still(desk));
-  });
+  for (const desk of ["down", "left"] satisfies Dir[]) {
+    it(`works and waits facing the screen ${desk}`, () => {
+      assert.deepEqual(lookOf(settled(ACTIVITIES.typing, false, desk)).stance, typing(desk));
+      assert.deepEqual(lookOf(settled(ACTIVITIES.reading, false, desk)).stance, still(desk));
+      assert.deepEqual(lookOf(settled(ACTIVITIES.blocked, false, desk)).stance, still(desk));
+    });
+  }
 });
 
 describe("lookOf, while an ask of theirs waits on the founder", () => {
-  it.each(Object.entries(ACTIVITIES))('keeps the "!" over them %s', (_name, activity) => {
-    const look = lookOf({ ...settled(activity, false, "up"), waiting: true });
-    expect(look.emote).toBe("alert");
-  });
+  for (const [name, activity] of Object.entries(ACTIVITIES)) {
+    it(`keeps the "!" over them ${name}`, () => {
+      const look = lookOf({ ...settled(activity, false, "up"), waiting: true });
+      assert.equal(look.emote, "alert");
+    });
+  }
 });
 
 describe("lookOf, anywhere else", () => {
   it("shows nothing while they wait outside, whatever they were asked or told", () => {
     for (const activity of Object.values(ACTIVITIES)) {
-      expect(lookOf({ ...settled(activity, true, "up"), phase: "queued" })).toEqual({
+      assert.deepEqual(lookOf({ ...settled(activity, true, "up"), phase: "queued" }), {
         emote: null,
         stance: null,
       });
     }
   });
 
-  it.each<Phase>(["entering", "leaving"])(
-    "keeps the emote but leaves the walk alone while %s",
-    (phase) => {
-      const walker = (activity: Activity, asking: boolean) =>
-        ({
-          ...settled(activity, asking, null),
-          phase,
-        }) satisfies Situation;
+  for (const phase of ["entering", "leaving"] satisfies Phase[]) {
+    const walker = (activity: Activity, asking: boolean) =>
+      ({
+        ...settled(activity, asking, null),
+        phase,
+      }) satisfies Situation;
 
-      expect(lookOf(walker(ACTIVITIES.blocked, false))).toEqual({ emote: "alert", stance: null });
-      expect(lookOf(walker(ACTIVITIES.idle, true))).toEqual({ emote: "alert", stance: null });
-      expect(lookOf(walker(ACTIVITIES.thinking, false))).toEqual({ emote: "think", stance: null });
-      expect(lookOf(walker(ACTIVITIES.typing, false))).toEqual({ emote: null, stance: null });
-    },
-  );
+    it(`keeps the emote but leaves the walk alone while ${phase}`, () => {
+      assert.deepEqual(lookOf(walker(ACTIVITIES.blocked, false)), { emote: "alert", stance: null });
+      assert.deepEqual(lookOf(walker(ACTIVITIES.idle, true)), { emote: "alert", stance: null });
+      assert.deepEqual(lookOf(walker(ACTIVITIES.thinking, false)), {
+        emote: "think",
+        stance: null,
+      });
+      assert.deepEqual(lookOf(walker(ACTIVITIES.typing, false)), { emote: null, stance: null });
+    });
+  }
 
   it("leaves a settled walker's body to the walk, emote and all", () => {
-    expect(lookOf({ ...settled(ACTIVITIES.idle, true, null), walking: true })).toEqual({
+    assert.deepEqual(lookOf({ ...settled(ACTIVITIES.idle, true, null), walking: true }), {
       emote: "alert",
       stance: null,
     });
-    expect(lookOf({ ...settled(ACTIVITIES.typing, false, "up"), walking: true })).toEqual({
+    assert.deepEqual(lookOf({ ...settled(ACTIVITIES.typing, false, "up"), walking: true }), {
       emote: null,
       stance: null,
     });

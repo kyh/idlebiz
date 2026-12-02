@@ -20,7 +20,7 @@
     "smoke": "node scripts/smoke-packaged.ts",
     "smoke:update": "node scripts/fetch-node.ts && node scripts/smoke-update.ts",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.shell.json",
-    "test": "vitest run",
+    "test": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\"",
     "clean": "rm -rf .cache .output dist"
   },
   "dependencies": {
@@ -35,6 +35,7 @@
     "@repo/contract": "workspace:*",
     "@repo/domain": "workspace:*",
     "@repo/px-kit": "workspace:*",
+    "@repo/test-support": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query": "^5.108.2",
     "@types/node": "catalog:",
@@ -53,7 +54,6 @@
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:",
     "zod": "catalog:"
   }
 }

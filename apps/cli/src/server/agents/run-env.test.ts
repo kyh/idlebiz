@@ -1,6 +1,7 @@
 import { RUNNERS } from "@repo/agent-driver/registry";
 import { RUNNER_IDS } from "@repo/domain/runners";
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { runEnv } from "./run-env.ts";
 
 const PROVIDERS = ["ANTHROPIC_", "OPENAI_"];
@@ -39,7 +40,7 @@ describe("runEnv", () => {
     ];
 
     const env = runEnv(Object.fromEntries(dropped.map((name) => [name, "secret"])), PROVIDERS);
-    expect(env).toEqual({});
+    assert.deepEqual(env, {});
   });
 
   it("keeps the rest and the runner's own login", () => {
@@ -61,7 +62,7 @@ describe("runEnv", () => {
       XDG_SESSION_TYPE: "tty",
     };
 
-    expect(runEnv(base, PROVIDERS)).toEqual(base);
+    assert.deepEqual(runEnv(base, PROVIDERS), base);
   });
 
   it("drops a URL with a login in it, whatever its name, but not the proxy runs reach out through", () => {
@@ -73,7 +74,7 @@ describe("runEnv", () => {
       https_proxy: "http://kai:pw@proxy.corp:8080",
     };
 
-    expect(runEnv(base, PROVIDERS)).toEqual({
+    assert.deepEqual(runEnv(base, PROVIDERS), {
       HTTPS_PROXY: "http://kai:pw@proxy.corp:8080",
       SITE_URL: "https://acme.vercel.app",
       https_proxy: "http://kai:pw@proxy.corp:8080",
@@ -82,27 +83,29 @@ describe("runEnv", () => {
 
   it("keeps a provider's key only for the runner that names it", () => {
     const base = { ANTHROPIC_API_KEY: "sk-ant", OPENAI_API_KEY: "sk-openai" };
-    expect(runEnv(base, ["OPENAI_"])).toEqual({ OPENAI_API_KEY: "sk-openai" });
+    assert.deepEqual(runEnv(base, ["OPENAI_"]), { OPENAI_API_KEY: "sk-openai" });
   });
 
-  it.each(RUNNER_IDS)("gives %s no AWS key but Bedrock's own", (runner) => {
-    const base = {
-      AWS_ACCESS_KEY_ID: "AKIA",
-      AWS_BEARER_TOKEN_BEDROCK: "bedrock",
-      AWS_PROFILE: "founder",
-      AWS_REGION: "us-east-1",
-      AWS_SECRET_ACCESS_KEY: "secret",
-      AWS_SESSION_TOKEN: "session",
-    };
+  for (const runner of RUNNER_IDS) {
+    it(`gives ${runner} no AWS key but Bedrock's own`, () => {
+      const base = {
+        AWS_ACCESS_KEY_ID: "AKIA",
+        AWS_BEARER_TOKEN_BEDROCK: "bedrock",
+        AWS_PROFILE: "founder",
+        AWS_REGION: "us-east-1",
+        AWS_SECRET_ACCESS_KEY: "secret",
+        AWS_SESSION_TOKEN: "session",
+      };
 
-    expect(runEnv(base, RUNNERS[runner].providerEnv)).toEqual({
-      AWS_BEARER_TOKEN_BEDROCK: "bedrock",
-      AWS_PROFILE: "founder",
-      AWS_REGION: "us-east-1",
+      assert.deepEqual(runEnv(base, RUNNERS[runner].providerEnv), {
+        AWS_BEARER_TOKEN_BEDROCK: "bedrock",
+        AWS_PROFILE: "founder",
+        AWS_REGION: "us-east-1",
+      });
     });
-  });
+  }
 
   it("leaves out variables that are unset", () => {
-    expect(runEnv({ PATH: "/usr/bin", UNSET: undefined }, [])).toEqual({ PATH: "/usr/bin" });
+    assert.deepEqual(runEnv({ PATH: "/usr/bin", UNSET: undefined }, []), { PATH: "/usr/bin" });
   });
 });

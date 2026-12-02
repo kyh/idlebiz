@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import type { BlockedAsk } from "@repo/domain/domain";
 import type { VercelListing, VercelProject } from "@repo/domain/integrations";
 import { awaitsVercelToken, lookupFor, problemOf } from "./vercel-lookup.ts";
@@ -18,27 +19,27 @@ describe("the Vercel picker's lookup", () => {
       isFetching: false,
     });
 
-    expect(lookup).toEqual({ message: "Failed to fetch", state: "error" });
-    expect(problemOf(lookup)).toBe("Failed to fetch");
+    assert.deepEqual(lookup, { message: "Failed to fetch", state: "error" });
+    assert.equal(problemOf(lookup), "Failed to fetch");
   });
 
   it("asks for a paste when the saved token is refused or missing", () => {
-    expect(lookupFor(answered({ kind: "refused" }))).toEqual({ state: "idle" });
+    assert.deepEqual(lookupFor(answered({ kind: "refused" })), { state: "idle" });
   });
 
   it("says a pasted token was rejected", () => {
     const lookup = lookupFor(answered({ kind: "refused" }), "vercel_x");
-    expect(problemOf(lookup)).toMatch(/rejected/u);
+    assert.match(problemOf(lookup) ?? "", /rejected/u);
   });
 
   it("is still checking while the listing on screen is being read again", () => {
-    expect(lookupFor({ ...answered(listed), isFetching: true }, "vercel_x")).toEqual({
+    assert.deepEqual(lookupFor({ ...answered(listed), isFetching: true }, "vercel_x"), {
       state: "loading",
     });
   });
 
   it("remembers which token listed the projects", () => {
-    expect(lookupFor(answered(listed), "vercel_x")).toEqual({
+    assert.deepEqual(lookupFor(answered(listed), "vercel_x"), {
       account: "kai",
       projects: [project],
       state: "loaded",
@@ -59,14 +60,14 @@ const vercelFor = (about: string | null) =>
 
 describe("a product bound to Vercel", () => {
   it("takes a new token while the team waits on Vercel for it, or for no product named", () => {
-    expect(awaitsVercelToken("acme", [waiting(vercelFor("acme"))])).toBe(true);
-    expect(awaitsVercelToken("acme", [waiting(vercelFor(null))])).toBe(true);
+    assert.equal(awaitsVercelToken("acme", [waiting(vercelFor("acme"))]), true);
+    assert.equal(awaitsVercelToken("acme", [waiting(vercelFor(null))]), true);
   });
 
   it("only shows its binding while nobody waits on Vercel for it", () => {
-    expect(awaitsVercelToken("acme", [])).toBe(false);
-    expect(awaitsVercelToken("acme", [waiting(vercelFor("side"))])).toBe(false);
-    expect(
+    assert.equal(awaitsVercelToken("acme", []), false);
+    assert.equal(awaitsVercelToken("acme", [waiting(vercelFor("side"))]), false);
+    assert.equal(
       awaitsVercelToken("acme", [
         waiting({
           integration: "stripe",
@@ -76,6 +77,7 @@ describe("a product bound to Vercel", () => {
         }),
         waiting({ question: "Ship it?", type: "question" }),
       ]),
-    ).toBe(false);
+      false,
+    );
   });
 });

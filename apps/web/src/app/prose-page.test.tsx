@@ -1,4 +1,3 @@
-import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -12,7 +11,7 @@ import {
 } from "#/lib/agent/site-content.ts";
 import type { ProsePage } from "#/lib/agent/site-content.ts";
 
-const html = (page: ProsePage) => renderToStaticMarkup(createElement(ProsePageView, { page }));
+const html = (page: ProsePage) => renderToStaticMarkup(<ProsePageView page={page} />);
 
 describe("ProsePageView", () => {
   const privacy = html(privacyPage);

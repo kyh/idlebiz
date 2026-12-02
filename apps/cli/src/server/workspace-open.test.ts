@@ -2,7 +2,8 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { after, describe, it } from "node:test";
 import { judgeAgentPath, judgeOpening } from "./workspace-open.ts";
 
 const outside = realpathSync.native(mkdtempSync(path.join(tmpdir(), "idlebiz-outside-")));
@@ -56,58 +57,66 @@ symlinkSync(path.join(outside, "secret.md"), path.join(root, "out.md"));
 
 writeFileSync(path.join(product, "index.html"), "<p>hi</p>\n");
 
-afterAll(() => {
+after(() => {
   for (const dir of [root, product, outside]) {
     rmSync(dir, { force: true, recursive: true });
   }
 });
 
 describe("judgeOpening", () => {
-  it.each([
+  for (const [rel, real] of [
     ["Report.app/", path.join(root, "Report.app")],
     ["run.command", path.join(root, "run.command")],
     ["notes.md", path.join(root, "run.command")],
-  ])("reveals %j at its real path", (rel, real) => {
-    expect(judgeOpening([root], rel)).toEqual({ kind: "reveal", path: real });
-  });
+  ] as const) {
+    it(`reveals ${JSON.stringify(rel)} at its real path`, () => {
+      assert.deepEqual(judgeOpening([root], rel), { kind: "reveal", path: real });
+    });
+  }
 
-  it.each([
+  for (const rel of [
     "out.md",
     "../x",
     `../${path.basename(outside)}/secret.md`,
     "missing.md",
     path.join(outside, "secret.md"),
-  ])("refuses %j", (rel) => {
-    expect(judgeOpening([root], rel)).toBeNull();
-  });
+  ]) {
+    it(`refuses ${JSON.stringify(rel)}`, () => {
+      assert.equal(judgeOpening([root], rel), null);
+    });
+  }
 
-  describe.runIf(onMac)("on macOS, where it can read what LaunchServices would do", () => {
-    it.each([
+  describe("on macOS, where it can read what LaunchServices would do", { skip: !onMac }, () => {
+    for (const [rel, real] of [
       ["", root],
       ["docs/", path.join(root, "docs")],
       ["README.MD", path.join(root, "README.MD")],
-    ])("opens %j", (rel, real) => {
-      expect(judgeOpening([root], rel)).toEqual({ kind: "open", path: real });
-    });
+    ] as const) {
+      it(`opens ${JSON.stringify(rel)}`, () => {
+        assert.deepEqual(judgeOpening([root], rel), { kind: "open", path: real });
+      });
+    }
 
     it("opens an absolute path inside a root", () => {
-      expect(judgeOpening([root, product], product)).toEqual({ kind: "open", path: product });
+      assert.deepEqual(judgeOpening([root, product], product), { kind: "open", path: product });
     });
 
     it("tries every root and skips one that does not exist", () => {
-      expect(judgeOpening([path.join(root, "gone"), root, product], "index.html")).toEqual({
+      assert.deepEqual(judgeOpening([path.join(root, "gone"), root, product], "index.html"), {
         kind: "open",
         path: path.join(product, "index.html"),
       });
     });
 
-    it.each([
+    for (const [rel, real] of [
       ["Bare", path.join(root, "Bare")],
       ["a.md", path.join(root, "a.md")],
       ["b.md", path.join(root, "b.md")],
-    ])("reveals %j, which its attributes mark as an app", (rel, real) => {
-      expect(judgeOpening([root], rel)).toEqual({ kind: "reveal", path: real });
-    });
+    ] as const) {
+      it(`reveals ${JSON.stringify(rel)}, which its attributes mark as an app`, () => {
+        assert.deepEqual(judgeOpening([root], rel), { kind: "reveal", path: real });
+      });
+    }
   });
 });
 
@@ -123,20 +132,22 @@ describe("judgeAgentPath", () => {
   }
 
   const roots = [shared, first, second];
-  afterAll(() => rmSync(save, { force: true, recursive: true }));
+  after(() => rmSync(save, { force: true, recursive: true }));
 
-  it.each([
+  for (const [token, dir] of [
     [path.join(second, "index.html"), second],
     [path.join(first, "index.html"), first],
     ["/Users/else/.idlebiz/acme/products/side-quest/workspace/index.html", second],
     ["/Users/else/.idlebiz/acme/products/gizmo/workspace/index.html", first],
     ["/Users/else/.idlebiz/acme/shared/index.html", shared],
     ["index.html", shared],
-  ])("opens %j under the root it names", (token, dir) => {
-    expect(judgeAgentPath(roots, token)?.path).toBe(path.join(dir, "index.html"));
-  });
+  ] as const) {
+    it(`opens ${JSON.stringify(token)} under the root it names`, () => {
+      assert.equal(judgeAgentPath(roots, token)?.path, path.join(dir, "index.html"));
+    });
+  }
 
   it("refuses an absolute path that names no workspace", () => {
-    expect(judgeAgentPath(roots, "/etc/index.html")).toBeNull();
+    assert.equal(judgeAgentPath(roots, "/etc/index.html"), null);
   });
 });

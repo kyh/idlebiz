@@ -1,6 +1,7 @@
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as store from "./store.ts";
 import { alumniDir, taskFile, employeeAgentDir } from "../paths.ts";
 import { refuseWritesTo } from "../test-support/refused-writes.ts";
@@ -12,19 +13,19 @@ freshSave();
 describe("a release", () => {
   it("never takes the lead, whose package stays where it is", () => {
     foundAcme([hire("Mae"), hire("Priya")]);
-    expect(store.getCompany()?.leaderId).toBe("mae");
-    expect(() => store.archiveEmployee("mae")).toThrow("a lead is never released");
-    expect(store.getEmployee("mae")).not.toBeNull();
-    expect(store.getCompany()?.leaderId).toBe("mae");
+    assert.equal(store.getCompany()?.leaderId, "mae");
+    assert.throws(() => store.archiveEmployee("mae"), /a lead is never released/u);
+    assert.notEqual(store.getEmployee("mae"), null);
+    assert.equal(store.getCompany()?.leaderId, "mae");
   });
 
   it("refuses a claim for anyone off the roster", () => {
     foundAcme([hire("Mae"), hire("Priya")]);
     const task = store.createTask({ origin: "founder", title: "Ship it" });
     store.archiveEmployee("priya");
-    expect(store.claimTask(task.id, "ghost")).toBeNull();
-    expect(store.claimTask(task.id, "priya")).toBeNull();
-    expect(store.getTask(task.id)?.state.kind).toBe("todo");
+    assert.equal(store.claimTask(task.id, "ghost"), null);
+    assert.equal(store.claimTask(task.id, "priya"), null);
+    assert.equal(store.getTask(task.id)?.state.kind, "todo");
   });
 
   it("drops the leaver's unstarted work, holding no bet's run", () => {
@@ -46,16 +47,16 @@ describe("a release", () => {
       title: "Answer the founder",
     });
 
-    expect(store.archiveEmployee("priya")).toMatchObject({ dropped: 2, rehomed: 0 });
+    assert.partialDeepStrictEqual(store.archiveEmployee("priya"), { dropped: 2, rehomed: 0 });
 
-    expect(store.listQueuedTasks()).toEqual([]);
-    expect(store.runsInFlight().get(bet.id)).toBeUndefined();
+    assert.deepEqual(store.listQueuedTasks(), []);
+    assert.equal(store.runsInFlight().get(bet.id), undefined);
     store.initStore();
-    expect(store.listOpenTasks()).toEqual([]);
+    assert.deepEqual(store.listOpenTasks(), []);
     const released = { kind: "dropped", reason: "Priya was released" };
-    expect(stateOf(queued.id)).toEqual(released);
-    expect(stateOf(todo.id)).toEqual(released);
-    expect(store.claimTask(queued.id, "mae")).toBeNull();
+    assert.deepEqual(stateOf(queued.id), released);
+    assert.deepEqual(stateOf(todo.id), released);
+    assert.equal(store.claimTask(queued.id, "mae"), null);
   });
 
   it("hands the leaver's asks and dead letters to the lead, and drops an ask no bet funds", () => {
@@ -69,15 +70,15 @@ describe("a release", () => {
     writeDead(dead.id, "boom");
     store.initStore();
 
-    expect(store.archiveEmployee("priya")).toMatchObject({ dropped: 1, rehomed: 2 });
+    assert.partialDeepStrictEqual(store.archiveEmployee("priya"), { dropped: 1, rehomed: 2 });
 
-    expect(store.getTask(funded.id)).toMatchObject({
+    assert.partialDeepStrictEqual(store.getTask(funded.id), {
       assigneeId: "mae",
       state: { kind: "blocked" },
     });
-    expect(store.getTask(ping.id)).toBeNull();
-    expect(stateOf(ping.id)).toEqual({ kind: "dropped", reason: "Priya was released" });
-    expect(store.claimTask(dead.id, "mae")?.state.kind).toBe("queued");
+    assert.equal(store.getTask(ping.id), null);
+    assert.deepEqual(stateOf(ping.id), { kind: "dropped", reason: "Priya was released" });
+    assert.equal(store.claimTask(dead.id, "mae")?.state.kind, "queued");
   });
 });
 
@@ -100,8 +101,11 @@ describe("a release cut short", () => {
 
     store.initStore();
 
-    expect(store.getTask(ask.id)).toMatchObject({ assigneeId: "mae", state: { kind: "blocked" } });
-    expect(stateOf(side.id)).toEqual({ kind: "dropped", reason: "priya was released" });
+    assert.partialDeepStrictEqual(store.getTask(ask.id), {
+      assigneeId: "mae",
+      state: { kind: "blocked" },
+    });
+    assert.deepEqual(stateOf(side.id), { kind: "dropped", reason: "priya was released" });
   });
 
   it("hands on the rest when one task's save is refused, and that one on the next boot", () => {
@@ -122,16 +126,16 @@ describe("a release cut short", () => {
     const undo = refuseWritesTo(taskFile(stuck));
 
     try {
-      expect(store.archiveEmployee("priya")).toMatchObject({ rehomed: 1 });
+      assert.partialDeepStrictEqual(store.archiveEmployee("priya"), { rehomed: 1 });
     } finally {
       undo();
     }
 
-    expect(store.getTask(rest)?.assigneeId).toBe("mae");
+    assert.equal(store.getTask(rest)?.assigneeId, "mae");
 
     store.initStore();
 
-    expect(store.getTask(stuck)?.assigneeId).toBe("mae");
+    assert.equal(store.getTask(stuck)?.assigneeId, "mae");
   });
 
   it("leaves the work of someone boot could not read on them", () => {
@@ -150,6 +154,6 @@ describe("a release cut short", () => {
 
     store.initStore();
 
-    expect(store.getTask(ask.id)?.assigneeId).toBe("priya");
+    assert.equal(store.getTask(ask.id)?.assigneeId, "priya");
   });
 });

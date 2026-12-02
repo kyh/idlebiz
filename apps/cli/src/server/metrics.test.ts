@@ -1,6 +1,7 @@
 import { rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { judge } from "@repo/domain/bets";
 import type { Bet } from "@repo/domain/bets";
 import type { Product } from "@repo/domain/domain";
@@ -13,6 +14,9 @@ import {
 } from "./metrics.ts";
 import { tempSave } from "./test-support/save.ts";
 import { answerFetch, interceptNetwork } from "./test-support/network.ts";
+import { restoreEnv, stubEnv } from "@repo/test-support/env";
+
+afterEach(restoreEnv);
 
 interceptNetwork();
 
@@ -97,8 +101,8 @@ describe("sumCharges", () => {
       );
     });
 
-    expect(revenue?.total).toBe(17.5);
-    expect(asked).toEqual([null, "ch_2"]);
+    assert.equal(revenue?.total, 17.5);
+    assert.deepEqual(asked, [null, "ch_2"]);
   });
 
   it("credits a product with what its tag claims, in the same read", async () => {
@@ -112,8 +116,8 @@ describe("sumCharges", () => {
       }),
     );
 
-    expect(revenue?.total).toBe(17.5);
-    expect([...(revenue?.byProduct ?? [])]).toEqual([["app", 15]]);
+    assert.equal(revenue?.total, 17.5);
+    assert.deepEqual([...(revenue?.byProduct ?? [])], [["app", 15]]);
   });
 
   it("counts what was kept: not unpaid charges, not refunds", async () => {
@@ -127,7 +131,7 @@ describe("sumCharges", () => {
       }),
     );
 
-    expect(revenue?.total).toBe(7);
+    assert.equal(revenue?.total, 7);
   });
 
   it("counts no authorization that was never captured", async () => {
@@ -140,11 +144,12 @@ describe("sumCharges", () => {
       }),
     );
 
-    expect(revenue?.total).toBe(10);
-    expect([...(revenue?.byProduct ?? [])]).toEqual([["app", 10]]);
-    expect([...(revenue?.byBet ?? [])]).toEqual([
-      ["x", [{ cents: 1000, created: 1_700_000_000_000 }]],
-    ]);
+    assert.equal(revenue?.total, 10);
+    assert.deepEqual([...(revenue?.byProduct ?? [])], [["app", 10]]);
+    assert.deepEqual(
+      [...(revenue?.byBet ?? [])],
+      [["x", [{ cents: 1000, created: 1_700_000_000_000 }]]],
+    );
   });
 
   it("counts what a partial capture took, not what it authorized", async () => {
@@ -154,10 +159,11 @@ describe("sumCharges", () => {
       }),
     );
 
-    expect(revenue?.total).toBe(10);
-    expect([...(revenue?.byBet ?? [])]).toEqual([
-      ["x", [{ cents: 1000, created: 1_700_000_000_000 }]],
-    ]);
+    assert.equal(revenue?.total, 10);
+    assert.deepEqual(
+      [...(revenue?.byBet ?? [])],
+      [["x", [{ cents: 1000, created: 1_700_000_000_000 }]]],
+    );
   });
 
   it("reads no other currency's minor units as cents", async () => {
@@ -167,9 +173,9 @@ describe("sumCharges", () => {
       }),
     );
 
-    expect(revenue?.total).toBe(0);
-    expect(revenue?.byProduct.size).toBe(0);
-    expect(revenue?.byBet.size).toBe(0);
+    assert.equal(revenue?.total, 0);
+    assert.equal(revenue?.byProduct.size, 0);
+    assert.equal(revenue?.byBet.size, 0);
   });
 
   it("counts a test-mode charge nowhere unless test money counts", async () => {
@@ -183,14 +189,15 @@ describe("sumCharges", () => {
     const live = await sumCharges(() => Promise.resolve(page), false);
     const all = await sumCharges(() => Promise.resolve(page), true);
 
-    expect(live?.total).toBe(10);
-    expect([...(live?.byProduct ?? [])]).toEqual([["app", 10]]);
-    expect([...(live?.byBet ?? [])]).toEqual([
-      ["x", [{ cents: 1000, created: 1_700_000_000_000 }]],
-    ]);
-    expect(all?.total).toBe(60);
-    expect([...(all?.byProduct ?? [])]).toEqual([["app", 60]]);
-    expect(all?.byBet.get("x")).toHaveLength(2);
+    assert.equal(live?.total, 10);
+    assert.deepEqual([...(live?.byProduct ?? [])], [["app", 10]]);
+    assert.deepEqual(
+      [...(live?.byBet ?? [])],
+      [["x", [{ cents: 1000, created: 1_700_000_000_000 }]]],
+    );
+    assert.equal(all?.total, 60);
+    assert.deepEqual([...(all?.byProduct ?? [])], [["app", 60]]);
+    assert.equal(all?.byBet.get("x")?.length, 2);
   });
 
   it("reports nothing rather than half a total", async () => {
@@ -200,7 +207,7 @@ describe("sumCharges", () => {
       ),
     );
 
-    expect(revenue).toBeNull();
+    assert.equal(revenue, null);
   });
 
   it("reports nothing for a page whose charges say not when they were made", async () => {
@@ -214,7 +221,7 @@ describe("sumCharges", () => {
     };
 
     const revenue = await liveMoney(() => Promise.resolve({ data: [undated] }));
-    expect(revenue).toBeNull();
+    assert.equal(revenue, null);
   });
 
   it("reports nothing when the list outruns the page cap", async () => {
@@ -222,7 +229,7 @@ describe("sumCharges", () => {
       Promise.resolve({ data: [charge("ch_1", 100)], has_more: true }),
     );
 
-    expect(revenue).toBeNull();
+    assert.equal(revenue, null);
   });
 });
 
@@ -230,17 +237,17 @@ describe("stripeCredential", () => {
   beforeEach(() => rmSync(secretsFile, { force: true }));
 
   it("reads with the founder's own key", () => {
-    expect(stripeCredential()).toBeNull();
+    assert.equal(stripeCredential(), null);
     writeFileSync(secretsFile, '{"STRIPE_SECRET_KEY":"own"}');
 
-    expect(stripeCredential()).toBe("own");
+    assert.equal(stripeCredential(), "own");
   });
 
   it("takes a key left blank for no key", () => {
     writeFileSync(secretsFile, '{"STRIPE_SECRET_KEY":""}');
 
-    expect(stripeCredential()).toBeNull();
-    expect(measureRefusal(revenueBet("pricing", 0), null)).toContain("No source reads revenue");
+    assert.equal(stripeCredential(), null);
+    assert.ok(measureRefusal(revenueBet("pricing", 0), null)?.includes("No source reads revenue"));
   });
 });
 
@@ -251,20 +258,20 @@ describe("stripeInTestMode", () => {
   });
 
   it("takes a test-mode key, secret or restricted, for one whose money counts for nothing", () => {
-    expect(stripeInTestMode()).toBe(false);
+    assert.equal(stripeInTestMode(), false);
     writeFileSync(secretsFile, '{"STRIPE_SECRET_KEY":"sk_live_1"}');
-    expect(stripeInTestMode()).toBe(false);
+    assert.equal(stripeInTestMode(), false);
     writeFileSync(secretsFile, '{"STRIPE_SECRET_KEY":"sk_test_1"}');
-    expect(stripeInTestMode()).toBe(true);
-    expect(measureRefusal(revenueBet("pricing", 0), null)).toContain("test mode");
+    assert.equal(stripeInTestMode(), true);
+    assert.ok(measureRefusal(revenueBet("pricing", 0), null)?.includes("test mode"));
     writeFileSync(secretsFile, '{"STRIPE_SECRET_KEY":"rk_test_1"}');
-    expect(stripeInTestMode()).toBe(true);
+    assert.equal(stripeInTestMode(), true);
   });
 
   it("lets a test-mode key's money count under IDLEBIZ_COUNT_TEST_MONEY=1", () => {
     writeFileSync(secretsFile, '{"STRIPE_SECRET_KEY":"sk_test_1"}');
-    vi.stubEnv("IDLEBIZ_COUNT_TEST_MONEY", "1");
-    expect(stripeInTestMode()).toBe(false);
+    stubEnv("IDLEBIZ_COUNT_TEST_MONEY", "1");
+    assert.equal(stripeInTestMode(), false);
   });
 });
 
@@ -275,21 +282,21 @@ describe("fetchRealMetrics", () => {
   it("reports a refused key", async () => {
     const snap = await fetchRealMetrics("rolled", [], []);
 
-    expect(snap.stripe).toBe("refused");
-    expect(snap.revenue).toBeNull();
+    assert.equal(snap.stripe, "refused");
+    assert.equal(snap.revenue, null);
   });
 
   it("says nothing of Stripe when the company has no key", async () => {
     const snap = await fetchRealMetrics(null, [], []);
 
-    expect(snap.stripe).toBeNull();
+    assert.equal(snap.stripe, null);
   });
 });
 
 describe("fetchRealMetrics reading Stripe", () => {
   afterEach(() => {
     rmSync(secretsFile, { force: true });
-    vi.useRealTimers();
+    mock.timers.reset();
   });
 
   it("reads every Stripe answer at the pinned API version", async () => {
@@ -302,8 +309,8 @@ describe("fetchRealMetrics reading Stripe", () => {
 
     await fetchRealMetrics("pinned", [], [revenueBet("pricing", 0)]);
 
-    expect(versions).toHaveLength(2);
-    expect(new Set(versions)).toEqual(new Set(["2025-03-31.basil"]));
+    assert.equal(versions.length, 2);
+    assert.deepEqual(new Set(versions), new Set(["2025-03-31.basil"]));
   });
 
   it("reads no users from Stripe, whose customers are not visitors", async () => {
@@ -315,9 +322,12 @@ describe("fetchRealMetrics reading Stripe", () => {
 
     const snap = await fetchRealMetrics("customers", [], []);
 
-    expect(snap.revenue).toBe(9);
-    expect(snap.users).toBeNull();
-    expect(asked.filter((endpoint) => endpoint.startsWith("/v1/customers"))).toEqual([]);
+    assert.equal(snap.revenue, 9);
+    assert.equal(snap.users, null);
+    assert.deepEqual(
+      asked.filter((endpoint) => endpoint.startsWith("/v1/customers")),
+      [],
+    );
   });
 
   it("reads a bet's money from the charges since the oldest live revenue bet opened", async () => {
@@ -337,12 +347,15 @@ describe("fetchRealMetrics reading Stripe", () => {
 
     const snap = await fetchRealMetrics("bets", [], bets);
 
-    expect(asked).toContain("/v1/charges?limit=100&created[gte]=1700000000");
-    expect(snap.revenue).toBe(57);
-    expect([...snap.betReadings].map(([id, read]) => [id, read.reading])).toEqual([
-      ["pricing", 7],
-      ["later", 0],
-    ]);
+    assert.ok(asked.includes("/v1/charges?limit=100&created[gte]=1700000000"));
+    assert.equal(snap.revenue, 57);
+    assert.deepEqual(
+      [...snap.betReadings].map(([id, read]) => [id, read.reading]),
+      [
+        ["pricing", 7],
+        ["later", 0],
+      ],
+    );
   });
 
   it("gives a bet no reading on a test key unless IDLEBIZ_COUNT_TEST_MONEY=1, reading again when it flips", async () => {
@@ -357,17 +370,18 @@ describe("fetchRealMetrics reading Stripe", () => {
 
     const live = await fetchRealMetrics(credential, [], bets);
     const first = asked.length;
-    vi.stubEnv("IDLEBIZ_COUNT_TEST_MONEY", "1");
+    stubEnv("IDLEBIZ_COUNT_TEST_MONEY", "1");
     const test = await fetchRealMetrics(credential, [], bets);
 
-    expect(live.revenue).toBe(0);
-    expect(live.betReadings.get("pricing")?.reading).toBeNull();
-    expect(asked.slice(0, first).filter((endpoint) => endpoint.includes("created[gte]"))).toEqual(
+    assert.equal(live.revenue, 0);
+    assert.equal(live.betReadings.get("pricing")?.reading, null);
+    assert.deepEqual(
+      asked.slice(0, first).filter((endpoint) => endpoint.includes("created[gte]")),
       [],
     );
-    expect(asked.slice(first)).toContain("/v1/charges?limit=100&created[gte]=0");
-    expect(test.revenue).toBe(7);
-    expect(test.betReadings.get("pricing")?.reading).toBe(7);
+    assert.ok(asked.slice(first).includes("/v1/charges?limit=100&created[gte]=0"));
+    assert.equal(test.revenue, 7);
+    assert.equal(test.betReadings.get("pricing")?.reading, 7);
   });
 
   it("keeps the money it read when the bets' read fails, and asks again", async () => {
@@ -381,10 +395,10 @@ describe("fetchRealMetrics reading Stripe", () => {
     const first = asked.length;
     await fetchRealMetrics("flaky", [], bets);
 
-    expect(snap.revenue).toBe(9);
-    expect(snap.betReadings.get("pricing")?.reading).toBeNull();
-    expect(snap.stripe).toBe("accepted");
-    expect(asked.length).toBe(first * 2);
+    assert.equal(snap.revenue, 9);
+    assert.equal(snap.betReadings.get("pricing")?.reading, null);
+    assert.equal(snap.stripe, "accepted");
+    assert.equal(asked.length, first * 2);
   });
 
   it("keeps a read the key was refused", async () => {
@@ -395,9 +409,9 @@ describe("fetchRealMetrics reading Stripe", () => {
     const first = asked.length;
     const again = await fetchRealMetrics(credential, [], []);
 
-    expect(snap.revenue).toBeNull();
-    expect(again.stripe).toBe("refused");
-    expect(asked.length).toBe(first);
+    assert.equal(snap.revenue, null);
+    assert.equal(again.stripe, "refused");
+    assert.equal(asked.length, first);
   });
 
   it("takes a Stripe that never answered as neither taking nor refusing the key", async () => {
@@ -405,7 +419,7 @@ describe("fetchRealMetrics reading Stripe", () => {
 
     const snap = await fetchRealMetrics("unreachable", [], []);
 
-    expect(snap.stripe).toBe("unanswered");
+    assert.equal(snap.stripe, "unanswered");
   });
 
   it("keeps a read, even one that came back short, until a bet moves where it starts", async () => {
@@ -423,13 +437,13 @@ describe("fetchRealMetrics reading Stripe", () => {
     const again = asked.length;
     await fetchRealMetrics(credential, [], [revenueBet("pricing", 0)]);
 
-    expect(snap.revenue).toBeNull();
-    expect(again).toBe(first);
-    expect(asked.length).toBeGreaterThan(again);
+    assert.equal(snap.revenue, null);
+    assert.equal(again, first);
+    assert.ok(asked.length > again);
   });
 
   it("reads again once a revenue bet's window closed after the kept read", async () => {
-    vi.useFakeTimers({ now: 1_000_000, toFake: ["Date"] });
+    mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
 
     const asked = stripe((endpoint) =>
       endpoint.startsWith("/v1/charges")
@@ -446,21 +460,21 @@ describe("fetchRealMetrics reading Stripe", () => {
 
     await fetchRealMetrics(credential, [], [closing]);
     const first = asked.length;
-    vi.setSystemTime(1_030_000);
+    mock.timers.setTime(1_030_000);
     const kept = await fetchRealMetrics(credential, [], [closing]);
     const beforeClose = asked.length;
-    vi.setSystemTime(1_090_000);
+    mock.timers.setTime(1_090_000);
     const fresh = await fetchRealMetrics(credential, [], [closing]);
 
-    expect(beforeClose).toBe(first);
-    expect(kept.betReadings.get("pricing")).toEqual({ at: 1_000_000, reading: 7 });
-    expect(asked.length).toBe(first * 2);
-    expect(fresh.betReadings.get("pricing")).toEqual({ at: 1_090_000, reading: 7 });
+    assert.equal(beforeClose, first);
+    assert.deepEqual(kept.betReadings.get("pricing"), { at: 1_000_000, reading: 7 });
+    assert.equal(asked.length, first * 2);
+    assert.deepEqual(fresh.betReadings.get("pricing"), { at: 1_090_000, reading: 7 });
   });
 
   it("judges a window that closed while the app slept on the money made inside it", async () => {
     const closes = 1_700_000_000_000;
-    vi.useFakeTimers({ now: closes + 6 * 3_600_000, toFake: ["Date"] });
+    mock.timers.enable({ apis: ["Date"], now: closes + 6 * 3_600_000 });
     stripe((endpoint) =>
       endpoint.startsWith("/v1/charges")
         ? Response.json({
@@ -483,20 +497,21 @@ describe("fetchRealMetrics reading Stripe", () => {
     const snap = await fetchRealMetrics("slept", [], [asleep, revenueBet("later", 0)]);
     const read = snap.betReadings.get("pricing");
 
-    expect(read).toEqual({ at: Date.now(), reading: 18 });
-    expect(snap.betReadings.get("later")?.reading).toBe(5);
-    expect(
+    assert.deepEqual(read, { at: Date.now(), reading: 18 });
+    assert.equal(snap.betReadings.get("later")?.reading, 5);
+    assert.partialDeepStrictEqual(
       judge(
         { ...asleep, readAt: read?.at ?? null, reading: read?.reading ?? null },
         Date.now(),
         null,
       ),
-    ).toMatchObject({ kind: "killed", moved: 18 });
+      { kind: "killed", moved: 18 },
+    );
   });
 
   it("closes a window a test key read as unmeasured, never as a loss", async () => {
     const closes = 1_700_000_000_000;
-    vi.useFakeTimers({ now: closes + 2 * 24 * 3_600_000, toFake: ["Date"] });
+    mock.timers.enable({ apis: ["Date"], now: closes + 2 * 24 * 3_600_000 });
     stripe((endpoint) =>
       endpoint.startsWith("/v1/charges")
         ? Response.json({ data: [{ ...charge("ch_1", 700, { bet: "pricing" }), livemode: false }] })
@@ -506,8 +521,8 @@ describe("fetchRealMetrics reading Stripe", () => {
 
     const snap = await fetchRealMetrics("sk_test_held", [], [held]);
 
-    expect(snap.betReadings.get("pricing")?.reading).toBeNull();
-    expect(judge(held, Date.now(), 0)).toMatchObject({
+    assert.equal(snap.betReadings.get("pricing")?.reading, null);
+    assert.partialDeepStrictEqual(judge(held, Date.now(), 0), {
       kind: "killed",
       moved: null,
       reason: "Stripe never reported its revenue",
@@ -545,7 +560,7 @@ describe("fetchRealMetrics reading Vercel", () => {
   beforeEach(() => writeFileSync(secretsFile, '{"VERCEL_TOKEN":"token"}'));
   afterEach(() => {
     rmSync(secretsFile, { force: true });
-    vi.useRealTimers();
+    mock.timers.reset();
   });
 
   it("adds up the company's visitors only once every bound product answered", async () => {
@@ -565,9 +580,9 @@ describe("fetchRealMetrics reading Vercel", () => {
 
     const snap = await fetchRealMetrics(null, [app, shop], []);
 
-    expect(snap.productUsers.get("app")).toBe(400);
-    expect(snap.productUsers.get("shop")).toBeNull();
-    expect(snap.users).toBeNull();
+    assert.equal(snap.productUsers.get("app"), 400);
+    assert.equal(snap.productUsers.get("shop"), null);
+    assert.equal(snap.users, null);
   });
 
   it("adds up the visitors of every bound product", async () => {
@@ -585,11 +600,11 @@ describe("fetchRealMetrics reading Vercel", () => {
       [],
     );
 
-    expect(snap.users).toBe(4);
+    assert.equal(snap.users, 4);
   });
 
   it("asks for a measuring bet's visitors only up to its window's close", async () => {
-    vi.useFakeTimers({ now: woke, toFake: ["Date"] });
+    mock.timers.enable({ apis: ["Date"], now: woke });
     const asked = visits([]);
 
     await fetchRealMetrics(
@@ -604,13 +619,13 @@ describe("fetchRealMetrics reading Vercel", () => {
     const until = (landing: string) =>
       asked.find((query) => query.get("filter")?.includes(landing))?.get("until");
 
-    expect(until("/b/launch")).toBe(new Date(closes).toISOString());
-    expect(until("/b/promo")).toBe(new Date(woke).toISOString());
+    assert.equal(until("/b/launch"), new Date(closes).toISOString());
+    assert.equal(until("/b/promo"), new Date(woke).toISOString());
   });
 
   it("judges a window that closed while the app slept on the visits inside it", async () => {
     const lastRead = closes - 4 * HOUR;
-    vi.useFakeTimers({ now: woke, toFake: ["Date"] });
+    mock.timers.enable({ apis: ["Date"], now: woke });
     visits([
       ...Array.from({ length: 45 }, () => lastRead - HOUR),
       ...Array.from({ length: 3 }, () => closes - HOUR),
@@ -626,9 +641,10 @@ describe("fetchRealMetrics reading Vercel", () => {
     const snap = await fetchRealMetrics(null, [app], [asleep]);
     const read = snap.betReadings.get("launch");
 
-    expect(read).toEqual({ at: woke, reading: 48 });
-    expect(
+    assert.deepEqual(read, { at: woke, reading: 48 });
+    assert.partialDeepStrictEqual(
       judge({ ...asleep, readAt: read?.at ?? null, reading: read?.reading ?? null }, woke, null),
-    ).toMatchObject({ kind: "killed", moved: 48 });
+      { kind: "killed", moved: 48 },
+    );
   });
 });

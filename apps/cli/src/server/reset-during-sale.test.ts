@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import type { PaymentLinker } from "./stripe-links.ts";
 import type { RunContext } from "./tools/define.ts";
 import * as store from "./store/store.ts";
@@ -10,14 +11,11 @@ import { switchOffBeforeReset } from "./reset-links.ts";
 import { unaskedIntegrations } from "./test-support/integrations.ts";
 import { foundAcme, hire, tempSave } from "./test-support/save.ts";
 import { answerFetch, interceptNetwork } from "./test-support/network.ts";
+import { waitFor } from "@repo/test-support/wait-for";
 
 interceptNetwork();
 
 const root = tempSave();
-
-afterAll(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("a reset while Stripe makes a signed payment link", () => {
   it("waits for the link, switches it off with the rest, and makes no link after", async () => {
@@ -69,19 +67,19 @@ describe("a reset while Stripe makes a signed payment link", () => {
     store.grantApproval("task", 'payment link "Pro plan" at $9.00 on acme');
 
     const making = callTool(ctx, "create_payment_link", link);
-    await vi.waitFor(() => expect(links).toBe(1));
+    await waitFor(() => assert.equal(links, 1));
     const reset = switchOffBeforeReset();
     stripe.resolve({ id: "plink_late", kind: "made", url: "https://buy.stripe.com/late" });
     await making;
 
-    expect(await reset).toBeNull();
-    expect(switchedOff).toEqual(["plink_late"]);
+    assert.equal(await reset, null);
+    assert.deepEqual(switchedOff, ["plink_late"]);
 
     store.grantApproval("task", 'payment link "Pro plan" at $9.00 on acme');
     const refused = await callTool(ctx, "create_payment_link", link);
-    expect(refused?.kind).toBe("refused");
-    expect(refused?.text).toContain("resetting");
-    expect(links).toBe(1);
-    expect(asked).toEqual([]);
+    assert.equal(refused?.kind, "refused");
+    assert.ok(refused?.text.includes("resetting"));
+    assert.equal(links, 1);
+    assert.deepEqual(asked, []);
   });
 });

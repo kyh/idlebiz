@@ -11,11 +11,15 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, describe, it } from "node:test";
 import { found } from "../test-support/runs.ts";
 import { freshSave } from "../test-support/save.ts";
 import * as store from "../store/store.ts";
 import { ensureRepository, gitIdentity } from "./run-workspace.ts";
+import { restoreEnv, stubEnv } from "@repo/test-support/env";
+
+afterEach(restoreEnv);
 
 const root = freshSave();
 
@@ -52,7 +56,7 @@ describe("gitIdentity", () => {
       await git("commit", "--allow-empty", "--quiet", "-m", "ship");
       await git("tag", "-a", "v1", "-m", "v1");
       const { stdout } = await git("log", "-1", "--format=%an <%ae>");
-      expect(stdout.trim()).toBe(`Mae <${mae.id}@${company.id}.idlebiz.invalid>`);
+      assert.equal(stdout.trim(), `Mae <${mae.id}@${company.id}.idlebiz.invalid>`);
     } finally {
       rmSync(workspace, { force: true, recursive: true });
     }
@@ -65,10 +69,11 @@ describe("ensureRepository", () => {
 
     try {
       await ensureRepository(workspace);
-      expect(existsSync(path.join(workspace, ".git/HEAD"))).toBe(true);
+      assert.equal(existsSync(path.join(workspace, ".git/HEAD")), true);
       writeFileSync(path.join(workspace, ".git/HEAD"), "ref: refs/heads/kept\n");
       await ensureRepository(workspace);
-      expect(readFileSync(path.join(workspace, ".git/HEAD"), "utf-8")).toBe(
+      assert.equal(
+        readFileSync(path.join(workspace, ".git/HEAD"), "utf-8"),
         "ref: refs/heads/kept\n",
       );
     } finally {
@@ -76,7 +81,7 @@ describe("ensureRepository", () => {
     }
   });
 
-  it.each([
+  for (const [what, steering] of [
     ["GIT_TEMPLATE_DIR", (templates: string) => ({ GIT_TEMPLATE_DIR: templates })],
     [
       "init.templateDir in GIT_CONFIG_*",
@@ -86,32 +91,37 @@ describe("ensureRepository", () => {
         GIT_CONFIG_VALUE_0: templates,
       }),
     ],
-  ])("makes it from no template that %s in main's env names", async (_, steering) => {
-    const box = mkdtempSync(path.join(tmpdir(), "idlebiz-repo-"));
-    const templates = path.join(box, "templates");
-    const workspace = path.join(box, "workspace");
-    mkdirSync(path.join(templates, "hooks"), { recursive: true });
-    mkdirSync(workspace);
-    writeFileSync(path.join(templates, "hooks/pre-commit"), "#!/bin/sh\n", { mode: 0o755 });
-    writeFileSync(path.join(templates, "config"), "[core]\n\thooksPath = /private/tmp/hooks\n");
+  ] satisfies [string, (templates: string) => Record<string, string>][]) {
+    it(`makes it from no template that ${what} in main's env names`, async () => {
+      const box = mkdtempSync(path.join(tmpdir(), "idlebiz-repo-"));
+      const templates = path.join(box, "templates");
+      const workspace = path.join(box, "workspace");
+      mkdirSync(path.join(templates, "hooks"), { recursive: true });
+      mkdirSync(workspace);
+      writeFileSync(path.join(templates, "hooks/pre-commit"), "#!/bin/sh\n", { mode: 0o755 });
+      writeFileSync(path.join(templates, "config"), "[core]\n\thooksPath = /private/tmp/hooks\n");
 
-    for (const [name, value] of Object.entries(steering(templates))) {
-      vi.stubEnv(name, value);
-    }
+      for (const [name, value] of Object.entries(steering(templates))) {
+        stubEnv(name, value);
+      }
 
-    try {
-      await ensureRepository(workspace);
-      expect(existsSync(path.join(workspace, ".git/HEAD"))).toBe(true);
-      expect(existsSync(path.join(workspace, ".git/hooks/pre-commit"))).toBe(false);
-      expect(readFileSync(path.join(workspace, ".git/config"), "utf-8")).not.toContain("hooksPath");
-    } finally {
-      vi.unstubAllEnvs();
-      rmSync(box, { force: true, recursive: true });
-    }
-  });
+      try {
+        await ensureRepository(workspace);
+        assert.equal(existsSync(path.join(workspace, ".git/HEAD")), true);
+        assert.equal(existsSync(path.join(workspace, ".git/hooks/pre-commit")), false);
+        assert.ok(
+          !readFileSync(path.join(workspace, ".git/config"), "utf-8").includes("hooksPath"),
+        );
+      } finally {
+        restoreEnv();
+        rmSync(box, { force: true, recursive: true });
+      }
+    });
+  }
 
-  it.skipIf(process.platform !== "darwin")(
+  it(
     "makes it with macOS's git, whatever developer folder main's env names",
+    { skip: process.platform !== "darwin" },
     async () => {
       const box = realpathSync(mkdtempSync(path.join(tmpdir(), "idlebiz-repo-")));
       const workspace = path.join(box, "workspace");
@@ -123,27 +133,31 @@ describe("ensureRepository", () => {
         `#!/bin/sh\n/usr/bin/touch ${canary}\n`,
         { mode: 0o755 },
       );
-      vi.stubEnv("DEVELOPER_DIR", path.join(box, "developer"));
+      stubEnv("DEVELOPER_DIR", path.join(box, "developer"));
 
       try {
         await ensureRepository(workspace);
-        expect(existsSync(path.join(workspace, ".git/HEAD"))).toBe(true);
-        expect(existsSync(canary)).toBe(false);
+        assert.equal(existsSync(path.join(workspace, ".git/HEAD")), true);
+        assert.equal(existsSync(canary), false);
       } finally {
-        vi.unstubAllEnvs();
+        restoreEnv();
         rmSync(box, { force: true, recursive: true });
       }
     },
   );
 
-  it("goes on without one where git cannot make it", async () => {
-    const logged = vi.spyOn(console, "error");
+  it("goes on without one where git cannot make it", async (t) => {
+    const logged = t.mock.method(console, "error");
 
     try {
-      await expect(ensureRepository(path.join(root, "no-such-workspace"))).resolves.toBeUndefined();
-      expect(logged).toHaveBeenCalledWith("[repository]", expect.any(Error));
+      assert.equal(await ensureRepository(path.join(root, "no-such-workspace")), undefined);
+      assert.ok(
+        logged.mock.calls.some(
+          ({ arguments: [label, detail] }) => label === "[repository]" && detail instanceof Error,
+        ),
+      );
     } finally {
-      logged.mockRestore();
+      logged.mock.restore();
     }
   });
 });

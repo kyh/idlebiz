@@ -3,12 +3,7 @@
   "ignoreBinaries": ["agent-browser", "codex", "ffmpeg"],
   "workspaces": {
     "apps/cli": {
-      "entry": [
-        "src/index.ts",
-        "scripts/*.ts",
-        "vitest.seed.config.ts",
-        "src/server/test-support/seed-save.seed.ts"
-      ],
+      "entry": ["src/index.ts", "scripts/*.ts", "src/server/test-support/seed-save.seed.ts"],
       "project": ["src/**", "scripts/**"],
       "ignoreDependencies": [
         "@agentclientprotocol/claude-agent-acp",

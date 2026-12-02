@@ -1,6 +1,7 @@
 import { rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { z } from "zod";
 import { BadRequestError } from "@repo/domain/errors";
 import type { JsonValue } from "@repo/domain/json";
@@ -104,11 +105,12 @@ describe("create_payment_link", () => {
     const bet = revenueBet();
     const action = `payment link "Pro plan" at $9.00 on acme for bet ${bet.id}`;
 
-    expect(await answerText(ctx, "create_payment_link", { ...LINK, bet: bet.id })).toBe(
+    assert.equal(
+      await answerText(ctx, "create_payment_link", { ...LINK, bet: bet.id }),
       `Held for the founder's sign-off on "${action}". End your turn: the task resumes on their answer, and calling the tool again then runs it.`,
     );
-    expect(asked).toEqual([{ command: action, rule: "payments", type: "approval" }]);
-    expect(stripe).toEqual([]);
+    assert.deepEqual(asked, [{ command: action, rule: "payments", type: "approval" }]);
+    assert.deepEqual(stripe, []);
   });
 
   it("refuses a sign-off never asked for when the run already asked the founder something", async () => {
@@ -116,13 +118,13 @@ describe("create_payment_link", () => {
     await answerText(ctx, "ask_boss", { action: "Verify the email", instructions: "..." });
 
     const unsent = await callTool(ctx, "create_payment_link", LINK);
-    expect(unsent?.kind).toBe("refused");
+    assert.equal(unsent?.kind, "refused");
     const said = unsent?.text;
-    expect(said).toContain(`Held for the founder's sign-off on "payment link`);
-    expect(said).toContain("The founder was not asked");
-    expect(said).not.toContain("the task resumes on their answer");
-    expect(asked).toMatchObject([{ type: "action" }]);
-    expect(stripe).toEqual([]);
+    assert.ok(said.includes(`Held for the founder's sign-off on "payment link`));
+    assert.ok(said.includes("The founder was not asked"));
+    assert.ok(!said.includes("the task resumes on their answer"));
+    assert.partialDeepStrictEqual(asked, [{ type: "action" }]);
+    assert.deepEqual(stripe, []);
   });
 
   it("once signed off, prices it in cents and tags the payment for the product and the bet", async () => {
@@ -133,10 +135,11 @@ describe("create_payment_link", () => {
       `payment link "Pro plan" at $9.00 on acme for bet ${bet.id}`,
     );
 
-    expect(await answerText(ctx, "create_payment_link", { ...LINK, bet: bet.id })).toBe(
+    assert.equal(
+      await answerText(ctx, "create_payment_link", { ...LINK, bet: bet.id }),
       `Created a payment link for "Pro plan" at $9.00 on Acme: ${PAID_URL} Nothing names a delivery, so a buyer gets only Stripe's receipt.`,
     );
-    expect(stripe).toEqual([
+    assert.deepEqual(stripe, [
       {
         auth: "Bearer sk_live_founder",
         endpoint: "/v1/prices",
@@ -155,14 +158,18 @@ describe("create_payment_link", () => {
         },
       },
     ]);
-    expect({ ...store.getChargeLink("plink_pro"), createdAt: 1 }).toEqual({
-      ...PRO_LINK,
-      betId: bet.id,
-    });
-    expect(await answerText(ctx, "create_payment_link", { ...LINK, bet: bet.id })).toContain(
-      "Held for the founder's sign-off",
+    assert.deepEqual(
+      { ...store.getChargeLink("plink_pro"), createdAt: 1 },
+      {
+        ...PRO_LINK,
+        betId: bet.id,
+      },
     );
-    expect(stripe).toHaveLength(2);
+    assert.match(
+      await answerText(ctx, "create_payment_link", { ...LINK, bet: bet.id }),
+      /Held for the founder's sign-off/u,
+    );
+    assert.equal(stripe.length, 2);
   });
 
   it("keeps and switches off a link Stripe made while its product retired", async () => {
@@ -185,17 +192,18 @@ describe("create_payment_link", () => {
       product: side.id,
     });
 
-    expect(stripe.map((s) => s.endpoint)).toEqual([
-      "/v1/prices",
-      "/v1/payment_links",
-      "/v1/payment_links/plink_pro",
-    ]);
-    expect(store.getChargeLink("plink_pro")).toMatchObject({
+    assert.deepEqual(
+      stripe.map((s) => s.endpoint),
+      ["/v1/prices", "/v1/payment_links", "/v1/payment_links/plink_pro"],
+    );
+    assert.partialDeepStrictEqual(store.getChargeLink("plink_pro"), {
       productId: side.id,
       state: { by: "idlebiz", kind: "switched-off" },
     });
-    expect(answer).toContain(
-      `Side was retired while Stripe made its payment link. Its link "Pro plan" ${PAID_URL} is switched off at Stripe `,
+    assert.ok(
+      answer.includes(
+        `Side was retired while Stripe made its payment link. Its link "Pro plan" ${PAID_URL} is switched off at Stripe `,
+      ),
     );
   });
 
@@ -241,12 +249,15 @@ describe("create_payment_link", () => {
       return answerText(ctx, "create_payment_link", LINK);
     };
 
-    expect(await call()).toContain("Stripe made no payment link");
-    expect(await call()).toContain("https://buy.stripe.com/1");
-    expect(await call()).toContain("https://buy.stripe.com/1");
+    assert.match(await call(), /Stripe made no payment link/u);
+    assert.match(await call(), /https:\/\/buy\.stripe\.com\/1/u);
+    assert.match(await call(), /https:\/\/buy\.stripe\.com\/1/u);
 
-    expect(links).toBe(1);
-    expect(store.paymentLinks().map((l) => l.link.id)).toEqual(["plink_1"]);
+    assert.equal(links, 1);
+    assert.deepEqual(
+      store.paymentLinks().map((l) => l.link.id),
+      ["plink_1"],
+    );
   });
 
   it("makes the link when signed for again after Stripe answered the create with a failure", async () => {
@@ -275,13 +286,17 @@ describe("create_payment_link", () => {
       return answerText(ctx, "create_payment_link", LINK);
     };
 
-    expect(await call()).toContain("Stripe made no payment link: An unknown error occurred");
-    expect(await call()).toContain(PAID_URL);
-    expect(store.paymentLinks().map((l) => l.link.id)).toEqual(["plink_pro"]);
+    assert.match(await call(), /Stripe made no payment link: An unknown error occurred/u);
+    const made = await call();
+    assert.ok(made.includes(PAID_URL));
+    assert.deepEqual(
+      store.paymentLinks().map((l) => l.link.id),
+      ["plink_pro"],
+    );
   });
 
-  it("says the link may stand on Stripe when Stripe took the create but answered in a shape IdleBiz does not read, and reports it", async () => {
-    const logged = vi.spyOn(console, "error");
+  it("says the link may stand on Stripe when Stripe took the create but answered in a shape IdleBiz does not read, and reports it", async (t) => {
+    const logged = t.mock.method(console, "error");
     const { ctx } = chargingRun();
     replayingStripe(
       (endpoint) =>
@@ -292,19 +307,24 @@ describe("create_payment_link", () => {
     store.grantApproval(ctx.run.taskId, 'payment link "Pro plan" at $9.00 on acme');
 
     const made = await callTool(ctx, "create_payment_link", LINK);
-    expect(made.kind).toBe("refused");
-    expect(made.text).toContain("Stripe may have made the payment link");
-    expect(logged).toHaveBeenCalledExactlyOnceWith("[Stripe payment link]", expect.any(z.ZodError));
-    expect(store.paymentLinks()).toEqual([]);
+    assert.equal(made.kind, "refused");
+    assert.ok(made.text.includes("Stripe may have made the payment link"));
+    assert.deepEqual(
+      logged.mock.calls.map(({ arguments: [label, detail] }) => [
+        String(label),
+        detail instanceof z.ZodError,
+      ]),
+      [["[Stripe payment link]", true]],
+    );
+    assert.deepEqual(store.paymentLinks(), []);
   });
 
-  it.each([
+  for (const { replayed, what } of [
     { replayed: { link: PAID_URL, object: "payment_link" }, what: "names no link" },
     { replayed: { id: "plink_pro", link: PAID_URL }, what: "names a link Stripe won't look up" },
-  ])(
-    "still says the link may stand on Stripe when signed for again and the replay $what",
-    async ({ replayed }) => {
-      const logged = vi.spyOn(console, "error");
+  ]) {
+    it(`still says the link may stand on Stripe when signed for again and the replay ${what}`, async (t) => {
+      const logged = t.mock.method(console, "error");
       const { ctx } = chargingRun();
       replayingStripe(
         (endpoint) =>
@@ -321,12 +341,12 @@ describe("create_payment_link", () => {
 
       const made = await call();
       const replayedMade = await call();
-      expect(made.text).toContain("Stripe may have made the payment link");
-      expect(replayedMade.text).toContain("Stripe may have made the payment link");
-      expect(logged).toHaveBeenCalledTimes(2);
-      expect(store.paymentLinks()).toEqual([]);
-    },
-  );
+      assert.ok(made.text.includes("Stripe may have made the payment link"));
+      assert.ok(replayedMade.text.includes("Stripe may have made the payment link"));
+      assert.equal(logged.mock.callCount(), 2);
+      assert.deepEqual(store.paymentLinks(), []);
+    });
+  }
 
   it("records a replayed link Stripe won't look up, rather than say Stripe made none", async () => {
     const replays = new Map<string, JsonValue>();
@@ -365,16 +385,19 @@ describe("create_payment_link", () => {
       return answerText(ctx, "create_payment_link", LINK);
     };
 
-    expect(await make()).toContain(PAID_URL);
+    const made = await make();
+    assert.ok(made.includes(PAID_URL));
     rmSync(root, { force: true, recursive: true });
     store.initStore();
 
-    expect(await make()).toContain(
-      `Created a payment link for "Pro plan" at $9.00 on Acme: ${PAID_URL}`,
+    const remade = await make();
+    assert.ok(
+      remade.includes(`Created a payment link for "Pro plan" at $9.00 on Acme: ${PAID_URL}`),
     );
-    expect(store.paymentLinks().map(({ link }) => [link.id, link.state.kind])).toEqual([
-      ["plink_pro", "selling"],
-    ]);
+    assert.deepEqual(
+      store.paymentLinks().map(({ link }) => [link.id, link.state.kind]),
+      [["plink_pro", "selling"]],
+    );
   });
 
   it("makes a new link rather than record one Stripe replays that is switched off since", async () => {
@@ -422,17 +445,19 @@ describe("create_payment_link", () => {
       return answerText(ctx, "create_payment_link", LINK);
     };
 
-    expect(await make()).toContain("https://buy.stripe.com/1");
+    assert.match(await make(), /https:\/\/buy\.stripe\.com\/1/u);
     active.set("plink_1", false);
     rmSync(root, { force: true, recursive: true });
     store.initStore();
 
-    expect(await make()).toContain(
-      'Created a payment link for "Pro plan" at $9.00 on Acme: https://buy.stripe.com/2',
+    assert.match(
+      await make(),
+      /Created a payment link for "Pro plan" at \$9\.00 on Acme: https:\/\/buy\.stripe\.com\/2/u,
     );
-    expect(store.paymentLinks().map(({ link }) => [link.id, link.state.kind])).toEqual([
-      ["plink_2", "selling"],
-    ]);
+    assert.deepEqual(
+      store.paymentLinks().map(({ link }) => [link.id, link.state.kind]),
+      [["plink_2", "selling"]],
+    );
   });
 
   it("tags the product alone when no bet is named, charging whole cents", async () => {
@@ -446,12 +471,15 @@ describe("create_payment_link", () => {
       product: side.id,
     });
 
-    expect(answer).toContain(PAID_URL);
-    expect(stripe.map(({ form }) => form)).toMatchObject([
-      { unit_amount: "1250" },
-      { "metadata[product]": side.id, "payment_intent_data[metadata][product]": side.id },
-    ]);
-    expect(Object.keys(stripe[1]?.form ?? {})).not.toContain("metadata[bet]");
+    assert.ok(answer.includes(PAID_URL));
+    assert.partialDeepStrictEqual(
+      stripe.map(({ form }) => form),
+      [
+        { unit_amount: "1250" },
+        { "metadata[product]": side.id, "payment_intent_data[metadata][product]": side.id },
+      ],
+    );
+    assert.ok(!Object.keys(stripe[1]?.form ?? {}).includes("metadata[bet]"));
   });
 
   it("keeps a delivery on the link alone, where each checkout carries it to the founder's card", async () => {
@@ -466,13 +494,13 @@ describe("create_payment_link", () => {
       delivery: " Email the licence key from keys.txt ",
     });
 
-    expect(answer).toContain("The founder gets a card for each paid checkout");
-    expect(stripe[1]?.form).toMatchObject({
+    assert.ok(answer.includes("The founder gets a card for each paid checkout"));
+    assert.partialDeepStrictEqual(stripe[1]?.form, {
       "metadata[delivery]": "Email the licence key from keys.txt",
       "metadata[product]": "acme",
     });
-    expect(Object.keys(stripe[1]?.form ?? {})).not.toContain(
-      "payment_intent_data[metadata][delivery]",
+    assert.ok(
+      !Object.keys(stripe[1]?.form ?? {}).includes("payment_intent_data[metadata][delivery]"),
     );
   });
 
@@ -485,8 +513,8 @@ describe("create_payment_link", () => {
       delivery: "Mail each buyer a signed print",
     });
 
-    expect(held).toContain("Held for the founder's sign-off");
-    expect(asked).toEqual([
+    assert.ok(held.includes("Held for the founder's sign-off"));
+    assert.deepEqual(asked, [
       {
         command:
           'payment link "Pro plan" at $9.00 on acme delivering "Mail each buyer a signed print"',
@@ -494,7 +522,7 @@ describe("create_payment_link", () => {
         type: "approval",
       },
     ]);
-    expect(stripe).toEqual([]);
+    assert.deepEqual(stripe, []);
   });
 
   it("leaves a Stripe card, not a sign-off, for a delivery the key cannot read checkouts for", async () => {
@@ -514,9 +542,9 @@ describe("create_payment_link", () => {
       delivery: "Email the PDF",
     });
 
-    expect(answer).toContain("Stripe won't let IdleBiz's key read checkouts");
-    expect(run.asked).toMatchObject([{ integration: "stripe", type: "integration" }]);
-    expect(run.stripe).toEqual([]);
+    assert.ok(answer.includes("Stripe won't let IdleBiz's key read checkouts"));
+    assert.partialDeepStrictEqual(run.asked, [{ integration: "stripe", type: "integration" }]);
+    assert.deepEqual(run.stripe, []);
   });
 
   it("leaves a Stripe card, and spends no sign-off, while Stripe turns the saved key away", async () => {
@@ -537,12 +565,14 @@ describe("create_payment_link", () => {
     const ctx: RunContext = { ...run.ctx, linkAccess: stripeLinkAccess };
 
     const answer = await answerText(ctx, "create_payment_link", LINK);
-    expect(answer).toContain(
-      "Stripe won't let IdleBiz's key make payment links: the founder has a Stripe card waiting",
+    assert.ok(
+      answer.includes(
+        "Stripe won't let IdleBiz's key make payment links: the founder has a Stripe card waiting",
+      ),
     );
-    expect(answer).toContain("this task resumes automatically once a live key is saved");
-    expect(asked).toEqual(["/v1/payment_links"]);
-    expect(run.asked).toEqual([
+    assert.ok(answer.includes("this task resumes automatically once a live key is saved"));
+    assert.deepEqual(asked, ["/v1/payment_links"]);
+    assert.deepEqual(run.asked, [
       {
         integration: "stripe",
         productId: null,
@@ -551,7 +581,7 @@ describe("create_payment_link", () => {
         type: "integration",
       },
     ]);
-    expect(store.consumeApproval(ctx.run.taskId, action)).toBe(true);
+    assert.equal(store.consumeApproval(ctx.run.taskId, action), true);
   });
 
   it("leaves a Stripe card when Stripe turns the key away from making the link after all", async () => {
@@ -566,20 +596,21 @@ describe("create_payment_link", () => {
     );
     store.grantApproval(ctx.run.taskId, 'payment link "Pro plan" at $9.00 on acme');
 
-    expect(await answerText(ctx, "create_payment_link", LINK)).toContain(
-      "Stripe won't let IdleBiz's key make payment links: the founder has a Stripe card waiting",
+    assert.match(
+      await answerText(ctx, "create_payment_link", LINK),
+      /Stripe won't let IdleBiz's key make payment links: the founder has a Stripe card waiting/u,
     );
-    expect(asked).toMatchObject([{ integration: "stripe", type: "integration" }]);
-    expect(JSON.stringify(asked)).toContain(
-      "(The provided key does not have the required permissions)",
+    assert.partialDeepStrictEqual(asked, [{ integration: "stripe", type: "integration" }]);
+    assert.ok(
+      JSON.stringify(asked).includes("(The provided key does not have the required permissions)"),
     );
-    expect(store.paymentLinks()).toEqual([]);
+    assert.deepEqual(store.paymentLinks(), []);
   });
 
   it("quotes the name in what the founder signs, so it cannot pose as the price", async () => {
     const { ctx, asked } = chargingRun();
     await answerText(ctx, "create_payment_link", { amountUsd: 500, name: 'Tip" at $1.00 on acme' });
-    expect(asked).toEqual([
+    assert.deepEqual(asked, [
       {
         command: String.raw`payment link "Tip\" at $1.00 on acme" at $500.00 on acme`,
         rule: "payments",
@@ -588,29 +619,29 @@ describe("create_payment_link", () => {
     ]);
   });
 
-  it.each([
+  for (const { hidden, what } of [
     { hidden: "\u202E", what: "a direction override" },
     { hidden: "\u200B", what: "a zero-width space" },
     { hidden: "\n", what: "a line break" },
-  ])(
-    "refuses a name holding $what, which could redraw the price the founder reads",
-    async ({ hidden }) => {
+  ]) {
+    it(`refuses a name holding ${what}, which could redraw the price the founder reads`, async () => {
       const { ctx, asked, stripe } = chargingRun();
       const name = `Tip ${hidden}emca no 00.1$ ta `;
-      await expect(
+      await assert.rejects(
         answerText(ctx, "create_payment_link", { amountUsd: 500, name }),
-      ).rejects.toThrow(BadRequestError);
-      expect(asked).toEqual([]);
-      expect(stripe).toEqual([]);
-    },
-  );
+        BadRequestError,
+      );
+      assert.deepEqual(asked, []);
+      assert.deepEqual(stripe, []);
+    });
+  }
 
   it("leaves the founder a Stripe card, not a sign-off, while IdleBiz has no key", async () => {
     const { ctx, asked, stripe } = chargingRun(null);
     const answer = await answerText(ctx, "create_payment_link", LINK);
-    expect(answer).toContain("a Stripe card waiting that takes them to the Budget panel");
-    expect(answer).toContain("this task resumes automatically once a live key is saved");
-    expect(asked).toEqual([
+    assert.ok(answer.includes("a Stripe card waiting that takes them to the Budget panel"));
+    assert.ok(answer.includes("this task resumes automatically once a live key is saved"));
+    assert.deepEqual(asked, [
       {
         integration: "stripe",
         productId: null,
@@ -618,15 +649,16 @@ describe("create_payment_link", () => {
         type: "integration",
       },
     ]);
-    expect(stripe).toEqual([]);
+    assert.deepEqual(stripe, []);
   });
 
   it("raises no card for a link it could not make anyway", async () => {
     const { ctx, asked } = chargingRun(null);
-    expect(await answerText(ctx, "create_payment_link", { ...LINK, bet: "no-such-bet" })).toContain(
-      "is not a revenue bet on acme",
+    assert.match(
+      await answerText(ctx, "create_payment_link", { ...LINK, bet: "no-such-bet" }),
+      /is not a revenue bet on acme/u,
     );
-    expect(asked).toEqual([]);
+    assert.deepEqual(asked, []);
   });
 
   it("refuses a bet whose money the link could not be counted for", async () => {
@@ -645,13 +677,14 @@ describe("create_payment_link", () => {
     store.killBet(killed.id, "dud", Date.now());
 
     for (const bet of [elsewhere, visitors, killed, { id: "no-such-bet" }]) {
-      expect(await answerText(ctx, "create_payment_link", { ...LINK, bet: bet.id })).toBe(
+      assert.equal(
+        await answerText(ctx, "create_payment_link", { ...LINK, bet: bet.id }),
         `"${bet.id}" is not a revenue bet on acme that is open or measuring — read_bets lists every live bet, what it counts and its product.`,
       );
     }
 
-    expect(asked).toEqual([]);
-    expect(stripe).toEqual([]);
+    assert.deepEqual(asked, []);
+    assert.deepEqual(stripe, []);
   });
 
   it("still makes a signed link for a bet the lead measures while it waited, since that money counts", async () => {
@@ -663,16 +696,18 @@ describe("create_payment_link", () => {
     );
     store.measureBet(bet.id, Date.now());
 
-    expect(await answerText(ctx, "create_payment_link", { ...LINK, bet: bet.id })).toContain(
-      "Created a payment link",
+    assert.match(
+      await answerText(ctx, "create_payment_link", { ...LINK, bet: bet.id }),
+      /Created a payment link/u,
     );
-    expect(stripe).not.toEqual([]);
+    assert.notDeepEqual(stripe, []);
   });
 
   it("says a test key's link takes no real money", async () => {
     const { ctx } = chargingRun("sk_test_founder");
     store.grantApproval(ctx.run.taskId, 'payment link "Pro plan" at $9.00 on acme');
-    expect(await answerText(ctx, "create_payment_link", LINK)).toBe(
+    assert.equal(
+      await answerText(ctx, "create_payment_link", LINK),
       `Created a payment link for "Pro plan" at $9.00 on Acme: ${PAID_URL} Nothing names a delivery, so a buyer gets only Stripe's receipt. Stripe is in test mode: the link takes no real money, and what it takes counts for nothing unless a developer's launch opts in to count test money.`,
     );
   });
@@ -681,15 +716,16 @@ describe("create_payment_link", () => {
     const { ctx, asked, hostsAsked, stripe } = landingRun();
     store.grantApproval(ctx.run.taskId, 'payment link "Pro plan" at $9.00 on acme');
 
-    expect(await answerText(ctx, "create_payment_link", { ...LINK, afterPaymentUrl: UNLOCK })).toBe(
+    assert.equal(
+      await answerText(ctx, "create_payment_link", { ...LINK, afterPaymentUrl: UNLOCK }),
       `Held for the founder's sign-off on "${UNLOCK_ACTION}". End your turn: the task resumes on their answer, and calling the tool again then runs it.`,
     );
-    expect(asked).toEqual([{ command: UNLOCK_ACTION, rule: "payments", type: "approval" }]);
-    expect(hostsAsked).toEqual([TOKEN]);
-    expect(stripe).toEqual([]);
+    assert.deepEqual(asked, [{ command: UNLOCK_ACTION, rule: "payments", type: "approval" }]);
+    assert.deepEqual(hostsAsked, [TOKEN]);
+    assert.deepEqual(stripe, []);
   });
 
-  it.each([
+  for (const { page, sent } of [
     {
       page: UNLOCK,
       sent: "https://play.acme.dev/unlock?session_id={CHECKOUT_SESSION_ID}",
@@ -698,9 +734,8 @@ describe("create_payment_link", () => {
       page: "https://PLAY.acme.dev/unlock?level=2#top",
       sent: "https://play.acme.dev/unlock?level=2&session_id={CHECKOUT_SESSION_ID}#top",
     },
-  ])(
-    "once signed off, has Stripe send each buyer to $page with their checkout session",
-    async ({ page, sent }) => {
+  ]) {
+    it(`once signed off, has Stripe send each buyer to ${page} with their checkout session`, async () => {
       const { ctx, stripe } = landingRun();
       const signed = new URL(page).href;
       store.grantApproval(
@@ -713,10 +748,11 @@ describe("create_payment_link", () => {
         afterPaymentUrl: page,
       });
 
-      expect(answer).toBe(
+      assert.equal(
+        answer,
         `Created a payment link for "Pro plan" at $9.00 on Acme: ${PAID_URL} Each buyer who pays lands on ${signed} with a session_id naming their checkout session: unlock only what the product's server reads there as paid on this link, plink_pro.`,
       );
-      expect(stripe[1]).toEqual({
+      assert.deepEqual(stripe[1], {
         auth: "Bearer sk_live_founder",
         endpoint: "/v1/payment_links",
         form: {
@@ -728,10 +764,10 @@ describe("create_payment_link", () => {
           "payment_intent_data[metadata][product]": "acme",
         },
       });
-    },
-  );
+    });
+  }
 
-  it.each([
+  for (const { page, said } of [
     {
       page: "http://play.acme.dev/unlock",
       said: "http://play.acme.dev/unlock is not https: buyers who paid are sent only to an https page on the product's own domain.",
@@ -756,31 +792,39 @@ describe("create_payment_link", () => {
       page: "https://acme.example.com/unlock",
       said: "https://acme.example.com/unlock is not on Acme's production domains (acme-site.vercel.app, play.acme.dev): buyers who paid are sent only to a page the product itself serves, where its server checks their checkout.",
     },
-  ])("refuses a landing page the product does not serve: $page", async ({ page, said }) => {
-    const { ctx, asked, stripe } = landingRun();
-    expect(
-      await answerText(ctx, "create_payment_link", { ...LINK, afterPaymentUrl: page }),
-    ).toContain(said);
-    expect(asked).toEqual([]);
-    expect(stripe).toEqual([]);
-  });
+  ]) {
+    it(`refuses a landing page the product does not serve: ${page}`, async () => {
+      const { ctx, asked, stripe } = landingRun();
+
+      const answer = await answerText(ctx, "create_payment_link", {
+        ...LINK,
+        afterPaymentUrl: page,
+      });
+
+      assert.ok(answer.includes(said));
+      assert.deepEqual(asked, []);
+      assert.deepEqual(stripe, []);
+    });
+  }
 
   it("refuses a landing page that is no URL as the caller's error", async () => {
     const { ctx, stripe } = landingRun();
-    await expect(
+    await assert.rejects(
       answerText(ctx, "create_payment_link", { ...LINK, afterPaymentUrl: "/unlock" }),
-    ).rejects.toThrow(BadRequestError);
-    expect(stripe).toEqual([]);
+      BadRequestError,
+    );
+    assert.deepEqual(stripe, []);
   });
 
   it("tells a product with no Vercel project to deploy its landing page first", async () => {
     const { ctx, hostsAsked, stripe } = landingRun();
     store.setProductVercel("acme", null);
-    expect(await answerText(ctx, "create_payment_link", { ...LINK, afterPaymentUrl: UNLOCK })).toBe(
+    assert.equal(
+      await answerText(ctx, "create_payment_link", { ...LINK, afterPaymentUrl: UNLOCK }),
       "Acme has no Vercel project yet: deploy the page buyers land on, which makes one, then make the link.",
     );
-    expect(hostsAsked).toEqual([]);
-    expect(stripe).toEqual([]);
+    assert.deepEqual(hostsAsked, []);
+    assert.deepEqual(stripe, []);
   });
 
   it("leaves a Vercel card while it cannot check where the product is served", async () => {
@@ -789,10 +833,11 @@ describe("create_payment_link", () => {
       path.join(root, "vault.json"),
       JSON.stringify({ STRIPE_SECRET_KEY: "sk_live_founder" }),
     );
-    expect(
+    assert.match(
       await answerText(ctx, "create_payment_link", { ...LINK, afterPaymentUrl: UNLOCK }),
-    ).toContain("Vercel is not connected");
-    expect(asked).toEqual([
+      /Vercel is not connected/u,
+    );
+    assert.deepEqual(asked, [
       {
         integration: "vercel",
         productId: "acme",
@@ -800,8 +845,8 @@ describe("create_payment_link", () => {
         type: "integration",
       },
     ]);
-    expect(hostsAsked).toEqual([]);
-    expect(stripe).toEqual([]);
+    assert.deepEqual(hostsAsked, []);
+    assert.deepEqual(stripe, []);
   });
 
   it("signs the bet, the delivery and the landing page in that order, and sends Stripe all three", async () => {
@@ -810,17 +855,17 @@ describe("create_payment_link", () => {
     const action = `payment link "Pro plan" at $9.00 on acme for bet ${bet.id} delivering "A thank-you email" then send buyers to ${UNLOCK}`;
     const call = { ...LINK, afterPaymentUrl: UNLOCK, bet: bet.id, delivery: "A thank-you email" };
 
-    expect(await answerText(ctx, "create_payment_link", call)).toContain(
-      `Held for the founder's sign-off on "${action}".`,
-    );
-    expect(asked).toEqual([{ command: action, rule: "payments", type: "approval" }]);
-    expect(stripe).toEqual([]);
+    const held = await answerText(ctx, "create_payment_link", call);
+    assert.ok(held.includes(`Held for the founder's sign-off on "${action}".`));
+    assert.deepEqual(asked, [{ command: action, rule: "payments", type: "approval" }]);
+    assert.equal(stripe.length, 0);
 
     store.grantApproval(ctx.run.taskId, action);
-    expect(await answerText(ctx, "create_payment_link", call)).toContain(
-      "The founder gets a card for each paid checkout, with the buyer's email and your delivery.",
+    assert.match(
+      await answerText(ctx, "create_payment_link", call),
+      /The founder gets a card for each paid checkout, with the buyer's email and your delivery\./u,
     );
-    expect(stripe[1]?.form).toMatchObject({
+    assert.partialDeepStrictEqual(stripe[1]?.form, {
       "after_completion[redirect][url]": `${UNLOCK}?session_id={CHECKOUT_SESSION_ID}`,
       "after_completion[type]": "redirect",
       "metadata[bet]": bet.id,
@@ -836,10 +881,11 @@ describe("create_payment_link", () => {
       productionHosts: () => Promise.resolve({ kind: "refused" }),
     };
 
-    expect(
+    assert.match(
       await answerText(refused, "create_payment_link", { ...LINK, afterPaymentUrl: UNLOCK }),
-    ).toContain("Vercel turned IdleBiz's token away");
-    expect(asked).toEqual([
+      /Vercel turned IdleBiz's token away/u,
+    );
+    assert.deepEqual(asked, [
       {
         integration: "vercel",
         productId: "acme",
@@ -847,7 +893,7 @@ describe("create_payment_link", () => {
         type: "integration",
       },
     ]);
-    expect(stripe).toEqual([]);
+    assert.deepEqual(stripe, []);
   });
 
   it("asks again later when Vercel cannot say where the landing page is served", async () => {
@@ -858,11 +904,12 @@ describe("create_payment_link", () => {
       productionHosts: () => Promise.resolve({ kind: "unreachable", reason: "timed out" }),
     };
 
-    expect(
+    assert.equal(
       await answerText(unreachable, "create_payment_link", { ...LINK, afterPaymentUrl: UNLOCK }),
-    ).toBe("Vercel could not say where Acme is served (timed out); try again.");
-    expect(asked).toEqual([]);
-    expect(stripe).toEqual([]);
+      "Vercel could not say where Acme is served (timed out); try again.",
+    );
+    assert.deepEqual(asked, []);
+    assert.deepEqual(stripe, []);
   });
 
   it("answers with Stripe's own reason when it makes no link", async () => {
@@ -876,7 +923,8 @@ describe("create_payment_link", () => {
       ),
     );
     store.grantApproval(ctx.run.taskId, 'payment link "Pro plan" at $9.00 on acme');
-    expect(await answerText(ctx, "create_payment_link", LINK)).toBe(
+    assert.equal(
+      await answerText(ctx, "create_payment_link", LINK),
       "Stripe made no payment link: Your account cannot currently make live charges.",
     );
   });
@@ -954,9 +1002,8 @@ describe("read_orders", () => {
       sessionId: "cs_cy",
     });
 
-    expect(
+    assert.equal(
       await answerText({ ...ctx, run: { ...ctx.run, productId: "acme" } }, "read_orders", {}),
-    ).toBe(
       [
         "Acme's paid orders, newest first (3 of 3):",
         "- 2026-09-22 · Acme teardown · paid $9.00 · the founder delivers it: Email the PDF at memos/acme.pdf",
@@ -972,7 +1019,8 @@ describe("read_orders", () => {
 
   it("says when a product has sold nothing yet", async () => {
     const { ctx } = runAs("priya");
-    expect(await answerText(ctx, "read_orders", { product: "acme" })).toBe(
+    assert.equal(
+      await answerText(ctx, "read_orders", { product: "acme" }),
       "Acme has no paid orders yet.",
     );
   });
@@ -1003,7 +1051,8 @@ describe("read_orders", () => {
       },
     );
 
-    expect(await answerText(ctx, "read_orders", { product: side.id })).toBe(
+    assert.equal(
+      await answerText(ctx, "read_orders", { product: side.id }),
       [
         `${side.id}'s paid orders, newest first (1 of 1):`,
         "- 2026-09-22 · Pro plan · paid $9.00 · paid through a payment link that names no delivery",
@@ -1036,7 +1085,8 @@ describe("read_orders", () => {
       },
     );
 
-    expect(await answerText(ctx, "read_orders", { product: side.id })).toBe(
+    assert.equal(
+      await answerText(ctx, "read_orders", { product: side.id }),
       [
         `${side.id} has no paid orders yet.`,
         "Its payment links:",

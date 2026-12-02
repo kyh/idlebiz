@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { z } from "zod";
 import type { CatalogQuery, CatalogRead } from "../printful.ts";
 import type { RunContext } from "./define.ts";
@@ -200,15 +201,21 @@ describe("sell_print", () => {
   it("prices it with Printful, then holds it for the founder's sign-off before Stripe is asked", async () => {
     const { ctx, asked, sent } = sellingRun();
 
-    expect(await answerText(ctx, "sell_print", PRINT)).toBe(
+    assert.equal(
+      await answerText(ctx, "sell_print", PRINT),
       `Held for the founder's sign-off on "${PRINT_ACTION}". End your turn: the task resumes on their answer, and calling the tool again then runs it.`,
     );
-    expect(asked).toEqual([{ command: PRINT_ACTION, rule: "payments", type: "approval" }]);
-    expect(outward(sent).map((s) => s.host)).not.toContain("api.stripe.com");
-    expect(outward(sent)).toHaveLength(10);
-    expect(
+    assert.deepEqual(asked, [{ command: PRINT_ACTION, rule: "payments", type: "approval" }]);
+    assert.ok(
+      !outward(sent)
+        .map((s) => s.host)
+        .includes("api.stripe.com"),
+    );
+    assert.equal(outward(sent).length, 10);
+    assert.deepEqual(
       sent.filter((s) => s.host === "api.stripe.com" && s.method === "GET").map((s) => s.path),
-    ).toEqual(["/v1/shipping_rates", "/v1/checkout/sessions", "/v1/charges"]);
+      ["/v1/shipping_rates", "/v1/checkout/sessions", "/v1/charges"],
+    );
   });
 
   it("once signed off, lists it on a US-only card-only link at Printful's shipping, tagged and saved", async () => {
@@ -219,61 +226,63 @@ describe("sell_print", () => {
 
     const answer = await answerText(ctx, "sell_print", { ...PRINT, bet: bet.id });
 
-    expect(answer).toBe(
+    assert.equal(
+      answer,
       `Listed "Launch tee" on Acme at $28.00 plus $7.99 shipping, US addresses only: ${LISTED_URL}\nPrintful charges up to $18.20 to print and ship each one to the US addresses IdleBiz priced it for; a buyer where tax runs higher costs more, and an order that would cost Printful more than it took waits on the founder. Each paid order goes to Printful on its own; read_orders shows them. Stripe is in test mode: the link takes no real money, and what it takes counts for nothing unless a developer's launch opts in to count test money.`,
     );
     const tags = { bet: bet.id, listing: "launch-tee", product: "acme" };
     const stripe = outward(sent).filter((s) => s.host === "api.stripe.com");
 
     for (const { idempotencyKey } of stripe) {
-      expect(idempotencyKey).toMatch(/^idlebiz-[0-9a-f]{64}$/u);
+      assert.match(idempotencyKey ?? "", /^idlebiz-[0-9a-f]{64}$/u);
     }
 
-    expect(
+    assert.deepEqual(
       stripe.map((s) => ({ form: s.form, host: s.host, method: s.method, path: s.path })),
-    ).toEqual([
-      {
-        form: { currency: "usd", "product_data[name]": "Launch tee", unit_amount: "2800" },
-        host: "api.stripe.com",
-        method: "POST",
-        path: "/v1/prices",
-      },
-      {
-        form: {
-          display_name: "Standard shipping",
-          "fixed_amount[amount]": "799",
-          "fixed_amount[currency]": "usd",
-          type: "fixed_amount",
+      [
+        {
+          form: { currency: "usd", "product_data[name]": "Launch tee", unit_amount: "2800" },
+          host: "api.stripe.com",
+          method: "POST",
+          path: "/v1/prices",
         },
-        host: "api.stripe.com",
-        method: "POST",
-        path: "/v1/shipping_rates",
-      },
-      {
-        form: {
-          "custom_fields[0][dropdown][options][0][label]": "Black / S",
-          "custom_fields[0][dropdown][options][0][value]": "4012",
-          "custom_fields[0][dropdown][options][1][label]": "Black / M",
-          "custom_fields[0][dropdown][options][1][value]": "4013",
-          "custom_fields[0][key]": "variant",
-          "custom_fields[0][label][custom]": "Option",
-          "custom_fields[0][label][type]": "custom",
-          "custom_fields[0][type]": "dropdown",
-          "line_items[0][price]": "price_1",
-          "line_items[0][quantity]": "1",
-          ...Object.fromEntries(Object.entries(tags).map(([k, v]) => [`metadata[${k}]`, v])),
-          ...Object.fromEntries(
-            Object.entries(tags).map(([k, v]) => [`payment_intent_data[metadata][${k}]`, v]),
-          ),
-          "payment_method_types[0]": "card",
-          "shipping_address_collection[allowed_countries][0]": "US",
-          "shipping_options[0][shipping_rate]": "shr_1",
+        {
+          form: {
+            display_name: "Standard shipping",
+            "fixed_amount[amount]": "799",
+            "fixed_amount[currency]": "usd",
+            type: "fixed_amount",
+          },
+          host: "api.stripe.com",
+          method: "POST",
+          path: "/v1/shipping_rates",
         },
-        host: "api.stripe.com",
-        method: "POST",
-        path: "/v1/payment_links",
-      },
-    ]);
+        {
+          form: {
+            "custom_fields[0][dropdown][options][0][label]": "Black / S",
+            "custom_fields[0][dropdown][options][0][value]": "4012",
+            "custom_fields[0][dropdown][options][1][label]": "Black / M",
+            "custom_fields[0][dropdown][options][1][value]": "4013",
+            "custom_fields[0][key]": "variant",
+            "custom_fields[0][label][custom]": "Option",
+            "custom_fields[0][label][type]": "custom",
+            "custom_fields[0][type]": "dropdown",
+            "line_items[0][price]": "price_1",
+            "line_items[0][quantity]": "1",
+            ...Object.fromEntries(Object.entries(tags).map(([k, v]) => [`metadata[${k}]`, v])),
+            ...Object.fromEntries(
+              Object.entries(tags).map(([k, v]) => [`payment_intent_data[metadata][${k}]`, v]),
+            ),
+            "payment_method_types[0]": "card",
+            "shipping_address_collection[allowed_countries][0]": "US",
+            "shipping_options[0][shipping_rate]": "shr_1",
+          },
+          host: "api.stripe.com",
+          method: "POST",
+          path: "/v1/payment_links",
+        },
+      ],
+    );
 
     const listing = {
       betId: bet.id,
@@ -292,11 +301,12 @@ describe("sell_print", () => {
       ],
     };
 
-    expect(store.listListings()).toMatchObject([listing]);
+    assert.partialDeepStrictEqual(store.listListings(), [listing]);
     store.initStore();
-    expect(store.listListings()).toMatchObject([listing]);
-    expect(await answerText(ctx, "sell_print", { ...PRINT, bet: bet.id })).toContain(
-      "Held for the founder's sign-off",
+    assert.partialDeepStrictEqual(store.listListings(), [listing]);
+    assert.match(
+      await answerText(ctx, "sell_print", { ...PRINT, bet: bet.id }),
+      /Held for the founder's sign-off/u,
     );
   });
 
@@ -310,27 +320,30 @@ describe("sell_print", () => {
     await answerText(ctx, "sell_print", { ...PRINT, variantIds: [4012] });
 
     const link = sent.find((s) => s.path === "/v1/payment_links");
-    expect(Object.keys(link?.form ?? {}).filter((k) => k.startsWith("custom_fields"))).toEqual([]);
-    expect(link?.form).not.toHaveProperty("metadata[bet]");
+    assert.deepEqual(
+      Object.keys(link?.form ?? {}).filter((k) => k.startsWith("custom_fields")),
+      [],
+    );
+    assert.ok(!Object.hasOwn(link?.form ?? {}, "metadata[bet]"));
   });
 
-  it.each([11.35, 11.36])(
-    "refuses $%s, a price that loses money, naming the lowest that does not, and asks nobody",
-    async (priceUsd) => {
+  for (const priceUsd of [11.35, 11.36]) {
+    it(`refuses $${String(priceUsd)}, a price that loses money, naming the lowest that does not, and asks nobody`, async () => {
       const { ctx, asked, sent } = sellingRun();
 
-      expect(await answerText(ctx, "sell_print", { ...PRINT, priceUsd })).toBe(
+      assert.equal(
+        await answerText(ctx, "sell_print", { ...PRINT, priceUsd }),
         `$${priceUsd} would lose money on every sale: Printful charges up to $18.20 to print one sold at that price and ship it to the US addresses IdleBiz prices it for, the buyer pays $7.99 of that as shipping, and Stripe keeps up to 4.4% + $0.30. Every price under $11.37 loses money: price it above that, with the margin the bet needs.`,
       );
-      expect(asked).toEqual([]);
-      expect(sent.map((s) => s.host)).not.toContain("api.stripe.com");
-    },
-  );
+      assert.deepEqual(asked, []);
+      assert.ok(!sent.map((s) => s.host).includes("api.stripe.com"));
+    });
+  }
 
   it("takes a price exactly at the floor to the founder", async () => {
     const { ctx, asked } = sellingRun();
     await answerText(ctx, "sell_print", { ...PRINT, priceUsd: 11.37 });
-    expect(asked).toEqual([
+    assert.deepEqual(asked, [
       {
         command: PRINT_ACTION.replace("$28.00", "$11.37"),
         rule: "payments",
@@ -354,35 +367,43 @@ describe("sell_print", () => {
 
     const answer = await answerText(ctx, "sell_print", PRINT);
 
-    expect(answer).toContain(`Listed "Launch tee" on Acme at $28.00`);
-    expect(answer).not.toContain("test mode");
-    expect(store.listListings()).toMatchObject([{ id: "launch-tee", livemode: true }]);
+    assert.ok(answer.includes(`Listed "Launch tee" on Acme at $28.00`));
+    assert.ok(!answer.includes("test mode"));
+    assert.partialDeepStrictEqual(store.listListings(), [{ id: "launch-tee", livemode: true }]);
   });
 
-  it.each([
+  for (const { grants, why } of [
     { grants: { shippingRates: 403 }, why: "make shipping rates" },
     { grants: { checkouts: 403 }, why: "read the checkouts that find each paid order" },
     { grants: { charges: 403 }, why: "read the charges that show a paid order still stands" },
-  ])(
-    "asks the founder to fix a Stripe key that cannot $why before they sign",
-    async ({ grants }) => {
+  ]) {
+    it(`asks the founder to fix a Stripe key that cannot ${why} before they sign`, async () => {
       const { ctx, asked, sent } = sellingRun({}, grants);
 
-      expect(await answerText(ctx, "sell_print", PRINT)).toContain(
-        "Stripe won't let IdleBiz's key make shipping rates or read checkouts and charges: the founder has a Stripe card waiting",
+      assert.match(
+        await answerText(ctx, "sell_print", PRINT),
+        /Stripe won't let IdleBiz's key make shipping rates or read checkouts and charges: the founder has a Stripe card waiting/u,
       );
-      expect(asked).toMatchObject([{ integration: "stripe", type: "integration" }]);
-      expect(outward(sent).map((s) => s.host)).not.toContain("api.stripe.com");
-    },
-  );
+      assert.partialDeepStrictEqual(asked, [{ integration: "stripe", type: "integration" }]);
+      assert.ok(
+        !outward(sent)
+          .map((s) => s.host)
+          .includes("api.stripe.com"),
+      );
+    });
+  }
 
   it("asks again once the design behind the signed URL has changed", async () => {
     const { ctx, asked, sent } = sellingRun();
     store.grantApproval(ctx.run.taskId, PRINT_ACTION.replace(DESIGN_SHA, "0".repeat(64)));
 
-    expect(await answerText(ctx, "sell_print", PRINT)).toContain("Held for the founder's sign-off");
-    expect(asked).toEqual([{ command: PRINT_ACTION, rule: "payments", type: "approval" }]);
-    expect(outward(sent).map((s) => s.host)).not.toContain("api.stripe.com");
+    assert.match(await answerText(ctx, "sell_print", PRINT), /Held for the founder's sign-off/u);
+    assert.deepEqual(asked, [{ command: PRINT_ACTION, rule: "payments", type: "approval" }]);
+    assert.ok(
+      !outward(sent)
+        .map((s) => s.host)
+        .includes("api.stripe.com"),
+    );
   });
 
   it("keeps both of two namesakes listed at once, each under an id of its own", async () => {
@@ -398,10 +419,13 @@ describe("sell_print", () => {
     );
 
     for (const answer of answers) {
-      expect(answer).toContain('Listed "Launch tee" on Acme');
+      assert.ok(answer.includes('Listed "Launch tee" on Acme'));
     }
 
-    expect(store.listListings().map((l) => l.id)).toEqual(["launch-tee", "launch-tee-2"]);
+    assert.deepEqual(
+      store.listListings().map((l) => l.id),
+      ["launch-tee", "launch-tee-2"],
+    );
   });
 
   it("sends Stripe the same keys when a listing is tried again, so nothing is made twice", async () => {
@@ -410,7 +434,7 @@ describe("sell_print", () => {
     const keysOf = async () => {
       const sent = fakeSellers({ linkTimesOut: true });
       store.grantApproval(ctx.run.taskId, PRINT_ACTION);
-      expect(await answerText(ctx, "sell_print", PRINT)).toContain("Stripe made no payment link");
+      assert.match(await answerText(ctx, "sell_print", PRINT), /Stripe made no payment link/u);
 
       return outward(sent)
         .filter((s) => s.host === "api.stripe.com")
@@ -418,9 +442,9 @@ describe("sell_print", () => {
     };
 
     const first = await keysOf();
-    expect(first).toHaveLength(3);
-    expect(await keysOf()).toEqual(first);
-    expect(store.listListings()).toEqual([]);
+    assert.equal(first.length, 3);
+    assert.deepEqual(await keysOf(), first);
+    assert.deepEqual(store.listListings(), []);
   });
 
   it("lists it when signed for again after Stripe answered the link's create with a failure", async () => {
@@ -452,13 +476,17 @@ describe("sell_print", () => {
       return answerText(ctx, "sell_print", PRINT);
     };
 
-    expect(await call()).toContain("Stripe made no payment link: An unknown error occurred");
-    expect(await call()).toContain(LISTED_URL);
-    expect(store.listListings().map((l) => l.paymentLink.id)).toEqual(["plink_1"]);
+    assert.match(await call(), /Stripe made no payment link: An unknown error occurred/u);
+    const listed = await call();
+    assert.ok(listed.includes(LISTED_URL));
+    assert.deepEqual(
+      store.listListings().map((l) => l.paymentLink.id),
+      ["plink_1"],
+    );
   });
 
-  it("lists nothing, saying the link may stand on Stripe, when Stripe answered the link's create in a shape IdleBiz does not read", async () => {
-    const logged = vi.spyOn(console, "error");
+  it("lists nothing, saying the link may stand on Stripe, when Stripe answered the link's create in a shape IdleBiz does not read", async (t) => {
+    const logged = t.mock.method(console, "error");
     const { ctx } = sellingRun();
     replayingStripe((endpoint) => {
       if (endpoint !== "/v1/payment_links") {
@@ -473,16 +501,19 @@ describe("sell_print", () => {
     store.grantApproval(ctx.run.taskId, PRINT_ACTION);
 
     const listed = await callTool(ctx, "sell_print", PRINT);
-    expect(listed.kind).toBe("refused");
-    expect(listed.text).toContain("Stripe may have made the payment link");
-    expect(logged).toHaveBeenCalledExactlyOnceWith(
-      "[Stripe print payment link]",
-      expect.any(z.ZodError),
+    assert.equal(listed.kind, "refused");
+    assert.ok(listed.text.includes("Stripe may have made the payment link"));
+    assert.deepEqual(
+      logged.mock.calls.map(({ arguments: [label, detail] }) => [
+        String(label),
+        detail instanceof z.ZodError,
+      ]),
+      [["[Stripe print payment link]", true]],
     );
-    expect(store.listListings()).toEqual([]);
+    assert.deepEqual(store.listListings(), []);
   });
 
-  it.each([
+  for (const { said, url } of [
     {
       said: "http://acme-site.vercel.app/print/tee-1.png is not https",
       url: "http://acme-site.vercel.app/print/tee-1.png",
@@ -499,23 +530,27 @@ describe("sell_print", () => {
       said: "https://cdn.example.com/tee.png is not on Acme's production domains (acme-site.vercel.app)",
       url: "https://cdn.example.com/tee.png",
     },
-  ])("refuses a print file Printful should not fetch: $said", async ({ said, url }) => {
-    const { ctx, asked, sent } = sellingRun();
-    const placements = [{ ...PRINT.placements[0], fileUrl: url }];
-    expect(await answerText(ctx, "sell_print", { ...PRINT, placements })).toContain(said);
-    expect(asked).toEqual([]);
-    expect(outward(sent)).toEqual([]);
-  });
+  ]) {
+    it(`refuses a print file Printful should not fetch: ${said}`, async () => {
+      const { ctx, asked, sent } = sellingRun();
+      const placements = [{ ...PRINT.placements[0], fileUrl: url }];
+      const answer = await answerText(ctx, "sell_print", { ...PRINT, placements });
+      assert.ok(answer.includes(said));
+      assert.deepEqual(asked, []);
+      assert.deepEqual(outward(sent), []);
+    });
+  }
 
   it("refuses a file the site answers with its page rather than an image", async () => {
     const { ctx, sent } = sellingRun({}, { fileType: "text/html" });
-    expect(await answerText(ctx, "sell_print", PRINT)).toBe(
+    assert.equal(
+      await answerText(ctx, "sell_print", PRINT),
       "Printful could not fetch https://acme-site.vercel.app/print/tee-1.png: it serves text/html, not an image. Deploy the print file first, and check it loads as an image.",
     );
-    expect(outward(sent)).toEqual([]);
+    assert.deepEqual(outward(sent), []);
   });
 
-  it.each([
+  for (const { ask, missing, said } of [
     {
       ask: {
         integration: "printful",
@@ -546,15 +581,15 @@ describe("sell_print", () => {
       missing: { vercel: true },
       said: "Vercel is not connected",
     },
-  ])(
-    "leaves the founder a $ask.integration card for a missing key",
-    async ({ ask, missing, said }) => {
+  ]) {
+    it(`leaves the founder a ${ask.integration} card for a missing key`, async () => {
       const { ctx, asked, sent } = sellingRun(missing);
-      expect(await answerText(ctx, "sell_print", PRINT)).toContain(said);
-      expect(asked).toEqual([ask]);
-      expect(sent).toEqual([]);
-    },
-  );
+      const answer = await answerText(ctx, "sell_print", PRINT);
+      assert.ok(answer.includes(said));
+      assert.deepEqual(asked, [ask]);
+      assert.deepEqual(sent, []);
+    });
+  }
 
   it("asks for a new Printful token once Printful turns the saved one away", async () => {
     const { ctx, asked } = sellingRun();
@@ -575,18 +610,20 @@ describe("sell_print", () => {
       Promise.resolve(answers.get(new URL(url).host)?.() ?? new Response(null, { status: 404 })),
     );
 
-    expect(await answerText(ctx, "sell_print", PRINT)).toContain(
-      "Printful turned IdleBiz's token away, which happens when it expires",
+    assert.match(
+      await answerText(ctx, "sell_print", PRINT),
+      /Printful turned IdleBiz's token away, which happens when it expires/u,
     );
-    expect(asked).toMatchObject([{ integration: "printful", type: "integration" }]);
+    assert.partialDeepStrictEqual(asked, [{ integration: "printful", type: "integration" }]);
   });
 
   it("refuses a bet whose money the listing could not be counted for", async () => {
     const { ctx, sent } = sellingRun();
-    expect(await answerText(ctx, "sell_print", { ...PRINT, bet: "no-such-bet" })).toContain(
-      '"no-such-bet" is not a revenue bet on acme',
+    assert.match(
+      await answerText(ctx, "sell_print", { ...PRINT, bet: "no-such-bet" }),
+      /"no-such-bet" is not a revenue bet on acme/u,
     );
-    expect(sent).toEqual([]);
+    assert.deepEqual(sent, []);
   });
 
   it("still lists a signed print for a bet the lead measures while it waited, since that money counts", async () => {
@@ -595,19 +632,24 @@ describe("sell_print", () => {
     store.grantApproval(ctx.run.taskId, `${PRINT_ACTION} for bet ${bet.id}`);
     store.measureBet(bet.id, Date.now());
 
-    expect(await answerText(ctx, "sell_print", { ...PRINT, bet: bet.id })).toContain(
-      'Listed "Launch tee" on Acme',
+    assert.match(
+      await answerText(ctx, "sell_print", { ...PRINT, bet: bet.id }),
+      /Listed "Launch tee" on Acme/u,
     );
-    expect(outward(sent).filter((s) => s.host === "api.stripe.com")).not.toEqual([]);
+    assert.notDeepEqual(
+      outward(sent).filter((s) => s.host === "api.stripe.com"),
+      [],
+    );
   });
 
   it("tells a product with no Vercel project to deploy the file first", async () => {
     const { ctx, sent } = sellingRun();
     store.setProductVercel("acme", null);
-    expect(await answerText(ctx, "sell_print", PRINT)).toBe(
+    assert.equal(
+      await answerText(ctx, "sell_print", PRINT),
       "Acme has no Vercel project yet: deploy it with the print file, which makes one, then list it.",
     );
-    expect(sent).toEqual([]);
+    assert.deepEqual(sent, []);
   });
 });
 
@@ -647,10 +689,11 @@ describe("printful_catalog", () => {
       total: 120,
     });
 
-    expect(await answerText(ctx, "printful_catalog", {})).toBe(
+    assert.equal(
+      await answerText(ctx, "printful_catalog", {}),
       `Printful's catalog, from product 1 of 120 that ship to the US (id: name — techniques; discontinued ones left out). Pass "product":<id> for its placements and variants. Pass "offset":50 for the next page.\n71: Unisex Staple T-Shirt (Bella + Canvas 3001) — dtg`,
     );
-    expect(queries).toEqual([{ offset: 0 }]);
+    assert.deepEqual(queries, [{ offset: 0 }]);
   });
 
   it("gives a product's placements and variants as sell_print takes them", async () => {
@@ -663,26 +706,26 @@ describe("printful_catalog", () => {
       ],
     });
 
-    expect(await answerText(ctx, "printful_catalog", { product: 71 })).toBe(
+    assert.equal(
+      await answerText(ctx, "printful_catalog", { product: 71 }),
       "71: Unisex Staple T-Shirt\nPlacements, as sell_print's placement (technique): front (dtg)\nVariants, as sell_print's variantIds (id: colour / size):\n4012: Black / S\n4013: Black / M",
     );
-    expect(queries).toEqual([{ product: 71 }]);
+    assert.deepEqual(queries, [{ product: 71 }]);
   });
 
   it("leaves the founder a Printful card with no token", async () => {
     const { asked, ctx, queries } = catalogRun({ kind: "refused" }, { printful: true });
-    expect(await answerText(ctx, "printful_catalog", {})).toContain(
-      "IdleBiz has no Printful token",
-    );
-    expect(queries).toEqual([]);
-    expect(asked).toMatchObject([{ integration: "printful", type: "integration" }]);
+    assert.match(await answerText(ctx, "printful_catalog", {}), /IdleBiz has no Printful token/u);
+    assert.deepEqual(queries, []);
+    assert.partialDeepStrictEqual(asked, [{ integration: "printful", type: "integration" }]);
   });
 
   it("asks for a new token once Printful turns the saved one away", async () => {
     const { asked, ctx } = catalogRun({ kind: "refused" });
-    expect(await answerText(ctx, "printful_catalog", {})).toContain(
-      "Printful turned IdleBiz's token away",
+    assert.match(
+      await answerText(ctx, "printful_catalog", {}),
+      /Printful turned IdleBiz's token away/u,
     );
-    expect(asked).toMatchObject([{ integration: "printful", type: "integration" }]);
+    assert.partialDeepStrictEqual(asked, [{ integration: "printful", type: "integration" }]);
   });
 });

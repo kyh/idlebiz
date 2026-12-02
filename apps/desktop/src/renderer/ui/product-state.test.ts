@@ -1,4 +1,5 @@
-import { expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { it } from "node:test";
 import type { ProductStatus } from "@repo/domain/integrations";
 import { deploymentOf, productStateOf } from "./product-state.ts";
 
@@ -7,21 +8,22 @@ const deployment = { createdAt: 1, state: "READY", url: "https://acme.vercel.app
 it("says a refused token needs a reconnect, not that nothing shipped", () => {
   const status: ProductStatus = { deploy: { kind: "refused" }, entry: "index.html" };
 
-  expect(productStateOf(status)).toBe("vercel refused: reconnect");
-  expect(deploymentOf(status)).toBeNull();
+  assert.equal(productStateOf(status), "vercel refused: reconnect");
+  assert.equal(deploymentOf(status), null);
 });
 
 it("reads a ready deploy as live and anything else by its state", () => {
-  expect(productStateOf({ deploy: { deployment, kind: "deployed" }, entry: null })).toBe("LIVE");
-  expect(
+  assert.equal(productStateOf({ deploy: { deployment, kind: "deployed" }, entry: null }), "LIVE");
+  assert.equal(
     productStateOf({
       deploy: { deployment: { ...deployment, state: "BUILDING" }, kind: "deployed" },
       entry: null,
     }),
-  ).toBe("building");
+    "building",
+  );
 });
 
 it("falls back to the entry when nothing is deployed or nothing is bound", () => {
-  expect(productStateOf({ deploy: { kind: "none" }, entry: "index.html" })).toBe("local build");
-  expect(productStateOf({ deploy: null, entry: null })).toBe("unshipped");
+  assert.equal(productStateOf({ deploy: { kind: "none" }, entry: "index.html" }), "local build");
+  assert.equal(productStateOf({ deploy: null, entry: null }), "unshipped");
 });

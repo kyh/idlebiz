@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import type { Employee } from "@repo/domain/domain";
 import { Arrivals, activityOf, onWaitingHeard, resyncOf } from "./office-resync.ts";
 import type { InOffice } from "./office-resync.ts";
@@ -32,21 +33,21 @@ const nobody: ReadonlySet<string> = new Set();
 
 describe("onWaitingHeard", () => {
   it("brings to their desk whoever an ask waits on, though a read from before it said otherwise", () => {
-    expect(onWaitingHeard("idle", true)).toBe("blocked");
+    assert.equal(onWaitingHeard("idle", true), "blocked");
   });
 
   it("frees whoever no ask waits on any more, and leaves a run and who already agrees alone", () => {
-    expect(onWaitingHeard("blocked", false)).toBe("idle");
-    expect(onWaitingHeard("working", true)).toBeNull();
-    expect(onWaitingHeard("working", false)).toBeNull();
-    expect(onWaitingHeard("blocked", true)).toBeNull();
-    expect(onWaitingHeard("idle", false)).toBeNull();
+    assert.equal(onWaitingHeard("blocked", false), "idle");
+    assert.equal(onWaitingHeard("working", true), null);
+    assert.equal(onWaitingHeard("working", false), null);
+    assert.equal(onWaitingHeard("blocked", true), null);
+    assert.equal(onWaitingHeard("idle", false), null);
   });
 
   it("puts whoever it sets where activityOf would, as boot and a resync do", () => {
     for (const waiting of [true, false]) {
-      expect(onWaitingHeard("idle", waiting) ?? "idle").toBe(activityOf("idle", waiting));
-      expect(onWaitingHeard("blocked", waiting) ?? "blocked").toBe(activityOf("idle", waiting));
+      assert.equal(onWaitingHeard("idle", waiting) ?? "idle", activityOf("idle", waiting));
+      assert.equal(onWaitingHeard("blocked", waiting) ?? "blocked", activityOf("idle", waiting));
     }
   });
 });
@@ -59,14 +60,14 @@ describe("resyncOf", () => {
       nobody,
     );
 
-    expect(arrive).toEqual([employee("mae")]);
-    expect(leave).toEqual(["bob"]);
-    expect(set).toEqual([]);
+    assert.deepEqual(arrive, [employee("mae")]);
+    assert.deepEqual(leave, ["bob"]);
+    assert.deepEqual(set, []);
   });
 
   it("lets someone already on their way out go", () => {
     const leaving: InOffice = { activity: "idle", id: "bob", phase: "leaving" };
-    expect(resyncOf([leaving], [], nobody)).toEqual({ arrive: [], leave: [], set: [] });
+    assert.deepEqual(resyncOf([leaving], [], nobody), { arrive: [], leave: [], set: [] });
   });
 
   it("sets only who does something other than main says", () => {
@@ -76,7 +77,7 @@ describe("resyncOf", () => {
       nobody,
     );
 
-    expect(set).toEqual([
+    assert.deepEqual(set, [
       ["lead", "working"],
       ["mae", "idle"],
     ]);
@@ -85,16 +86,16 @@ describe("resyncOf", () => {
   it("sits someone whose ask waits at their desk, and frees them once none does", () => {
     const office = [settled("lead", "idle"), settled("mae", "blocked")];
     const roster = [employee("lead"), employee("mae")];
-    expect(resyncOf(office, roster, new Set(["lead", "mae"])).set).toEqual([["lead", "blocked"]]);
-    expect(resyncOf(office, roster, nobody).set).toEqual([["mae", "idle"]]);
+    assert.deepEqual(resyncOf(office, roster, new Set(["lead", "mae"])).set, [["lead", "blocked"]]);
+    assert.deepEqual(resyncOf(office, roster, nobody).set, [["mae", "idle"]]);
   });
 });
 
 describe("activityOf", () => {
   it("puts a run of theirs over an ask of theirs, as the run's own events do", () => {
-    expect(activityOf("working", true)).toBe("working");
-    expect(activityOf("idle", true)).toBe("blocked");
-    expect(activityOf("idle", false)).toBe("idle");
+    assert.equal(activityOf("working", true), "working");
+    assert.equal(activityOf("idle", true), "blocked");
+    assert.equal(activityOf("idle", false), "idle");
   });
 });
 
@@ -103,17 +104,17 @@ describe("someone on the way in", () => {
     const arrivals = new Arrivals();
     arrivals.expect("mae");
 
-    expect(arrivals.hear("mae", "working")).toBe(true);
-    expect(arrivals.arrived("mae", "idle")).toBe("working");
+    assert.equal(arrivals.hear("mae", "working"), true);
+    assert.equal(arrivals.arrived("mae", "idle"), "working");
     arrivals.forget("mae");
-    expect(arrivals.hear("mae", "idle")).toBe(false);
+    assert.equal(arrivals.hear("mae", "idle"), false);
   });
 
   it("comes in as the roster says when nothing was heard meanwhile", () => {
     const arrivals = new Arrivals();
     arrivals.expect("mae");
 
-    expect(arrivals.arrived("mae", "blocked")).toBe("blocked");
+    assert.equal(arrivals.arrived("mae", "blocked"), "blocked");
   });
 
   it("stays on the way until every spawn of theirs ends, though the first fails", () => {
@@ -122,10 +123,10 @@ describe("someone on the way in", () => {
     arrivals.expect("mae");
     arrivals.forget("mae");
 
-    expect(arrivals.hear("mae", "working")).toBe(true);
-    expect(arrivals.arrived("mae", "idle")).toBe("working");
+    assert.equal(arrivals.hear("mae", "working"), true);
+    assert.equal(arrivals.arrived("mae", "idle"), "working");
     arrivals.forget("mae");
-    expect(arrivals.hear("mae", "idle")).toBe(false);
+    assert.equal(arrivals.hear("mae", "idle"), false);
   });
 
   it("comes in idle when the ask they made on the way was answered", () => {
@@ -134,7 +135,7 @@ describe("someone on the way in", () => {
     arrivals.hear("mae", "blocked");
     arrivals.unblock("mae");
 
-    expect(arrivals.arrived("mae", "blocked")).toBe("idle");
+    assert.equal(arrivals.arrived("mae", "blocked"), "idle");
   });
 
   it("hears nothing of someone not on the way, or whose spawn ended without them", () => {
@@ -142,7 +143,7 @@ describe("someone on the way in", () => {
     arrivals.expect("mae");
     arrivals.forget("mae");
 
-    expect(arrivals.hear("mae", "working")).toBe(false);
-    expect(arrivals.hear("lead", "working")).toBe(false);
+    assert.equal(arrivals.hear("mae", "working"), false);
+    assert.equal(arrivals.hear("lead", "working"), false);
   });
 });

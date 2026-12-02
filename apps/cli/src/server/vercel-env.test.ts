@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
 import { tempSave } from "./test-support/save.ts";
@@ -92,8 +93,8 @@ describe("setting a product's variable on Vercel", () => {
   it("upserts a name the team set, sensitive, for production and preview, in the bound project's team, as the founder", async () => {
     const calls = fakeVercel(created);
 
-    await expect(setVercelEnv(REQUEST)).resolves.toEqual({ ok: true });
-    expect(calls).toEqual([
+    assert.deepEqual(await setVercelEnv(REQUEST), { ok: true });
+    assert.deepEqual(calls, [
       {
         auth: `Bearer ${TOKEN}`,
         body: {
@@ -112,7 +113,7 @@ describe("setting a product's variable on Vercel", () => {
     const calls = fakeVercel(created);
 
     await setVercelEnv({ ...REQUEST, binding: { ...REQUEST.binding, teamId: null } });
-    expect(calls[0]?.query).toEqual({ upsert: "true" });
+    assert.deepEqual(calls[0]?.query, { upsert: "true" });
   });
 
   it("only creates a name the team never set, so a variable already on the project stays the founder's", async () => {
@@ -128,11 +129,14 @@ describe("setting a product's variable on Vercel", () => {
       ),
     );
 
-    await expect(setVercelEnv({ ...REQUEST, replaces: false })).resolves.toEqual({
+    assert.deepEqual(await setVercelEnv({ ...REQUEST, replaces: false }), {
       error: "Vercel turned it down (403): A variable with this name already exists",
       ok: false,
     });
-    expect(calls.map((c) => c.query)).toEqual([{ teamId: "team_1" }]);
+    assert.deepEqual(
+      calls.map((c) => c.query),
+      [{ teamId: "team_1" }],
+    );
   });
 
   it("reads a 201 that failed as a failure, and never retries it as a readable variable", async () => {
@@ -143,11 +147,14 @@ describe("setting a product's variable on Vercel", () => {
       ),
     );
 
-    await expect(setVercelEnv(REQUEST)).resolves.toEqual({
+    assert.deepEqual(await setVercelEnv(REQUEST), {
       error: "Vercel turned it down: bad_type",
       ok: false,
     });
-    expect(calls.map((c) => c.body.type)).toEqual(["sensitive"]);
+    assert.deepEqual(
+      calls.map((c) => c.body.type),
+      ["sensitive"],
+    );
   });
 
   it("answers with Vercel's reason, less any value or token it quotes", async () => {
@@ -164,7 +171,7 @@ describe("setting a product's variable on Vercel", () => {
     );
 
     const result = await setVercelEnv(REQUEST);
-    expect(result).toEqual({
+    assert.deepEqual(result, {
       error:
         "Vercel turned it down (400): Value [the value] is invalid for a request signed [the token]",
       ok: false,
@@ -176,31 +183,31 @@ describe("setting a product's variable on Vercel", () => {
       Response.json({ error: { code: "forbidden", message: "Not authorized" } }, { status: 403 }),
     );
 
-    await expect(setVercelEnv(REQUEST)).resolves.toEqual({
+    assert.deepEqual(await setVercelEnv(REQUEST), {
       error: "Vercel turned it down (403): Not authorized",
       ok: false,
     });
-    expect(calls).toHaveLength(1);
+    assert.equal(calls.length, 1);
   });
 
   it("answers an unreachable Vercel as a failure rather than throwing", async () => {
     failFetch();
 
-    await expect(setVercelEnv(REQUEST)).resolves.toEqual({ error: "fetch failed", ok: false });
+    assert.deepEqual(await setVercelEnv(REQUEST), { error: "fetch failed", ok: false });
   });
 
   describe("when Vercel's answer is lost", () => {
     it("counts the variable set once Vercel lists it as changed since the call", async () => {
       const reads = lostAnswer(0);
 
-      await expect(setVercelEnv({ ...REQUEST, replaces: false })).resolves.toEqual({ ok: true });
-      expect(reads).toEqual([{ route: "/v10/projects/prj_1/env", teamId: "team_1" }]);
+      assert.deepEqual(await setVercelEnv({ ...REQUEST, replaces: false }), { ok: true });
+      assert.deepEqual(reads, [{ route: "/v10/projects/prj_1/env", teamId: "team_1" }]);
     });
 
     it("leaves a variable Vercel last changed before the call the founder's", async () => {
       lostAnswer(3_600_000);
 
-      await expect(setVercelEnv({ ...REQUEST, replaces: false })).resolves.toEqual({
+      assert.deepEqual(await setVercelEnv({ ...REQUEST, replaces: false }), {
         error: "fetch failed",
         ok: false,
       });
@@ -218,8 +225,8 @@ describe("the values a deploy may not ship", () => {
     await keepEnvValue(beta, "prj_2", "RESEND_API_KEY", "re_beta_key");
     await keepEnvValue(acme, "prj_1", "NEXT_PUBLIC_STRIPE_KEY", "pk_live_acmePublishable");
 
-    expect(teamSetEnv(acme, "prj_1", "NEXT_PUBLIC_STRIPE_KEY")).toBe(true);
-    expect(unshippableEnvValues()).toEqual([
+    assert.equal(teamSetEnv(acme, "prj_1", "NEXT_PUBLIC_STRIPE_KEY"), true);
+    assert.deepEqual(unshippableEnvValues(), [
       { kind: "env", name: "OPENAI_API_KEY", product: "acme", value: "sk-proj-new" },
       { kind: "env", name: "RESEND_API_KEY", product: "beta", value: "re_beta_key" },
     ]);
@@ -228,9 +235,9 @@ describe("the values a deploy may not ship", () => {
   it("owns a name only on the project of the product that set it", async () => {
     await keepEnvValue(acme, "prj_1", "STRIPE_WEBHOOK_SECRET", "whsec_acme");
 
-    expect(teamSetEnv(acme, "prj_1", "STRIPE_WEBHOOK_SECRET")).toBe(true);
-    expect(teamSetEnv(acme, "prj_live", "STRIPE_WEBHOOK_SECRET")).toBe(false);
-    expect(teamSetEnv(beta, "prj_1", "STRIPE_WEBHOOK_SECRET")).toBe(false);
-    expect(teamSetEnv(acme, "prj_1", "DATABASE_URL")).toBe(false);
+    assert.equal(teamSetEnv(acme, "prj_1", "STRIPE_WEBHOOK_SECRET"), true);
+    assert.equal(teamSetEnv(acme, "prj_live", "STRIPE_WEBHOOK_SECRET"), false);
+    assert.equal(teamSetEnv(beta, "prj_1", "STRIPE_WEBHOOK_SECRET"), false);
+    assert.equal(teamSetEnv(acme, "prj_1", "DATABASE_URL"), false);
   });
 });

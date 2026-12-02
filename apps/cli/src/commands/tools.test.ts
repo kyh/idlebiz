@@ -1,7 +1,8 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { after, afterEach, before, describe, it, mock } from "node:test";
 import { BadRequestError } from "@repo/domain/errors";
 import type { JsonValue } from "@repo/domain/json";
 import { ControlPlane } from "../server/control-plane.ts";
@@ -10,12 +11,16 @@ import type { ToolName, ToolOutcome } from "../server/tool-specs.ts";
 import { runCli } from "../program.ts";
 import { callTool } from "./tools.ts";
 
+afterEach(() => {
+  mock.restoreAll();
+});
+
 const box = mkdtempSync(path.join(process.platform === "darwin" ? "/tmp" : tmpdir(), "ib-tools-"));
 const controlPlane = new ControlPlane(() => path.join(box, "save"), path.join(box, "home"));
 
-beforeAll(() => controlPlane.start());
+before(() => controlPlane.start());
 
-afterAll(() => {
+after(() => {
   controlPlane.stop();
   rmSync(box, { force: true, recursive: true });
 });
@@ -46,8 +51,8 @@ describe("a company tool's verb", () => {
         stdin: noStdin,
       });
 
-      expect(said).toEqual({ kind: "held", text: "Held for the founder." });
-      expect(run.calls).toEqual([{ name: "message_team", raw: { text: "shipped it" } }]);
+      assert.deepEqual(said, { kind: "held", text: "Held for the founder." });
+      assert.deepEqual(run.calls, [{ name: "message_team", raw: { text: "shipped it" } }]);
     } finally {
       run.release();
     }
@@ -61,7 +66,9 @@ describe("a company tool's verb", () => {
         env: run.env,
         stdin: () => Promise.resolve(`{"question":"Can't we ship Friday?"}\n`),
       });
-      expect(run.calls).toEqual([{ name: "ask_boss", raw: { question: "Can't we ship Friday?" } }]);
+      assert.deepEqual(run.calls, [
+        { name: "ask_boss", raw: { question: "Can't we ship Friday?" } },
+      ]);
     } finally {
       run.release();
     }
@@ -73,9 +80,9 @@ describe("a company tool's verb", () => {
     const io = { env: run.env, stdin: noStdin };
 
     try {
-      await expect(callTool("read_team_chat", undefined, io)).resolves.toEqual(nobody);
+      assert.deepEqual(await callTool("read_team_chat", undefined, io), nobody);
       await callTool("read_team_chat", '{"limit":5}', io);
-      expect(run.calls).toEqual([
+      assert.deepEqual(run.calls, [
         { name: "read_team_chat", raw: {} },
         { name: "read_team_chat", raw: { limit: 5 } },
       ]);
@@ -88,12 +95,12 @@ describe("a company tool's verb", () => {
     const run = await aRun(() => done("Set."));
     const value = '"é'.repeat(Math.floor((MAX_ENV_VALUE_BYTES - 2) / 4));
     const typed = JSON.stringify({ name: "KEY", value }).replaceAll("é", String.raw`\u00e9`);
-    expect(Buffer.byteLength(typed)).toBeGreaterThan(MAX_REQUEST_BYTES);
+    assert.ok(Buffer.byteLength(typed) > MAX_REQUEST_BYTES);
 
     try {
       await callTool("set_env", typed, { env: run.env, stdin: noStdin });
-      expect(run.calls).toEqual([{ name: "set_env", raw: { name: "KEY", value } }]);
-      expect(TOOL_SPECS.set_env.body.safeParse(run.calls[0]?.raw).success).toBe(true);
+      assert.deepEqual(run.calls, [{ name: "set_env", raw: { name: "KEY", value } }]);
+      assert.equal(TOOL_SPECS.set_env.body.safeParse(run.calls[0]?.raw).success, true);
     } finally {
       run.release();
     }
@@ -104,9 +111,9 @@ describe("a company tool's verb", () => {
 
     try {
       const refused = callTool("message_team", "{text: hi}", { env: run.env, stdin: noStdin });
-      await expect(refused).rejects.toThrow("message-team's request is not JSON");
-      await expect(refused).rejects.toThrow("single-quoted, or - to read it from stdin");
-      expect(run.calls).toEqual([]);
+      await assert.rejects(refused, /message-team's request is not JSON/u);
+      await assert.rejects(refused, /single-quoted, or - to read it from stdin/u);
+      assert.deepEqual(run.calls, []);
     } finally {
       run.release();
     }
@@ -118,9 +125,10 @@ describe("a company tool's verb", () => {
     );
 
     try {
-      await expect(
+      await assert.rejects(
         callTool("ask_boss", '{"action":"x"}', { env: run.env, stdin: noStdin }),
-      ).rejects.toThrow('Send either {"question":"..."}');
+        /Send either \{"question":"\.\.\."\}/u,
+      );
     } finally {
       run.release();
     }
@@ -131,13 +139,14 @@ describe("a company tool's verb", () => {
     const value = "x".repeat(70_000);
 
     try {
-      await expect(
+      await assert.rejects(
         callTool("set_env", JSON.stringify({ name: "KEY", value }), {
           env: run.env,
           stdin: noStdin,
         }),
-      ).rejects.toThrow(/^The request is \d+ bytes, over the 65536 a call may send\.$/u);
-      expect(run.calls).toEqual([]);
+        { message: /^The request is \d+ bytes, over the 65536 a call may send\.$/u },
+      );
+      assert.deepEqual(run.calls, []);
     } finally {
       run.release();
     }
@@ -146,26 +155,28 @@ describe("a company tool's verb", () => {
   it("says the company did not answer once the run has settled, which closes its socket", async () => {
     const run = await aRun(() => done("never"));
     run.release();
-    await expect(
+    await assert.rejects(
       callTool("read_bets", undefined, { env: run.env, stdin: noStdin }),
-    ).rejects.toThrow("the company did not answer");
-  });
-
-  it("answers only inside a run", async () => {
-    await expect(callTool("read_bets", undefined, { env: {}, stdin: noStdin })).rejects.toThrow(
-      "company tools answer only inside an employee's run",
+      /the company did not answer/u,
     );
   });
 
-  it.each(["run.sock", "./run.sock", "$IDLEBIZ_API_SOCKET"])(
-    "calls on no socket but one the run was handed, whose path is absolute: %s",
-    async (socket) => {
+  it("answers only inside a run", async () => {
+    await assert.rejects(
+      callTool("read_bets", undefined, { env: {}, stdin: noStdin }),
+      /company tools answer only inside an employee's run/u,
+    );
+  });
+
+  for (const socket of ["run.sock", "./run.sock", "$IDLEBIZ_API_SOCKET"]) {
+    it(`calls on no socket but one the run was handed, whose path is absolute: ${socket}`, async () => {
       const env = { IDLEBIZ_API_SOCKET: socket, IDLEBIZ_RUN_TOKEN: "token" };
-      await expect(callTool("read_bets", undefined, { env, stdin: noStdin })).rejects.toThrow(
-        "IDLEBIZ_API_SOCKET must be the socket the run was handed",
+      await assert.rejects(
+        callTool("read_bets", undefined, { env, stdin: noStdin }),
+        /IDLEBIZ_API_SOCKET must be the socket the run was handed/u,
       );
-    },
-  );
+    });
+  }
 
   it("calls as no other run: a teammate's token on this run's socket is refused", async () => {
     const lead = await aRun(() => done("never"));
@@ -177,10 +188,11 @@ describe("a company tool's verb", () => {
         IDLEBIZ_RUN_TOKEN: lead.env.IDLEBIZ_RUN_TOKEN,
       };
 
-      await expect(callTool("read_bets", undefined, { env, stdin: noStdin })).rejects.toThrow(
-        "unknown or expired run token",
+      await assert.rejects(
+        callTool("read_bets", undefined, { env, stdin: noStdin }),
+        /unknown or expired run token/u,
       );
-      expect([...lead.calls, ...teammate.calls]).toEqual([]);
+      assert.deepEqual([...lead.calls, ...teammate.calls], []);
     } finally {
       lead.release();
       teammate.release();
@@ -192,9 +204,10 @@ describe("a company tool's verb", () => {
     controlPlane.stop();
 
     try {
-      await expect(
+      await assert.rejects(
         callTool("read_bets", undefined, { env: run.env, stdin: noStdin }),
-      ).rejects.toThrow("the company did not answer");
+        /the company did not answer/u,
+      );
     } finally {
       await controlPlane.start();
     }
@@ -202,57 +215,61 @@ describe("a company tool's verb", () => {
 });
 
 const captured = () => {
-  const stdout = vi.spyOn(process.stdout, "write");
-  const stderr = vi.spyOn(process.stderr, "write");
+  const stdout = mock.method(process.stdout, "write");
+  const stderr = mock.method(process.stderr, "write");
 
   return {
-    err: () => stderr.mock.calls.map(([chunk]) => String(chunk)).join(""),
-    out: () => stdout.mock.calls.map(([chunk]) => String(chunk)).join(""),
+    err: () => stderr.mock.calls.map(({ arguments: [chunk] }) => String(chunk)).join(""),
+    out: () => stdout.mock.calls.map(({ arguments: [chunk] }) => String(chunk)).join(""),
   };
 };
 
 describe("the idlebiz command", () => {
-  afterAll(() => {
-    vi.restoreAllMocks();
+  after(() => {
+    mock.restoreAll();
   });
 
   it("lists every tool's verb beside serve", async () => {
     const io = captured();
-    expect(await runCli(["--help"])).toBe(0);
-    expect(io.out()).toContain("serve");
-    expect(io.out()).toContain("ask-boss");
-    expect(io.out()).toContain("create-payment-link");
-    vi.restoreAllMocks();
+    assert.equal(await runCli(["--help"]), 0);
+    assert.ok(io.out().includes("serve"));
+    assert.ok(io.out().includes("ask-boss"));
+    assert.ok(io.out().includes("create-payment-link"));
+    mock.restoreAll();
   });
 
-  it.each(["ask-boss", "ask_boss"])("prints %s's whole doc for --help", async (verb) => {
-    const io = captured();
-    expect(await runCli([verb, "--help"])).toBe(0);
-    expect(io.out()).toContain("idlebiz ask-boss: hand the founder something only they can do");
-    expect(io.out()).toContain(`idlebiz ask-boss '{"action":`);
-    expect(io.out()).toContain("exits 0 when it did what you asked; 1 when it was refused");
-    vi.restoreAllMocks();
-  });
+  for (const verb of ["ask-boss", "ask_boss"]) {
+    it(`prints ${verb}'s whole doc for --help`, async () => {
+      const io = captured();
+      assert.equal(await runCli([verb, "--help"]), 0);
+      assert.ok(io.out().includes("idlebiz ask-boss: hand the founder something only they can do"));
+      assert.ok(io.out().includes(`idlebiz ask-boss '{"action":`));
+      assert.ok(io.out().includes("exits 0 when it did what you asked; 1 when it was refused"));
+      mock.restoreAll();
+    });
+  }
 
   it("names the lead's tools as the lead's", async () => {
     const io = captured();
     await runCli(["hire", "--help"]);
-    expect(io.out()).toContain("Only the team lead's runs may call it.");
-    vi.restoreAllMocks();
+    assert.ok(io.out().includes("Only the team lead's runs may call it."));
+    mock.restoreAll();
   });
 
-  it.each([
+  for (const [argv, why] of [
     [
       ["message-team", "--text", "hi"],
       "message-team takes its request as one JSON argument, not --text",
     ],
     [["message-team", "{", "}"], "message-team takes one request"],
     [["no-such-tool"], "Unknown command"],
-  ])("refuses %j, exiting 1 with why on stderr", async (argv, why) => {
-    const io = captured();
-    expect(await runCli(argv)).toBe(1);
-    expect(io.err()).toContain(why);
-    expect(io.out()).toBe("");
-    vi.restoreAllMocks();
-  });
+  ] as const) {
+    it(`refuses ${JSON.stringify(argv)}, exiting 1 with why on stderr`, async () => {
+      const io = captured();
+      assert.equal(await runCli(argv), 1);
+      assert.ok(io.err().includes(why));
+      assert.equal(io.out(), "");
+      mock.restoreAll();
+    });
+  }
 });

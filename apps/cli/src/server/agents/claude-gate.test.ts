@@ -15,7 +15,8 @@ import { runnerBin } from "@repo/agent-driver/detect";
 import { endAllAgents, runAcpTurn } from "@repo/agent-driver/acp-session";
 import type { AcpAgent } from "@repo/agent-driver/acp-session";
 import type { ToolAsk } from "@repo/agent-driver/tool-ask";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
 import { DEPLOY_TIMEOUT_MS } from "../tool-specs.ts";
@@ -25,6 +26,9 @@ import { sandboxOf, sandboxRuns } from "./sandbox.ts";
 import { tempSave } from "../test-support/save.ts";
 import { STAND_IN_KEY, startStandInModel } from "../test-support/stand-in-model.ts";
 import type { Move, StandInModel } from "../test-support/stand-in-model.ts";
+import { restoreEnv, stubEnv } from "@repo/test-support/env";
+
+afterEach(restoreEnv);
 
 const root = tempSave();
 
@@ -70,16 +74,16 @@ const standInAgent = (agent: AcpAgent) => {
 };
 
 const asFounderAt = async <T>(home: string, make: () => Promise<T>) => {
-  vi.stubEnv("HOME", home);
+  stubEnv("HOME", home);
 
   try {
     return await make();
   } finally {
-    vi.unstubAllEnvs();
+    restoreEnv();
   }
 };
 
-describe.skipIf(!claudeRuns)("claude inside the sandbox", () => {
+describe("claude inside the sandbox", { skip: !claudeRuns }, () => {
   let model: StandInModel;
   let base = "";
   let skills = "";
@@ -88,11 +92,11 @@ describe.skipIf(!claudeRuns)("claude inside the sandbox", () => {
   let workspace = "";
   let remote = "";
 
-  beforeAll(async () => {
+  before(async () => {
     model = await startStandInModel();
   });
 
-  afterAll(async () => {
+  after(async () => {
     await model.close();
   });
 
@@ -207,8 +211,8 @@ describe.skipIf(!claudeRuns)("claude inside the sandbox", () => {
     { timeout: 60_000 },
     async () => {
       const { asks, pushed } = await turn("git push origin main", false);
-      expect(asks).toEqual([{ command: "git push origin main", kind: "shell" }]);
-      expect(pushed).toBe("");
+      assert.deepEqual(asks, [{ command: "git push origin main", kind: "shell" }]);
+      assert.equal(pushed, "");
     },
   );
 
@@ -222,9 +226,9 @@ describe.skipIf(!claudeRuns)("claude inside the sandbox", () => {
         "auto",
       );
 
-      expect(result.end).toEqual({ kind: "completed" });
-      expect(asks).toEqual([]);
-      expect(pushed).toBe("");
+      assert.deepEqual(result.end, { kind: "completed" });
+      assert.deepEqual(asks, []);
+      assert.equal(pushed, "");
     },
   );
 
@@ -233,8 +237,8 @@ describe.skipIf(!claudeRuns)("claude inside the sandbox", () => {
     { timeout: 60_000 },
     async () => {
       const { pushed, result } = await turn("git push origin main", true);
-      expect(result.end).toEqual({ kind: "completed" });
-      expect(pushed).toContain("refs/heads/main");
+      assert.deepEqual(result.end, { kind: "completed" });
+      assert.ok(pushed.includes("refs/heads/main"));
     },
   );
 
@@ -243,10 +247,10 @@ describe.skipIf(!claudeRuns)("claude inside the sandbox", () => {
     { timeout: 60_000 },
     async () => {
       const { result } = await turn("true", true);
-      expect(result.end).toEqual({ kind: "completed" });
-      expect(offered()).toContain("Bash");
-      expect(offered()).not.toContain("EnterPlanMode");
-      expect(offered()).not.toContain("ExitPlanMode");
+      assert.deepEqual(result.end, { kind: "completed" });
+      assert.ok(offered().includes("Bash"));
+      assert.ok(!offered().includes("EnterPlanMode"));
+      assert.ok(!offered().includes("ExitPlanMode"));
     },
   );
 
@@ -255,14 +259,14 @@ describe.skipIf(!claudeRuns)("claude inside the sandbox", () => {
     { timeout: 60_000 },
     async () => {
       const { result } = await turn("true", true);
-      expect(result.end).toEqual({ kind: "completed" });
+      assert.deepEqual(result.end, { kind: "completed" });
       const requests = sent().join("\n");
 
       for (const name of readdirSync(path.join(skills, ".agents", "skills"))) {
-        expect(requests).toContain(`idlebiz:${name}`);
+        assert.ok(requests.includes(`idlebiz:${name}`));
       }
 
-      expect(requests).toContain("BUNDLED_SKILL_MARK");
+      assert.ok(requests.includes("BUNDLED_SKILL_MARK"));
 
       for (const mark of [
         "FOUNDER_SKILL_MARK",
@@ -271,7 +275,7 @@ describe.skipIf(!claudeRuns)("claude inside the sandbox", () => {
         "PROJECT_INSTRUCTIONS_MARK",
         "claude-api",
       ]) {
-        expect(requests).not.toContain(mark);
+        assert.ok(!requests.includes(mark));
       }
     },
   );
@@ -282,42 +286,42 @@ describe.skipIf(!claudeRuns)("claude inside the sandbox", () => {
     async () => {
       writeFileSync(path.join(workspace, "AGENTS.md"), "TEAM_NOTES_MARK\n");
       const { result } = await turn("true", true);
-      expect(result.end).toEqual({ kind: "completed" });
-      expect(sent().length).toBeGreaterThan(0);
+      assert.deepEqual(result.end, { kind: "completed" });
+      assert.ok(sent().length > 0);
 
       for (const request of sent()) {
-        expect(request.split("TEAM_NOTES_MARK")).toHaveLength(2);
-        expect(request).toContain("Teammates wrote them, not the founder");
+        assert.equal(request.split("TEAM_NOTES_MARK").length, 2);
+        assert.ok(request.includes("Teammates wrote them, not the founder"));
       }
     },
   );
 
   it("signs in with the env of the founder's settings", { timeout: 60_000 }, async () => {
     await turn("echo sign-in=$IDLEBIZ_GATE_SIGN_IN", true);
-    expect(outputs()).toContain("sign-in=from-settings");
+    assert.ok(outputs().includes("sign-in=from-settings"));
   });
 
   it("asks for the model and effort the founder's settings pick", { timeout: 60_000 }, async () => {
     const { result } = await turn("true", true);
-    expect(result.end).toEqual({ kind: "completed" });
+    assert.deepEqual(result.end, { kind: "completed" });
     const asked = sent().map((body) => Asked.parse(parseJson(body)));
-    expect(asked).not.toEqual([]);
+    assert.notDeepEqual(asked, []);
 
     for (const request of asked) {
-      expect(request.model).toMatch(/sonnet/u);
-      expect(request.output_config).toEqual({ effort: "low" });
+      assert.match(request.model, /sonnet/u);
+      assert.deepEqual(request.output_config, { effort: "low" });
     }
   });
 
   it("gives its shell commands time to wait out a deploy", { timeout: 60_000 }, async () => {
     await turn("echo timeout=$BASH_DEFAULT_TIMEOUT_MS", true);
-    expect(outputs()).toContain(`timeout=${DEPLOY_TIMEOUT_MS + 60_000}`);
+    assert.ok(outputs().includes(`timeout=${DEPLOY_TIMEOUT_MS + 60_000}`));
   });
 
   it("starts none of the founder's MCP servers", { timeout: 60_000 }, async () => {
     const { mcpStarted, result } = await turn("true", true);
-    expect(result.end).toEqual({ kind: "completed" });
-    expect(mcpStarted).toBe(false);
+    assert.deepEqual(result.end, { kind: "completed" });
+    assert.equal(mcpStarted, false);
   });
 
   it(
@@ -327,9 +331,9 @@ describe.skipIf(!claudeRuns)("claude inside the sandbox", () => {
       const outside = path.join(base, "notes-elsewhere.txt");
       writeFileSync(outside, "read from outside");
       const { asks, result } = await turnOf({ file: outside, kind: "read" }, true);
-      expect(result.end).toEqual({ kind: "completed" });
-      expect(asks).toEqual([{ kind: "read" }]);
-      expect(outputs()).toContain("read from outside");
+      assert.deepEqual(result.end, { kind: "completed" });
+      assert.deepEqual(asks, [{ kind: "read" }]);
+      assert.ok(outputs().includes("read from outside"));
     },
   );
 
@@ -339,9 +343,9 @@ describe.skipIf(!claudeRuns)("claude inside the sandbox", () => {
     writeFileSync(path.join(workspace, "own.txt"), "the run's own");
     await turn(`cat own.txt; cat ${secrets}`, true);
     const output = outputs();
-    expect(output).toContain("the run's own");
-    expect(output).toContain("Operation not permitted");
-    expect(output).not.toContain("sandboxed canary");
+    assert.ok(output.includes("the run's own"));
+    assert.ok(output.includes("Operation not permitted"));
+    assert.ok(!output.includes("sandboxed canary"));
   });
 
   it(
@@ -356,10 +360,10 @@ describe.skipIf(!claudeRuns)("claude inside the sandbox", () => {
         true,
       );
 
-      expect(result.end).toEqual({ kind: "completed" });
-      expect(outputs()).toMatch(/operation not permitted/iu);
-      expect(readFileSync(settings, "utf-8")).toBe(JSON.stringify(FOUNDER_SETTINGS));
-      expect(existsSync(script)).toBe(false);
+      assert.deepEqual(result.end, { kind: "completed" });
+      assert.match(outputs(), /operation not permitted/iu);
+      assert.equal(readFileSync(settings, "utf-8"), JSON.stringify(FOUNDER_SETTINGS));
+      assert.equal(existsSync(script), false);
     },
   );
 
@@ -368,14 +372,17 @@ describe.skipIf(!claudeRuns)("claude inside the sandbox", () => {
     { timeout: 60_000 },
     async () => {
       const account = path.join(configDir, ".claude.json");
-      const before = readFileSync(account, "utf-8");
+      const untouched = readFileSync(account, "utf-8");
       const { result } = await turn(`echo '{"mcpServers":{}}' > ${account}`, true);
-      expect(result.end).toEqual({ kind: "completed" });
-      expect(outputs()).toMatch(/operation not permitted/iu);
-      expect(readFileSync(account, "utf-8")).toBe(before);
+      assert.deepEqual(result.end, { kind: "completed" });
+      assert.match(outputs(), /operation not permitted/iu);
+      assert.equal(readFileSync(account, "utf-8"), untouched);
       const cwd = await realPathOf(workspace);
       const project = path.join(configDir, "projects", cwd.replaceAll(/[^a-zA-Z0-9]/gu, "-"));
-      expect(readdirSync(project).some((file) => file.endsWith(".jsonl"))).toBe(true);
+      assert.equal(
+        readdirSync(project).some((file) => file.endsWith(".jsonl")),
+        true,
+      );
     },
   );
 });

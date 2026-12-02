@@ -222,7 +222,12 @@ export const endAllAgents = async (graceMs = TEARDOWN_GRACE_MS) => {
     }
   }
 
-  await Promise.race([Promise.all([...unkilled].map(leaderExit)), delay(graceMs)]);
+  const graceOver = new AbortController();
+  await Promise.race([
+    Promise.all([...unkilled].map(leaderExit)),
+    delay(graceMs, undefined, { signal: graceOver.signal }).catch(() => null),
+  ]);
+  graceOver.abort();
 
   for (const child of unkilled) {
     killGroup(child);

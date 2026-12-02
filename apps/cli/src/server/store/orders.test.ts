@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import type { Listing } from "../link-record.ts";
 import * as store from "./store.ts";
 import { alumniDir, companyDir, retiredDir } from "../paths.ts";
@@ -39,28 +40,31 @@ describe("listings", () => {
     const side = store.createProduct({ description: "a side bet", name: "Side" });
     const id = store.newListingId("Launch tee");
     store.recordListing(listingOf(first.id, id));
-    expect(store.newListingId("Launch tee")).toBe(`${id}-2`);
+    assert.equal(store.newListingId("Launch tee"), `${id}-2`);
     store.recordListing(listingOf(side.id, `${id}-2`));
-    expect(() => store.recordListing(listingOf(side.id, id))).toThrow("already kept");
+    assert.throws(() => store.recordListing(listingOf(side.id, id)), /already kept/u);
 
     store.initStore();
 
-    expect(store.listListings().map((l) => [l.productId, l.id])).toEqual([
-      [first.id, id],
-      [side.id, `${id}-2`],
-    ]);
+    assert.deepEqual(
+      store.listListings().map((l) => [l.productId, l.id]),
+      [
+        [first.id, id],
+        [side.id, `${id}-2`],
+      ],
+    );
   });
 
   it("holds an id it handed out until the listing is kept or let go, so two listings never share one", () => {
     foundAcme();
     const first = firstProduct();
     const id = store.newListingId("Launch tee");
-    expect(store.newListingId("Launch tee")).toBe(`${id}-2`);
+    assert.equal(store.newListingId("Launch tee"), `${id}-2`);
     store.releaseListingId(`${id}-2`);
     store.recordListing(listingOf(first.id, id));
     store.releaseListingId(id);
 
-    expect(store.newListingId("Launch tee")).toBe(`${id}-2`);
+    assert.equal(store.newListingId("Launch tee"), `${id}-2`);
   });
 
   it("skips a listing file it cannot read, and keeps a retired product's, whose orders still ship", () => {
@@ -71,11 +75,11 @@ describe("listings", () => {
     const broken = path.join(companyDir(), "listings", "broken.json");
     writeFileSync(broken, "{");
 
-    expect(store.initStore().skipped).toMatchObject([{ kind: "listing", path: broken }]);
+    assert.partialDeepStrictEqual(store.initStore().skipped, [{ kind: "listing", path: broken }]);
     store.killProduct(side.id, "dud", null);
     store.initStore();
 
-    expect(store.listListings()).toMatchObject([{ id: "launch-tee", productId: side.id }]);
+    assert.partialDeepStrictEqual(store.listListings(), [{ id: "launch-tee", productId: side.id }]);
   });
 });
 
@@ -113,25 +117,25 @@ describe("orders", () => {
     foundAcme();
     const first = firstProduct();
     const side = store.createProduct({ description: "a side bet", name: "Side" });
-    expect(() => store.recordOrder(saleOf(first.id, "order-a"))).toThrow("no listing");
+    assert.throws(() => store.recordOrder(saleOf(first.id, "order-a")), /no listing/u);
     store.recordListing(listingOf(first.id, "launch-tee"));
     store.recordListing(listingOf(side.id, "side-tee"));
     store.recordOrder(saleOf(first.id, "order-a"));
     store.recordOrder({ ...saleOf(side.id, "order-b"), listingId: "side-tee" });
     store.updateSale("order-a", { stage: { checks: 0, kind: "pricing", printfulId: 9001 } });
-    expect(() => store.recordOrder(saleOf(first.id, "order-a"))).toThrow("already kept");
+    assert.throws(() => store.recordOrder(saleOf(first.id, "order-a")), /already kept/u);
     const broken = path.join(companyDir(), "orders", "broken.json");
     writeFileSync(broken, "{");
 
-    expect(store.initStore().skipped).toMatchObject([{ kind: "order", path: broken }]);
-    expect(store.listOrders()).toMatchObject([
+    assert.partialDeepStrictEqual(store.initStore().skipped, [{ kind: "order", path: broken }]);
+    assert.partialDeepStrictEqual(store.listOrders(), [
       { id: "order-a", stage: { kind: "pricing", printfulId: 9001 } },
       { id: "order-b" },
     ]);
     store.killProduct(side.id, "dud", null);
     store.updateSale("order-b", { printfulStatus: "pending" });
     store.initStore();
-    expect(store.listOrders()).toMatchObject([
+    assert.partialDeepStrictEqual(store.listOrders(), [
       { id: "order-a" },
       { id: "order-b", printfulStatus: "pending" },
     ]);
@@ -143,23 +147,29 @@ describe("orders", () => {
     const ask = { action: "Settle it", draft: null, instructions: "why", type: "action" } as const;
     const subject = { kind: "order", orderId: "order-1", trouble: "trouble" } as const;
     const card = store.raiseOrderCard(subject, "Order 1: trouble", ask);
-    expect(store.raiseOrderCard(subject, "Order order-1 is in trouble", ask)).toBeNull();
-    expect(card).toMatchObject({ assigneeId: null, origin: "order", productId: null, subject });
-    expect(store.claimTask(card?.id ?? "", hired.id)).toBeNull();
+    assert.equal(store.raiseOrderCard(subject, "Order order-1 is in trouble", ask), null);
+    assert.partialDeepStrictEqual(card, {
+      assigneeId: null,
+      origin: "order",
+      productId: null,
+      subject,
+    });
+    assert.equal(store.claimTask(card?.id ?? "", hired.id), null);
     store.initStore();
-    expect(store.listOpenTasks()).toMatchObject([
+    assert.partialDeepStrictEqual(store.listOpenTasks(), [
       { origin: "order", state: { ask, kind: "blocked" }, subject },
     ]);
-    expect(
+    assert.partialDeepStrictEqual(
       store.raiseOrderCard({ ...subject, trouble: "more" }, "Order 1: trouble", ask),
-    ).toMatchObject({ subject: { trouble: "more" } });
+      { subject: { trouble: "more" } },
+    );
 
-    expect(store.closeOrderCard(card?.id ?? "")).toMatchObject({
+    assert.partialDeepStrictEqual(store.closeOrderCard(card?.id ?? ""), {
       state: { kind: "settled" },
       subject,
     });
-    expect(store.listOpenTasks()).toHaveLength(1);
-    expect(store.raiseOrderCard(subject, "Order 1: trouble", ask)).not.toBeNull();
+    assert.equal(store.listOpenTasks().length, 1);
+    assert.notEqual(store.raiseOrderCard(subject, "Order 1: trouble", ask), null);
   });
 });
 
@@ -169,12 +179,12 @@ describe("archives", () => {
     const first = store.createEmployee(recruit("Priya"));
     store.archiveEmployee(first.id);
     const second = store.createEmployee(recruit("Priya"));
-    expect(second.id).toBe(`${first.id}-2`);
+    assert.equal(second.id, `${first.id}-2`);
     store.archiveEmployee(second.id);
     store.initStore();
-    expect(store.listEmployees()).toEqual([]);
-    expect(existsSync(path.join(alumniDir(), first.id, "AGENTS.md"))).toBe(true);
-    expect(existsSync(path.join(alumniDir(), second.id, "AGENTS.md"))).toBe(true);
+    assert.deepEqual(store.listEmployees(), []);
+    assert.equal(existsSync(path.join(alumniDir(), first.id, "AGENTS.md")), true);
+    assert.equal(existsSync(path.join(alumniDir(), second.id, "AGENTS.md")), true);
   });
 
   it("hand a namesake the next number after every one archived", () => {
@@ -182,11 +192,11 @@ describe("archives", () => {
 
     for (const slug of ["priya", "priya-2"]) {
       const emp = store.createEmployee(recruit("Priya"));
-      expect(emp.id).toBe(slug);
+      assert.equal(emp.id, slug);
       store.archiveEmployee(emp.id);
     }
 
-    expect(store.createEmployee(recruit("Priya")).id).toBe("priya-3");
+    assert.equal(store.createEmployee(recruit("Priya")).id, "priya-3");
   });
 
   it("keep an id past the slug length whole, so no namesake is handed it again", () => {
@@ -194,10 +204,10 @@ describe("archives", () => {
     const name = "A product whose name runs well past the slug length";
     const kept = store.createProduct({ description: "the first", name });
     const retired = store.createProduct({ description: "the second", name });
-    expect(retired.id).toBe(`${kept.id}-2`);
+    assert.equal(retired.id, `${kept.id}-2`);
     store.killProduct(retired.id, "dud", null);
-    expect(existsSync(path.join(retiredDir(), retired.id, "PRODUCT.md"))).toBe(true);
-    expect(store.createProduct({ description: "the third", name }).id).toBe(`${kept.id}-3`);
+    assert.equal(existsSync(path.join(retiredDir(), retired.id, "PRODUCT.md")), true);
+    assert.equal(store.createProduct({ description: "the third", name }).id, `${kept.id}-3`);
   });
 
   it("keep a retired product's slug, so a namesake's retirement sticks across a restart", () => {
@@ -206,12 +216,15 @@ describe("archives", () => {
     const side = store.createProduct({ description: "a side bet", name: "Side" });
     store.killProduct(side.id, "dud", null);
     const again = store.createProduct({ description: "a second try", name: "Side" });
-    expect(again.id).toBe(`${side.id}-2`);
+    assert.equal(again.id, `${side.id}-2`);
     store.killProduct(again.id, "dud again", null);
     store.initStore();
-    expect(store.listProducts().map((p) => p.id)).toEqual([first.id]);
-    expect(existsSync(path.join(retiredDir(), side.id, "PRODUCT.md"))).toBe(true);
-    expect(existsSync(path.join(retiredDir(), again.id, "PRODUCT.md"))).toBe(true);
+    assert.deepEqual(
+      store.listProducts().map((p) => p.id),
+      [first.id],
+    );
+    assert.equal(existsSync(path.join(retiredDir(), side.id, "PRODUCT.md")), true);
+    assert.equal(existsSync(path.join(retiredDir(), again.id, "PRODUCT.md")), true);
   });
 
   it("archive beside a namesake a save already holds, so the release sticks across a restart", () => {
@@ -229,13 +242,16 @@ describe("archives", () => {
     store.archiveEmployee(emp.id);
     store.killProduct(side.id, "dud", null);
     store.initStore();
-    expect(store.listEmployees()).toEqual([]);
-    expect(store.listProducts().map((p) => p.id)).toEqual([first.id]);
-    expect(existsSync(path.join(alumniDir(), `${emp.id}-2`, "AGENTS.md"))).toBe(true);
-    expect(existsSync(path.join(retiredDir(), `${side.id}-2`, "PRODUCT.md"))).toBe(true);
+    assert.deepEqual(store.listEmployees(), []);
+    assert.deepEqual(
+      store.listProducts().map((p) => p.id),
+      [first.id],
+    );
+    assert.equal(existsSync(path.join(alumniDir(), `${emp.id}-2`, "AGENTS.md")), true);
+    assert.equal(existsSync(path.join(retiredDir(), `${side.id}-2`, "PRODUCT.md")), true);
 
     for (const taken of earlier) {
-      expect(readFileSync(path.join(taken, "README.md"), "utf-8")).toBe("someone else's");
+      assert.equal(readFileSync(path.join(taken, "README.md"), "utf-8"), "someone else's");
     }
   });
 
@@ -250,11 +266,14 @@ describe("archives", () => {
       writeFileSync(archive, "not a directory");
     }
 
-    expect(() => store.archiveEmployee(emp.id)).toThrow();
-    expect(() => store.killProduct(side.id, "dud", null)).toThrow();
-    expect(store.listEmployees().map((e) => e.id)).toEqual([emp.id]);
-    expect(store.getTask(task.id)?.assigneeId).toBe(emp.id);
-    expect(store.getProduct(side.id)).not.toBeNull();
-    expect(store.getBet(bet.id)?.state.kind).toBe("open");
+    assert.throws(() => store.archiveEmployee(emp.id));
+    assert.throws(() => store.killProduct(side.id, "dud", null));
+    assert.deepEqual(
+      store.listEmployees().map((e) => e.id),
+      [emp.id],
+    );
+    assert.equal(store.getTask(task.id)?.assigneeId, emp.id);
+    assert.notEqual(store.getProduct(side.id), null);
+    assert.equal(store.getBet(bet.id)?.state.kind, "open");
   });
 });

@@ -1,5 +1,7 @@
 import { setImmediate as settle } from "node:timers/promises";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, describe, it, mock } from "node:test";
+import { freshModules } from "@repo/test-support/fresh-modules";
 import { ORPCError } from "@orpc/client";
 import { implement } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
@@ -53,8 +55,8 @@ const fakeMain = () => {
 };
 
 const freshReporter = async (api: ReturnType<typeof fakeMain>["api"]) => {
-  vi.stubGlobal("fetch", api);
-  vi.resetModules();
+  mock.method(globalThis, "fetch", api);
+  freshModules();
   const { reportFault } = await import("#/renderer/report-fault.ts");
 
   return reportFault;
@@ -62,7 +64,7 @@ const freshReporter = async (api: ReturnType<typeof fakeMain>["api"]) => {
 
 describe("reportFault", () => {
   afterEach(() => {
-    vi.useRealTimers();
+    mock.restoreAll();
   });
 
   it("sends where a fault was raised, its message and its stack, clipped to what main takes", async () => {
@@ -73,10 +75,10 @@ describe("reportFault", () => {
     reportFault("z".repeat(FAULT_LIMITS.where + 10), fault, "in <Hud>");
     await settle();
     const [sent] = faults;
-    expect(sent?.where).toHaveLength(FAULT_LIMITS.where);
-    expect(sent?.message).toHaveLength(FAULT_LIMITS.message);
-    expect(sent?.message.endsWith("…")).toBe(true);
-    expect(sent?.stack).toHaveLength(FAULT_LIMITS.stack);
+    assert.equal(sent?.where.length, FAULT_LIMITS.where);
+    assert.equal(sent?.message.length, FAULT_LIMITS.message);
+    assert.equal(sent?.message.endsWith("…"), true);
+    assert.equal(sent?.stack?.length, FAULT_LIMITS.stack);
   });
 
   it("puts what follows the stack after it, and sends no stack when there is none", async () => {
@@ -87,7 +89,7 @@ describe("reportFault", () => {
     reportFault("crash-screen", fault, "\n    in Hud");
     reportFault("rejection", "a string thrown");
     await settle();
-    expect(faults).toEqual([
+    assert.deepEqual(faults, [
       {
         message: "the panel broke",
         stack: "draw@page.js:1:2\n\n    in Hud",
@@ -97,8 +99,8 @@ describe("reportFault", () => {
     ]);
   });
 
-  it("sends a few a minute, so a fault in every frame is not sent every frame", async () => {
-    vi.useFakeTimers({ now: 0, toFake: ["Date"] });
+  it("sends a few a minute, so a fault in every frame is not sent every frame", async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 0 });
     const { api, faults } = fakeMain();
     const reportFault = await freshReporter(api);
 
@@ -107,17 +109,14 @@ describe("reportFault", () => {
     }
 
     await settle();
-    expect(faults.map((f) => f.message)).toEqual([
-      "frame 0",
-      "frame 1",
-      "frame 2",
-      "frame 3",
-      "frame 4",
-    ]);
-    vi.setSystemTime(60_000);
+    assert.deepEqual(
+      faults.map((f) => f.message),
+      ["frame 0", "frame 1", "frame 2", "frame 3", "frame 4"],
+    );
+    t.mock.timers.setTime(60_000);
     reportFault("window", new Error("a minute on"));
     await settle();
-    expect(faults.at(-1)?.message).toBe("a minute on");
+    assert.equal(faults.at(-1)?.message, "a minute on");
   });
 
   it("sends none of main's answers, which main logged if they were faults", async () => {
@@ -127,9 +126,10 @@ describe("reportFault", () => {
     reportFault("rejection", new ORPCError("CONFLICT", { message: "That task is taken." }));
     reportFault("office-boot", new TypeError("Load failed"));
     await settle();
-    expect(faults.map(({ message, where }) => ({ message, where }))).toEqual([
-      { message: "Load failed", where: "office-boot" },
-    ]);
+    assert.deepEqual(
+      faults.map(({ message, where }) => ({ message, where })),
+      [{ message: "Load failed", where: "office-boot" }],
+    );
   });
 
   it("drops a report main cannot take, never leaving it unhandled", async () => {
@@ -138,6 +138,6 @@ describe("reportFault", () => {
     goAway();
     reportFault("office-boot", new Error("main went away"));
     await settle();
-    expect(faults).toEqual([]);
+    assert.deepEqual(faults, []);
   });
 });

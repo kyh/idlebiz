@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, beforeEach } from "vitest";
+import { after, before, beforeEach } from "node:test";
 import type { RunnerId } from "@repo/domain/runners";
 import { openSave } from "../paths.ts";
 import * as store from "../store/store.ts";
@@ -16,10 +16,10 @@ import type { FoundingHire } from "../store/store.ts";
 export const tempSave = () => {
   const root = path.join(tmpdir(), `idlebiz-test-${randomUUID()}`);
   openSave(root);
-  beforeAll(() => {
+  before(() => {
     mkdirSync(root);
   });
-  afterAll(() => {
+  after(() => {
     rmSync(root, { force: true, recursive: true });
   });
 

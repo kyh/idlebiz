@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { pathWithLauncher, writeAgentLauncher } from "./agent-launcher.ts";
 
 const execFileAsync = promisify(execFile);
@@ -31,7 +32,7 @@ describe("the launcher a run calls idlebiz through", () => {
       "$HOME",
     ]);
 
-    expect(JSON.parse(stdout)).toEqual(["ask-boss", `{"question":"Can't we ship?"}`, "$HOME"]);
+    assert.deepEqual(JSON.parse(stdout), ["ask-boss", `{"question":"Can't we ship?"}`, "$HOME"]);
   });
 
   it("is rewritten whole at each boot, for an app that moved", async () => {
@@ -43,14 +44,15 @@ describe("the launcher a run calls idlebiz through", () => {
     writeAgentLauncher(bin, process.execPath, first);
     writeAgentLauncher(bin, process.execPath, moved);
     const { stdout } = await execFileAsync(path.join(bin, "idlebiz"));
-    expect(stdout).toBe("moved");
+    assert.equal(stdout, "moved");
   });
 
   it("goes first on a run's PATH", () => {
-    expect(pathWithLauncher("/save/bin", "/usr/bin:/bin")).toBe(
+    assert.equal(
+      pathWithLauncher("/save/bin", "/usr/bin:/bin"),
       `/save/bin${path.delimiter}/usr/bin:/bin`,
     );
-    expect(pathWithLauncher("/save/bin")).toBe("/save/bin");
-    expect(pathWithLauncher("/save/bin", "")).toBe("/save/bin");
+    assert.equal(pathWithLauncher("/save/bin"), "/save/bin");
+    assert.equal(pathWithLauncher("/save/bin", ""), "/save/bin");
   });
 });

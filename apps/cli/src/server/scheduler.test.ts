@@ -2,7 +2,8 @@ import { once } from "node:events";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it, mock } from "node:test";
 import { zeroUsage } from "@repo/agent-driver/events";
 import type { ActivityEvent } from "@repo/domain/activity";
 import { MAX_TASK_ATTEMPTS } from "@repo/domain/domain";
@@ -21,6 +22,7 @@ import { setAutopilot } from "./company-actions.ts";
 import { unaskedIntegrations } from "./test-support/integrations.ts";
 import { refuseWritesTo } from "./test-support/refused-writes.ts";
 import { foundAcme, freshSave, hire } from "./test-support/save.ts";
+import { waitFor } from "@repo/test-support/wait-for";
 
 const root = freshSave();
 
@@ -124,14 +126,14 @@ it("ignores queue drains after stop and resumes admission only after start", () 
   drain.stop();
   drain.tick();
 
-  expect(store.getCompany()?.autopilot).toBe(true);
-  expect(kindOf(task)).toBe("queued");
+  assert.equal(store.getCompany()?.autopilot, true);
+  assert.equal(kindOf(task), "queued");
 
   drain.start();
 
-  expect(store.getCompany()?.autopilot).toBe(false);
-  expect(kindOf(task)).toBe("queued");
-  expect(store.getEmployee("priya")?.status).toBe("idle");
+  assert.equal(store.getCompany()?.autopilot, false);
+  assert.equal(kindOf(task), "queued");
+  assert.equal(store.getEmployee("priya")?.status, "idle");
   drain.stop();
 });
 
@@ -145,13 +147,16 @@ it("files the founder's pings at the cap, to run once the cap is raised", () => 
   founder.directEmployee("priya", "daily standup");
   founder.founderMessage("@mae hello");
 
-  expect(store.listQueuedTasks().map((t) => t.assigneeId)).toEqual(["priya", "mae"]);
-  expect(started()).toBe(0);
+  assert.deepEqual(
+    store.listQueuedTasks().map((t) => t.assigneeId),
+    ["priya", "mae"],
+  );
+  assert.equal(started(), 0);
 
   store.setBudget(UNCAPPED);
   drain.tick();
 
-  expect(started()).toBe(2);
+  assert.equal(started(), 2);
   drain.stop();
 });
 
@@ -160,11 +165,11 @@ it("refuses to start autopilot while the office is out of budget", () => {
   const drain = createScheduler(scripted().driver, asleep, unaskedIntegrations);
   drain.start();
 
-  expect(() => setAutopilot(true)).toThrow(RefusalError);
-  expect(store.getCompany()?.autopilot).toBe(false);
+  assert.throws(() => setAutopilot(true), RefusalError);
+  assert.equal(store.getCompany()?.autopilot, false);
 
   store.setBudget(UNCAPPED);
-  expect(setAutopilot(true).autopilot).toBe(true);
+  assert.equal(setAutopilot(true).autopilot, true);
   drain.stop();
 });
 
@@ -175,27 +180,27 @@ const refuseRunStart = (e: ActivityEvent) => {
 };
 
 describe("keeping the Mac awake", () => {
-  it("still runs, and lets go, when a run's start cannot be announced", async () => {
+  it("still runs, and lets go, when a run's start cannot be announced", async (t) => {
     found();
     const { driver, running } = scripted();
     const power = fakeShell();
     const drain = createScheduler(driver, keepAwake(power.tell), unaskedIntegrations);
     activityEvents.on("activity", refuseRunStart);
-    const logged = vi.spyOn(console, "error");
+    const logged = t.mock.method(console, "error");
     queue("priya");
 
     try {
       drain.tick();
     } finally {
       activityEvents.off("activity", refuseRunStart);
-      logged.mockRestore();
+      logged.mock.restore();
     }
 
-    expect(running.size).toBe(1);
-    expect(power.holding()).toBe(true);
+    assert.equal(running.size, 1);
+    assert.equal(power.holding(), true);
 
     running.get("priya")?.(done());
-    await vi.waitFor(() => expect(power.holding()).toBe(false));
+    await waitFor(() => assert.equal(power.holding(), false));
   });
 
   it("holds the Mac awake once while any run is in flight and lets go when the last ends", async () => {
@@ -207,16 +212,16 @@ describe("keeping the Mac awake", () => {
     queue("mae");
 
     drain.tick();
-    expect(running.size).toBe(2);
-    expect(power.holding()).toBe(true);
+    assert.equal(running.size, 2);
+    assert.equal(power.holding(), true);
 
     running.get("priya")?.(done());
-    await vi.waitFor(() => expect(store.getEmployee("priya")?.status).toBe("idle"));
-    expect(power.holding()).toBe(true);
+    await waitFor(() => assert.equal(store.getEmployee("priya")?.status, "idle"));
+    assert.equal(power.holding(), true);
 
     running.get("mae")?.(done());
-    await vi.waitFor(() => expect(power.holding()).toBe(false));
-    expect(power.told).toEqual([true, false]);
+    await waitFor(() => assert.equal(power.holding(), false));
+    assert.deepEqual(power.told, [true, false]);
   });
 
   it("lets go when a run throws, and when a shutdown aborts one", async () => {
@@ -230,14 +235,14 @@ describe("keeping the Mac awake", () => {
 
     queue("priya");
     createScheduler(broken, keepAwake(power.tell), unaskedIntegrations).tick();
-    await vi.waitFor(() => expect(power.told).toEqual([true, false]));
+    await waitFor(() => assert.deepEqual(power.told, [true, false]));
 
     const drain = createScheduler(scripted().driver, keepAwake(power.tell), unaskedIntegrations);
     queue("mae");
     drain.tick();
-    expect(power.holding()).toBe(true);
+    assert.equal(power.holding(), true);
     await drain.shutdown();
-    expect(power.holding()).toBe(false);
+    assert.equal(power.holding(), false);
   });
 });
 
@@ -251,8 +256,8 @@ describe("draining the queue", () => {
     drain.tick();
     drain.tick();
 
-    expect(background.map(kindOf)).toEqual(["running", "running", "queued"]);
-    expect(running.size).toBe(2);
+    assert.deepEqual(background.map(kindOf), ["running", "running", "queued"]);
+    assert.equal(running.size, 2);
   });
 
   it("gives the reserved slot to the founder's request", () => {
@@ -266,36 +271,41 @@ describe("draining the queue", () => {
 
     drain.tick();
 
-    expect(kindOf(urgent)).toBe("running");
-    expect(kindOf(waiting)).toBe("queued");
+    assert.equal(kindOf(urgent), "running");
+    assert.equal(kindOf(waiting), "queued");
   });
 
-  it("starts the next task when one cannot be locked, and retries it next tick", () => {
+  it("starts the next task when one cannot be locked, and retries it next tick", (t) => {
     found();
     const drain = createScheduler(scripted().driver, asleep, unaskedIntegrations);
     const stuck = queue("priya", "high");
     const next = queue("mae");
     const undo = refuseWritesTo(taskFile(stuck.id));
-    const logged = vi.spyOn(console, "error");
+    const logged = t.mock.method(console, "error");
 
     try {
-      expect(() => drain.tick()).not.toThrow();
-      expect(logged).toHaveBeenCalledWith(`[start task ${stuck.id}]`, expect.anything());
+      assert.doesNotThrow(() => drain.tick());
+      assert.ok(
+        logged.mock.calls.some(
+          ({ arguments: [label, detail] }) =>
+            label === `[start task ${stuck.id}]` && detail instanceof Error,
+        ),
+      );
     } finally {
       undo();
-      logged.mockRestore();
+      logged.mock.restore();
     }
 
-    expect(store.getEmployee("priya")?.status).toBe("idle");
-    expect(kindOf(stuck)).toBe("queued");
-    expect(kindOf(next)).toBe("running");
+    assert.equal(store.getEmployee("priya")?.status, "idle");
+    assert.equal(kindOf(stuck), "queued");
+    assert.equal(kindOf(next), "running");
 
     drain.tick();
 
-    expect(kindOf(stuck)).toBe("running");
+    assert.equal(kindOf(stuck), "running");
   });
 
-  it("runs every step of the timer's tick past a fault in one", () => {
+  it("runs every step of the timer's tick past a fault in one", (t) => {
     found();
 
     const drain = createScheduler(
@@ -310,15 +320,23 @@ describe("draining the queue", () => {
     );
 
     queue("priya");
-    const logged = vi.spyOn(console, "error");
+    const logged = t.mock.method(console, "error");
 
     try {
-      expect(() => drain.start()).not.toThrow();
-      expect(logged).toHaveBeenCalledWith("[drain queue]", expect.anything());
-      expect(logged).toHaveBeenCalledWith("[autopilot]", expect.anything());
+      assert.doesNotThrow(() => drain.start());
+      assert.ok(
+        logged.mock.calls.some(
+          ({ arguments: [label, detail] }) => label === "[drain queue]" && detail instanceof Error,
+        ),
+      );
+      assert.ok(
+        logged.mock.calls.some(
+          ({ arguments: [label, detail] }) => label === "[autopilot]" && detail instanceof Error,
+        ),
+      );
     } finally {
       drain.stop();
-      logged.mockRestore();
+      logged.mock.restore();
     }
   });
 
@@ -331,8 +349,8 @@ describe("draining the queue", () => {
 
     createScheduler(driver, asleep, unaskedIntegrations).tick();
 
-    expect(kindOf(parked)).toBe("queued");
-    expect(kindOf(free)).toBe("running");
+    assert.equal(kindOf(parked), "queued");
+    assert.equal(kindOf(free), "running");
   });
 
   it("starts nothing on a runner no sign-in found, so its work spends no attempt", () => {
@@ -344,8 +362,8 @@ describe("draining the queue", () => {
 
     createScheduler(driver, asleep, unaskedIntegrations).tick();
 
-    expect(kindOf(parked)).toBe("queued");
-    expect(kindOf(free)).toBe("running");
+    assert.equal(kindOf(parked), "queued");
+    assert.equal(kindOf(free), "running");
   });
 
   it("leaves capped work queued without spinning on its first task", () => {
@@ -371,10 +389,13 @@ describe("draining the queue", () => {
 
     sandboxed.tick();
 
-    expect(store.getCompany()?.autopilot).toBe(false);
-    expect(store.listQueuedTasks().map((queued) => queued.id)).toEqual([task.id, next.id]);
-    expect(store.getEmployee(employee.id)?.status).toBe("idle");
-    expect(store.getEmployee(teammate.id)?.status).toBe("idle");
+    assert.equal(store.getCompany()?.autopilot, false);
+    assert.deepEqual(
+      store.listQueuedTasks().map((queued) => queued.id),
+      [task.id, next.id],
+    );
+    assert.equal(store.getEmployee(employee.id)?.status, "idle");
+    assert.equal(store.getEmployee(teammate.id)?.status, "idle");
   });
 });
 
@@ -394,15 +415,18 @@ describe("a sandbox the boot check refuses", () => {
 
     drain.stop();
 
-    expect(started()).toBe(0);
-    expect(store.getTask(task.id)).toMatchObject({ attempts: 0, state: { kind: "queued" } });
-    expect(store.listOpenTasks()).toHaveLength(1);
+    assert.equal(started(), 0);
+    assert.partialDeepStrictEqual(store.getTask(task.id), {
+      attempts: 0,
+      state: { kind: "queued" },
+    });
+    assert.equal(store.listOpenTasks().length, 1);
 
     sandbox.holds = true;
     drain.start();
     drain.stop();
 
-    expect(kindOf(task)).toBe("running");
+    assert.equal(kindOf(task), "running");
   });
 });
 
@@ -412,8 +436,8 @@ describe("assigning", () => {
     const task = queue("priya");
     const founder = founderActions(createScheduler(scripted().driver, asleep, unaskedIntegrations));
 
-    expect(() => founder.assign(task.id, "mae")).toThrow(RefusalError);
-    expect(store.getTask(task.id)?.assigneeId).toBe("priya");
+    assert.throws(() => founder.assign(task.id, "mae"), RefusalError);
+    assert.equal(store.getTask(task.id)?.assigneeId, "priya");
   });
 
   it("lets a fault while queuing reach the caller", () => {
@@ -433,7 +457,7 @@ describe("assigning", () => {
       ),
     );
 
-    expect(() => founder.directEmployee("priya", "ship it")).toThrow("disk full");
+    assert.throws(() => founder.directEmployee("priya", "ship it"), /disk full/u);
   });
 });
 
@@ -451,7 +475,7 @@ const runOne = async (result: RunResult, betId: string | null = null) => {
   store.claimTask(task.id, "priya");
   createScheduler(driver, asleep, unaskedIntegrations).tick();
   running.get("priya")?.(result);
-  await vi.waitFor(() => expect(store.getEmployee("priya")?.status).toBe("idle"));
+  await waitFor(() => assert.equal(store.getEmployee("priya")?.status, "idle"));
 
   return { company, task };
 };
@@ -461,9 +485,9 @@ describe("settling a run", () => {
     const runs = runEnds();
     const { task } = await runOne(done(0.5));
     runs.stop();
-    expect(store.getTask(task.id)).toBeNull();
-    expect(store.getCompany()).toMatchObject({ ships: 1, spentUsd: 0.5 });
-    expect(runs.ended).toMatchObject([{ payload: { costUsd: 0.5 }, taskId: task.id }]);
+    assert.equal(store.getTask(task.id), null);
+    assert.partialDeepStrictEqual(store.getCompany(), { ships: 1, spentUsd: 0.5 });
+    assert.partialDeepStrictEqual(runs.ended, [{ payload: { costUsd: 0.5 }, taskId: task.id }]);
   });
 
   it("bills the run to the bet it worked for", async () => {
@@ -493,57 +517,64 @@ describe("settling a run", () => {
     store.claimTask(task.id, "priya");
     createScheduler(driver, asleep, unaskedIntegrations).tick();
     running.get("priya")?.(done(1.25));
-    await vi.waitFor(() => expect(store.getBet(bet.id)?.spentUsd).toBe(1.25));
+    await waitFor(() => assert.equal(store.getBet(bet.id)?.spentUsd, 1.25));
   });
 
-  it("books the spend, frees the employee and ends the run when the settle cannot write", async () => {
+  it("books the spend, frees the employee and ends the run when the settle cannot write", async (t) => {
     found();
     const { driver, running } = scripted();
     const task = queue("priya");
     createScheduler(driver, asleep, unaskedIntegrations).tick();
     const undo = refuseWritesTo(taskFile(task.id));
-    const logged = vi.spyOn(console, "error");
+    const logged = t.mock.method(console, "error");
     const runs = runEnds();
 
     try {
       running.get("priya")?.(done(0.5));
-      await vi.waitFor(() => expect(store.getEmployee("priya")?.status).toBe("idle"));
-      expect(logged).toHaveBeenCalledOnce();
+      await waitFor(() => assert.equal(store.getEmployee("priya")?.status, "idle"));
+      assert.equal(logged.mock.callCount(), 1);
     } finally {
       undo();
-      logged.mockRestore();
+      logged.mock.restore();
       runs.stop();
     }
 
-    expect(kindOf(task)).not.toBe("running");
-    expect(store.getCompany()?.spentUsd).toBe(0.5);
-    expect(runs.ended).toMatchObject([{ payload: { outcome: { kind: "done" } }, taskId: task.id }]);
+    assert.notEqual(kindOf(task), "running");
+    assert.equal(store.getCompany()?.spentUsd, 0.5);
+    assert.partialDeepStrictEqual(runs.ended, [
+      { payload: { outcome: { kind: "done" } }, taskId: task.id },
+    ]);
   });
 
-  it("settles the run and frees the employee when the spend cannot write", async () => {
+  it("settles the run and frees the employee when the spend cannot write", async (t) => {
     found();
     const { driver, running } = scripted();
     const task = queue("priya");
     createScheduler(driver, asleep, unaskedIntegrations).tick();
-    const logged = vi.spyOn(console, "error");
+    const logged = t.mock.method(console, "error");
     const undo = refuseWritesTo(companyFile());
 
     try {
       running.get("priya")?.(done(0.5));
-      await vi.waitFor(() => expect(store.getEmployee("priya")?.status).toBe("idle"));
-      expect(logged).toHaveBeenCalledWith(expect.stringContaining("book run"), expect.anything());
+      await waitFor(() => assert.equal(store.getEmployee("priya")?.status, "idle"));
+      assert.ok(
+        logged.mock.calls.some(
+          ({ arguments: [label, detail] }) =>
+            String(label).includes("book run") && detail instanceof Error,
+        ),
+      );
     } finally {
       undo();
-      logged.mockRestore();
+      logged.mock.restore();
     }
 
-    expect(kindOf(task)).not.toBe("running");
-    expect(store.getCompany()?.spentUsd).toBe(0.5);
+    assert.notEqual(kindOf(task), "running");
+    assert.equal(store.getCompany()?.spentUsd, 0.5);
 
     store.setAutopilot(false);
     store.initStore();
 
-    expect(store.getCompany()).toMatchObject({ ships: 1, spentUsd: 0.5 });
+    assert.partialDeepStrictEqual(store.getCompany(), { ships: 1, spentUsd: 0.5 });
   });
 
   it("holds a task that asked the founder something", async () => {
@@ -552,12 +583,12 @@ describe("settling a run", () => {
       outcome: { ask: { question: "Ship it?", type: "question" }, kind: "blocked" },
     });
 
-    expect(store.getTask(task.id)?.state).toMatchObject({ kind: "blocked" });
+    assert.partialDeepStrictEqual(store.getTask(task.id)?.state, { kind: "blocked" });
   });
 
   it("queues a failed run to retry, one attempt spent", async () => {
     const { task } = await runOne({ ...done(), outcome: { error: "boom", kind: "failed" } });
-    expect(store.getTask(task.id)).toMatchObject({
+    assert.partialDeepStrictEqual(store.getTask(task.id), {
       attempts: 1,
       state: { kind: "queued", lastError: "boom" },
     });
@@ -571,7 +602,7 @@ describe("settling a run", () => {
       outcome: { cause: "usage-limit", error: "usage limit", kind: "resting", until },
     });
 
-    expect(store.getTask(task.id)).toMatchObject({
+    assert.partialDeepStrictEqual(store.getTask(task.id), {
       attempts: 0,
       state: { kind: "queued", nextAttemptAt: until },
     });
@@ -590,7 +621,7 @@ describe("settling a run", () => {
         outcome: { cause: "access-denied", error, kind: "resting", until },
       });
 
-      expect(store.getTask(task.id)).toMatchObject({
+      assert.partialDeepStrictEqual(store.getTask(task.id), {
         attempts: 0,
         state: { kind: "queued", nextAttemptAt: until },
       });
@@ -598,9 +629,12 @@ describe("settling a run", () => {
       activityEvents.off("activity", listen);
     }
 
-    expect(heard.find((e) => e.kind === "runner.resting")).toMatchObject({
-      payload: { cause: "access-denied", error, runner: "claude", until },
-    });
+    assert.partialDeepStrictEqual(
+      heard.find((e) => e.kind === "runner.resting"),
+      {
+        payload: { cause: "access-denied", error, runner: "claude", until },
+      },
+    );
   });
 
   it("parks a run whose runner's login was refused, spending no attempt, until a sign-in finds it", async () => {
@@ -612,16 +646,16 @@ describe("settling a run", () => {
     const error = "Failed to authenticate. API Error: 401 OAuth token has been revoked";
     signedOut.add("claude");
     running.get("priya")?.({ ...done(), outcome: { error, kind: "signedOut" } });
-    await vi.waitFor(() => expect(store.getEmployee("priya")?.status).toBe("idle"));
+    await waitFor(() => assert.equal(store.getEmployee("priya")?.status, "idle"));
     drain.tick();
-    expect(store.getTask(task.id)).toMatchObject({
+    assert.partialDeepStrictEqual(store.getTask(task.id), {
       attempts: 0,
       state: { kind: "queued", lastError: error },
     });
 
     signedOut.delete("claude");
     drain.tick();
-    expect(kindOf(task)).toBe("running");
+    assert.equal(kindOf(task), "running");
   });
 
   it("requeues runs cut short by a quit, no attempt spent, and starts nothing after them", async () => {
@@ -631,22 +665,22 @@ describe("settling a run", () => {
     const cut = [queue("priya"), queue("mae")];
     const waiting = queue("sam");
     drain.tick();
-    expect(started()).toBe(2);
+    assert.equal(started(), 2);
 
     await drain.shutdown();
 
-    expect(store.getEmployee("mae")?.status).toBe("idle");
+    assert.equal(store.getEmployee("mae")?.status, "idle");
 
     for (const task of cut) {
-      expect(store.getTask(task.id)).toMatchObject({
+      assert.partialDeepStrictEqual(store.getTask(task.id), {
         attempts: 0,
         state: { kind: "queued", lastError: "Interrupted by app quit" },
       });
     }
 
-    expect(store.getEmployee("priya")?.status).toBe("idle");
-    expect(kindOf(waiting)).toBe("queued");
-    expect(started()).toBe(2);
+    assert.equal(store.getEmployee("priya")?.status, "idle");
+    assert.equal(kindOf(waiting), "queued");
+    assert.equal(started(), 2);
   });
 
   it("waits for an aborted run to settle before it resolves", async () => {
@@ -668,8 +702,8 @@ describe("settling a run", () => {
 
     await drain.shutdown();
 
-    expect(store.getEmployee("priya")?.status).toBe("idle");
-    expect(kindOf(task)).toBe("queued");
+    assert.equal(store.getEmployee("priya")?.status, "idle");
+    assert.equal(kindOf(task), "queued");
   });
 
   it("stops waiting on a run that never settles once the grace is up", async () => {
@@ -686,12 +720,12 @@ describe("settling a run", () => {
 
     await drain.shutdown(10);
 
-    expect(kindOf(task)).toBe("running");
+    assert.equal(kindOf(task), "running");
   });
 
   it("remembers the session and the instructions it now holds", async () => {
     await runOne({ ...done(), instructionsDigest: "told", session: SESSION });
-    expect(store.getEmployee("priya")).toMatchObject({
+    assert.partialDeepStrictEqual(store.getEmployee("priya"), {
       instructionsDigest: "told",
       session: SESSION,
     });
@@ -708,8 +742,8 @@ describe("settling a run", () => {
 
     queue("priya");
     createScheduler(broken, asleep, unaskedIntegrations).tick();
-    await vi.waitFor(() => expect(store.getEmployee("priya")?.status).toBe("idle"));
-    expect(store.getEmployee("priya")).toMatchObject({
+    await waitFor(() => assert.equal(store.getEmployee("priya")?.status, "idle"));
+    assert.partialDeepStrictEqual(store.getEmployee("priya"), {
       instructionsDigest: "told",
       session: SESSION,
     });
@@ -722,8 +756,8 @@ describe("settling a run", () => {
     store.grantApproval(task.id, "git push");
     createScheduler(driver, asleep, unaskedIntegrations).tick();
     running.get("priya")?.(done());
-    await vi.waitFor(() => expect(store.getEmployee("priya")?.status).toBe("idle"));
-    expect(store.consumeApproval(task.id, "git push")).toBe(false);
+    await waitFor(() => assert.equal(store.getEmployee("priya")?.status, "idle"));
+    assert.equal(store.consumeApproval(task.id, "git push"), false);
   });
 });
 
@@ -764,7 +798,7 @@ const askToDeploy = async (
       kind: "blocked",
     },
   });
-  await vi.waitFor(() => expect(store.getEmployee(employeeId)?.status).toBe("idle"));
+  await waitFor(() => assert.equal(store.getEmployee(employeeId)?.status, "idle"));
 
   return task;
 };
@@ -781,16 +815,16 @@ describe("a run the founder signed for", () => {
     const beside = onProduct("sam", home);
     drain.tick();
 
-    expect(kindOf(deploy)).toBe("queued");
-    expect(kindOf(beside)).toBe("queued");
+    assert.equal(kindOf(deploy), "queued");
+    assert.equal(kindOf(beside), "queued");
 
     const elsewhere = onProduct("ana", side);
     drain.tick();
 
-    expect(kindOf(elsewhere)).toBe("running");
+    assert.equal(kindOf(elsewhere), "running");
 
     running.get("mae")?.(done());
-    await vi.waitFor(() => expect(kindOf(deploy)).toBe("running"));
+    await waitFor(() => assert.equal(kindOf(deploy), "running"));
   });
 
   it("has its workspace to itself while another product's work goes on", async () => {
@@ -802,16 +836,16 @@ describe("a run the founder signed for", () => {
     const beside = onProduct("sam", home);
     drain.tick();
 
-    expect(kindOf(deploy)).toBe("running");
-    expect(kindOf(beside)).toBe("queued");
+    assert.equal(kindOf(deploy), "running");
+    assert.equal(kindOf(beside), "queued");
 
     const elsewhere = onProduct("ana", side);
     drain.tick();
 
-    expect(kindOf(elsewhere)).toBe("running");
+    assert.equal(kindOf(elsewhere), "running");
 
     running.get("priya")?.(done());
-    await vi.waitFor(() => expect(kindOf(beside)).toBe("running"));
+    await waitFor(() => assert.equal(kindOf(beside), "running"));
   });
 
   it("holds nobody back while its own runner rests", async () => {
@@ -824,8 +858,8 @@ describe("a run the founder signed for", () => {
     const beside = onProduct("sam", home);
     drain.tick();
 
-    expect(kindOf(deploy)).toBe("queued");
-    expect(kindOf(beside)).toBe("running");
+    assert.equal(kindOf(deploy), "queued");
+    assert.equal(kindOf(beside), "running");
   });
 });
 
@@ -843,12 +877,13 @@ describe("a standing sign-off", () => {
     drain.tick();
 
     const [continuation] = store.openTasksFor("priya");
-    expect(continuation?.state.kind).toBe("running");
-    expect(kindOf(ask)).not.toBe("blocked");
-    expect(kindOf(beside)).toBe("queued");
-    expect(
+    assert.equal(continuation?.state.kind, "running");
+    assert.notEqual(kindOf(ask), "blocked");
+    assert.equal(kindOf(beside), "queued");
+    assert.equal(
       roomSaid("✅ Approved under the founder's standing sign-off: npx vercel deploy --prod"),
-    ).toBe(true);
+      true,
+    );
   });
 
   it("leaves a call under another rule for the founder", async () => {
@@ -859,7 +894,7 @@ describe("a standing sign-off", () => {
 
     founder.answerStanding();
 
-    expect(kindOf(ask)).toBe("blocked");
+    assert.equal(kindOf(ask), "blocked");
   });
 
   it("answers what already waits once the founder turns it on, and says so in the room", async () => {
@@ -867,22 +902,24 @@ describe("a standing sign-off", () => {
     const { founder, home } = office;
     const ask = await askToDeploy(office, "priya", home);
 
-    expect(kindOf(ask)).toBe("blocked");
+    assert.equal(kindOf(ask), "blocked");
 
     const company = founder.setStandingSignOff("deploy", true);
 
-    expect(company.standingSignOffs).toEqual(["deploy"]);
-    expect(kindOf(ask)).not.toBe("blocked");
-    expect(
+    assert.deepEqual(company.standingSignOffs, ["deploy"]);
+    assert.notEqual(kindOf(ask), "blocked");
+    assert.equal(
       roomSaid(
         "✅ The founder now signs off on deploys in advance: each one held for them is approved as it is asked.",
       ),
-    ).toBe(true);
+      true,
+    );
 
-    expect(founder.setStandingSignOff("deploy", false).standingSignOffs).toEqual([]);
-    expect(
+    assert.deepEqual(founder.setStandingSignOff("deploy", false).standingSignOffs, []);
+    assert.equal(
       roomSaid("✋ The founder signs off on deploys by hand again: each one waits for them."),
-    ).toBe(true);
+      true,
+    );
   });
 });
 
@@ -925,10 +962,10 @@ const proposeNothing = async () => {
   const drain = createScheduler(driver, asleep, unaskedIntegrations);
   drain.start();
   drain.stop();
-  expect(proposing()).toHaveLength(1);
+  assert.equal(proposing().length, 1);
   running.get("priya")?.(done(1));
-  await vi.waitFor(() => expect(store.getEmployee("priya")?.status).toBe("idle"));
-  vi.setSystemTime(Date.now() + MINUTE);
+  await waitFor(() => assert.equal(store.getEmployee("priya")?.status, "idle"));
+  mock.timers.setTime(Date.now() + MINUTE);
 
   return () => {
     drain.start();
@@ -948,15 +985,14 @@ const settleRun = () => {
   const drain = createScheduler(driver, asleep, unaskedIntegrations);
   drain.start();
   drain.stop();
-  expect(settling()).toMatchObject([{ betId: bet.id }]);
+  assert.partialDeepStrictEqual(settling(), [{ betId: bet.id }]);
 
   return { bet, drain, running };
 };
 
 describe("asking the lead for the next bet", () => {
-  it.each<RunOrigin>(["routine", "founder", "delegated"])(
-    "goes on while the lead's %s ask waits on the founder",
-    (origin) => {
+  for (const origin of ["routine", "founder", "delegated"] satisfies RunOrigin[]) {
+    it(`goes on while the lead's ${origin} ask waits on the founder`, () => {
       found();
       blockOnLead(origin);
       const drain = createScheduler(scripted().driver, asleep, unaskedIntegrations);
@@ -964,9 +1000,9 @@ describe("asking the lead for the next bet", () => {
       drain.start();
       drain.stop();
 
-      expect(proposing()).toHaveLength(1);
-    },
-  );
+      assert.equal(proposing().length, 1);
+    });
+  }
 
   it("hands the proposal tools that fund nothing but the bet it opens", async () => {
     found();
@@ -976,11 +1012,11 @@ describe("asking the lead for the next bet", () => {
     drain.start();
     drain.stop();
 
-    expect(proposing()).toHaveLength(1);
+    assert.equal(proposing().length, 1);
     const handoff = { description: "write it", role: "engineer", title: "Draft the post" };
     const refused = await tools.get("priya")?.call("delegate", handoff);
-    expect(refused?.kind).toBe("refused");
-    expect(refused?.text).toContain("open_bet first");
+    assert.equal(refused?.kind, "refused");
+    assert.ok(refused?.text.includes("open_bet first"));
   });
 
   it("waits while the lead's last proposal does", () => {
@@ -991,31 +1027,33 @@ describe("asking the lead for the next bet", () => {
     drain.start();
     drain.stop();
 
-    expect(proposing()).toEqual([]);
+    assert.deepEqual(proposing(), []);
   });
 
-  it.each<[string, () => void]>([
+  for (const [what, news] of [
     ["a product starts", () => store.createProduct({ description: "a side one", name: "Side" })],
     ["a bet opens", () => store.measureBet(openBet(5).id, Date.now())],
-  ])("files no second proposal after one that opened nothing, until %s", async (_news, news) => {
-    vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+  ] satisfies [string, () => void][]) {
+    it(`files no second proposal after one that opened nothing, until ${what}`, async () => {
+      mock.timers.enable({ apis: ["Date"], now: Date.now() });
 
-    try {
-      const tick = await proposeNothing();
+      try {
+        const tick = await proposeNothing();
 
-      tick();
-      expect(proposing()).toEqual([]);
+        tick();
+        assert.deepEqual(proposing(), []);
 
-      news();
-      tick();
-      expect(proposing()).toHaveLength(1);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+        news();
+        tick();
+        assert.equal(proposing().length, 1);
+      } finally {
+        mock.timers.reset();
+      }
+    });
+  }
 
   it("files no second proposal after a restart either, and reads no history to know", async () => {
-    vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+    mock.timers.enable({ apis: ["Date"], now: Date.now() });
 
     try {
       const tick = await proposeNothing();
@@ -1026,28 +1064,33 @@ describe("asking the lead for the next bet", () => {
 
       tick();
 
-      expect(proposing()).toEqual([]);
-      expect(store.loadReport().skipped.map((s) => s.path)).not.toContain(unreadable);
+      assert.deepEqual(proposing(), []);
+      assert.ok(
+        !store
+          .loadReport()
+          .skipped.map((s) => s.path)
+          .includes(unreadable),
+      );
     } finally {
-      vi.useRealTimers();
+      mock.timers.reset();
     }
   });
 
   it("asks again once a proposal that opened nothing is a quarter hour old", async () => {
-    vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+    mock.timers.enable({ apis: ["Date"], now: Date.now() });
 
     try {
       const tick = await proposeNothing();
 
-      vi.setSystemTime(Date.now() + 13 * MINUTE);
+      mock.timers.setTime(Date.now() + 13 * MINUTE);
       tick();
-      expect(proposing()).toEqual([]);
+      assert.deepEqual(proposing(), []);
 
-      vi.setSystemTime(Date.now() + MINUTE);
+      mock.timers.setTime(Date.now() + MINUTE);
       tick();
-      expect(proposing()).toHaveLength(1);
+      assert.equal(proposing().length, 1);
     } finally {
-      vi.useRealTimers();
+      mock.timers.reset();
     }
   });
 });
@@ -1057,19 +1100,19 @@ describe("a settle run", () => {
     const { bet, drain, running } = settleRun();
 
     running.get("priya")?.(done(1));
-    await vi.waitFor(() => expect(store.getEmployee("priya")?.status).toBe("idle"));
+    await waitFor(() => assert.equal(store.getEmployee("priya")?.status, "idle"));
 
-    expect(store.getBet(bet.id)).toMatchObject({
+    assert.partialDeepStrictEqual(store.getBet(bet.id), {
       spentUsd: 2,
       state: { kind: "killed", moved: null },
     });
-    expect(store.recentTeamMessages().at(-1)?.text).toContain("neither measured nor killed it");
+    assert.ok(store.recentTeamMessages().at(-1)?.text.includes("neither measured nor killed it"));
 
     drain.start();
     drain.stop();
 
-    expect(settling()).toEqual([]);
-    expect(store.listShippedTasks().filter((t) => t.origin === "settle")).toHaveLength(1);
+    assert.deepEqual(settling(), []);
+    assert.equal(store.listShippedTasks().filter((t) => t.origin === "settle").length, 1);
   });
 
   it("leaves the bet it measured to its window", async () => {
@@ -1077,14 +1120,14 @@ describe("a settle run", () => {
 
     store.measureBet(bet.id, Date.now());
     running.get("priya")?.(done(1));
-    await vi.waitFor(() => expect(store.getEmployee("priya")?.status).toBe("idle"));
+    await waitFor(() => assert.equal(store.getEmployee("priya")?.status, "idle"));
 
-    expect(store.getBet(bet.id)?.state.kind).toBe("measuring");
+    assert.equal(store.getBet(bet.id)?.state.kind, "measuring");
   });
 });
 
 describe("a file the save refuses on every tick", () => {
-  it("judges the other bets and still starts queued work past a verdict that cannot write", () => {
+  it("judges the other bets and still starts queued work past a verdict that cannot write", (t) => {
     found();
     const stuck = openBet(5);
     const other = openBet(5);
@@ -1096,42 +1139,52 @@ describe("a file the save refuses on every tick", () => {
     const task = queue("priya");
     const drain = createScheduler(scripted().driver, asleep, unaskedIntegrations);
     const undo = refuseWritesTo(betFile(stuck.id));
-    const logged = vi.spyOn(console, "error");
+    const logged = t.mock.method(console, "error");
 
     try {
-      expect(() => drain.start()).not.toThrow();
-      expect(logged).toHaveBeenCalledWith(`[judge bet ${stuck.id}]`, expect.anything());
+      assert.doesNotThrow(() => drain.start());
+      assert.ok(
+        logged.mock.calls.some(
+          ({ arguments: [label, detail] }) =>
+            label === `[judge bet ${stuck.id}]` && detail instanceof Error,
+        ),
+      );
     } finally {
       drain.stop();
       undo();
-      logged.mockRestore();
+      logged.mock.restore();
     }
 
-    expect(store.getBet(stuck.id)?.state.kind).toBe("open");
-    expect(store.getBet(other.id)?.state.kind).toBe("won");
-    expect(kindOf(task)).toBe("running");
+    assert.equal(store.getBet(stuck.id)?.state.kind, "open");
+    assert.equal(store.getBet(other.id)?.state.kind, "won");
+    assert.equal(kindOf(task), "running");
   });
 
-  it("still sends idle hands to work past a due routine that cannot be marked run", () => {
+  it("still sends idle hands to work past a due routine that cannot be marked run", (t) => {
     found(UNCAPPED, "game-studio");
     const [routine] = store.listRoutines();
     const drain = createScheduler(scripted().driver, asleep, unaskedIntegrations);
     const undo = refuseWritesTo(routineFile(routine?.id ?? ""));
-    vi.useFakeTimers({ now: Date.now() + 25 * 3_600_000, toFake: ["Date"] });
-    const logged = vi.spyOn(console, "error");
+    mock.timers.enable({ apis: ["Date"], now: Date.now() + 25 * 3_600_000 });
+    const logged = t.mock.method(console, "error");
 
     try {
-      expect(() => drain.start()).not.toThrow();
-      expect(logged).toHaveBeenCalledWith(`[mark routine ${routine?.id}]`, expect.anything());
+      assert.doesNotThrow(() => drain.start());
+      assert.ok(
+        logged.mock.calls.some(
+          ({ arguments: [label, detail] }) =>
+            label === `[mark routine ${routine?.id}]` && detail instanceof Error,
+        ),
+      );
     } finally {
       drain.stop();
       undo();
-      logged.mockRestore();
-      vi.useRealTimers();
+      logged.mock.restore();
+      mock.timers.reset();
     }
 
-    expect(proposing()).toHaveLength(1);
-    expect(routinesFiled()).toEqual([]);
+    assert.equal(proposing().length, 1);
+    assert.deepEqual(routinesFiled(), []);
   });
 });
 
@@ -1140,21 +1193,21 @@ describe("a due routine", () => {
     found(UNCAPPED, "game-studio");
     const { driver, signedOut } = scripted();
     const drain = createScheduler(driver, asleep, unaskedIntegrations);
-    vi.useFakeTimers({ now: Date.now() + 25 * 3_600_000, toFake: ["Date"] });
+    mock.timers.enable({ apis: ["Date"], now: Date.now() + 25 * 3_600_000 });
 
     try {
       signedOut.add("claude").add("codex");
       drain.start();
       drain.stop();
-      expect(routinesFiled()).toEqual([]);
-      expect(store.listRoutines()[0]?.lastRunAt).toBeNull();
+      assert.deepEqual(routinesFiled(), []);
+      assert.equal(store.listRoutines()[0]?.lastRunAt, null);
 
       signedOut.delete("codex");
       drain.start();
       drain.stop();
-      expect(routinesFiled()).toMatchObject([{ assigneeId: "ana" }]);
+      assert.partialDeepStrictEqual(routinesFiled(), [{ assigneeId: "ana" }]);
     } finally {
-      vi.useRealTimers();
+      mock.timers.reset();
     }
   });
 });
@@ -1189,17 +1242,23 @@ describe("a bet that stops taking work mid-run", () => {
           until: Date.now() + 60_000,
         },
       });
-      await vi.waitFor(() => expect(store.getEmployee("priya")?.status).toBe("idle"));
+      await waitFor(() => assert.equal(store.getEmployee("priya")?.status, "idle"));
     } finally {
       activityEvents.off("activity", listen);
     }
 
-    expect(store.getTask(task.id)).toBeNull();
-    expect(store.listShippedTasks()).toMatchObject([
+    assert.equal(store.getTask(task.id), null);
+    assert.partialDeepStrictEqual(store.listShippedTasks(), [
       { id: task.id, state: { kind: "dropped", reason: "bet is measuring" } },
     ]);
-    expect(heard.filter((e) => e.kind === "task.dead")).toEqual([]);
-    expect(heard.find((e) => e.kind === "status")).toMatchObject({ message: "dropped" });
+    assert.deepEqual(
+      heard.filter((e) => e.kind === "task.dead"),
+      [],
+    );
+    assert.partialDeepStrictEqual(
+      heard.find((e) => e.kind === "status"),
+      { message: "dropped" },
+    );
   });
 
   it("drops the task of a run that asks the founder once its bet has closed", async () => {
@@ -1226,19 +1285,25 @@ describe("a bet that stops taking work mid-run", () => {
         ...done(),
         outcome: { ask: { question: "Ship it?", type: "question" }, kind: "blocked" },
       });
-      await vi.waitFor(() => expect(store.getEmployee("priya")?.status).toBe("idle"));
+      await waitFor(() => assert.equal(store.getEmployee("priya")?.status, "idle"));
     } finally {
       activityEvents.off("activity", listen);
     }
 
-    expect(store.getTask(task.id)).toBeNull();
-    expect(store.listShippedTasks()).toMatchObject([
+    assert.equal(store.getTask(task.id), null);
+    assert.partialDeepStrictEqual(store.listShippedTasks(), [
       { id: task.id, state: { kind: "dropped", reason: "bet closed" } },
     ]);
-    expect(heard.find((e) => e.kind === "status")).toMatchObject({ message: "dropped" });
-    expect(heard.find((e) => e.kind === "run.end")).toMatchObject({
-      payload: { outcome: { kind: "blocked" }, settled: "dropped" },
-    });
+    assert.partialDeepStrictEqual(
+      heard.find((e) => e.kind === "status"),
+      { message: "dropped" },
+    );
+    assert.partialDeepStrictEqual(
+      heard.find((e) => e.kind === "run.end"),
+      {
+        payload: { outcome: { kind: "blocked" }, settled: "dropped" },
+      },
+    );
   });
 
   it("names none of the work a killed bet dropped among the failures in the lead's next brief", () => {
@@ -1251,7 +1316,7 @@ describe("a bet that stops taking work mid-run", () => {
     drain.start();
     drain.stop();
 
-    expect(proposing()[0]?.description).toContain("fixing or unblocking:\n(none)");
+    assert.ok(proposing()[0]?.description?.includes("fixing or unblocking:\n(none)"));
   });
 });
 
@@ -1275,10 +1340,10 @@ describe("a release", () => {
     drain.start();
     drain.stop();
 
-    expect(store.openTasksFor("priya")).toMatchObject([
+    assert.partialDeepStrictEqual(store.openTasksFor("priya"), [
       { betId: bet.id, origin: "settle", state: { kind: "running" } },
     ]);
-    expect(store.listShippedTasks()).toMatchObject([
+    assert.partialDeepStrictEqual(store.listShippedTasks(), [
       { id: task.id, state: { kind: "dropped", reason: "Mae was released" } },
     ]);
   });
@@ -1301,13 +1366,13 @@ describe("a release", () => {
       ...done(),
       outcome: { ask: { question: "Ship it?", type: "question" }, kind: "blocked" },
     });
-    await vi.waitFor(() => expect(store.getEmployee("mae")?.status).toBe("idle"));
+    await waitFor(() => assert.equal(store.getEmployee("mae")?.status, "idle"));
     store.archiveEmployee("mae");
 
     const continuation = founderActions(drain).answerQuestion(task.id, "yes");
 
-    expect(continuation.assigneeId).toBe("priya");
-    expect(kindOf(continuation)).toBe("running");
+    assert.equal(continuation.assigneeId, "priya");
+    assert.equal(kindOf(continuation), "running");
   });
 
   it("carries a sign-off the founder gave the leaver, not yet run, to the lead", async () => {
@@ -1331,16 +1396,16 @@ describe("a release", () => {
         kind: "blocked",
       },
     });
-    await vi.waitFor(() => expect(store.getEmployee("mae")?.status).toBe("idle"));
+    await waitFor(() => assert.equal(store.getEmployee("mae")?.status, "idle"));
     resting.add("claude");
     const continuation = founderActions(drain).resolveApproval(task.id, true);
 
-    expect(store.archiveEmployee("mae")).toMatchObject({ dropped: 0, rehomed: 1 });
-    expect(store.getTask(continuation.id)).toMatchObject({
+    assert.partialDeepStrictEqual(store.archiveEmployee("mae"), { dropped: 0, rehomed: 1 });
+    assert.partialDeepStrictEqual(store.getTask(continuation.id), {
       assigneeId: "priya",
       state: { kind: "queued" },
     });
-    expect(store.holdsApproval(continuation.id)).toBe(true);
+    assert.equal(store.holdsApproval(continuation.id), true);
   });
 });
 
@@ -1367,7 +1432,7 @@ const blockedOn = async (ask: BlockedAsk, productId?: string | null) => {
 
   drain.enqueue(task.id, "mae");
   running.get("mae")?.({ ...done(), outcome: { ask, kind: "blocked" } });
-  await vi.waitFor(() => expect(store.getEmployee("mae")?.status).toBe("idle"));
+  await waitFor(() => assert.equal(store.getEmployee("mae")?.status, "idle"));
   drain.start();
   drain.stop();
 
@@ -1397,26 +1462,26 @@ describe("an integration the founder connects", () => {
       JSON.stringify({ STRIPE_SECRET_KEY: "sk_test_x" }),
     );
     founder.resumeIntegrationAsks("stripe");
-    expect(kindOf(task)).toBe("blocked");
+    assert.equal(kindOf(task), "blocked");
   });
 
   it("resumes a Stripe ask once a live key is saved, and no other integration's", async () => {
     const { founder, task } = await blockedOn(KEY);
     founder.resumeIntegrationAsks("printful");
-    expect(kindOf(task)).toBe("blocked");
+    assert.equal(kindOf(task), "blocked");
     founder.resumeIntegrationAsks("stripe");
-    expect(kindOf(task)).not.toBe("blocked");
+    assert.notEqual(kindOf(task), "blocked");
   });
 
   it("resumes a product's Vercel ask only once that product is bound", async () => {
     const { founder, task } = await blockedOn(bindFor("acme"));
     const home = task.productId ?? "";
-    expect(home).toBe("acme");
+    assert.equal(home, "acme");
     const side = store.createProduct({ description: "a side project", name: "Side" }).id;
     founder.resumeVercelAsks({ kind: "product", productId: side });
-    expect(kindOf(task)).toBe("blocked");
+    assert.equal(kindOf(task), "blocked");
     founder.resumeVercelAsks({ kind: "product", productId: home });
-    expect(kindOf(task)).not.toBe("blocked");
+    assert.notEqual(kindOf(task), "blocked");
   });
 
   it("resumes every product's Vercel ask once the first token is saved, whichever product it came through", async () => {
@@ -1429,24 +1494,24 @@ describe("an integration the founder connects", () => {
 
     store.createProduct({ description: "a side project", name: "Side" });
     founder.resumeVercelAsks({ kind: "token" });
-    expect(kindOf(task)).not.toBe("blocked");
+    assert.notEqual(kindOf(task), "blocked");
   });
 
   it("resumes a Vercel ask about another product once that product is bound, not the run's own", async () => {
     const { founder, task } = await blockedOn(bindFor("side"));
     const side = store.createProduct({ description: "a side project", name: "Side" }).id;
-    expect(side).toBe("side");
+    assert.equal(side, "side");
     founder.resumeVercelAsks({ kind: "product", productId: task.productId ?? "" });
-    expect(kindOf(task)).toBe("blocked");
+    assert.equal(kindOf(task), "blocked");
     founder.resumeVercelAsks({ kind: "product", productId: side });
-    expect(kindOf(task)).not.toBe("blocked");
+    assert.notEqual(kindOf(task), "blocked");
   });
 
   it("resumes a Vercel ask that named no product on any binding", async () => {
     const { founder, task } = await blockedOn(bindFor(null), null);
     const side = store.createProduct({ description: "a side project", name: "Side" }).id;
     founder.resumeVercelAsks({ kind: "product", productId: side });
-    expect(kindOf(task)).not.toBe("blocked");
+    assert.notEqual(kindOf(task), "blocked");
   });
 });
 
@@ -1457,21 +1522,25 @@ describe("an action only the founder can take", () => {
   it("gives its bet no hands until the founder answers, then resumes with what they sent back", async () => {
     const { bet, founder, task } = await blockedOn(POST);
 
-    expect(workOn(bet.id)).toEqual([]);
+    assert.deepEqual(workOn(bet.id), []);
 
     const continuation = founder.resolveAction(task.id, {
       kind: "done",
       note: "https://reddit.com/r/SideProject/1",
     });
 
-    expect(continuation).toMatchObject({ assigneeId: "mae", betId: bet.id });
-    expect(continuation.description).toContain(
-      "> a step only a human could take: Post the launch thread\n",
+    assert.partialDeepStrictEqual(continuation, { assigneeId: "mae", betId: bet.id });
+    assert.ok(
+      continuation.description?.includes(
+        "> a step only a human could take: Post the launch thread\n",
+      ),
     );
-    expect(continuation.description).toContain(
-      "Done. They sent back: https://reddit.com/r/SideProject/1",
+    assert.ok(
+      continuation.description?.includes(
+        "Done. They sent back: https://reddit.com/r/SideProject/1",
+      ),
     );
-    expect(kindOf(continuation)).toBe("queued");
+    assert.equal(kindOf(continuation), "queued");
   });
 
   it("carries the founder's reason when they could not", async () => {
@@ -1482,14 +1551,14 @@ describe("an action only the founder can take", () => {
       reason: "no Reddit account",
     });
 
-    expect(continuation.description).toContain("They could not: no Reddit account.");
+    assert.ok(continuation.description?.includes("They could not: no Reddit account."));
   });
 
   it("answers only an action", async () => {
     const { founder, task } = await blockedOn({ question: "Ship it?", type: "question" });
 
-    expect(() => founder.resolveAction(task.id, { kind: "done", note: "" })).toThrow(RefusalError);
-    expect(kindOf(task)).toBe("blocked");
+    assert.throws(() => founder.resolveAction(task.id, { kind: "done", note: "" }), RefusalError);
+    assert.equal(kindOf(task), "blocked");
   });
 
   it("sends none of IdleBiz's own keys to the team, whatever the founder types", async () => {
@@ -1515,12 +1584,12 @@ describe("an action only the founder can take", () => {
       () => founder.founderMessage(`@mae the key is ${key}`),
       () => founder.directEmployee("mae", key),
     ]) {
-      expect(send).toThrow(RefusalError);
+      assert.throws(send, RefusalError);
     }
 
-    expect(kindOf(task)).toBe("blocked");
-    expect(store.getTask(card?.id ?? "")?.state.kind).toBe("blocked");
-    expect(JSON.stringify(store.recentTeamMessages())).not.toContain(key);
+    assert.equal(kindOf(task), "blocked");
+    assert.equal(store.getTask(card?.id ?? "")?.state.kind, "blocked");
+    assert.ok(!JSON.stringify(store.recentTeamMessages()).includes(key));
   });
 
   it("sends the team no Stripe secret key, and a restricted one they asked for", async () => {
@@ -1533,20 +1602,21 @@ describe("an action only the founder can take", () => {
       () => founder.founderMessage(`@mae use ${secret}`),
       () => founder.directEmployee("mae", secret),
     ]) {
-      expect(send).toThrow(
-        "Nothing was sent: that holds a Stripe secret key (sk_), which can charge, refund and pay out on your whole account",
+      assert.throws(
+        send,
+        /Nothing was sent: that holds a Stripe secret key \(sk_\), which can charge, refund and pay out on your whole account/u,
       );
     }
 
-    expect(kindOf(task)).toBe("blocked");
-    expect(JSON.stringify(store.recentTeamMessages())).not.toContain(secret);
+    assert.equal(kindOf(task), "blocked");
+    assert.ok(!JSON.stringify(store.recentTeamMessages()).includes(secret));
 
     const continuation = founder.resolveAction(task.id, {
       kind: "done",
       note: "rk_live_checkoutReadOnly1",
     });
 
-    expect(continuation.description).toContain("rk_live_checkoutReadOnly1");
+    assert.ok(continuation.description?.includes("rk_live_checkoutReadOnly1"));
   });
 
   it("settles an order card with no run, telling the room what the founder did", () => {
@@ -1561,9 +1631,9 @@ describe("an action only the founder can take", () => {
 
     const settled = founder.resolveAction(card?.id ?? "", { kind: "cant", reason: "on holiday" });
 
-    expect(settled).toMatchObject({ assigneeId: null, state: { kind: "settled" } });
-    expect(store.listOpenTasks()).toEqual([]);
-    expect(store.recentTeamMessages().at(-1)).toMatchObject({
+    assert.partialDeepStrictEqual(settled, { assigneeId: null, state: { kind: "settled" } });
+    assert.deepEqual(store.listOpenTasks(), []);
+    assert.partialDeepStrictEqual(store.recentTeamMessages().at(-1), {
       from: { kind: "founder" },
       text: "📦 Order 1: Printful marked it failed: couldn't — on holiday",
     });
@@ -1581,11 +1651,13 @@ describe("a tool call's title in the activity log", () => {
     `V='${env}'\nidlebiz set-env "$V"`,
   ];
 
-  it.each(setEnvTitles)("keeps none of the value set_env was given: %s", (title) => {
-    expect(loggedToolName(title)).toBe("set_env");
-  });
+  for (const title of setEnvTitles) {
+    it(`keeps none of the value set_env was given: ${title}`, () => {
+      assert.equal(loggedToolName(title), "set_env");
+    });
+  }
 
-  it.each([
+  for (const { logged, title, what } of [
     {
       logged: "cat > .env <<'EOF'",
       title: `cat > .env <<'EOF'\nAPI_TOKEN=hunter2\nEOF`,
@@ -1597,9 +1669,11 @@ describe("a tool call's title in the activity log", () => {
       title: `idlebiz message-team '{"text":"shipped"}'`,
       what: "a short one whole",
     },
-  ])("keeps any other title as one short line ($what)", ({ logged, title }) => {
-    expect(loggedToolName(title)).toBe(logged);
-  });
+  ]) {
+    it(`keeps any other title as one short line (${what})`, () => {
+      assert.equal(loggedToolName(title), logged);
+    });
+  }
 
   it("writes none of a set_env value to activity.jsonl", async () => {
     found();
@@ -1617,10 +1691,10 @@ describe("a tool call's title in the activity log", () => {
 
     queue("priya");
     createScheduler(announcing, asleep, unaskedIntegrations).tick();
-    await vi.waitFor(() => expect(store.getEmployee("priya")?.status).toBe("idle"));
+    await waitFor(() => assert.equal(store.getEmployee("priya")?.status, "idle"));
 
     const log = readFileSync(activityFile(), "utf-8");
-    expect(log.match(/"message":"set_env"/gu)).toHaveLength(setEnvTitles.length);
-    expect(log).not.toContain("Zq7");
+    assert.equal(log.match(/"message":"set_env"/gu)?.length, setEnvTitles.length);
+    assert.ok(!log.includes("Zq7"));
   });
 });

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { chatOptions } from "./chat-options.ts";
 import type { Employee } from "@repo/domain/domain";
 
@@ -23,12 +24,15 @@ describe("a dialogue's options", () => {
   it("offers to build on their last ship, quoting what they said of it", () => {
     const lastShip = { summary: "Added dark mode.", taskId: "dark-mode", title: "Dark mode" };
     const [first] = chatOptions({ ...employee, lastShip }, []);
-    expect(first?.label).toBe("Build on: Dark mode");
-    expect(first?.instruction).toContain("Added dark mode.");
+    assert.equal(first?.label, "Build on: Dark mode");
+    assert.ok(first?.instruction.includes("Added dark mode."));
   });
 
   it("offers nothing to build on before a first ship", () => {
     const labels = chatOptions(employee, []).map((o) => o.label);
-    expect(labels.some((l) => l.startsWith("Build on"))).toBe(false);
+    assert.equal(
+      labels.some((l) => l.startsWith("Build on")),
+      false,
+    );
   });
 });

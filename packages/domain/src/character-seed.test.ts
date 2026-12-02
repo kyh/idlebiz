@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { DEFAULT_FOUNDER_SEED } from "./domain.ts";
 import { founderChoices, SHEET_COUNT, sheetForSeed } from "./character-seed.ts";
 
 describe("sheetForSeed", () => {
-  it.each([
+  for (const [seed, sheet] of [
     [DEFAULT_FOUNDER_SEED, 19],
     ["e2e-founder", 11],
     ["e2e-ada", 19],
@@ -12,25 +13,27 @@ describe("sheetForSeed", () => {
     ["designer-Zoë-m1-0", 7],
     ["🙂", 11],
     ["", 13],
-  ])("hashes %j to sheet %i", (seed, sheet) => {
-    expect(sheetForSeed(seed)).toBe(sheet);
-  });
+  ] as const) {
+    it(`hashes ${JSON.stringify(seed)} to sheet ${sheet}`, () => {
+      assert.equal(sheetForSeed(seed), sheet);
+    });
+  }
 
   it("pins the sheet a pinning seed names", () => {
-    expect(sheetForSeed("employee-sheet:1")).toBe(1);
-    expect(sheetForSeed("employee-sheet:07")).toBe(7);
-    expect(sheetForSeed(`employee-sheet:${SHEET_COUNT}`)).toBe(SHEET_COUNT);
+    assert.equal(sheetForSeed("employee-sheet:1"), 1);
+    assert.equal(sheetForSeed("employee-sheet:07"), 7);
+    assert.equal(sheetForSeed(`employee-sheet:${SHEET_COUNT}`), SHEET_COUNT);
   });
 
   it("hashes a pinning seed past the sheets like any other", () => {
-    expect(sheetForSeed("employee-sheet:0")).toBe(19);
-    expect(sheetForSeed(`employee-sheet:${SHEET_COUNT + 1}`)).toBe(4);
+    assert.equal(sheetForSeed("employee-sheet:0"), 19);
+    assert.equal(sheetForSeed(`employee-sheet:${SHEET_COUNT + 1}`), 4);
   });
 });
 
 describe("founderChoices", () => {
   it("spreads the looks on offer evenly across the sheets", () => {
-    expect(founderChoices(6)).toEqual([
+    assert.deepEqual(founderChoices(6), [
       "employee-sheet:1",
       "employee-sheet:4",
       "employee-sheet:7",
@@ -42,7 +45,7 @@ describe("founderChoices", () => {
 
   it("offers each sheet once when asked for more looks than there are", () => {
     const every = founderChoices(SHEET_COUNT + 5);
-    expect(every).toHaveLength(SHEET_COUNT);
-    expect(new Set(every.map(sheetForSeed)).size).toBe(SHEET_COUNT);
+    assert.equal(every.length, SHEET_COUNT);
+    assert.equal(new Set(every.map(sheetForSeed)).size, SHEET_COUNT);
   });
 });

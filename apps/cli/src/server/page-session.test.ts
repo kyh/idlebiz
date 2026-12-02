@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import {
   HANDOFF_TTL_MS,
   SESSION_COOKIE,
@@ -22,12 +23,14 @@ describe("the page's session", () => {
     const session = createPageSession();
     const nonce = session.mintHandoff();
     const setCookie = session.redeemHandoff(nonce);
-    expect(setCookie).toMatch(
+    assert.ok(setCookie !== null);
+    assert.match(
+      setCookie,
       new RegExp(`^${SESSION_COOKIE}=[\\w-]+; HttpOnly; SameSite=Strict; Path=/$`, "u"),
     );
-    expect(session.redeemHandoff(nonce)).toBeNull();
-    expect(session.signedIn(cookieOf(setCookie))).toBe(true);
-    expect(session.signedIn(`theme=dark; ${cookieOf(setCookie)}`)).toBe(true);
+    assert.equal(session.redeemHandoff(nonce), null);
+    assert.equal(session.signedIn(cookieOf(setCookie)), true);
+    assert.equal(session.signedIn(`theme=dark; ${cookieOf(setCookie)}`), true);
   });
 
   it("lets a handoff die unspent after five minutes", () => {
@@ -35,26 +38,26 @@ describe("the page's session", () => {
     const session = createPageSession(() => now);
     const nonce = session.mintHandoff();
     now += HANDOFF_TTL_MS;
-    expect(session.redeemHandoff(nonce)).toBeNull();
+    assert.equal(session.redeemHandoff(nonce), null);
   });
 
   it("knows no nonce it never minted, and no other boot's session", () => {
     const session = createPageSession();
     const other = createPageSession();
-    expect(session.redeemHandoff("made-up")).toBeNull();
-    expect(session.signedIn(cookieOf(other.redeemHandoff(other.mintHandoff())))).toBe(false);
-    expect(session.signedIn()).toBe(false);
-    expect(session.signedIn(`${SESSION_COOKIE}=`)).toBe(false);
+    assert.equal(session.redeemHandoff("made-up"), null);
+    assert.equal(session.signedIn(cookieOf(other.redeemHandoff(other.mintHandoff()))), false);
+    assert.equal(session.signedIn(), false);
+    assert.equal(session.signedIn(`${SESSION_COOKIE}=`), false);
   });
 });
 
 describe("who a request may come from", () => {
   it("names this server's own loopback host, and only that", () => {
-    expect(loopbackOrigin("127.0.0.1:5100", 5100)).toBe("http://127.0.0.1:5100");
-    expect(loopbackOrigin("localhost:5100", 5100)).toBe("http://localhost:5100");
+    assert.equal(loopbackOrigin("127.0.0.1:5100", 5100), "http://127.0.0.1:5100");
+    assert.equal(loopbackOrigin("localhost:5100", 5100), "http://localhost:5100");
 
     for (const host of ["127.0.0.1:5101", "evil.example:5100", "127.0.0.1", ""]) {
-      expect(loopbackOrigin(host, 5100)).toBeNull();
+      assert.equal(loopbackOrigin(host, 5100), null);
     }
   });
 
@@ -64,12 +67,12 @@ describe("who a request may come from", () => {
     const from = (headers: { secFetchSite?: string; originHeader?: string }) =>
       fromOwnOrigin({ origin, ...headers });
 
-    expect(from({ secFetchSite: "same-origin" })).toBe(true);
-    expect(from({ secFetchSite: "none" })).toBe(true);
-    expect(from({ originHeader: origin, secFetchSite: "same-site" })).toBe(false);
-    expect(from({ originHeader: origin, secFetchSite: "cross-site" })).toBe(false);
-    expect(from({ originHeader: origin })).toBe(true);
-    expect(from({ originHeader: "http://127.0.0.1:5101" })).toBe(false);
-    expect(from({})).toBe(false);
+    assert.equal(from({ secFetchSite: "same-origin" }), true);
+    assert.equal(from({ secFetchSite: "none" }), true);
+    assert.equal(from({ originHeader: origin, secFetchSite: "same-site" }), false);
+    assert.equal(from({ originHeader: origin, secFetchSite: "cross-site" }), false);
+    assert.equal(from({ originHeader: origin }), true);
+    assert.equal(from({ originHeader: "http://127.0.0.1:5101" }), false);
+    assert.equal(from({}), false);
   });
 });

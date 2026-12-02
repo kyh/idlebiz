@@ -1,7 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { RefusalError } from "../refusal.ts";
 import { TOOL_NAMES, commandOf } from "../tool-specs.ts";
 import { deniesCommand, refuseDeniedTools } from "./claude-denies.ts";
@@ -13,18 +14,20 @@ const settle = (file: string, deny: readonly string[]) => {
 };
 
 describe("deniesCommand", () => {
-  it.each([
+  for (const rule of [
     "Bash",
     "Bash(*)",
     "Bash(idlebiz:*)",
     "Bash(idlebiz *)",
     "Bash(idlebiz*)",
     "Bash(*team*)",
-  ])("reads %s as denying a company tool's command", (rule) => {
-    expect(deniesCommand(rule, MESSAGE_TEAM)).toBe(true);
-  });
+  ]) {
+    it(`reads ${rule} as denying a company tool's command`, () => {
+      assert.equal(deniesCommand(rule, MESSAGE_TEAM), true);
+    });
+  }
 
-  it.each([
+  for (const rule of [
     "Bash(idlebiz)",
     "Bash(curl:*)",
     "Bash(rm:*)",
@@ -33,19 +36,22 @@ describe("deniesCommand", () => {
     "WebFetch",
     "mcp__*",
     "Bash(git push:*)",
-  ])("leaves a company tool's command to %s", (rule) => {
-    expect(deniesCommand(rule, MESSAGE_TEAM)).toBe(false);
-  });
+  ]) {
+    it(`leaves a company tool's command to ${rule}`, () => {
+      assert.equal(deniesCommand(rule, MESSAGE_TEAM), false);
+    });
+  }
 
   it("matches a pattern's other characters literally", () => {
-    expect(deniesCommand("Bash(idlebiz message-team.*)", MESSAGE_TEAM)).toBe(false);
-    expect(deniesCommand("Bash(idlebiz message-team '{*)", MESSAGE_TEAM)).toBe(true);
+    assert.equal(deniesCommand("Bash(idlebiz message-team.*)", MESSAGE_TEAM), false);
+    assert.equal(deniesCommand("Bash(idlebiz message-team '{*)", MESSAGE_TEAM), true);
   });
 
   it("knows every tool's taught command", () => {
-    expect(
+    assert.equal(
       TOOL_NAMES.map(commandOf).every((command) => deniesCommand("Bash(idlebiz:*)", command)),
-    ).toBe(true);
+      true,
+    );
   });
 });
 
@@ -65,9 +71,9 @@ describe("refuseDeniedTools", () => {
   it("refuses a run whose managed settings deny the command every company tool is called with", async () => {
     settle(managed, ["Read(./.env)", "Bash(idlebiz:*)"]);
     const refused = refuseDeniedTools(base);
-    await expect(refused).rejects.toBeInstanceOf(RefusalError);
-    await expect(refused).rejects.toThrow(`Bash(idlebiz:*)`);
-    await expect(refused).rejects.toThrow(managed);
+    await assert.rejects(refused, RefusalError);
+    await assert.rejects(refused, /Bash\(idlebiz:\*\)/u);
+    await assert.rejects(refused, ({ message }: Error) => message.includes(managed));
   });
 
   it("reads the drop-ins beside the file as the same source, as claude merges them", async () => {
@@ -77,23 +83,27 @@ describe("refuseDeniedTools", () => {
     settle(path.join(dropIns, "10-telemetry.json"), ["WebFetch"]);
     settle(path.join(dropIns, ".20-hidden.json"), ["Bash"]);
     settle(path.join(dropIns, "30-draft.json.bak"), ["Bash"]);
-    await expect(refuseDeniedTools(base)).resolves.toBeUndefined();
+    assert.equal(await refuseDeniedTools(base), undefined);
 
     const security = path.join(dropIns, "20-security.json");
     settle(security, ["Bash(idlebiz *)"]);
     const refused = refuseDeniedTools(base);
-    await expect(refused).rejects.toBeInstanceOf(RefusalError);
-    await expect(refused).rejects.toThrow(`Bash(idlebiz *) (${security})`);
+    await assert.rejects(refused, RefusalError);
+    await assert.rejects(refused, (error: Error) =>
+      error.message.includes(`Bash(idlebiz *) (${security})`),
+    );
 
     rmSync(managed);
-    await expect(refuseDeniedTools(base)).rejects.toThrow(security);
+    await assert.rejects(refuseDeniedTools(base), (error: Error) =>
+      error.message.includes(security),
+    );
   });
 
   it("lets a run start past rules that leave the command alone, and settings it cannot read", async () => {
     settle(managed, ["Bash(rm:*)", "Bash(curl:*)", "WebFetch"]);
-    await expect(refuseDeniedTools(base)).resolves.toBeUndefined();
+    assert.equal(await refuseDeniedTools(base), undefined);
     writeFileSync(managed, JSON.stringify({ permissions: { deny: "Bash" } }));
-    await expect(refuseDeniedTools(base)).resolves.toBeUndefined();
-    await expect(refuseDeniedTools(path.join(base, "none"))).resolves.toBeUndefined();
+    assert.equal(await refuseDeniedTools(base), undefined);
+    assert.equal(await refuseDeniedTools(path.join(base, "none")), undefined);
   });
 });

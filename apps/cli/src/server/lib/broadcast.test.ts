@@ -6,7 +6,8 @@ import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
 import { implement } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/node";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, describe, it } from "node:test";
 import { contract } from "@repo/contract/contract";
 import { RPC_PREFIX } from "@repo/contract/routes";
 import type { ActivityEvent } from "@repo/domain/activity";
@@ -61,24 +62,29 @@ describe("main's events", () => {
     broadcast("activity", ended(0.25));
     const first = await stream.next();
     const second = await stream.next();
-    expect(first.value).toEqual({ data: { type: "done" }, name: "auth" });
-    expect(second.value).toEqual({ data: ended(0.25), name: "activity" });
+    assert.deepEqual(first.value, { data: { type: "done" }, name: "auth" });
+    assert.deepEqual(second.value, { data: ended(0.25), name: "activity" });
     await stream.return();
   });
 
-  it("drop and log an event its schema refuses, and the stream goes on", async () => {
+  it("drop and log an event its schema refuses, and the stream goes on", async (t) => {
     const client = await serve();
     const stream = await client.events();
-    const logged = vi.spyOn(console, "error");
+    const logged = t.mock.method(console, "error");
 
     try {
       broadcast("activity", ended(Number.NaN));
       broadcast("activity", ended(0.5));
       const heard = await stream.next();
-      expect(heard.value).toEqual({ data: ended(0.5), name: "activity" });
-      expect(logged).toHaveBeenCalledWith("[page event activity]", expect.anything());
+      assert.deepEqual(heard.value, { data: ended(0.5), name: "activity" });
+      assert.ok(
+        logged.mock.calls.some(
+          ({ arguments: [label, detail] }) =>
+            label === "[page event activity]" && detail instanceof Error,
+        ),
+      );
     } finally {
-      logged.mockRestore();
+      logged.mock.restore();
     }
 
     await stream.return();

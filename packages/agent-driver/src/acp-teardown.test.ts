@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { endAllAgents, runAcpTurn } from "./acp-session.ts";
-import { afterEach, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, describe, it } from "node:test";
 
 const withChild = (onTerm: string) => `
 process.on("SIGTERM", () => { ${onTerm} });
@@ -124,9 +125,9 @@ describe("tearing a turn down", () => {
 
     stop.abort();
     const { end } = await turn;
-    expect(end.kind).toBe("failed");
-    expect(groupAlive(pgid)).toBe(true);
-    expect(await goneWithin(pgid, 3000)).toBe(true);
+    assert.equal(end.kind, "failed");
+    assert.equal(groupAlive(pgid), true);
+    assert.equal(await goneWithin(pgid, 3000), true);
   });
 });
 
@@ -140,8 +141,8 @@ describe("ending every agent before the app exits", () => {
     const started = Date.now();
     await endAllAgents(60_000);
 
-    expect(Date.now() - started).toBeLessThan(2000);
-    expect(await goneWithin(pgid, 1000)).toBe(true);
+    assert.ok(Date.now() - started < 2000);
+    assert.equal(await goneWithin(pgid, 1000), true);
   });
 
   it("stops an agent whose turn is still going", async () => {
@@ -151,8 +152,8 @@ describe("ending every agent before the app exits", () => {
     await endAllAgents(60_000);
 
     const { end } = await turn;
-    expect(end.kind).toBe("failed");
-    expect(await goneWithin(pgid, 1000)).toBe(true);
+    assert.equal(end.kind, "failed");
+    assert.equal(await goneWithin(pgid, 1000), true);
   });
 
   it("gives a wedged agent the grace, then kills its group", async () => {
@@ -164,9 +165,9 @@ describe("ending every agent before the app exits", () => {
     const termed = written(cwd, "termed", () => true);
     const ending = endAllAgents(300);
     await termed;
-    expect(groupAlive(pgid)).toBe(true);
+    assert.equal(groupAlive(pgid), true);
 
     await ending;
-    expect(await goneWithin(pgid, 1000)).toBe(true);
+    assert.equal(await goneWithin(pgid, 1000), true);
   });
 });

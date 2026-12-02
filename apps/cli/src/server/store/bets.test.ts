@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it, mock } from "node:test";
 import { KILL_GRACE_MS, windowEnd } from "@repo/domain/bets";
 import { runPreamble } from "../prompts/briefs.ts";
 import * as store from "./store.ts";
@@ -75,57 +76,63 @@ describe("bets", () => {
     foundAcme();
     const product = firstProduct();
     const bet = launch(product.id);
-    expect(bet).toMatchObject({
+    assert.partialDeepStrictEqual(bet, {
       claim: { landingPath: `/b/${bet.id}`, metric: "users" },
       reading: null,
       state: { kind: "open" },
     });
-    expect(launch(product.id, "/guides").id).not.toBe(bet.id);
-    expect(() => launch(product.id, "/guides/late-fees")).toThrow("already counts visitors");
+    assert.notEqual(launch(product.id, "/guides").id, bet.id);
+    assert.throws(() => launch(product.id, "/guides/late-fees"), /already counts visitors/u);
   });
 
   it("refuses a product a fourth live bet until a verdict frees its room", () => {
     foundAcme();
     const product = firstProduct();
     const [first] = [launch(product.id), launch(product.id), launch(product.id)];
-    expect(() => launch(product.id)).toThrow(
-      "Acme already carries 3 live bets; wait for a verdict or kill one first.",
+    assert.throws(
+      () => launch(product.id),
+      /Acme already carries 3 live bets; wait for a verdict or kill one first\./u,
     );
     store.killBet(first.id, "dud", 0);
-    expect(launch(product.id).state).toEqual({ kind: "open" });
+    assert.deepEqual(launch(product.id).state, { kind: "open" });
   });
 
-  it.each(["/", "/b", "/b/launch-post"])(
-    "refuses a named %s, which counts visitors no new bet brought",
-    (landingPath) => {
+  for (const landingPath of ["/", "/b", "/b/launch-post"]) {
+    it(`refuses a named ${landingPath}, which counts visitors no new bet brought`, () => {
       foundAcme();
       const product = firstProduct();
       launch(product.id);
-      expect(() => launch(product.id, landingPath)).toThrow("did not bring");
-    },
-  );
+      assert.throws(() => launch(product.id, landingPath), /did not bring/u);
+    });
+  }
 
   it("keeps a section a closed bet named, since its links still send visitors there", () => {
     foundAcme();
     const product = firstProduct();
     store.killBet(launch(product.id, "/guides").id, "dud", 0);
-    expect(() => launch(product.id, "/guides")).toThrow("is closed, but its links still send");
-    expect(launch(product.id, "/tools").claim).toEqual({ landingPath: "/tools", metric: "users" });
+    assert.throws(() => launch(product.id, "/guides"), /is closed, but its links still send/u);
+    assert.deepEqual(launch(product.id, "/tools").claim, {
+      landingPath: "/tools",
+      metric: "users",
+    });
   });
 
   it("is judged by what it brought in, and the verdict survives a restart", () => {
     foundAcme();
     const bet = launch(firstProduct().id);
     store.recordBetSpend(bet.id, 2);
-    expect(store.judgeBets(0, 0)).toEqual([]);
-    expect(store.measureBet(bet.id, 0).state.kind).toBe("measuring");
+    assert.deepEqual(store.judgeBets(0, 0), []);
+    assert.equal(store.measureBet(bet.id, 0).state.kind, "measuring");
     store.setBetReading(bet.id, 60, 1);
     store.setBetReading(bet.id, null, 1);
-    expect(store.judgeBets(1, 0).map((b) => b.state.kind)).toEqual(["won"]);
-    expect(store.judgeBets(2, 0)).toEqual([]);
-    expect(existsSync(betFile(bet.id))).toBe(true);
+    assert.deepEqual(
+      store.judgeBets(1, 0).map((b) => b.state.kind),
+      ["won"],
+    );
+    assert.deepEqual(store.judgeBets(2, 0), []);
+    assert.equal(existsSync(betFile(bet.id)), true);
     store.initStore();
-    expect(store.getBet(bet.id)).toMatchObject({
+    assert.partialDeepStrictEqual(store.getBet(bet.id), {
       reading: 60,
       spentUsd: 2,
       state: { kind: "won", moved: 60 },
@@ -141,8 +148,8 @@ describe("bets", () => {
 
     const report = store.initStore();
 
-    expect(report.skipped).toMatchObject([{ kind: "bet", path: file }]);
-    expect(store.getBet(bet.id)).toBeNull();
+    assert.partialDeepStrictEqual(report.skipped, [{ kind: "bet", path: file }]);
+    assert.equal(store.getBet(bet.id), null);
   });
 
   it("keeps spend its save refused, and the bet's next write carries it", () => {
@@ -151,15 +158,15 @@ describe("bets", () => {
     const undo = refuseWritesTo(betFile(bet.id));
 
     try {
-      expect(() => store.recordBetSpend(bet.id, 1.5)).toThrow();
+      assert.throws(() => store.recordBetSpend(bet.id, 1.5));
     } finally {
       undo();
     }
 
-    expect(store.getBet(bet.id)?.spentUsd).toBe(1.5);
+    assert.equal(store.getBet(bet.id)?.spentUsd, 1.5);
     store.setBetReading(bet.id, 10, 1);
     store.initStore();
-    expect(store.getBet(bet.id)).toMatchObject({ reading: 10, spentUsd: 1.5 });
+    assert.partialDeepStrictEqual(store.getBet(bet.id), { reading: 10, spentUsd: 1.5 });
   });
 
   it("keeps a tuned policy across a restart", () => {
@@ -167,7 +174,7 @@ describe("bets", () => {
     mkdirSync(path.dirname(policyFile()), { recursive: true });
     writeFileSync(policyFile(), JSON.stringify({ explore: 0.5 }));
     store.initStore();
-    expect(store.allocationPolicy()).toEqual({ explore: 0.5 });
+    assert.deepEqual(store.allocationPolicy(), { explore: 0.5 });
   });
 
   it("kills a closed window only on a reading taken after it, and stamps a quiet bet once", () => {
@@ -177,13 +184,13 @@ describe("bets", () => {
     store.measureBet(bet.id, 0);
     const until = windowEnd(bet, 0);
     store.setBetReading(bet.id, 20, until - 1);
-    expect(store.getBet(bet.id)?.readAt).toBe(5);
-    expect(store.judgeBets(until + 1, 0)).toEqual([]);
-    expect(store.judgeBets(until + KILL_GRACE_MS, null)).toEqual([]);
+    assert.equal(store.getBet(bet.id)?.readAt, 5);
+    assert.deepEqual(store.judgeBets(until + 1, 0), []);
+    assert.deepEqual(store.judgeBets(until + KILL_GRACE_MS, null), []);
     store.setBetReading(bet.id, 20, until + 1);
     store.setBetReading(bet.id, 20, until + 2);
-    expect(store.getBet(bet.id)?.readAt).toBe(until + 1);
-    expect(store.judgeBets(until + 3, null)).toMatchObject([
+    assert.equal(store.getBet(bet.id)?.readAt, until + 1);
+    assert.partialDeepStrictEqual(store.judgeBets(until + 3, null), [
       { state: { kind: "killed", moved: 20 } },
     ]);
   });
@@ -192,7 +199,7 @@ describe("bets", () => {
     foundAcme();
     const bet = launch(firstProduct().id);
     workOn(bet.id);
-    expect(store.runsInFlight()).toEqual(new Map([[bet.id, 2]]));
+    assert.deepEqual(store.runsInFlight(), new Map([[bet.id, 2]]));
   });
 
   it("drops a measuring bet's unstarted work, but keeps what waits on the founder", () => {
@@ -200,8 +207,8 @@ describe("bets", () => {
     const bet = launch(firstProduct().id);
     const states = workOn(bet.id);
     store.measureBet(bet.id, 0);
-    expect(states()).toEqual(["dropped", "dropped", "running", "blocked"]);
-    expect(store.listShippedTasks().find((t) => t.title === "Queued")?.state).toEqual({
+    assert.deepEqual(states(), ["dropped", "dropped", "running", "blocked"]);
+    assert.deepEqual(store.listShippedTasks().find((t) => t.title === "Queued")?.state, {
       kind: "dropped",
       reason: "bet is measuring",
     });
@@ -212,7 +219,7 @@ describe("bets", () => {
     const bet = launch(firstProduct().id);
     const states = workOn(bet.id);
     store.killBet(bet.id, "dud", 0);
-    expect(states()).toEqual(["dropped", "dropped", "running", "dropped"]);
+    assert.deepEqual(states(), ["dropped", "dropped", "running", "dropped"]);
   });
 
   it("shelves dropped work as history the Inbox cannot revive, not as a failure", () => {
@@ -229,27 +236,26 @@ describe("bets", () => {
 
     store.killBet(bet.id, "dud", 0);
 
-    expect(store.getTask(task.id)).toBeNull();
-    expect(store.claimTask(task.id, priya.id)).toBeNull();
-    expect(store.queryTasks({ status: ["blocked", "dead"] })).toEqual([]);
+    assert.equal(store.getTask(task.id), null);
+    assert.equal(store.claimTask(task.id, priya.id), null);
+    assert.deepEqual(store.queryTasks({ status: ["blocked", "dead"] }), []);
     store.initStore();
-    expect(existsSync(path.join(shippedDir(), task.id, "TASK.md"))).toBe(true);
-    expect(store.listShippedTasks()).toMatchObject([
+    assert.equal(existsSync(path.join(shippedDir(), task.id, "TASK.md")), true);
+    assert.partialDeepStrictEqual(store.listShippedTasks(), [
       { completedAt: 0, id: task.id, state: { kind: "dropped", reason: "bet killed" } },
     ]);
-    expect(store.shippingLog()).toEqual([]);
+    assert.deepEqual(store.shippingLog(), []);
   });
 
-  it.each([
+  for (const { event, reason, stop } of [
     {
       event: "measured",
       reason: "bet is measuring",
       stop: (id: string) => store.measureBet(id, 0),
     },
     { event: "killed", reason: "bet killed", stop: (id: string) => store.killBet(id, "dud", 0) },
-  ])(
-    "drops a dead letter into history once its bet is $event, since no retry could run it",
-    ({ stop, reason }) => {
+  ]) {
+    it(`drops a dead letter into history once its bet is ${event}, since no retry could run it`, () => {
       foundAcme();
       const bet = launch(firstProduct().id);
       const priya = store.createEmployee(recruit("Priya"));
@@ -266,10 +272,10 @@ describe("bets", () => {
 
       stop(bet.id);
 
-      expect(store.queryTasks({ status: ["dead"] })).toEqual([]);
-      expect(stateOf(task.id)).toMatchObject({ kind: "dropped", reason });
-    },
-  );
+      assert.deepEqual(store.queryTasks({ status: ["dead"] }), []);
+      assert.partialDeepStrictEqual(stateOf(task.id), { kind: "dropped", reason });
+    });
+  }
 
   it("drops a dead letter into history once its product retired, on a bet or on none", () => {
     foundAcme([hire("Mae"), hire("Priya")]);
@@ -297,9 +303,15 @@ describe("bets", () => {
     store.initStore();
     store.killProduct(side.id, "dud", null);
 
-    expect(store.queryTasks({ status: ["dead"] })).toEqual([]);
-    expect(stateOf(onBet.id)).toMatchObject({ kind: "dropped", reason: "product retired" });
-    expect(stateOf(onNone.id)).toMatchObject({ kind: "dropped", reason: "product retired" });
+    assert.deepEqual(store.queryTasks({ status: ["dead"] }), []);
+    assert.partialDeepStrictEqual(stateOf(onBet.id), {
+      kind: "dropped",
+      reason: "product retired",
+    });
+    assert.partialDeepStrictEqual(stateOf(onNone.id), {
+      kind: "dropped",
+      reason: "product retired",
+    });
   });
 
   it("drops the retiring run's own work when it fails, parks, asks or is cut off, never queueing it without its product", () => {
@@ -327,19 +339,20 @@ describe("bets", () => {
     const cut = run("cut");
     store.killProduct(side.id, "dud", "mae");
 
-    expect(store.failTask(failing, "run-fail", "boom")).toEqual({ kind: "dropped" });
-    expect(store.parkTask(parking, "run-park", 0, "usage limit")).toEqual({ kind: "dropped" });
-    expect(
+    assert.deepEqual(store.failTask(failing, "run-fail", "boom"), { kind: "dropped" });
+    assert.deepEqual(store.parkTask(parking, "run-park", 0, "usage limit"), { kind: "dropped" });
+    assert.deepEqual(
       store.settleTask(asking, "run-ask", {
         ask: { question: "Ship it?", type: "question" },
         kind: "blocked",
         summary: null,
       }),
-    ).toEqual({ kind: "dropped" });
+      { kind: "dropped" },
+    );
     store.initStore();
 
     for (const id of [failing, parking, asking, cut]) {
-      expect(stateOf(id)).toEqual({ kind: "dropped", reason: "product retired" });
+      assert.deepEqual(stateOf(id), { kind: "dropped", reason: "product retired" });
     }
   });
 
@@ -351,12 +364,15 @@ describe("bets", () => {
     const states = workOn(bet.id);
     const untouched = store.createTask({ betId: other.id, origin: "work", title: "Elsewhere" });
     store.setBetReading(bet.id, 60, 1);
-    expect(store.judgeBets(1, 0).map((b) => b.state.kind)).toEqual(["won"]);
-    expect(states()).toEqual(["dropped", "dropped", "running", "dropped"]);
-    expect(store.getTask(untouched.id)?.state.kind).toBe("todo");
+    assert.deepEqual(
+      store.judgeBets(1, 0).map((b) => b.state.kind),
+      ["won"],
+    );
+    assert.deepEqual(states(), ["dropped", "dropped", "running", "dropped"]);
+    assert.equal(store.getTask(untouched.id)?.state.kind, "todo");
   });
 
-  it("announces a verdict whose work's save refuses the drop, and never runs that work", () => {
+  it("announces a verdict whose work's save refuses the drop, and never runs that work", (t) => {
     foundAcme();
     const product = firstProduct();
     const bet = launch(product.id);
@@ -379,19 +395,22 @@ describe("bets", () => {
     store.claimTask(stuck.id, priya.id);
     store.setBetReading(bet.id, 60, 1);
     const undo = refuseWritesTo(taskFile(stuck.id));
-    vi.spyOn(console, "error");
+    t.mock.method(console, "error");
 
     try {
-      expect(store.judgeBets(1, 0).map((b) => b.state.kind)).toEqual(["won"]);
+      assert.deepEqual(
+        store.judgeBets(1, 0).map((b) => b.state.kind),
+        ["won"],
+      );
     } finally {
       undo();
-      vi.restoreAllMocks();
+      mock.restoreAll();
     }
 
-    expect(stateOf(dropped.id)).toEqual({ kind: "dropped", reason: "bet closed" });
-    expect(stateOf(stuck.id)?.kind).toBe("queued");
-    expect(store.lockTaskForRun(stuck.id, "run-1")).toBeNull();
-    expect(stateOf(stuck.id)).toEqual({ kind: "dropped", reason: "bet closed" });
+    assert.deepEqual(stateOf(dropped.id), { kind: "dropped", reason: "bet closed" });
+    assert.equal(stateOf(stuck.id)?.kind, "queued");
+    assert.equal(store.lockTaskForRun(stuck.id, "run-1"), null);
+    assert.deepEqual(stateOf(stuck.id), { kind: "dropped", reason: "bet closed" });
   });
 
   it("drops a run's task when its bet stops taking work while it runs", () => {
@@ -405,12 +424,12 @@ describe("bets", () => {
     store.killBet(killed.id, "dud", 0);
     store.measureBet(measured.id, 0);
 
-    expect(store.failTask(failing, "run-1", "boom")).toEqual({ kind: "dropped" });
-    expect(store.parkTask(parking, "run-1", 0, "usage limit")).toEqual({ kind: "dropped" });
-    expect(store.getTask(failing)).toBeNull();
-    expect(store.getTask(parking)).toBeNull();
-    expect(stateOf(failing)).toEqual({ kind: "dropped", reason: "bet closed" });
-    expect(stateOf(parking)).toEqual({ kind: "dropped", reason: "bet is measuring" });
+    assert.deepEqual(store.failTask(failing, "run-1", "boom"), { kind: "dropped" });
+    assert.deepEqual(store.parkTask(parking, "run-1", 0, "usage limit"), { kind: "dropped" });
+    assert.equal(store.getTask(failing), null);
+    assert.equal(store.getTask(parking), null);
+    assert.deepEqual(stateOf(failing), { kind: "dropped", reason: "bet closed" });
+    assert.deepEqual(stateOf(parking), { kind: "dropped", reason: "bet is measuring" });
   });
 
   it("drops a run's ask once its bet has closed, but keeps one on a measuring bet", () => {
@@ -423,12 +442,12 @@ describe("bets", () => {
     const onMeasured = running(measured.id, priya.id);
     store.killBet(killed.id, "dud", 0);
     store.measureBet(measured.id, 0);
-    expect(askShipIt(onKilled)).toEqual({ kind: "dropped" });
-    expect(askShipIt(onMeasured)?.kind).toBe("blocked");
-    expect(store.getTask(onKilled)).toBeNull();
-    expect(stateOf(onKilled)).toEqual({ kind: "dropped", reason: "bet closed" });
-    expect(store.resolveBlockedWithAnswer(onKilled, "yes")).toBeNull();
-    expect(store.getTask(onMeasured)?.state.kind).toBe("blocked");
+    assert.deepEqual(askShipIt(onKilled), { kind: "dropped" });
+    assert.equal(askShipIt(onMeasured)?.kind, "blocked");
+    assert.equal(store.getTask(onKilled), null);
+    assert.deepEqual(stateOf(onKilled), { kind: "dropped", reason: "bet closed" });
+    assert.equal(store.resolveBlockedWithAnswer(onKilled, "yes"), null);
+    assert.equal(store.getTask(onMeasured)?.state.kind, "blocked");
   });
 
   it("puts a failed or parked run's task back on the queue while its bet is open", () => {
@@ -438,10 +457,19 @@ describe("bets", () => {
     const failing = running(bet.id, priya.id);
     const parking = running(bet.id, priya.id);
 
-    expect(store.failTask(failing, "run-1", "boom")).toMatchObject({ attempts: 1, kind: "retry" });
-    expect(store.parkTask(parking, "run-1", 0, "usage limit")).toEqual({ kind: "parked" });
-    expect(store.getTask(failing)?.state).toMatchObject({ kind: "queued", lastError: "boom" });
-    expect(store.getTask(parking)?.state).toMatchObject({ kind: "queued", nextAttemptAt: 0 });
+    assert.partialDeepStrictEqual(store.failTask(failing, "run-1", "boom"), {
+      attempts: 1,
+      kind: "retry",
+    });
+    assert.deepEqual(store.parkTask(parking, "run-1", 0, "usage limit"), { kind: "parked" });
+    assert.partialDeepStrictEqual(store.getTask(failing)?.state, {
+      kind: "queued",
+      lastError: "boom",
+    });
+    assert.partialDeepStrictEqual(store.getTask(parking)?.state, {
+      kind: "queued",
+      nextAttemptAt: 0,
+    });
   });
 
   it("drops a run cut off by a restart once its bet stops taking work, and re-queues one on an open bet", () => {
@@ -456,11 +484,11 @@ describe("bets", () => {
 
     store.initStore();
 
-    expect(store.getTask(stopped)).toBeNull();
-    expect(store.listShippedTasks()).toMatchObject([
+    assert.equal(store.getTask(stopped), null);
+    assert.partialDeepStrictEqual(store.listShippedTasks(), [
       { attempts: 0, id: stopped, state: { kind: "dropped", reason: "bet is measuring" } },
     ]);
-    expect(store.getTask(live)).toMatchObject({
+    assert.partialDeepStrictEqual(store.getTask(live), {
       attempts: 1,
       state: { kind: "queued", lastError: "Interrupted by app restart" },
     });
@@ -486,7 +514,7 @@ describe("bets", () => {
 
     store.measureBet(bet.id, 0);
 
-    expect(store.getTask(next.id)?.state.kind).toBe("queued");
+    assert.equal(store.getTask(next.id)?.state.kind, "queued");
   });
 
   it("drops the founder's answered step on a measuring bet when it fails, beyond the Inbox's reach", () => {
@@ -509,8 +537,8 @@ describe("bets", () => {
     store.claimTask(next.id, priya.id);
     store.lockTaskForRun(next.id, "run-2");
 
-    expect(store.failTask(next.id, "run-2", "boom")?.kind).toBe("dropped");
-    expect(store.claimTask(next.id, priya.id)).toBeNull();
+    assert.equal(store.failTask(next.id, "run-2", "boom")?.kind, "dropped");
+    assert.equal(store.claimTask(next.id, priya.id), null);
   });
 
   it("re-queues the founder's answered step on a measuring bet when its run parks or is cut off by a restart", () => {
@@ -541,11 +569,14 @@ describe("bets", () => {
     const cutOff = answered();
     store.measureBet(bet.id, 0);
 
-    expect(store.parkTask(parking, "run-2", 0, "usage limit")).toEqual({ kind: "parked" });
+    assert.deepEqual(store.parkTask(parking, "run-2", 0, "usage limit"), { kind: "parked" });
     store.initStore();
 
-    expect(store.getTask(parking)?.state).toMatchObject({ kind: "queued", nextAttemptAt: 0 });
-    expect(store.getTask(cutOff)?.state).toMatchObject({
+    assert.partialDeepStrictEqual(store.getTask(parking)?.state, {
+      kind: "queued",
+      nextAttemptAt: 0,
+    });
+    assert.partialDeepStrictEqual(store.getTask(cutOff)?.state, {
       kind: "queued",
       lastError: "Interrupted by app restart",
     });
@@ -554,7 +585,7 @@ describe("bets", () => {
   it("retires a product with its bets and open work, but never the last one", () => {
     foundAcme();
     const first = firstProduct();
-    expect(() => store.killProduct(first.id, "dud", null)).toThrow("only product");
+    assert.throws(() => store.killProduct(first.id, "dud", null), /only product/u);
     const side = store.createProduct({ description: "a side bet", name: "Side" });
     const bet = launch(side.id);
 
@@ -565,14 +596,23 @@ describe("bets", () => {
       title: "Post",
     });
 
-    expect(store.killProduct(side.id, "no traction", null).map((b) => b.id)).toEqual([bet.id]);
-    expect(store.listProducts().map((p) => p.id)).toEqual([first.id]);
-    expect(store.getBet(bet.id)?.state).toMatchObject({ kind: "killed" });
-    expect(stateOf(task.id)).toEqual({ kind: "dropped", reason: "product retired" });
-    expect(existsSync(path.join(retiredDir(), side.id, "PRODUCT.md"))).toBe(true);
-    expect(existsSync(path.join(productsDir(), side.id))).toBe(false);
+    assert.deepEqual(
+      store.killProduct(side.id, "no traction", null).map((b) => b.id),
+      [bet.id],
+    );
+    assert.deepEqual(
+      store.listProducts().map((p) => p.id),
+      [first.id],
+    );
+    assert.partialDeepStrictEqual(store.getBet(bet.id)?.state, { kind: "killed" });
+    assert.deepEqual(stateOf(task.id), { kind: "dropped", reason: "product retired" });
+    assert.equal(existsSync(path.join(retiredDir(), side.id, "PRODUCT.md")), true);
+    assert.equal(existsSync(path.join(productsDir(), side.id)), false);
     store.initStore();
-    expect(store.listProducts().map((p) => p.id)).toEqual([first.id]);
+    assert.deepEqual(
+      store.listProducts().map((p) => p.id),
+      [first.id],
+    );
   });
 
   it("refuses a sixth live product, the founder's included, until one is retired", () => {
@@ -584,12 +624,13 @@ describe("bets", () => {
     }
 
     const sixth = { description: "one too many", name: "Six" };
-    expect(() => store.createProduct(sixth)).toThrow(
-      "The company already runs 5 products; kill_product one before starting another.",
+    assert.throws(
+      () => store.createProduct(sixth),
+      /The company already runs 5 products; kill_product one before starting another\./u,
     );
-    expect(store.listProducts()).toHaveLength(5);
+    assert.equal(store.listProducts().length, 5);
     store.killProduct(second.id, "no traction", null);
-    expect(store.createProduct(sixth).name).toBe("Six");
+    assert.equal(store.createProduct(sixth).name, "Six");
   });
 
   it("refuses to retire a product a teammate's run is working in, but not the caller's own", () => {
@@ -609,13 +650,16 @@ describe("bets", () => {
     store.lockTaskForRun(task.id, "run-1");
 
     for (const by of [null, "mae"]) {
-      expect(() => store.killProduct(side.id, "dud", by)).toThrow("Priya is mid-run on Side");
+      assert.throws(() => store.killProduct(side.id, "dud", by), /Priya is mid-run on Side/u);
     }
 
-    expect(store.getBet(bet.id)?.state.kind).toBe("open");
-    expect(existsSync(path.join(productsDir(), side.id, "PRODUCT.md"))).toBe(true);
-    expect(store.killProduct(side.id, "dud", "priya").map((b) => b.id)).toEqual([bet.id]);
-    expect(store.getProduct(side.id)).toBeNull();
+    assert.equal(store.getBet(bet.id)?.state.kind, "open");
+    assert.equal(existsSync(path.join(productsDir(), side.id, "PRODUCT.md")), true);
+    assert.deepEqual(
+      store.killProduct(side.id, "dud", "priya").map((b) => b.id),
+      [bet.id],
+    );
+    assert.equal(store.getProduct(side.id), null);
   });
 
   it("retires the first product with its code, as any other; its successor is still pointed at shared/", () => {
@@ -625,16 +669,20 @@ describe("bets", () => {
     const next = store.createProduct({ description: "the pivot", name: "Next" });
     store.killProduct(first.id, "no traction", null);
     const archived = path.join(retiredDir(), first.id);
-    expect(existsSync(path.join(archived, "PRODUCT.md"))).toBe(true);
-    expect(readFileSync(path.join(archived, "workspace", "index.html"), "utf-8")).toBe(
+    assert.equal(existsSync(path.join(archived, "PRODUCT.md")), true);
+    assert.equal(
+      readFileSync(path.join(archived, "workspace", "index.html"), "utf-8"),
       "the old app",
     );
-    expect(existsSync(path.join(productsDir(), first.id))).toBe(false);
-    expect(existsSync(co.workspaceDir)).toBe(true);
+    assert.equal(existsSync(path.join(productsDir(), first.id)), false);
+    assert.equal(existsSync(co.workspaceDir), true);
     store.initStore();
     const company = store.requireCompany();
-    expect(store.listProducts().map((p) => p.id)).toEqual([next.id]);
-    expect(runPreamble(store.requireProduct(next.id), company)).toContain(sharedDir());
+    assert.deepEqual(
+      store.listProducts().map((p) => p.id),
+      [next.id],
+    );
+    assert.ok(runPreamble(store.requireProduct(next.id), company).includes(sharedDir()));
   });
 
   it("hands a company left with no products a first one with a workspace of its own and nothing shipped", () => {
@@ -646,12 +694,12 @@ describe("bets", () => {
     rmSync(path.join(productsDir(), next.id), { recursive: true });
     store.initStore();
     const [only, ...rest] = store.listProducts();
-    expect(rest).toEqual([]);
-    expect(only?.id).not.toBe(first.id);
-    expect(only).toMatchObject({ revenueUsd: null, ships: 0, users: null });
-    expect(only?.workspaceDir).toBe(productWorkspace(only?.id ?? ""));
-    expect(existsSync(only?.workspaceDir ?? "")).toBe(true);
-    expect(store.getCompany()?.ships).toBe(1);
+    assert.deepEqual(rest, []);
+    assert.notEqual(only?.id, first.id);
+    assert.partialDeepStrictEqual(only, { revenueUsd: null, ships: 0, users: null });
+    assert.equal(only?.workspaceDir, productWorkspace(only?.id ?? ""));
+    assert.equal(existsSync(only?.workspaceDir ?? ""), true);
+    assert.equal(store.getCompany()?.ships, 1);
   });
 
   it("leaves a product boot could not read to the load report, and gives its code to no stand-in", () => {
@@ -662,13 +710,19 @@ describe("bets", () => {
     writeFileSync(file, "garbage");
 
     const report = store.initStore();
-    expect(report.skipped.map((s) => s.kind)).toEqual(["product"]);
-    expect(store.listProducts()).toEqual([]);
-    expect(readdirSync(productsDir())).toEqual([first.id]);
+    assert.deepEqual(
+      report.skipped.map((s) => s.kind),
+      ["product"],
+    );
+    assert.deepEqual(store.listProducts(), []);
+    assert.deepEqual(readdirSync(productsDir()), [first.id]);
 
     writeFileSync(file, written);
     store.initStore();
-    expect(store.listProducts().map((p) => p.id)).toEqual([first.id]);
+    assert.deepEqual(
+      store.listProducts().map((p) => p.id),
+      [first.id],
+    );
   });
 
   it("still counts a product boot could not read as the company's, so its paid orders are kept", () => {
@@ -678,9 +732,9 @@ describe("bets", () => {
 
     store.initStore();
 
-    expect(store.getProduct(side.id)).toBeNull();
-    expect(store.madeProduct(side.id)).toBe(true);
-    expect(store.madeProduct("elsewhere")).toBe(false);
+    assert.equal(store.getProduct(side.id), null);
+    assert.equal(store.madeProduct(side.id), true);
+    assert.equal(store.madeProduct("elsewhere"), false);
   });
 
   it("holds queued work on a product boot could not read, rather than run it in shared/, until the file reads again", () => {
@@ -693,11 +747,11 @@ describe("bets", () => {
     writeFileSync(file, "garbage");
 
     store.initStore();
-    expect(store.lockTaskForRun(task.id, "run-1")).toBeNull();
-    expect(stateOf(task.id)?.kind).toBe("queued");
+    assert.equal(store.lockTaskForRun(task.id, "run-1"), null);
+    assert.equal(stateOf(task.id)?.kind, "queued");
 
     writeFileSync(file, written);
     store.initStore();
-    expect(store.lockTaskForRun(task.id, "run-1")?.state.kind).toBe("running");
+    assert.equal(store.lockTaskForRun(task.id, "run-1")?.state.kind, "running");
   });
 });

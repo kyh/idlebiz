@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import type { ActivityEvent } from "@repo/domain/activity";
 import type { BlockedAsk, Company } from "@repo/domain/domain";
 import { alertOf, askLine, noteOf } from "./founder-alerts.ts";
@@ -51,47 +52,53 @@ const endedOn = (settled: "blocked" | "done") =>
 
 describe("what a closed window tells the founder", () => {
   it("names each kind of ask by what it needs", () => {
-    expect(askLine({ question: "Which domain?", type: "question" }, "Priya")).toBe(
+    assert.equal(
+      askLine({ question: "Which domain?", type: "question" }, "Priya"),
       "Priya asks: Which domain?",
     );
-    expect(
+    assert.equal(
       askLine(
         { action: "Post the launch thread", draft: null, instructions: "", type: "action" },
         "Priya",
       ),
-    ).toBe("Priya needs you to: Post the launch thread");
-    expect(
+      "Priya needs you to: Post the launch thread",
+    );
+    assert.equal(
       askLine(
         { integration: "stripe", productId: null, reason: "to charge", type: "integration" },
         "Priya",
       ),
-    ).toBe("Priya needs Stripe connected");
-    expect(askLine({ command: "deploy acme", rule: "deploy", type: "approval" }, "Priya")).toBe(
+      "Priya needs Stripe connected",
+    );
+    assert.equal(
+      askLine({ command: "deploy acme", rule: "deploy", type: "approval" }, "Priya"),
       "Sign off: deploy acme",
     );
   });
 
   it("cuts a long line to one", () => {
     const line = askLine({ question: `Which\n${"x".repeat(200)}`, type: "question" }, "Priya");
-    expect(line).toHaveLength(80);
-    expect(line).not.toContain("\n");
-    expect(line.endsWith("…")).toBe(true);
+    assert.equal(line.length, 80);
+    assert.ok(!line.includes("\n"));
+    assert.equal(line.endsWith("…"), true);
   });
 
   it("asks for a sign-off once its run ends on it, unless the founder gave it in advance", () => {
-    expect(alertOf(endedOn("blocked"), lookup([], deploy))).toBe(
+    assert.equal(
+      alertOf(endedOn("blocked"), lookup([], deploy)),
       "Sign off: deploy acme to production",
     );
-    expect(alertOf(endedOn("blocked"), lookup(["payments"], deploy))).toBe(
+    assert.equal(
+      alertOf(endedOn("blocked"), lookup(["payments"], deploy)),
       "Sign off: deploy acme to production",
     );
-    expect(alertOf(endedOn("blocked"), lookup(["deploy"], deploy))).toBeNull();
-    expect(alertOf(endedOn("blocked"), lookup([], null))).toBeNull();
-    expect(alertOf(endedOn("done"), lookup([], deploy))).toBeNull();
+    assert.equal(alertOf(endedOn("blocked"), lookup(["deploy"], deploy)), null);
+    assert.equal(alertOf(endedOn("blocked"), lookup([], null)), null);
+    assert.equal(alertOf(endedOn("done"), lookup([], deploy)), null);
   });
 
   it("says nothing while the run that asked is still going", () => {
-    expect(
+    assert.equal(
       alertOf(
         {
           createdAt: 1,
@@ -104,18 +111,21 @@ describe("what a closed window tells the founder", () => {
         },
         lookup([], deploy),
       ),
-    ).toBeNull();
+      null,
+    );
   });
 
   it("tells of an open order card, a spent budget and a verdict, and nothing routine", () => {
     const card = { createdAt: 1, id: 2, kind: "order.card", message: "Paid orders wait" } as const;
-    expect(alertOf({ ...card, payload: { open: true, taskId: "t2" } }, lookup([], null))).toBe(
+    assert.equal(
+      alertOf({ ...card, payload: { open: true, taskId: "t2" } }, lookup([], null)),
       "Order card: Paid orders wait",
     );
-    expect(
+    assert.equal(
       alertOf({ ...card, payload: { open: false, taskId: "t2" } }, lookup([], null)),
-    ).toBeNull();
-    expect(
+      null,
+    );
+    assert.match(
       alertOf(
         {
           createdAt: 1,
@@ -124,9 +134,10 @@ describe("what a closed window tells the founder", () => {
           payload: { budget: { capUsd: 5, mode: "capped" }, spentUsd: 5 },
         },
         lookup([], null),
-      ),
-    ).toMatch(/^Out of budget/u);
-    expect(
+      ) ?? "",
+      /^Out of budget/u,
+    );
+    assert.equal(
       alertOf(
         {
           createdAt: 1,
@@ -137,8 +148,9 @@ describe("what a closed window tells the founder", () => {
         },
         lookup([], null),
       ),
-    ).toBe("Bet won: Launch post");
-    expect(
+      "Bet won: Launch post",
+    );
+    assert.equal(
       alertOf(
         {
           createdAt: 1,
@@ -150,15 +162,16 @@ describe("what a closed window tells the founder", () => {
         },
         lookup([], null),
       ),
-    ).toBeNull();
+      null,
+    );
   });
 
   it("posts a burst as one notification", () => {
-    expect(noteOf(["Sign off: deploy acme"])).toEqual({
+    assert.deepEqual(noteOf(["Sign off: deploy acme"]), {
       body: "Sign off: deploy acme — open IdleBiz to see it.",
       title: "IdleBiz needs you",
     });
-    expect(noteOf(["a", "b", "c", "d"])).toEqual({
+    assert.deepEqual(noteOf(["a", "b", "c", "d"]), {
       body: "a\nb\nc",
       title: "4 things need you in IdleBiz",
     });

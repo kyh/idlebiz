@@ -1,7 +1,8 @@
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import {
   SYSTEM_PATH,
   accountOf,
@@ -63,7 +64,7 @@ describe("main's environment", () => {
       null,
     );
 
-    expect(Object.keys(env).toSorted()).toStrictEqual([
+    assert.deepEqual(Object.keys(env).toSorted(), [
       "ANTHROPIC_BASE_URL",
       "BASH_ENV",
       "CLAUDE_BIN",
@@ -95,7 +96,7 @@ describe("main's environment", () => {
       kai("/var/folders/x/T/", "/scratch/save"),
     );
 
-    expect(env).toStrictEqual({
+    assert.deepEqual(env, {
       ANTHROPIC_API_KEY: "sk",
       HOME: "/Users/kai",
       HTTPS_PROXY: "http://127.0.0.1:8080",
@@ -112,7 +113,7 @@ describe("main's environment", () => {
   it("names no temp folder or save macOS and the arguments did not", () => {
     const env = mainEnv(each(LAUNCHD_SET), kai(null, null));
 
-    expect(env).toStrictEqual({
+    assert.deepEqual(env, {
       HOME: "/Users/kai",
       LOGNAME: "kai",
       PATH: SYSTEM_PATH,
@@ -124,19 +125,23 @@ describe("main's environment", () => {
 
 describe("the account", () => {
   it("is the user database's", () => {
-    expect(
+    assert.deepEqual(
       accountOf({ homedir: "/Users/kai", shell: "/bin/zsh", username: "kai" }, "/var/T/"),
-    ).toStrictEqual({ home: "/Users/kai", name: "kai", shell: "/bin/zsh", temp: "/var/T/" });
-    expect(
+      { home: "/Users/kai", name: "kai", shell: "/bin/zsh", temp: "/var/T/" },
+    );
+    assert.equal(
       accountOf({ homedir: "/Users/kai", shell: "/bin/zsh", username: "kai" }, "T").temp,
-    ).toBeNull();
+      null,
+    );
   });
 
   it("refuses a home that is no folder and an account with no shell", () => {
-    expect(() => accountOf({ homedir: "kai", shell: "/bin/zsh", username: "kai" }, null)).toThrow(
+    assert.throws(
+      () => accountOf({ homedir: "kai", shell: "/bin/zsh", username: "kai" }, null),
       /no home folder/u,
     );
-    expect(() => accountOf({ homedir: "/Users/kai", shell: null, username: "kai" }, null)).toThrow(
+    assert.throws(
+      () => accountOf({ homedir: "/Users/kai", shell: null, username: "kai" }, null),
       /no login shell/u,
     );
   });
@@ -144,16 +149,16 @@ describe("the account", () => {
 
 describe("the save", () => {
   it("is the one --root= names, a whole token", () => {
-    expect(rootArg(["-psn_0_1", "--root=/scratch/save"])).toBe("/scratch/save");
-    expect(rootArg(["--root="])).toBeNull();
-    expect(rootArg(["--root", "/scratch/save"])).toBeNull();
-    expect(rootArg([])).toBeNull();
+    assert.equal(rootArg(["-psn_0_1", "--root=/scratch/save"]), "/scratch/save");
+    assert.equal(rootArg(["--root="]), null);
+    assert.equal(rootArg(["--root", "/scratch/save"]), null);
+    assert.equal(rootArg([]), null);
   });
 
   it("is ~/.idlebiz, or the override read against the working directory", () => {
-    expect(rootDir("/Users/kai", null, "/w")).toBe("/Users/kai/.idlebiz");
-    expect(rootDir("/Users/kai", "saves/../a/./b", "/w")).toBe("/w/a/b");
-    expect(rootDir("/Users/kai", "/abs", "/w")).toBe("/abs");
+    assert.equal(rootDir("/Users/kai", null, "/w"), "/Users/kai/.idlebiz");
+    assert.equal(rootDir("/Users/kai", "saves/../a/./b", "/w"), "/w/a/b");
+    assert.equal(rootDir("/Users/kai", "/abs", "/w"), "/abs");
   });
 });
 
@@ -161,34 +166,37 @@ describe("main's log", () => {
   const appData = "/Users/kai/Library/Application Support";
 
   it("goes where Console lists a Mac app's logs when packaged", () => {
-    expect(logsDir(true, "/Users/kai", appData, "/elsewhere")).toBe(
+    assert.equal(
+      logsDir(true, "/Users/kai", appData, "/elsewhere"),
       "/Users/kai/Library/Logs/IdleBiz",
     );
   });
 
   it("keeps a development shell's apart, one folder a save", () => {
-    expect(logsDir(false, "/Users/kai", appData, "/Users/kai/.idlebiz")).toBe(
+    assert.equal(
+      logsDir(false, "/Users/kai", appData, "/Users/kai/.idlebiz"),
       `${appData}/IdleBiz (dev)/logs`,
     );
 
     const one = logsDir(false, "/Users/kai", appData, "/tmp/a");
     const other = logsDir(false, "/Users/kai", appData, "/tmp/b");
 
-    expect(one).toMatch(/\/IdleBiz \(dev\)\/roots\/[0-9a-f]{16}\/logs$/u);
-    expect(one).not.toBe(other);
+    assert.match(one, /\/IdleBiz \(dev\)\/roots\/[0-9a-f]{16}\/logs$/u);
+    assert.notEqual(one, other);
   });
 });
 
 describe("the runtime", () => {
   it("is the checkout's server on the terminal's node in development", () => {
-    expect(
+    assert.deepEqual(
       resolveRuntime({
         appPath: "/repo/apps/desktop",
         execPath: "/repo/node_modules/electron/Electron",
         packaged: false,
         resourcesPath: "/nowhere",
       }),
-    ).toStrictEqual({ cliDir: "/repo/apps/cli", node: "node" });
+      { cliDir: "/repo/apps/cli", node: "node" },
+    );
   });
 
   it("is the app's own node and server, and refuses an incomplete install", () => {
@@ -203,7 +211,7 @@ describe("the runtime", () => {
       resourcesPath: path.join(app, "Resources"),
     };
 
-    expect(() => resolveRuntime(where)).toThrow(/MacOS\/node is missing/u);
+    assert.throws(() => resolveRuntime(where), /MacOS\/node is missing/u);
 
     mkdirSync(macos, { recursive: true });
     writeFileSync(path.join(macos, "node"), "");
@@ -211,10 +219,10 @@ describe("the runtime", () => {
     mkdirSync(path.join(server, "resources", "skills"), { recursive: true });
     writeFileSync(path.join(server, "dist", "index.js"), "");
 
-    expect(() => resolveRuntime(where)).toThrow(/page\/index.html is missing/u);
+    assert.throws(() => resolveRuntime(where), /page\/index.html is missing/u);
 
     writeFileSync(path.join(server, "dist", "page", "index.html"), "");
 
-    expect(resolveRuntime(where)).toStrictEqual({ cliDir: server, node: path.join(macos, "node") });
+    assert.deepEqual(resolveRuntime(where), { cliDir: server, node: path.join(macos, "node") });
   });
 });

@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 
 import sitemap from "#/app/sitemap.ts";
 import { siteConfig } from "#/lib/site-config.ts";
@@ -62,16 +63,16 @@ const legalPages = [privacyPage, termsPage];
 
 describe("heading anchors", () => {
   it("slug a heading the way GitHub does, so the Markdown twin's links resolve too", () => {
-    expect(headingSlug("Tracking & Other Technologies")).toBe("tracking--other-technologies");
-    expect(headingSlug("11. Dispute Resolution")).toBe("11-dispute-resolution");
-    expect(headingSlug("Data Processing outside Europe")).toBe("data-processing-outside-europe");
+    assert.equal(headingSlug("Tracking & Other Technologies"), "tracking--other-technologies");
+    assert.equal(headingSlug("11. Dispute Resolution"), "11-dispute-resolution");
+    assert.equal(headingSlug("Data Processing outside Europe"), "data-processing-outside-europe");
   });
 
   it("number a repeated heading rather than give two headings one id", () => {
     const anchors = [...headingAnchors(privacyPage.blocks).values()];
-    expect(anchors).toContain("retention");
-    expect(anchors).toContain("retention-1");
-    expect(new Set(anchors).size).toBe(anchors.length);
+    assert.ok(anchors.includes("retention"));
+    assert.ok(anchors.includes("retention-1"));
+    assert.equal(new Set(anchors).size, anchors.length);
   });
 
   it("back every in-page link on every page", () => {
@@ -84,8 +85,8 @@ describe("heading anchors", () => {
         }
 
         const target = pathname ? findProsePage(pathname) : page;
-        expect(target, href).toBeDefined();
-        expect([...headingAnchors(target?.blocks ?? []).values()], href).toContain(fragment);
+        assert.notEqual(target, undefined, href);
+        assert.ok([...headingAnchors(target?.blocks ?? []).values()].includes(fragment), href);
       }
     }
   });
@@ -95,7 +96,7 @@ describe("the Privacy Policy", () => {
   const markdown = renderProsePageMarkdown(privacyPage);
 
   it("keeps the template's sections, in its order", () => {
-    expect(headingsOf(privacyPage)).toEqual([
+    assert.deepEqual(headingsOf(privacyPage), [
       "Personal information we collect",
       "Tracking & Other Technologies",
       "How we use your personal information",
@@ -114,32 +115,34 @@ describe("the Privacy Policy", () => {
   });
 
   it("states its effective date in words", () => {
-    expect(legalRevisedOn).toBe("November 25, 2026");
+    assert.equal(legalRevisedOn, "November 25, 2026");
   });
 
   it("opens with its effective date and an index of every section", () => {
-    expect(markdown).toContain(`Effective as of ${legalRevisedOn}.`);
+    assert.ok(markdown.includes(`Effective as of ${legalRevisedOn}.`));
 
     const index = headingsOf(privacyPage)
       .map((heading) => `- [${heading}](#${headingSlug(heading)})`)
       .join("\n");
 
-    expect(markdown).toContain(`**Index**\n\n${index}\n`);
+    assert.ok(markdown.includes(`**Index**\n\n${index}\n`));
   });
 
   it("points its previous versions at the history of the file that holds its text", () => {
-    expect(linksOf(privacyPage)).toContain(
-      `${siteConfig.repository}/commits/main/${legalSourcePath}`,
+    assert.ok(
+      linksOf(privacyPage).includes(`${siteConfig.repository}/commits/main/${legalSourcePath}`),
     );
     const root = path.resolve(import.meta.dirname, "../../../../..");
-    expect(path.join(root, legalSourcePath)).toBe(
+    assert.equal(
+      path.join(root, legalSourcePath),
       path.join(import.meta.dirname, "site-content.ts"),
     );
-    expect(existsSync(path.join(root, legalSourcePath))).toBe(true);
+    assert.equal(existsSync(path.join(root, legalSourcePath)), true);
   });
 
   it("names the founder, not us, as the one answerable for buyers' data", () => {
-    expect(markdown).toMatch(
+    assert.match(
+      markdown,
       /we never receive it: you, as the founder running the company, decide how your buyers' personal information is used/u,
     );
   });
@@ -153,13 +156,13 @@ describe("the Privacy Policy", () => {
       "never handed to your employees",
       "sends us nothing about you or your company",
     ]) {
-      expect(markdown).toContain(promise);
+      assert.ok(markdown.includes(promise));
     }
   });
 
   it("says Kaiyu Hsu is the controller, with no representative or officer it does not have", () => {
-    expect(markdown).toContain("Kaiyu Hsu, who provides IdleBiz, is the controller");
-    expect(markdown).not.toMatch(/Representative in the|Data Protection Officer/u);
+    assert.ok(markdown.includes("Kaiyu Hsu, who provides IdleBiz, is the controller"));
+    assert.doesNotMatch(markdown, /Representative in the|Data Protection Officer/u);
   });
 });
 
@@ -167,7 +170,7 @@ describe("the Terms of Use", () => {
   const markdown = renderProsePageMarkdown(termsPage);
 
   it("numbers its eleven sections as the template does, so cross-references hold", () => {
-    expect(headingsOf(termsPage)).toEqual([
+    assert.deepEqual(headingsOf(termsPage), [
       "1. Accounts",
       "2. Access to the Site",
       "3. Privacy",
@@ -183,81 +186,94 @@ describe("the Terms of Use", () => {
   });
 
   it("is version 1.0, revised on the same day the Privacy Policy took effect", () => {
-    expect(markdown).toContain(`**Version 1.0 Last revised:** ${legalRevisedOn}`);
+    assert.ok(markdown.includes(`**Version 1.0 Last revised:** ${legalRevisedOn}`));
   });
 
   it("defines the Site as the website and the desktop app, run by Kaiyu Hsu", () => {
-    expect(markdown).toMatch(
+    assert.match(
+      markdown,
       /The website located at idlebiz\.com, together with the IdleBiz desktop app for macOS \(collectively, the "\*\*Site\*\*"\) is owned and operated by Kaiyu Hsu/u,
     );
   });
 
   it("claims no open-source license, since the repository has none", () => {
-    expect(markdown).toContain("It is not released under an open-source license");
-    expect(markdown).not.toMatch(/MIT License|licensed under the/u);
+    assert.ok(markdown.includes("It is not released under an open-source license"));
+    assert.doesNotMatch(markdown, /MIT License|licensed under the/u);
   });
 
   it("links the Privacy Policy", () => {
-    expect(linksOf(termsPage)).toContain("/privacy");
+    assert.ok(linksOf(termsPage).includes("/privacy"));
   });
 
   it("is served, in the sitemap and in the lists agents read, but not in the visible footer or any page's text", () => {
     const termsUrl = `${siteConfig.url}${termsPage.path}`;
-    expect(findProsePage(termsPage.path)).toBe(termsPage);
-    expect(sitemap().map(({ url }) => url)).toContain(termsUrl);
-    expect(siteLinks.map(({ href }) => href)).toContain(termsPage.path);
+    assert.equal(findProsePage(termsPage.path), termsPage);
+    assert.ok(
+      sitemap()
+        .map(({ url }) => url)
+        .includes(termsUrl),
+    );
+    assert.ok(siteLinks.map(({ href }) => href).includes(termsPage.path));
 
     for (const list of [renderLlmsTxt(), renderHomeMarkdown(), renderNotFoundMarkdown("/nope")]) {
-      expect(list).toContain(`[${termsPage.title}](${termsUrl})`);
+      assert.ok(list.includes(`[${termsPage.title}](${termsUrl})`));
     }
 
-    expect(prosePages).not.toContain(termsPage);
+    assert.ok(!prosePages.includes(termsPage));
 
     for (const page of servedPages) {
-      expect(linksOf(page).map((href) => href.split("#")[0])).not.toContain(termsPage.path);
+      assert.ok(
+        !linksOf(page)
+          .map((href) => href.split("#")[0])
+          .includes(termsPage.path),
+      );
     }
   });
 
   it("resolves disputes before JAMS in San Francisco County, under California law", () => {
-    expect(markdown).toContain("administered by JAMS");
-    expect(markdown).toContain("the laws of the State of California");
-    expect(markdown).toContain(
-      "the state and federal courts located in San Francisco County, California",
+    assert.ok(markdown.includes("administered by JAMS"));
+    assert.ok(markdown.includes("the laws of the State of California"));
+    assert.ok(
+      markdown.includes("the state and federal courts located in San Francisco County, California"),
     );
-    expect(markdown).not.toMatch(/DecisionLayer/u);
+    assert.doesNotMatch(markdown, /DecisionLayer/u);
   });
 });
 
 describe("both legal documents", () => {
   it("end with General Legal's credit, after a divider", () => {
     for (const page of legalPages) {
-      expect(page.blocks.at(-2)).toEqual({ kind: "rule" });
-      expect(page.blocks.at(-1)).toEqual({ kind: "paragraph", runs: [generalLegalCredit] });
+      assert.deepEqual(page.blocks.at(-2), { kind: "rule" });
+      assert.deepEqual(page.blocks.at(-1), { kind: "paragraph", runs: [generalLegalCredit] });
     }
   });
 
   it("leave no placeholder, bracket or drafting note from the template", () => {
     for (const page of legalPages) {
       const markdown = renderProsePageMarkdown(page);
-      expect(markdown).not.toMatch(/<mark>|INSERT|\{\{|\bTBD\b/u);
-      expect(markdown).not.toMatch(/\[[^\]]*\](?!\()/u);
+      assert.doesNotMatch(markdown, /<mark>|INSERT|\{\{|\bTBD\b/u);
+      assert.doesNotMatch(markdown, /\[[^\]]*\](?!\()/u);
     }
   });
 
   it("give one email address for every request", () => {
     for (const page of legalPages) {
       const mail = linksOf(page).filter((href) => href.startsWith("mailto:"));
-      expect(mail.length).toBeGreaterThan(0);
-      expect(new Set(mail)).toEqual(new Set([`mailto:${siteConfig.email}`]));
+      assert.ok(mail.length > 0);
+      assert.deepEqual(new Set(mail), new Set([`mailto:${siteConfig.email}`]));
     }
   });
 
   it("set the minimum age at 18", () => {
-    expect(renderProsePageMarkdown(termsPage)).toContain(
-      "You must be at least 18 years old to use the Site.",
+    assert.ok(
+      renderProsePageMarkdown(termsPage).includes(
+        "You must be at least 18 years old to use the Site.",
+      ),
     );
-    expect(renderProsePageMarkdown(privacyPage)).toContain(
-      "The Service is not intended for use by anyone under 18 years of age.",
+    assert.ok(
+      renderProsePageMarkdown(privacyPage).includes(
+        "The Service is not intended for use by anyone under 18 years of age.",
+      ),
     );
   });
 
@@ -266,7 +282,7 @@ describe("both legal documents", () => {
       for (const block of page.blocks) {
         if (block.kind === "table") {
           for (const row of block.rows) {
-            expect(row).toHaveLength(block.columns.length);
+            assert.equal(row.length, block.columns.length);
           }
         }
       }

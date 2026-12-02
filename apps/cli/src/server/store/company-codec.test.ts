@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { sharedDir } from "../paths.ts";
 import type { Company } from "@repo/domain/domain";
 import { SAVE_FORMAT, SaveFormatError, companyToDoc, docToCompany } from "./company-codec.ts";
@@ -45,40 +46,45 @@ const refusalOf = (doc: FrontmatterDoc) => {
 };
 
 describe("company codec", () => {
-  it.each<Company>([acme, { ...acme, mission: null }])(
-    "round-trips a mission or its absence",
-    (co) => {
-      expect(docToCompany(parseDoc(written(co)))).toEqual(co);
-    },
-  );
+  for (const co of [acme, { ...acme, mission: null }] satisfies Company[]) {
+    it("round-trips a mission or its absence", () => {
+      assert.deepEqual(docToCompany(parseDoc(written(co))), co);
+    });
+  }
 
-  it.each<{ standingSignOffs: Company["standingSignOffs"] }>([
+  for (const { standingSignOffs } of [
     { standingSignOffs: ["deploy"] },
     { standingSignOffs: ["payments"] },
     { standingSignOffs: ["deploy", "payments"] },
-  ])("round-trips standing sign-offs $standingSignOffs", ({ standingSignOffs }) => {
-    const co = { ...acme, standingSignOffs };
-    expect(docToCompany(parseDoc(written(co)))).toEqual(co);
-  });
+  ] satisfies { standingSignOffs: Company["standingSignOffs"] }[]) {
+    it(`round-trips standing sign-offs ${JSON.stringify(standingSignOffs)}`, () => {
+      const co = { ...acme, standingSignOffs };
+      assert.deepEqual(docToCompany(parseDoc(written(co))), co);
+    });
+  }
 
-  it.each([null, ""])("writes no description and no mission line for mission %j", (mission) => {
-    const text = written({ ...acme, mission });
-    expect(text).not.toContain("description:");
-    expect(text.trimEnd().endsWith("# Acme")).toBe(true);
-  });
+  for (const mission of [null, ""]) {
+    it(`writes no description and no mission line for mission ${JSON.stringify(mission)}`, () => {
+      const text = written({ ...acme, mission });
+      assert.ok(!text.includes("description:"));
+      assert.equal(text.trimEnd().endsWith("# Acme"), true);
+    });
+  }
 
-  it.each([
+  for (const { format, writtenBy } of [
     { format: SAVE_FORMAT - 1, writtenBy: "pre-release" },
     { format: SAVE_FORMAT + 1, writtenBy: "newer" },
-  ])("refuses a save stamped format $format as a $writtenBy build's", ({ format, writtenBy }) => {
-    const doc = parseDoc(written(acme));
-    doc.metadata.format = format;
-    expect(refusalOf(doc)?.writtenBy).toBe(writtenBy);
-  });
+  ]) {
+    it(`refuses a save stamped format ${format} as a ${writtenBy} build's`, () => {
+      const doc = parseDoc(written(acme));
+      doc.metadata.format = format;
+      assert.equal(refusalOf(doc)?.writtenBy, writtenBy);
+    });
+  }
 
   it("refuses a save with no stamp as a pre-release build's", () => {
     const doc = parseDoc(written(acme));
     delete doc.metadata.format;
-    expect(refusalOf(doc)?.writtenBy).toBe("pre-release");
+    assert.equal(refusalOf(doc)?.writtenBy, "pre-release");
   });
 });

@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
 import type { JsonValue } from "@repo/domain/json";
@@ -344,9 +345,12 @@ describe("the order pump", () => {
 
     await pumpOrders(NOW, "read");
 
-    expect(store.listOrders().map((o) => o.sessionId)).toEqual(["cs_paid"]);
-    expect(world.creates).toBe(1);
-    expect([...world.orders.values()][0]?.body).toEqual({
+    assert.deepEqual(
+      store.listOrders().map((o) => o.sessionId),
+      ["cs_paid"],
+    );
+    assert.equal(world.creates, 1);
+    assert.deepEqual([...world.orders.values()][0]?.body, {
       external_id: orderIdOf("cs_paid"),
       order_items: [
         {
@@ -372,17 +376,18 @@ describe("the order pump", () => {
       retail_costs: { currency: "USD", shipping: "7.99" },
       shipping: "STANDARD",
     });
-    expect(onlySale()).toMatchObject({
+    assert.partialDeepStrictEqual(onlySale(), {
       collectedCents: 3599,
       paymentIntent: "pi_cs_paid",
       productId,
       stage: { kind: "pricing", printfulId: 9001 },
       variant: { id: 4013, label: "Black / M" },
     });
-    expect(store.recentTeamMessages().at(-1)?.text).toBe(
+    assert.equal(
+      store.recentTeamMessages().at(-1)?.text,
       `📦 Sold Launch tee (Black / M) for $35.99 on ${productId}: it goes to Printful now.`,
     );
-    expect(orderIdOf("cs_paid")).toMatch(/^[\w-]{32}$/u);
+    assert.match(orderIdOf("cs_paid"), /^[\w-]{32}$/u);
   });
 
   it("confirms a draft Printful priced at no more than the buyer paid, once", async () => {
@@ -391,13 +396,13 @@ describe("the order pump", () => {
 
     await pumpUntilSettled(5);
 
-    expect(world.confirmations).toBe(1);
-    expect(onlySale()).toMatchObject({
+    assert.equal(world.confirmations, 1);
+    assert.partialDeepStrictEqual(onlySale(), {
       costCents: 2410,
       printfulStatus: "pending",
       stage: { kind: "confirmed", printfulId: 9001 },
     });
-    expect(orderCards()).toEqual([]);
+    assert.deepEqual(orderCards(), []);
   });
 
   it("never makes an order twice for a checkout read again, or one a restart finds already sent", async () => {
@@ -407,8 +412,8 @@ describe("the order pump", () => {
     await pumpOrders(NOW + 600_000, "read");
     store.initStore();
     await pumpOrders(NOW + 1_200_000, "read");
-    expect(store.listOrders()).toHaveLength(1);
-    expect(world.creates).toBe(1);
+    assert.equal(store.listOrders().length, 1);
+    assert.equal(world.creates, 1);
 
     const [kept] = store.listOrders();
 
@@ -418,9 +423,9 @@ describe("the order pump", () => {
 
     store.updateSale(kept.id, { stage: { kind: "received", tries: 0 } });
     await pumpOrders(NOW + 1_800_000, "read");
-    expect(world.creates).toBe(1);
-    expect(world.confirmations).toBe(1);
-    expect(onlySale().stage).toEqual({ kind: "confirmed", printfulId: 9001 });
+    assert.equal(world.creates, 1);
+    assert.equal(world.confirmations, 1);
+    assert.deepEqual(onlySale().stage, { kind: "confirmed", printfulId: 9001 });
   });
 
   it("never confirms twice when a confirmation's answer is lost", async () => {
@@ -429,8 +434,8 @@ describe("the order pump", () => {
 
     await pumpUntilSettled(4);
 
-    expect(world.confirmations).toBe(1);
-    expect(onlySale()).toMatchObject({
+    assert.equal(world.confirmations, 1);
+    assert.partialDeepStrictEqual(onlySale(), {
       printfulStatus: "pending",
       stage: { kind: "confirmed", printfulId: 9001 },
     });
@@ -442,28 +447,31 @@ describe("the order pump", () => {
 
     await pumpUntilSettled();
 
-    expect(world.confirmations).toBe(0);
-    expect(onlySale()).toMatchObject({
+    assert.equal(world.confirmations, 0);
+    assert.partialDeepStrictEqual(onlySale(), {
       costCents: 3650,
       stage: { kind: "held", printfulId: 9001 },
     });
     const [card] = orderCards();
-    expect(card?.title).toBe(
+    assert.equal(
+      card?.title,
       `Order ${orderIdOf("cs_paid").slice(0, 8)}: Printful wants more than the buyer paid`,
     );
-    expect(card?.assigneeId).toBeNull();
+    assert.equal(card?.assigneeId, null);
     const ask = card?.state.kind === "blocked" ? card.state.ask : null;
-    expect(ask?.type).toBe("action");
-    expect(ask?.type === "action" ? `${ask.action}\n${ask.instructions}` : "").toContain(
-      "Ada Buyer's Launch tee (Black / M), ada@example.com: paid $35.99 on acme, Stripe payment pi_cs_paid\nPrintful charges $36.50 to print and ship it, and the buyer paid $35.99",
+    assert.equal(ask?.type, "action");
+    assert.ok(
+      (ask?.type === "action" ? `${ask.action}\n${ask.instructions}` : "").includes(
+        "Ada Buyer's Launch tee (Black / M), ada@example.com: paid $35.99 on acme, Stripe payment pi_cs_paid\nPrintful charges $36.50 to print and ship it, and the buyer paid $35.99",
+      ),
     );
 
     await pumpUntilSettled();
-    expect(orderCards()).toHaveLength(1);
+    assert.equal(orderCards().length, 1);
     settleOrderCard(card?.id ?? "", { kind: "done", note: "refunded" });
-    expect(orderCards()).toEqual([]);
-    expect(store.listOpenTasks()).toEqual([]);
-    expect(store.recentTeamMessages().at(-1)?.text).toContain("done — refunded");
+    assert.deepEqual(orderCards(), []);
+    assert.deepEqual(store.listOpenTasks(), []);
+    assert.ok(store.recentTeamMessages().at(-1)?.text.includes("done — refunded"));
   });
 
   it("leaves a draft paid other than by card, whose Stripe fee can pass a card's", async () => {
@@ -473,13 +481,14 @@ describe("the order pump", () => {
 
     await pumpUntilSettled();
 
-    expect(world.confirmations).toBe(0);
-    expect(onlySale()).toMatchObject({
+    assert.equal(world.confirmations, 0);
+    assert.partialDeepStrictEqual(onlySale(), {
       costCents: 3400,
       stage: { kind: "held", printfulId: 9001 },
     });
     const [card] = orderCards();
-    expect(card?.title).toBe(
+    assert.equal(
+      card?.title,
       `Order ${orderIdOf("cs_paid").slice(0, 8)}: its buyer paid with klarna, not a card`,
     );
   });
@@ -498,13 +507,16 @@ describe("the order pump", () => {
 
     await pumpOrders(NOW + 600_000, "read");
 
-    expect(onlySale().printfulStatus).toBe("failed");
-    expect(orderCards().map((t) => t.title)).toEqual([
-      `Order ${orderIdOf("cs_paid").slice(0, 8)}: Printful marked it failed`,
-    ]);
+    assert.equal(onlySale().printfulStatus, "failed");
+    assert.deepEqual(
+      orderCards().map((t) => t.title),
+      [`Order ${orderIdOf("cs_paid").slice(0, 8)}: Printful marked it failed`],
+    );
     const [card] = orderCards();
     const ask = card?.state.kind === "blocked" ? card.state.ask : null;
-    expect(ask?.type === "action" ? ask.instructions : "").toContain("refund the buyer in Stripe");
+    assert.ok(
+      (ask?.type === "action" ? ask.instructions : "").includes("refund the buyer in Stripe"),
+    );
   });
 
   it("hands the founder an order Printful's confirmation answers onhold", async () => {
@@ -515,13 +527,14 @@ describe("the order pump", () => {
     await pumpOrders(NOW + 600_000, "track");
     await pumpOrders(NOW + 1_200_000, "track");
 
-    expect(onlySale()).toMatchObject({
+    assert.partialDeepStrictEqual(onlySale(), {
       printfulStatus: "onhold",
       stage: { kind: "confirmed", printfulId: 9001 },
     });
-    expect(orderCards().map((t) => t.title)).toEqual([
-      `Order ${orderIdOf("cs_paid").slice(0, 8)}: Printful marked it onhold`,
-    ]);
+    assert.deepEqual(
+      orderCards().map((t) => t.title),
+      [`Order ${orderIdOf("cs_paid").slice(0, 8)}: Printful marked it onhold`],
+    );
   });
 
   it("hands the founder an order first read failed after its confirmation's answer was lost", async () => {
@@ -535,9 +548,9 @@ describe("the order pump", () => {
 
     await pumpUntilSettled(4);
 
-    expect(world.confirmations).toBe(1);
-    expect(onlySale().printfulStatus).toBe("failed");
-    expect(orderCards()).toHaveLength(1);
+    assert.equal(world.confirmations, 1);
+    assert.equal(onlySale().printfulStatus, "failed");
+    assert.equal(orderCards().length, 1);
   });
 
   it("hands the founder a failed order a restart finds by its external id", async () => {
@@ -558,12 +571,12 @@ describe("the order pump", () => {
 
     await pumpOrders(NOW + 600_000, "track");
 
-    expect(world.creates).toBe(1);
-    expect(onlySale()).toMatchObject({
+    assert.equal(world.creates, 1);
+    assert.partialDeepStrictEqual(onlySale(), {
       printfulStatus: "failed",
       stage: { kind: "confirmed", printfulId: 9001 },
     });
-    expect(orderCards()).toHaveLength(1);
+    assert.equal(orderCards().length, 1);
   });
 
   it("takes on a draft the founder confirmed by hand just before IdleBiz did, with no card", async () => {
@@ -575,12 +588,12 @@ describe("the order pump", () => {
 
     await pumpUntilSettled();
 
-    expect(world.confirmations).toBe(0);
-    expect(onlySale()).toMatchObject({
+    assert.equal(world.confirmations, 0);
+    assert.partialDeepStrictEqual(onlySale(), {
       printfulStatus: "pending",
       stage: { kind: "confirmed", printfulId: 9001 },
     });
-    expect(orderCards()).toEqual([]);
+    assert.deepEqual(orderCards(), []);
   });
 
   it("still ships and tracks a retired product's orders, and takes those its live link still sells", async () => {
@@ -595,12 +608,15 @@ describe("the order pump", () => {
     await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
     await pumpUntilSettled(4);
 
-    expect(world.confirmations).toBe(2);
-    expect(store.listOrders().map((o) => [o.sessionId, o.productId])).toEqual([
-      ["cs_paid", productId],
-      ["cs_later", productId],
-    ]);
-    expect(orderCards()).toEqual([]);
+    assert.equal(world.confirmations, 2);
+    assert.deepEqual(
+      store.listOrders().map((o) => [o.sessionId, o.productId]),
+      [
+        ["cs_paid", productId],
+        ["cs_later", productId],
+      ],
+    );
+    assert.deepEqual(orderCards(), []);
   });
 
   it("still ships what a retired product's switched-off link was paid, even a checkout opened before and paid after", async () => {
@@ -614,16 +630,24 @@ describe("the order pump", () => {
     await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
     await pumpUntilSettled(4);
 
-    expect(world.switchedOff).toEqual([LINK]);
-    expect(store.getListing("launch-tee")?.paymentLink.state.kind).toBe("switched-off");
-    expect(world.confirmations).toBe(2);
-    expect(store.listOrders().map((o) => [o.sessionId, o.productId])).toEqual([
-      ["cs_paid", productId],
-      ["cs_late", productId],
-    ]);
-    expect(orderCards()).toEqual([]);
-    expect(store.recentTeamMessages(50).map((m) => m.text)).toContain(
-      `📦 Sold Launch tee (Black / M) for $35.99 on ${productId}, paid on a link since switched off: it goes to Printful now.`,
+    assert.deepEqual(world.switchedOff, [LINK]);
+    assert.equal(store.getListing("launch-tee")?.paymentLink.state.kind, "switched-off");
+    assert.equal(world.confirmations, 2);
+    assert.deepEqual(
+      store.listOrders().map((o) => [o.sessionId, o.productId]),
+      [
+        ["cs_paid", productId],
+        ["cs_late", productId],
+      ],
+    );
+    assert.deepEqual(orderCards(), []);
+    assert.ok(
+      store
+        .recentTeamMessages(50)
+        .map((m) => m.text)
+        .includes(
+          `📦 Sold Launch tee (Black / M) for $35.99 on ${productId}, paid on a link since switched off: it goes to Printful now.`,
+        ),
     );
   });
 
@@ -634,9 +658,12 @@ describe("the order pump", () => {
 
     await pumpOrders(NOW, "read");
 
-    expect(readFrom()).toEqual([NOW_S - 3601]);
-    expect(orderCards().map((t) => t.title)).toEqual(["Paid orders may have been missed"]);
-    expect(store.listOrders()).toHaveLength(1);
+    assert.deepEqual(readFrom(), [NOW_S - 3601]);
+    assert.deepEqual(
+      orderCards().map((t) => t.title),
+      ["Paid orders may have been missed"],
+    );
+    assert.equal(store.listOrders().length, 1);
   });
 
   it("keeps where the next read starts, holding it for a checkout that may still be paid", async () => {
@@ -651,16 +678,16 @@ describe("the order pump", () => {
 
     await pumpOrders(NOW, "read");
     const foundedAt = store.requireCompany().createdAt;
-    expect(world.checkoutReads).toEqual([Math.floor(foundedAt / 1000) - 1]);
-    expect(readFrom()).toEqual([openedAt - 1]);
+    assert.deepEqual(world.checkoutReads, [Math.floor(foundedAt / 1000) - 1]);
+    assert.deepEqual(readFrom(), [openedAt - 1]);
 
     world.sessions = [
       checkout("cs_open", { created: openedAt, payment_status: "unpaid", status: "expired" }),
     ];
     store.initStore();
     await pumpOrders(NOW, "read");
-    expect(world.checkoutReads.at(-1)).toBe(openedAt - 1);
-    expect(readFrom()).toEqual([NOW_S - 600]);
+    assert.equal(world.checkoutReads.at(-1), openedAt - 1);
+    assert.deepEqual(readFrom(), [NOW_S - 600]);
   });
 
   it("prices a test-mode checkout, then deletes its draft, since nobody paid, even one dearer than the payment", async () => {
@@ -674,15 +701,15 @@ describe("the order pump", () => {
 
     await pumpUntilSettled();
 
-    expect(world.confirmations).toBe(0);
-    expect(world.discards).toBe(1);
-    expect(world.orders.size).toBe(0);
-    expect(onlySale()).toMatchObject({
+    assert.equal(world.confirmations, 0);
+    assert.equal(world.discards, 1);
+    assert.equal(world.orders.size, 0);
+    assert.partialDeepStrictEqual(onlySale(), {
       costCents: 3650,
       printfulStatus: "deleted",
       stage: { kind: "test", printfulId: 9001 },
     });
-    expect(orderCards()).toEqual([]);
+    assert.deepEqual(orderCards(), []);
   });
 
   it("sends nothing for a design that changed since the founder signed it", async () => {
@@ -691,11 +718,12 @@ describe("the order pump", () => {
 
     await pumpOrders(NOW, "read");
 
-    expect(world.creates).toBe(0);
-    expect(onlySale().stage).toMatchObject({ kind: "held", printfulId: null });
-    expect(orderCards().map((t) => t.title)).toEqual([
-      `Order ${orderIdOf("cs_paid").slice(0, 8)}: its design changed`,
-    ]);
+    assert.equal(world.creates, 0);
+    assert.partialDeepStrictEqual(onlySale().stage, { kind: "held", printfulId: null });
+    assert.deepEqual(
+      orderCards().map((t) => t.title),
+      [`Order ${orderIdOf("cs_paid").slice(0, 8)}: its design changed`],
+    );
   });
 
   it("keeps a paid checkout it cannot send, and hands it to the founder", async () => {
@@ -707,11 +735,11 @@ describe("the order pump", () => {
 
     await pumpOrders(NOW, "read");
 
-    expect(world.creates).toBe(0);
-    expect(store.listOrders()).toMatchObject([
+    assert.equal(world.creates, 0);
+    assert.partialDeepStrictEqual(store.listOrders(), [
       { kind: "unreadable", why: "Stripe's checkout carries no whole US shipping address" },
     ]);
-    expect(orderCards()).toHaveLength(1);
+    assert.equal(orderCards().length, 1);
   });
 
   it("asks Stripe nothing without a key", async () => {
@@ -721,7 +749,7 @@ describe("the order pump", () => {
 
     await pumpOrders(NOW, "read");
 
-    expect(world.checkoutReads).toEqual([]);
+    assert.deepEqual(world.checkoutReads, []);
   });
 
   it("cards the founder when no live key reads a live link that still takes money", async () => {
@@ -730,7 +758,10 @@ describe("the order pump", () => {
     fakeWorld({ sessions: [checkout("cs_paid")] });
 
     await pumpOrders(NOW, "read");
-    expect(orderCards().map((t) => t.title)).toEqual(["Paid orders wait for a live Stripe key"]);
+    assert.deepEqual(
+      orderCards().map((t) => t.title),
+      ["Paid orders wait for a live Stripe key"],
+    );
 
     const [card] = orderCards();
     settleOrderCard(card?.id ?? "", { kind: "done", note: "" });
@@ -741,9 +772,15 @@ describe("the order pump", () => {
     });
 
     await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
-    expect(orderCards().map((t) => t.title)).toEqual(["Paid orders wait for a live Stripe key"]);
-    expect(store.listOrders().map((o) => o.sessionId)).toEqual(["cs_test"]);
-    expect(world.checkoutReads).toHaveLength(1);
+    assert.deepEqual(
+      orderCards().map((t) => t.title),
+      ["Paid orders wait for a live Stripe key"],
+    );
+    assert.deepEqual(
+      store.listOrders().map((o) => o.sessionId),
+      ["cs_test"],
+    );
+    assert.equal(world.checkoutReads.length, 1);
   });
 
   it("raises no key card once every live link that could owe a buyer is switched off", async () => {
@@ -758,7 +795,7 @@ describe("the order pump", () => {
 
     await pumpOrders(NOW, "read");
 
-    expect(orderCards()).toEqual([]);
+    assert.deepEqual(orderCards(), []);
   });
 
   it("keeps each paid checkout on a create_payment_link link, and cards the founder only for a live one with a delivery", async () => {
@@ -789,37 +826,42 @@ describe("the order pump", () => {
 
     await pumpOrders(NOW, "read");
 
-    expect(world.creates).toBe(0);
-    expect(store.listOrders()).toMatchObject([
+    assert.equal(world.creates, 0);
+    assert.partialDeepStrictEqual(store.listOrders(), [
       { delivery: "Email the PDF at memos/acme.pdf", kind: "link", name: "Acme teardown" },
       { delivery: null, kind: "link", sessionId: "cs_tip" },
       { kind: "unreadable", listingId: "gone", sessionId: "cs_lost_listing" },
     ]);
     const cards = orderCards();
-    expect(cards).toHaveLength(2);
-    expect(cards.map((t) => t.title)).toEqual(
-      expect.arrayContaining([
-        `Order ${orderIdOf("cs_lost_listing").slice(0, 8)}: IdleBiz cannot send it`,
-        `Order ${orderIdOf("cs_delivered").slice(0, 8)}: deliver it`,
-      ]),
+    assert.equal(cards.length, 2);
+    assert.ok(
+      new Set(cards.map((t) => t.title)).isSupersetOf(
+        new Set([
+          `Order ${orderIdOf("cs_lost_listing").slice(0, 8)}: IdleBiz cannot send it`,
+          `Order ${orderIdOf("cs_delivered").slice(0, 8)}: deliver it`,
+        ]),
+      ),
     );
-    expect(cards.find((t) => t.title.endsWith(": deliver it"))?.state).toMatchObject({
+    assert.partialDeepStrictEqual(cards.find((t) => t.title.endsWith(": deliver it"))?.state, {
       ask: {
         action: 'Send ada@example.com what "Acme teardown" promised',
         instructions: `"Acme teardown", ada@example.com: paid $9.00 on ${productId}, Stripe payment pi_cs_delivered. The team says to send: Email the PDF at memos/acme.pdf Press Done once it is sent. If you can't deliver it, refund the buyer in Stripe.`,
       },
     });
-    expect(store.recentTeamMessages().map((m) => m.text)).toEqual([
-      `💵 Sold "Acme teardown" for $9.00 on ${productId}: the founder delivers it.`,
-      `💵 Sold "Acme teardown" for $9.00 on ${productId}.`,
-    ]);
+    assert.deepEqual(
+      store.recentTeamMessages().map((m) => m.text),
+      [
+        `💵 Sold "Acme teardown" for $9.00 on ${productId}: the founder delivers it.`,
+        `💵 Sold "Acme teardown" for $9.00 on ${productId}.`,
+      ],
+    );
 
     store.createProduct({ description: "the next idea", name: "Next" });
     store.killProduct(productId, "dud", null);
     world.sessions.push(memo("cs_after", { created: NOW_S + 60 }));
     await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
-    expect(store.listOrders().at(-1)).toMatchObject({ productId, sessionId: "cs_after" });
-    expect(orderCards()).toHaveLength(3);
+    assert.partialDeepStrictEqual(store.listOrders().at(-1), { productId, sessionId: "cs_after" });
+    assert.equal(orderCards().length, 3);
   });
 
   it("keeps each key's place, so a live sale paid while a test key was saved is still taken", async () => {
@@ -831,12 +873,18 @@ describe("the order pump", () => {
     world.sessions.push(checkout("cs_while_testing", { created: NOW_S + 600 }));
     await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
     await pumpOrders(NOW + 2 * CHECKOUTS_READ_MS, "read");
-    expect(store.listOrders().map((o) => o.sessionId)).toEqual(["cs_before"]);
+    assert.deepEqual(
+      store.listOrders().map((o) => o.sessionId),
+      ["cs_before"],
+    );
 
     saveSecrets();
     await pumpOrders(NOW + 3 * CHECKOUTS_READ_MS, "read");
-    expect(store.listOrders().map((o) => o.sessionId)).toEqual(["cs_before", "cs_while_testing"]);
-    expect(world.checkoutReads.at(-1)).toBe(NOW_S - 600);
+    assert.deepEqual(
+      store.listOrders().map((o) => o.sessionId),
+      ["cs_before", "cs_while_testing"],
+    );
+    assert.equal(world.checkoutReads.at(-1), NOW_S - 600);
   });
 
   it("starts a rolled key where its mode's reads stopped, not from the founding", async () => {
@@ -847,7 +895,7 @@ describe("the order pump", () => {
     saveSecrets("rk_live_rolled");
     await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
 
-    expect(world.checkoutReads).toEqual([
+    assert.deepEqual(world.checkoutReads, [
       Math.floor(store.requireCompany().createdAt / 1000) - 1,
       NOW_S - 600,
     ]);
@@ -859,12 +907,14 @@ describe("the order pump", () => {
 
     await pumpUntilSettled();
 
-    expect(world.confirmations).toBe(0);
-    expect(onlySale().stage).toMatchObject({ kind: "held", printfulId: 9001 });
+    assert.equal(world.confirmations, 0);
+    assert.partialDeepStrictEqual(onlySale().stage, { kind: "held", printfulId: 9001 });
     const [card] = orderCards();
     const ask = card?.state.kind === "blocked" ? card.state.ask : null;
-    expect(ask?.type === "action" ? ask.instructions : "").toContain(
-      "the buyer paid $35.99, of which Stripe's fee may leave $34.10",
+    assert.ok(
+      (ask?.type === "action" ? ask.instructions : "").includes(
+        "the buyer paid $35.99, of which Stripe's fee may leave $34.10",
+      ),
     );
   });
 
@@ -876,11 +926,12 @@ describe("the order pump", () => {
 
     await pumpUntilSettled();
 
-    expect(world.confirmations).toBe(0);
-    expect(onlySale().stage).toMatchObject({ kind: "held", printfulId: 9001 });
-    expect(orderCards().map((t) => t.title)).toEqual([
-      `Order ${orderIdOf("cs_paid").slice(0, 8)}: its payment was refunded or disputed`,
-    ]);
+    assert.equal(world.confirmations, 0);
+    assert.partialDeepStrictEqual(onlySale().stage, { kind: "held", printfulId: 9001 });
+    assert.deepEqual(
+      orderCards().map((t) => t.title),
+      [`Order ${orderIdOf("cs_paid").slice(0, 8)}: its payment was refunded or disputed`],
+    );
   });
 
   it("cards the founder at once, naming the grant, when the key cannot read the payment's charges", async () => {
@@ -890,13 +941,14 @@ describe("the order pump", () => {
 
     await pumpUntilSettled(1);
 
-    expect(world.confirmations).toBe(0);
-    expect(onlySale().stage).toMatchObject({ kind: "held", printfulId: 9001 });
+    assert.equal(world.confirmations, 0);
+    assert.partialDeepStrictEqual(onlySale().stage, { kind: "held", printfulId: 9001 });
     const cards = orderCards();
-    expect(cards.map((t) => t.title)).toEqual([
-      `Order ${orderIdOf("cs_paid").slice(0, 8)}: Stripe won't let IdleBiz read its payment`,
-    ]);
-    expect(JSON.stringify(cards[0]?.state)).toContain("Read on Charges");
+    assert.deepEqual(
+      cards.map((t) => t.title),
+      [`Order ${orderIdOf("cs_paid").slice(0, 8)}: Stripe won't let IdleBiz read its payment`],
+    );
+    assert.ok(JSON.stringify(cards[0]?.state).includes("Read on Charges"));
   });
 
   it("finds the draft a last timed-out send made, rather than have the founder place a second", async () => {
@@ -909,30 +961,30 @@ describe("the order pump", () => {
 
     await pumpOrders(NOW + 600_000, "track");
 
-    expect(world.creates).toBe(2);
-    expect(onlySale().stage).toMatchObject({ kind: "pricing", printfulId: 9002 });
-    expect(orderCards()).toEqual([]);
+    assert.equal(world.creates, 2);
+    assert.partialDeepStrictEqual(onlySale().stage, { kind: "pricing", printfulId: 9002 });
+    assert.deepEqual(orderCards(), []);
   });
 
-  it("cards the founder even when the order cannot be kept, and only once when it is", async () => {
+  it("cards the founder even when the order cannot be kept, and only once when it is", async (t) => {
     const productId = openShop();
     fakeWorld({ sessions: [checkout("cs_nowhere", { collected_information: null })] });
-    const logged = vi.spyOn(console, "error");
+    const logged = t.mock.method(console, "error");
     const undo = refuseWritesUnder(ordersDir());
 
     try {
       await pumpOrders(NOW, "read");
     } finally {
       undo();
-      logged.mockRestore();
+      logged.mock.restore();
     }
 
-    expect(store.listOrders()).toEqual([]);
-    expect(orderCards()).toHaveLength(1);
+    assert.deepEqual(store.listOrders(), []);
+    assert.equal(orderCards().length, 1);
 
     await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
-    expect(store.listOrders()).toMatchObject([{ kind: "unreadable", productId }]);
-    expect(orderCards()).toHaveLength(1);
+    assert.partialDeepStrictEqual(store.listOrders(), [{ kind: "unreadable", productId }]);
+    assert.equal(orderCards().length, 1);
   });
 
   it("tells the room, not the founder, of a test-mode checkout it cannot send", async () => {
@@ -944,9 +996,9 @@ describe("the order pump", () => {
 
     await pumpOrders(NOW, "read");
 
-    expect(store.listOrders()).toMatchObject([{ kind: "unreadable", livemode: false }]);
-    expect(orderCards()).toEqual([]);
-    expect(store.recentTeamMessages().at(-1)?.text).toContain("🧪 Test order");
+    assert.partialDeepStrictEqual(store.listOrders(), [{ kind: "unreadable", livemode: false }]);
+    assert.deepEqual(orderCards(), []);
+    assert.ok(store.recentTeamMessages().at(-1)?.text.includes("🧪 Test order"));
   });
 
   it("raises no card for a key that cannot read checkouts while nothing is sold", async () => {
@@ -958,7 +1010,7 @@ describe("the order pump", () => {
 
     await pumpOrders(NOW, "read");
 
-    expect(orderCards()).toEqual([]);
+    assert.deepEqual(orderCards(), []);
   });
 
   it("cards the founder when a key that cannot read checkouts leaves a link's buyers owed a delivery unread", async () => {
@@ -982,7 +1034,10 @@ describe("the order pump", () => {
 
     await pumpOrders(NOW, "read");
 
-    expect(orderCards().map((t) => t.title)).toEqual(["Paid orders can't be read from Stripe"]);
+    assert.deepEqual(
+      orderCards().map((t) => t.title),
+      ["Paid orders can't be read from Stripe"],
+    );
   });
 
   it("deletes a test-mode draft Printful never finishes pricing, rather than leave it to be confirmed by hand", async () => {
@@ -996,14 +1051,14 @@ describe("the order pump", () => {
 
     await pumpUntilSettled(25);
 
-    expect(world.discards).toBe(1);
-    expect(world.orders.size).toBe(0);
-    expect(onlySale()).toMatchObject({
+    assert.equal(world.discards, 1);
+    assert.equal(world.orders.size, 0);
+    assert.partialDeepStrictEqual(onlySale(), {
       costCents: null,
       printfulStatus: "deleted",
       stage: { kind: "test", printfulId: 9001 },
     });
-    expect(orderCards()).toEqual([]);
-    expect(store.recentTeamMessages().at(-1)?.text).toContain("🧪 Test order");
+    assert.deepEqual(orderCards(), []);
+    assert.ok(store.recentTeamMessages().at(-1)?.text.includes("🧪 Test order"));
   });
 });

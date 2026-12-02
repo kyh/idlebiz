@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { BootGate } from "./boot-gate.ts";
 
 const record = (log: string[], entry: string) => (target: string) => {
@@ -12,11 +13,11 @@ describe("BootGate", () => {
     gate.boot();
     gate.run(record(log, "run.start"));
     gate.run(record(log, "run.end"));
-    expect(log).toEqual([]);
+    assert.deepEqual(log, []);
     gate.open("office");
-    expect(log).toEqual(["office:run.start", "office:run.end"]);
+    assert.deepEqual(log, ["office:run.start", "office:run.end"]);
     gate.run(record(log, "chat"));
-    expect(log).toEqual(["office:run.start", "office:run.end", "office:chat"]);
+    assert.deepEqual(log, ["office:run.start", "office:run.end", "office:chat"]);
   });
 
   it("drops what a torn-down boot held, and a late open from it runs nothing", () => {
@@ -28,7 +29,7 @@ describe("BootGate", () => {
     gate.run(record(log, "despawn"));
     gate.open("stale");
     gate.run(record(log, "status"));
-    expect(log).toEqual([]);
+    assert.deepEqual(log, []);
   });
 
   it("stops holding when a failed boot shuts it, and the next boot opens clean", () => {
@@ -41,7 +42,7 @@ describe("BootGate", () => {
     gate.boot();
     gate.run(record(log, "new"));
     gate.open("office");
-    expect(log).toEqual(["office:new"]);
+    assert.deepEqual(log, ["office:new"]);
   });
 
   it("starts a restart's hold empty, so only its own events reach its office", () => {
@@ -52,7 +53,7 @@ describe("BootGate", () => {
     gate.boot();
     gate.run(record(log, "new"));
     gate.open("office");
-    expect(log).toEqual(["office:new"]);
+    assert.deepEqual(log, ["office:new"]);
   });
 
   it("drops everything before the first boot", () => {
@@ -61,6 +62,6 @@ describe("BootGate", () => {
     gate.run(record(log, "early"));
     gate.boot();
     gate.open("office");
-    expect(log).toEqual([]);
+    assert.deepEqual(log, []);
   });
 });

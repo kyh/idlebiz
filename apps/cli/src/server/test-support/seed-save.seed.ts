@@ -1,7 +1,8 @@
 import { mkdirSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { it } from "node:test";
 import { openSave } from "../paths.ts";
 import * as store from "../store/store.ts";
 import { foundAcme, hire } from "./save.ts";
@@ -45,7 +46,7 @@ it("founds Acme on the save the update smoke installs over", () => {
   store.initStore();
   foundAcme([hire("Ada")], { budget: { capUsd: 0, mode: "capped" } });
   store.setAutopilot(false);
-  expect(store.getCompany()).toMatchObject({
+  assert.partialDeepStrictEqual(store.getCompany(), {
     autopilot: false,
     budget: { capUsd: 0, mode: "capped" },
     name: "Acme",

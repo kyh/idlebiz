@@ -13,7 +13,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "clean": "rm -rf .next .cache",
-    "test": "vitest run",
+    "test": "node --test \"src/**/*.test.ts\" && vitest run",
     "og:video": "node scripts/og-video.ts"
   },
   "dependencies": {

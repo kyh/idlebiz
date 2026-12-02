@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import * as store from "./store/store.ts";
 import { PULSE_MS } from "./metrics.ts";
 import { companyFile } from "./paths.ts";
@@ -8,6 +9,7 @@ import { metricsPulse } from "./metrics-pulse.ts";
 import { refuseWritesTo } from "./test-support/refused-writes.ts";
 import { foundAcme, freshSave, hire } from "./test-support/save.ts";
 import { answerFetch, interceptNetwork } from "./test-support/network.ts";
+import { waitFor } from "@repo/test-support/wait-for";
 
 interceptNetwork();
 
@@ -17,40 +19,45 @@ const BOOT = 1_000_000;
 const HOUR = 3_600_000;
 
 beforeEach(() => {
-  vi.useFakeTimers({ now: BOOT });
+  mock.timers.enable({ apis: ["setInterval", "Date"], now: BOOT });
 });
 
 afterEach(() => {
   metricsPulse.stop();
-  vi.useRealTimers();
+  mock.timers.reset();
 });
 
 describe("metricsPulse.pulsingSince", () => {
   it("is null until the pulse starts and once it stops", () => {
-    expect(metricsPulse.pulsingSince(Date.now())).toBeNull();
+    assert.equal(metricsPulse.pulsingSince(Date.now()), null);
     metricsPulse.start();
-    expect(metricsPulse.pulsingSince(Date.now())).toBe(BOOT);
+    assert.equal(metricsPulse.pulsingSince(Date.now()), BOOT);
     metricsPulse.stop();
-    expect(metricsPulse.pulsingSince(Date.now())).toBeNull();
+    assert.equal(metricsPulse.pulsingSince(Date.now()), null);
   });
 
   it("holds while the pulse keeps beating", () => {
     metricsPulse.start();
-    vi.advanceTimersByTime(10 * PULSE_MS);
-    expect(metricsPulse.pulsingSince(Date.now())).toBe(BOOT);
+    // WARNING: one beat a tick, since node's tick sets Date to its end before any timer fires.
+
+    for (let beat = 0; beat < 10; beat += 1) {
+      mock.timers.tick(PULSE_MS);
+    }
+
+    assert.equal(metricsPulse.pulsingSince(Date.now()), BOOT);
   });
 
   it("is null on waking before the pulse beats again, then counts from that beat", () => {
     metricsPulse.start();
-    vi.setSystemTime(BOOT + HOUR);
-    expect(metricsPulse.pulsingSince(Date.now())).toBeNull();
-    vi.advanceTimersByTime(PULSE_MS);
-    expect(metricsPulse.pulsingSince(Date.now())).toBe(BOOT + HOUR + PULSE_MS);
+    mock.timers.setTime(BOOT + HOUR);
+    assert.equal(metricsPulse.pulsingSince(Date.now()), null);
+    mock.timers.tick(PULSE_MS);
+    assert.equal(metricsPulse.pulsingSince(Date.now()), BOOT + HOUR + PULSE_MS);
   });
 });
 
 describe("a pulse", () => {
-  it("lands each product's and bet's numbers when the company's cannot write", async () => {
+  it("lands each product's and bet's numbers when the company's cannot write", async (t) => {
     writeFileSync(path.join(root, "vault.json"), JSON.stringify({ STRIPE_SECRET_KEY: "sk_pulse" }));
     foundAcme([hire("Priya")]);
     const productId = store.listProducts()[0]?.id ?? "";
@@ -82,19 +89,24 @@ describe("a pulse", () => {
         Response.json(url.includes("/v1/charges") ? { data: [sale] } : { total_count: 1 }),
       ),
     );
-    const logged = vi.spyOn(console, "error");
+    const logged = t.mock.method(console, "error");
     const undo = refuseWritesTo(companyFile());
 
     try {
       metricsPulse.now();
-      await vi.waitFor(() => expect(store.getBet(bet.id)?.reading).toBe(7));
-      expect(logged).toHaveBeenCalledWith("[company metrics]", expect.anything());
+      await waitFor(() => assert.equal(store.getBet(bet.id)?.reading, 7));
+      assert.ok(
+        logged.mock.calls.some(
+          ({ arguments: [label, detail] }) =>
+            label === "[company metrics]" && detail instanceof Error,
+        ),
+      );
     } finally {
       undo();
-      logged.mockRestore();
+      logged.mock.restore();
     }
 
-    expect(store.getProduct(productId)?.revenueUsd).toBe(7);
-    expect(store.getCompany()?.revenueUsd).toBeNull();
+    assert.equal(store.getProduct(productId)?.revenueUsd, 7);
+    assert.equal(store.getCompany()?.revenueUsd, null);
   });
 });

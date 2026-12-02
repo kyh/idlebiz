@@ -605,9 +605,9 @@ try {
   log(`installed IdleBiz ${from} at ${install}`);
 
   run(
-    "seed the save (see vitest's output above)",
-    "pnpm",
-    ["exec", "vitest", "run", "--config", "vitest.seed.config.ts"],
+    "seed the save (see the test runner's output above)",
+    process.execPath,
+    ["--test", "src/server/test-support/seed-save.seed.ts"],
     {
       cwd: cliRoot,
       env: { ...process.env, IDLEBIZ_SEED_ROOT: save, TMPDIR: systemTempDir() },

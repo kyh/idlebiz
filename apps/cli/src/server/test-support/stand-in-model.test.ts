@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { after, afterEach, before, describe, it } from "node:test";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
 import type { JsonValue } from "@repo/domain/json";
@@ -9,7 +10,7 @@ import type { StandInModel } from "./stand-in-model.ts";
 
 let model: StandInModel;
 
-beforeAll(async () => {
+before(async () => {
   model = await startStandInModel();
 });
 
@@ -17,7 +18,7 @@ afterEach(() => {
   model.reset();
 });
 
-afterAll(async () => {
+after(async () => {
   await model.close();
 });
 
@@ -158,12 +159,12 @@ describe("the stand-in model on claude's Messages wire", () => {
       { kind: "say", text: "all done" },
     ]);
     const first = await messages([prompt("MARK-A tidy the README")]);
-    expect(first.status).toBe(200);
+    assert.equal(first.status, 200);
     const one = claudeSaid(first.text);
-    expect(one).toMatchObject({ input: { command: "echo one" }, name: "Bash" });
+    assert.partialDeepStrictEqual(one, { input: { command: "echo one" }, name: "Bash" });
     const history = [prompt("MARK-A tidy the README"), called(idOf(one), "echo one")];
     const second = await claudeTo([...history, result(idOf(one), "one")]);
-    expect(second).toMatchObject({ input: { file_path: "/tmp/notes.txt" }, name: "Read" });
+    assert.partialDeepStrictEqual(second, { input: { file_path: "/tmp/notes.txt" }, name: "Read" });
 
     const third = await messages([
       ...history,
@@ -172,11 +173,12 @@ describe("the stand-in model on claude's Messages wire", () => {
       result(idOf(second), "the notes"),
     ]);
 
-    expect(claudeSaid(third.text)).toEqual({ said: "all done" });
-    expect(model.toolOutputs("MARK-A")).toEqual(["one", "the notes"]);
-    expect(
+    assert.deepEqual(claudeSaid(third.text), { said: "all done" });
+    assert.deepEqual(model.toolOutputs("MARK-A"), ["one", "the notes"]);
+    assert.deepEqual(
       model.requests.map(({ marker, protocol, step }) => ({ marker, protocol, step })),
-    ).toEqual([0, 1, 2].map((step) => ({ marker: "MARK-A", protocol: "messages", step })));
+      [0, 1, 2].map((step) => ({ marker: "MARK-A", protocol: "messages", step })),
+    );
   });
 
   it("says done past a script's last move, to a request with no marker, and to one offering no shell", async () => {
@@ -189,11 +191,15 @@ describe("the stand-in model on claude's Messages wire", () => {
       result(idOf(call), ""),
     ]);
 
-    expect(claudeSaid(past.text)).toEqual({ said: "done" });
-    expect(await claudeTo([prompt("no marker here")])).toEqual({ said: "done" });
+    assert.deepEqual(claudeSaid(past.text), { said: "done" });
+    assert.deepEqual(await claudeTo([prompt("no marker here")]), { said: "done" });
     const title = await messages([prompt("MARK-B go")], [{ input_schema: {}, name: "Grep" }]);
-    expect(claudeSaid(title.text)).toEqual({ said: "done" });
-    expect(model.requests.at(-1)).toMatchObject({ marker: null, step: null, tools: ["Grep"] });
+    assert.deepEqual(claudeSaid(title.text), { said: "done" });
+    assert.partialDeepStrictEqual(model.requests.at(-1), {
+      marker: null,
+      step: null,
+      tools: ["Grep"],
+    });
   });
 
   it("reads the step from the last user message, past the system message claude sends after it", async () => {
@@ -213,7 +219,7 @@ describe("the stand-in model on claude's Messages wire", () => {
       },
     ]);
 
-    expect(said).toEqual({ said: "after the result" });
+    assert.deepEqual(said, { said: "after the result" });
   });
 
   it("starts a resumed session's script again, from the new prompt", async () => {
@@ -229,8 +235,8 @@ describe("the stand-in model on claude's Messages wire", () => {
     ]);
 
     const again = claudeSaid(resumed.text);
-    expect(again).toMatchObject({ input: { command: "echo again" }, name: "Bash" });
-    expect(idOf(again)).not.toBe(idOf(call));
+    assert.partialDeepStrictEqual(again, { input: { command: "echo again" }, name: "Bash" });
+    assert.notEqual(idOf(again), idOf(call));
   });
 
   it("answers the new prompt's marker over an older one's in the history", async () => {
@@ -243,51 +249,51 @@ describe("the stand-in model on claude's Messages wire", () => {
       prompt("MARK-NEW second"),
     ]);
 
-    expect(claudeSaid(said.text)).toMatchObject({ input: { command: "echo new" } });
+    assert.partialDeepStrictEqual(claudeSaid(said.text), { input: { command: "echo new" } });
   });
 
   it("counts any request's tokens as one", async () => {
     const counted = await post("/v1/messages/count_tokens?beta=true", { messages: [] });
-    expect(counted).toEqual({ status: 200, text: JSON.stringify({ input_tokens: 1 }) });
-    expect(model.requests).toMatchObject([{ protocol: "count_tokens" }]);
+    assert.deepEqual(counted, { status: 200, text: JSON.stringify({ input_tokens: 1 }) });
+    assert.partialDeepStrictEqual(model.requests, [{ protocol: "count_tokens" }]);
   });
 
   it("answers claude's hello, and names any other path it was asked", async () => {
     const hello = await fetch(`${model.url}/api/hello`, { headers: { "x-api-key": STAND_IN_KEY } });
-    expect(hello.status).toBe(200);
+    assert.equal(hello.status, 200);
     const { status } = await post("/v1/models", {});
-    expect(status).toBe(404);
-    expect(model.unexpected).toEqual(["POST /v1/models"]);
+    assert.equal(status, 404);
+    assert.deepEqual(model.unexpected, ["POST /v1/models"]);
   });
 
   it("turns away any key but its own, and records where it came, never what it was", async () => {
     const refused = await post("/v1/messages", { messages: [] }, { "x-api-key": "sk-ant-real" });
-    expect(refused.status).toBe(401);
+    assert.equal(refused.status, 401);
     const bearer = await post("/v1/responses", { input: [] }, { authorization: "Bearer oauth" });
-    expect(bearer.status).toBe(401);
-    expect(model.leaks).toEqual([
+    assert.equal(bearer.status, 401);
+    assert.deepEqual(model.leaks, [
       { header: "x-api-key", path: "/v1/messages" },
       { header: "authorization", path: "/v1/responses" },
     ]);
-    expect(JSON.stringify(model.leaks)).not.toMatch(/sk-ant-real|oauth/u);
-    expect(model.requests).toEqual([]);
+    assert.doesNotMatch(JSON.stringify(model.leaks), /sk-ant-real|oauth/u);
+    assert.deepEqual(model.requests, []);
     const signed = await post("/api/hello", {}, { authorization: `Bearer ${STAND_IN_KEY}` });
-    expect(signed.status).toBe(200);
+    assert.equal(signed.status, 200);
   });
 
   it("refuses a move claude has no tool for, and names it", async () => {
     model.script("MARK-D", [{ kind: "patch", patch: "*** Begin Patch" }]);
     const { status } = await messages([prompt("MARK-D")]);
-    expect(status).toBe(400);
-    expect(model.unexpected).toEqual([
+    assert.equal(status, 400);
+    assert.deepEqual(model.unexpected, [
       "POST /v1/messages?beta=true: MARK-D step 0 is a patch, which messages has no tool for",
     ]);
   });
 
   it("refuses a marker a call id could not carry", () => {
-    expect(() => {
+    assert.throws(() => {
       model.script("two words", []);
-    }).toThrow(/letters, digits and hyphens/u);
+    }, /letters, digits and hyphens/u);
   });
 
   it("holds every answer to the step after a hold, a retry's too, until it is let go", async () => {
@@ -306,24 +312,28 @@ describe("the stand-in model on claude's Messages wire", () => {
 
     const parked = [messages(answered), messages(answered)];
     const late = await Promise.race([Promise.all(parked), sleep(200, "held")]);
-    expect(late).toBe("held");
-    expect(model.toolOutputs("MARK-E")).toEqual(["held"]);
+    assert.equal(late, "held");
+    assert.deepEqual(model.toolOutputs("MARK-E"), ["held"]);
     model.release();
     const answers = await Promise.all(parked);
-    expect(answers.map(({ text: streamed }) => claudeSaid(streamed))).toEqual([
-      { said: "let go" },
-      { said: "let go" },
-    ]);
+    assert.deepEqual(
+      answers.map(({ text: streamed }) => claudeSaid(streamed)),
+      [{ said: "let go" }, { said: "let go" }],
+    );
   });
 
   it("reports a script's own tokens", async () => {
     model.script("MARK-F", [{ kind: "say", text: "costly" }], { input: 10_000, output: 1000 });
     const answered = await messages([prompt("MARK-F")]);
     const events = eventsOf(answered.text);
-    expect(eventsLike(Started, events).map(({ message }) => message.usage)).toEqual([
-      { input_tokens: 10_000, output_tokens: 1000 },
-    ]);
-    expect(eventsLike(Ended, events).map(({ usage }) => usage)).toEqual([{ output_tokens: 1000 }]);
+    assert.deepEqual(
+      eventsLike(Started, events).map(({ message }) => message.usage),
+      [{ input_tokens: 10_000, output_tokens: 1000 }],
+    );
+    assert.deepEqual(
+      eventsLike(Ended, events).map(({ usage }) => usage),
+      [{ output_tokens: 1000 }],
+    );
   });
 });
 
@@ -335,7 +345,7 @@ describe("the stand-in model on codex's Responses wire", () => {
       { kind: "say", text: "patched" },
     ]);
     const first = await codexTo([codexPrompt("MARK-G work")]);
-    expect(first).toMatchObject({
+    assert.partialDeepStrictEqual(first, {
       arguments: JSON.stringify({ cmd: "touch ran" }),
       name: "exec_command",
       type: "function_call",
@@ -350,7 +360,7 @@ describe("the stand-in model on codex's Responses wire", () => {
     ];
 
     const second = await codexTo(history);
-    expect(second).toMatchObject({
+    assert.partialDeepStrictEqual(second, {
       input: "*** Begin Patch\n*** End Patch",
       name: "apply_patch",
       type: "custom_tool_call",
@@ -364,12 +374,13 @@ describe("the stand-in model on codex's Responses wire", () => {
       { call_id: patched, output, type: "custom_tool_call_output" },
     ]);
 
-    expect(codexSaid(third.text)).toMatchObject({
+    assert.partialDeepStrictEqual(codexSaid(third.text), {
       content: [{ text: "patched", type: "output_text" }],
       type: "message",
     });
-    expect(model.toolOutputs("MARK-G")).toEqual(["ran it", "Success."]);
-    expect(model.requests.map(({ protocol, step }) => ({ protocol, step }))).toEqual(
+    assert.deepEqual(model.toolOutputs("MARK-G"), ["ran it", "Success."]);
+    assert.deepEqual(
+      model.requests.map(({ protocol, step }) => ({ protocol, step })),
       [0, 1, 2].map((step) => ({ protocol: "responses", step })),
     );
   });
@@ -378,15 +389,20 @@ describe("the stand-in model on codex's Responses wire", () => {
     model.script("MARK-K", [{ kind: "say", text: "streamed" }]);
     const answered = await responses([codexPrompt("MARK-K")]);
     const Typed = z.looseObject({ type: z.string() });
-    expect(eventsLike(Typed, eventsOf(answered.text)).map(({ type }) => type)).toEqual([
-      "response.created",
-      "response.output_item.added",
-      "response.output_text.delta",
-      "response.output_item.done",
-      "response.completed",
-    ]);
+    assert.deepEqual(
+      eventsLike(Typed, eventsOf(answered.text)).map(({ type }) => type),
+      [
+        "response.created",
+        "response.output_item.added",
+        "response.output_text.delta",
+        "response.output_item.done",
+        "response.completed",
+      ],
+    );
     const Delta = z.object({ delta: z.string(), type: z.literal("response.output_text.delta") });
-    expect(eventsLike(Delta, eventsOf(answered.text))).toMatchObject([{ delta: "streamed" }]);
+    assert.partialDeepStrictEqual(eventsLike(Delta, eventsOf(answered.text)), [
+      { delta: "streamed" },
+    ]);
   });
 
   it("says done to a request asking for a shape of answer, as codex's title does, though it carries a marker", async () => {
@@ -396,14 +412,17 @@ describe("the stand-in model on codex's Responses wire", () => {
       format: { name: "codex_output_schema", type: "json_schema" },
     });
 
-    expect(codexSaid(title.text)).toMatchObject({ content: [{ text: "done" }], type: "message" });
-    expect(model.requests).toMatchObject([{ marker: null, step: null }]);
+    assert.partialDeepStrictEqual(codexSaid(title.text), {
+      content: [{ text: "done" }],
+      type: "message",
+    });
+    assert.partialDeepStrictEqual(model.requests, [{ marker: null, step: null }]);
   });
 
   it("refuses a file read, which codex makes through its shell", async () => {
     model.script("MARK-H", [{ file: "/etc/hosts", kind: "read" }]);
     const { status } = await responses([codexPrompt("MARK-H")]);
-    expect(status).toBe(400);
+    assert.equal(status, 400);
   });
 });
 
@@ -415,12 +434,12 @@ describe("the stand-in model casting a team", () => {
 
     model.hires("E2E Stand-in Co", team);
     const cast = await responses([codexPrompt("Company: E2E Stand-in Co\nInvent 5 hires.")]);
-    expect(codexSaid(cast.text)).toMatchObject({
+    assert.partialDeepStrictEqual(codexSaid(cast.text), {
       content: [{ text: JSON.stringify(team), type: "output_text" }],
     });
     model.script("MARK-I", [{ kind: "say", text: "scripted" }]);
     const brief = await messages([prompt("MARK-I for E2E Stand-in Co")]);
-    expect(claudeSaid(brief.text)).toEqual({ said: "scripted" });
+    assert.deepEqual(claudeSaid(brief.text), { said: "scripted" });
   });
 
   it("answers casting for any company once told to, and a run of that company done", async () => {
@@ -430,10 +449,10 @@ describe("the stand-in model casting a team", () => {
 
     model.hires(null, team);
     const cast = await responses([codexPrompt(foundingTeamPrompt("Any Co", null, "software"))]);
-    expect(codexSaid(cast.text)).toMatchObject({
+    assert.partialDeepStrictEqual(codexSaid(cast.text), {
       content: [{ text: JSON.stringify(team), type: "output_text" }],
     });
     const run = await messages([prompt("You are operating autonomously to grow Any Co.")]);
-    expect(claudeSaid(run.text)).toEqual({ said: "done" });
+    assert.deepEqual(claudeSaid(run.text), { said: "done" });
   });
 });

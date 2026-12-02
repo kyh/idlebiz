@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { beforeEach, describe, it } from "node:test";
 import { RefusalError } from "./refusal.ts";
 import * as store from "./store/store.ts";
 import { openProduct, openWorkspacePath } from "./product.ts";
@@ -14,7 +15,7 @@ beforeEach(() => {
 
 describe("opening from the workspace", () => {
   it("turns away a link to nothing as the founder's answer, not a fault", async () => {
-    await expect(openWorkspacePath("gone.md")).rejects.toBeInstanceOf(RefusalError);
+    await assert.rejects(openWorkspacePath("gone.md"), RefusalError);
   });
 
   it("turns away an entry outside the product's workspace as the founder's answer", async () => {
@@ -25,6 +26,6 @@ describe("opening from the workspace", () => {
     }
 
     writeFileSync(path.join(product.workspaceDir, "PRODUCT.md"), "entry: ../../../../etc/hosts\n");
-    await expect(openProduct(product.id)).rejects.toBeInstanceOf(RefusalError);
+    await assert.rejects(openProduct(product.id), RefusalError);
   });
 });

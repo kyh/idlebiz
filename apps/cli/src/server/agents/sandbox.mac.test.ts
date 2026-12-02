@@ -1,7 +1,9 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import { startPageServer } from "../page-server.ts";
 import { RefusalError } from "../refusal.ts";
 import { tempSave } from "../test-support/save.ts";
@@ -11,9 +13,7 @@ const root = tempSave();
 
 const onMac = process.platform === "darwin";
 
-vi.setConfig({ testTimeout: 30_000 });
-
-describe.skipIf(!onMac)("sandboxRuns", () => {
+describe("sandboxRuns", { skip: !onMac }, () => {
   let box = "";
   const touched = ["HOME", "PATH", "CLAUDE_BIN", "CODEX_BIN", "CLAUDE_CONFIG_DIR", "CODEX_HOME"];
   const previous = Object.fromEntries(touched.map((key) => [key, process.env[key]]));
@@ -45,70 +45,82 @@ describe.skipIf(!onMac)("sandboxRuns", () => {
     const home = path.join(box, "home");
     mkdirSync(path.join(box, "dotfiles/claude"), { recursive: true });
     symlinkSync(path.join(box, "dotfiles/claude"), path.join(home, ".claude"));
-    expect(await sandboxRuns()).toEqual({ kind: "sandboxed" });
+    assert.deepEqual(await sandboxRuns(), { kind: "sandboxed" });
     const sandbox = await sandboxOf([path.join(root, "company/products/ledger/workspace")]);
-    expect(sandbox.runners.claude.home).toEqual([
+    assert.deepEqual(sandbox.runners.claude.home, [
       { match: "subpath", path: path.join(home, ".claude") },
       { match: "subpath", path: path.join(box, "dotfiles/claude") },
     ]);
-    expect(sandbox.runners.claude.state).toContainEqual({
-      match: "subpath",
-      path: path.join(box, "dotfiles/claude/sessions"),
-    });
-    expect(sandbox.runners.claude.account).toEqual([
+    assert.ok(
+      sandbox.runners.claude.state.some((item) =>
+        isDeepStrictEqual(item, {
+          match: "subpath",
+          path: path.join(box, "dotfiles/claude/sessions"),
+        }),
+      ),
+    );
+    assert.deepEqual(sandbox.runners.claude.account, [
       { match: "prefix", path: path.join(home, ".claude/.claude.json") },
       { match: "prefix", path: path.join(box, "dotfiles/claude/.claude.json") },
       { match: "prefix", path: path.join(home, ".claude.json") },
     ]);
-    expect(sandbox.unreadable).toContainEqual({
-      match: "prefix",
-      path: path.join(realpathSync(root), "vault.json"),
-    });
-    expect(sandbox.scratch).toEqual(
-      expect.arrayContaining([
-        { match: "subpath", path: "/private/tmp" },
-        { match: "subpath", path: realpathSync(tmpdir()) },
-      ]),
+    assert.ok(
+      sandbox.unreadable.some((item) =>
+        isDeepStrictEqual(item, {
+          match: "prefix",
+          path: path.join(realpathSync(root), "vault.json"),
+        }),
+      ),
     );
-    expect(sandbox.writable).toEqual([
+
+    for (const folder of [
+      { match: "subpath", path: "/private/tmp" },
+      { match: "subpath", path: realpathSync(tmpdir()) },
+    ]) {
+      assert.ok(sandbox.scratch.some((item) => isDeepStrictEqual(item, folder)));
+    }
+
+    assert.deepEqual(sandbox.writable, [
       {
         match: "subpath",
         path: path.join(realpathSync(root), "company/products/ledger/workspace"),
       },
     ]);
-    expect(sandbox.skillFolders).toEqual([
+    assert.deepEqual(sandbox.skillFolders, [
       {
         match: "subpath",
         path: path.join(realpathSync(root), "company/products/ledger/workspace/.agents"),
       },
     ]);
-    expect(sandbox.runners.codex.personal).toEqual([
+    assert.deepEqual(sandbox.runners.codex.personal, [
       { match: "subpath", path: path.join(home, ".codex/skills") },
       { match: "subpath", path: path.join(home, ".codex/AGENTS.md") },
       { match: "subpath", path: path.join(home, ".codex/AGENTS.override.md") },
       { match: "subpath", path: path.join(home, ".codex/memories") },
       { match: "subpath", path: path.join(home, ".agents/skills") },
     ]);
-    expect(sandbox.runners.claude.personal).toEqual([]);
-    expect(sandbox.runners.codex.absent).toEqual([
+    assert.deepEqual(sandbox.runners.claude.personal, []);
+    assert.deepEqual(sandbox.runners.codex.absent, [
       { match: "subpath", path: path.join(home, ".codex/rules") },
     ]);
-    expect(sandbox.runners.claude.absent).toEqual([]);
-    expect(sandbox.closedPorts).toEqual([9222, 9229, 31_100]);
-    expect(sandbox.sockets).toEqual(
-      expect.arrayContaining(
-        [
-          "/private/tmp/cc-socks",
-          "/private/tmp/codex-browser-use",
-          "/private/tmp/com.openai.sky.CUAService",
-        ].map((at) => ({ match: "subpath", path: at })),
-      ),
-    );
+    assert.deepEqual(sandbox.runners.claude.absent, []);
+    assert.deepEqual(sandbox.closedPorts, [9222, 9229, 31_100]);
+
+    for (const socket of [
+      "/private/tmp/cc-socks",
+      "/private/tmp/codex-browser-use",
+      "/private/tmp/com.openai.sky.CUAService",
+    ]) {
+      assert.ok(
+        sandbox.sockets.some((item) => isDeepStrictEqual(item, { match: "subpath", path: socket })),
+      );
+    }
   });
 
   it("refuses a run whose folder lies outside the save in words the founder reads", async () => {
     const elsewhere = path.join(box, "elsewhere");
-    await expect(sandboxOf([elsewhere])).rejects.toThrow(
+    await assert.rejects(
+      sandboxOf([elsewhere]),
       new RefusalError(
         `${elsewhere} is no folder inside the save, so IdleBiz starts no run that writes it.`,
       ),
@@ -123,27 +135,31 @@ describe.skipIf(!onMac)("sandboxRuns", () => {
 
     try {
       const sandbox = await sandboxOf([]);
-      expect(sandbox.closedPorts).toEqual([9222, 9229, 31_100, page.port]);
+      assert.deepEqual(sandbox.closedPorts, [9222, 9229, 31_100, page.port]);
     } finally {
       await page.stop();
     }
 
     const after = await sandboxOf([]);
-    expect(after.closedPorts).toEqual([9222, 9229, 31_100]);
+    assert.deepEqual(after.closedPorts, [9222, 9229, 31_100]);
   });
 
   it("finds a runner's home where the founder moved it, and keeps the one in HOME theirs", async () => {
     const moved = path.join(box, "codex-home");
     process.env.CODEX_HOME = moved;
     const sandbox = await sandboxOf([]);
-    expect(sandbox.runners.codex.home).toEqual([
+    assert.deepEqual(sandbox.runners.codex.home, [
       { match: "subpath", path: moved },
       { match: "subpath", path: path.join(box, "home", ".codex") },
     ]);
-    expect(sandbox.runners.codex.state).toContainEqual({
-      match: "prefix",
-      path: path.join(moved, "auth.json"),
-    });
+    assert.ok(
+      sandbox.runners.codex.state.some((item) =>
+        isDeepStrictEqual(item, {
+          match: "prefix",
+          path: path.join(moved, "auth.json"),
+        }),
+      ),
+    );
   });
 
   it("keeps the PATH folders that lie in a folder a run writes, and only those", async () => {
@@ -151,11 +167,11 @@ describe.skipIf(!onMac)("sandboxRuns", () => {
     mkdirSync(shims);
     process.env.PATH = [shims, "/usr/bin", "node_modules/.bin"].join(path.delimiter);
     const { runsAsFounder } = await sandboxOf([]);
-    const kept = runsAsFounder.map(({ path: at }) => at);
-    expect(kept).toContain(shims);
-    expect(kept).toContain(path.join(realpathSync(tmpdir()), "cmux-cli-shims"));
-    expect(kept).not.toContain("/usr/bin");
-    expect(kept).not.toContain("node_modules/.bin");
+    const kept = new Set(runsAsFounder.map(({ path: at }) => at));
+    assert.ok(kept.has(shims));
+    assert.ok(kept.has(path.join(realpathSync(tmpdir()), "cmux-cli-shims")));
+    assert.ok(!kept.has("/usr/bin"));
+    assert.ok(!kept.has("node_modules/.bin"));
   });
 
   it("resolves the home as it stands each time, so a login linked away since is sandboxed where it leads", async () => {
@@ -165,7 +181,11 @@ describe.skipIf(!onMac)("sandboxRuns", () => {
     const before = await sandboxOf([]);
     symlinkSync(away, path.join(home, ".aws"));
     const after = await sandboxOf([]);
-    expect(before.unreadable).not.toContainEqual({ match: "subpath", path: away });
-    expect(after.unreadable).toContainEqual({ match: "subpath", path: away });
+    assert.ok(
+      !before.unreadable.some((item) => isDeepStrictEqual(item, { match: "subpath", path: away })),
+    );
+    assert.ok(
+      after.unreadable.some((item) => isDeepStrictEqual(item, { match: "subpath", path: away })),
+    );
   });
 });

@@ -13,7 +13,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "node --test \"src/**/*.test.ts\"",
     "clean": "rm -rf .cache .turbo"
   },
   "dependencies": {
@@ -21,9 +21,8 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@repo/test-support": "workspace:*",
     "@types/node": "catalog:",
-    "typescript": "catalog:",
-    "vite": "catalog:",
-    "vitest": "catalog:"
+    "typescript": "catalog:"
   }
 }

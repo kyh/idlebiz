@@ -1,5 +1,5 @@
 import { unreachable } from "@repo/domain/errors";
-import rawLayout from "#/renderer/game/office-design.json";
+import rawLayout from "#/renderer/game/office-design.json" with { type: "json" };
 import { DEPTH, objectDepth } from "#/renderer/game/office-depth.ts";
 import { walkGridOf } from "#/renderer/game/office-grid.ts";
 import type { WalkGrid } from "#/renderer/game/office-grid.ts";

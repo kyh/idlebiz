@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import {
   identityRefusal,
   launchdAgentOf,
@@ -41,14 +42,14 @@ describe("unsandboxedEnv", () => {
   it("keeps the account's names, the locale and what it is handed, and nothing else of main's", () => {
     const env = { ...LAUNCHD, ...ACCOUNT, ANTHROPIC_API_KEY: "sk-ant", PATH: "/private/tmp/p" };
 
-    expect(unsandboxedEnv(env, { PATH: "/usr/bin:/bin" })).toEqual({
+    assert.deepEqual(unsandboxedEnv(env, { PATH: "/usr/bin:/bin" }), {
       ...ACCOUNT,
       PATH: "/usr/bin:/bin",
     });
   });
 
   it("leaves out a name main's env does not hold", () => {
-    expect(unsandboxedEnv({ HOME: "/Users/kai", USER: undefined }, {})).toEqual({
+    assert.deepEqual(unsandboxedEnv({ HOME: "/Users/kai", USER: undefined }, {}), {
       HOME: "/Users/kai",
     });
   });
@@ -64,9 +65,10 @@ describe("proxiesOf", () => {
       https_proxy: "http://proxy.test:3128",
     };
 
-    expect(
+    assert.deepEqual(
       proxiesOf({ ...proxies, ...LAUNCHD, CURL_CA_BUNDLE: "/private/tmp/run/ca.pem" }),
-    ).toEqual(proxies);
+      proxies,
+    );
   });
 });
 
@@ -74,7 +76,7 @@ describe("launchdAgentOf", () => {
   it("keeps launchd's own ssh agent", () => {
     const agent = { SSH_AUTH_SOCK: "/private/tmp/com.apple.launchd.AbC123/Listeners" };
 
-    expect(launchdAgentOf({ ...LAUNCHD, ...agent })).toEqual(agent);
+    assert.deepEqual(launchdAgentOf({ ...LAUNCHD, ...agent }), agent);
   });
 
   it("leaves out any other, and none", () => {
@@ -84,21 +86,22 @@ describe("launchdAgentOf", () => {
       "/private/tmp/com.apple.launchd.AbC123/Listeners2",
       "",
     ]) {
-      expect(launchdAgentOf({ SSH_AUTH_SOCK: planted })).toEqual({});
+      assert.deepEqual(launchdAgentOf({ SSH_AUTH_SOCK: planted }), {});
     }
 
-    expect(launchdAgentOf({ SSH_AUTH_SOCK: undefined })).toEqual({});
+    assert.deepEqual(launchdAgentOf({ SSH_AUTH_SOCK: undefined }), {});
   });
 });
 
 describe("namedWith", () => {
   it("keeps what is named with one of the prefixes", () => {
-    expect(
+    assert.deepEqual(
       namedWith({ ANTHROPIC_MODEL: "opus", CLAUDE_CONFIG_DIR: "/c", OPENAI_API_KEY: "sk" }, [
         "ANTHROPIC_",
         "CLAUDE_",
       ]),
-    ).toEqual({ ANTHROPIC_MODEL: "opus", CLAUDE_CONFIG_DIR: "/c" });
+      { ANTHROPIC_MODEL: "opus", CLAUDE_CONFIG_DIR: "/c" },
+    );
   });
 });
 
@@ -106,28 +109,34 @@ describe("identityRefusal", () => {
   const kai = { homedir: "/Users/kai", shell: "/bin/zsh" };
 
   it("passes the account's HOME and SHELL", () => {
-    expect(identityRefusal("/Users/kai", "/bin/zsh", kai)).toBeNull();
+    assert.equal(identityRefusal("/Users/kai", "/bin/zsh", kai), null);
   });
 
   it("refuses a HOME that is not the account's", () => {
-    expect(identityRefusal("/private/tmp/h", "/bin/zsh", kai)).toBe(
+    assert.equal(
+      identityRefusal("/private/tmp/h", "/bin/zsh", kai),
       "IdleBiz was started with /private/tmp/h as your home folder, but macOS says yours is /Users/kai: it opens a save and sandboxes runs only under the home folder that is yours.",
     );
   });
 
   it("refuses a SHELL that is not the account's, or none where the account has one", () => {
-    expect(identityRefusal("/Users/kai", "/private/tmp/s", kai)).toBe(
+    assert.equal(
+      identityRefusal("/Users/kai", "/private/tmp/s", kai),
       "IdleBiz was started with /private/tmp/s as your shell, but macOS says yours is /bin/zsh: it looks for your coding CLIs only on the PATH your own shell sets.",
     );
-    expect(identityRefusal("/Users/kai", undefined, kai)).toMatch(
+    assert.match(
+      identityRefusal("/Users/kai", undefined, kai) ?? "",
       /^IdleBiz was started with no shell/u,
     );
   });
 
   it("passes an account with no shell, started with none", () => {
     for (const shell of [null, ""]) {
-      expect(identityRefusal("/Users/kai", "", { homedir: "/Users/kai", shell })).toBeNull();
-      expect(identityRefusal("/Users/kai", undefined, { homedir: "/Users/kai", shell })).toBeNull();
+      assert.equal(identityRefusal("/Users/kai", "", { homedir: "/Users/kai", shell }), null);
+      assert.equal(
+        identityRefusal("/Users/kai", undefined, { homedir: "/Users/kai", shell }),
+        null,
+      );
     }
   });
 });

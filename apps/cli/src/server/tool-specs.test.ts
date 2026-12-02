@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { shellWords } from "./test-support/shell-words.ts";
 import {
   MAX_ENV_VALUE_BYTES,
@@ -14,71 +15,86 @@ import {
 } from "./tool-specs.ts";
 
 describe("tool specs", () => {
-  it.each(TOOL_NAMES)("%s teaches a request its own body accepts", (name) => {
-    const spec = TOOL_SPECS[name];
-    expect(spec.body.safeParse(spec.example).success).toBe(true);
-  });
+  for (const name of TOOL_NAMES) {
+    it(`${name} teaches a request its own body accepts`, () => {
+      const spec = TOOL_SPECS[name];
+      assert.equal(spec.body.safeParse(spec.example).success, true);
+    });
+  }
 
-  it.each(TOOL_NAMES)("%s refuses a key it does not know", (name) => {
-    const spec = TOOL_SPECS[name];
-    expect(spec.body.safeParse({ ...spec.example, extra: 1 }).success).toBe(false);
-  });
+  for (const name of TOOL_NAMES) {
+    it(`${name} refuses a key it does not know`, () => {
+      const spec = TOOL_SPECS[name];
+      assert.equal(spec.body.safeParse({ ...spec.example, extra: 1 }).success, false);
+    });
+  }
 
   it("gives only a users bet a landing path", () => {
     const { body, example } = TOOL_SPECS.open_bet;
     const landing = { ...example, landingPath: "/guides" };
-    expect(body.safeParse(landing).success).toBe(true);
-    expect(body.safeParse({ ...landing, metric: "revenue" }).success).toBe(false);
-    expect(body.safeParse({ ...example, metric: "revenue" }).success).toBe(true);
+    assert.equal(body.safeParse(landing).success, true);
+    assert.equal(body.safeParse({ ...landing, metric: "revenue" }).success, false);
+    assert.equal(body.safeParse({ ...example, metric: "revenue" }).success, true);
   });
 
-  it.each([
+  for (const [metric, target, floor] of [
     ["users", 1, "at least 10"],
     ["users", 9, "at least 10"],
     ["users", 10.5, "whole number"],
     ["revenue", 1, "at least $5.00"],
     ["revenue", 4.99, "at least $5.00"],
-  ])("refuses a %s target of %d, naming the floor", (metric, target, floor) => {
-    const { body, example } = TOOL_SPECS.open_bet;
-    const parsed = body.safeParse({ ...example, metric, target });
-    expect(parsed.success).toBe(false);
-    expect(parsed.error?.issues[0]?.message).toContain(floor);
-  });
+  ] as const) {
+    it(`refuses a ${metric} target of ${target}, naming the floor`, () => {
+      const { body, example } = TOOL_SPECS.open_bet;
+      const parsed = body.safeParse({ ...example, metric, target });
+      assert.equal(parsed.success, false);
+      assert.ok(parsed.error?.issues[0]?.message.includes(floor));
+    });
+  }
 
-  it.each([
+  for (const [metric, target] of [
     ["users", 10],
     ["revenue", 5],
     ["revenue", 12.5],
-  ])("takes a %s target of %d", (metric, target) => {
-    const { body, example } = TOOL_SPECS.open_bet;
-    expect(body.safeParse({ ...example, metric, target }).success).toBe(true);
-  });
+  ] as const) {
+    it(`takes a ${metric} target of ${target}`, () => {
+      const { body, example } = TOOL_SPECS.open_bet;
+      assert.equal(body.safeParse({ ...example, metric, target }).success, true);
+    });
+  }
 
-  it.each([0.49, 10_000.01])("refuses a payment link of $%d", (amountUsd) => {
-    const { body, example } = TOOL_SPECS.create_payment_link;
-    expect(body.safeParse({ ...example, amountUsd }).success).toBe(false);
-  });
+  for (const amountUsd of [0.49, 10_000.01]) {
+    it(`refuses a payment link of $${amountUsd}`, () => {
+      const { body, example } = TOOL_SPECS.create_payment_link;
+      assert.equal(body.safeParse({ ...example, amountUsd }).success, false);
+    });
+  }
 
-  it.each([
+  for (const [body, ok] of [
     [{ question: "Monthly or yearly?" }, true],
     [{ action: "Buy acme.dev", instructions: "Any registrar; send me the account email." }, true],
     [{ action: "Buy acme.dev", draft: "", instructions: "..." }, true],
     [{ action: "Buy acme.dev", draft: null, instructions: "..." }, true],
     [{ action: "Buy acme.dev" }, false],
     [{ action: "Buy acme.dev", instructions: "...", question: "Or not?" }, false],
-  ])("takes %j as an ask: %s", (body, ok) => {
-    expect(TOOL_SPECS.ask_boss.body.safeParse(body).success).toBe(ok);
-  });
+  ] as const) {
+    it(`takes ${JSON.stringify(body)} as an ask: ${String(ok)}`, () => {
+      assert.equal(TOOL_SPECS.ask_boss.body.safeParse(body).success, ok);
+    });
+  }
 
-  it.each([{}, { action: "Buy acme.dev" }, { action: "Buy", draft: 3, instructions: "..." }])(
-    "answers %j with the two shapes an ask takes",
-    (body) => {
+  for (const body of [
+    {},
+    { action: "Buy acme.dev" },
+    { action: "Buy", draft: 3, instructions: "..." },
+  ]) {
+    it(`answers ${JSON.stringify(body)} with the two shapes an ask takes`, () => {
       const parsed = TOOL_SPECS.ask_boss.body.safeParse(body);
-      expect(parsed.error?.issues[0]?.message).toContain('{"action":"...","instructions":"..."}');
-    },
-  );
+      assert.ok(parsed.error?.issues[0]?.message.includes('{"action":"...","instructions":"..."}'));
+    });
+  }
 
-  it.each([
+  for (const [name, ok] of [
     ["OPENAI_API_KEY", true],
     ["_PRIVATE", true],
     ["openai_key", false],
@@ -90,59 +106,68 @@ describe("tool specs", () => {
     ["TZ", false],
     ["NEXT_PUBLIC_STRIPE_KEY", true],
     ["VITE_STRIPE_KEY", true],
-  ])("takes %s as a variable to set: %s", (name, ok) => {
-    const { body, example } = TOOL_SPECS.set_env;
-    expect(body.safeParse({ ...example, name }).success).toBe(ok);
-  });
+  ] as const) {
+    it(`takes ${name} as a variable to set: ${String(ok)}`, () => {
+      const { body, example } = TOOL_SPECS.set_env;
+      assert.equal(body.safeParse({ ...example, name }).success, ok);
+    });
+  }
 
-  it.each(["x", '"', "\\", "x\ny", "\u0001", "é", "😀"])(
-    "takes the longest set_env value of %j whose request still fits what a call may send, and no longer",
-    (unit) => {
+  for (const unit of ["x", '"', "\\", "x\ny", "\u0001", "é", "😀"]) {
+    it(`takes the longest set_env value of ${JSON.stringify(unit)} whose request still fits what a call may send, and no longer`, () => {
       const { body } = TOOL_SPECS.set_env;
       const unitBytes = Buffer.byteLength(encodeRequest(unit)) - 2;
       const longest = unit.repeat(Math.floor((MAX_ENV_VALUE_BYTES - 2) / unitBytes));
       const request = { name: "A".repeat(256), product: "product-slug", value: longest };
-      expect(body.safeParse(request).success).toBe(true);
-      expect(Buffer.byteLength(encodeRequest(request))).toBeLessThanOrEqual(MAX_REQUEST_BYTES);
+      assert.equal(body.safeParse(request).success, true);
+      assert.ok(Buffer.byteLength(encodeRequest(request)) <= MAX_REQUEST_BYTES);
       const over = body.safeParse({ ...request, value: longest + unit });
-      expect(over.error?.issues[0]?.message).toBe(
+      assert.equal(
+        over.error?.issues[0]?.message,
         "value is at most 60 KiB written as JSON: UTF-8, where a quote, a backslash or a line break takes two bytes",
       );
-    },
-  );
+    });
+  }
 
   it("tells the lead each metric's floor", () => {
-    expect(toolDocs(true)).toContain("at least 10 users, a whole number, or $5.00");
+    assert.ok(toolDocs(true).includes("at least 10 users, a whole number, or $5.00"));
   });
 
   it("serves each tool at its own name and nothing at any other path", () => {
-    expect(TOOL_NAMES.map((name) => toolAt(toolPath(name)))).toEqual(TOOL_NAMES);
-    expect(toolAt("/v1/read-team-chat")).toBeNull();
-    expect(toolAt("/v1/nothing")).toBeNull();
-    expect(toolAt("/read_team_chat")).toBeNull();
+    assert.deepEqual(
+      TOOL_NAMES.map((name) => toolAt(toolPath(name))),
+      TOOL_NAMES,
+    );
+    assert.equal(toolAt("/v1/read-team-chat"), null);
+    assert.equal(toolAt("/v1/nothing"), null);
+    assert.equal(toolAt("/read_team_chat"), null);
   });
 
   it("shows the lead's tools to the lead alone", () => {
-    expect(toolDocs(false)).not.toContain("**open_bet**");
-    expect(toolDocs(false)).toContain("**delegate**");
-    expect(toolDocs(false)).toContain("**deploy**");
-    expect(toolDocs(false)).toContain("**create_payment_link**");
-    expect(toolDocs(true)).toContain("**open_bet**");
+    assert.ok(!toolDocs(false).includes("**open_bet**"));
+    assert.ok(toolDocs(false).includes("**delegate**"));
+    assert.ok(toolDocs(false).includes("**deploy**"));
+    assert.ok(toolDocs(false).includes("**create_payment_link**"));
+    assert.ok(toolDocs(true).includes("**open_bet**"));
   });
 
   it("renders the call an agent can paste", () => {
-    expect(toolDocs(false)).toContain(
-      `\`idlebiz ask-boss '{"action":"Post the launch thread on r/SideProject","draft":"...","instructions":"..."}'\``,
+    assert.ok(
+      toolDocs(false).includes(
+        `\`idlebiz ask-boss '{"action":"Post the launch thread on r/SideProject","draft":"...","instructions":"..."}'\``,
+      ),
     );
-    expect(toolDocs(false)).toContain("`idlebiz read-team-chat`");
+    assert.ok(toolDocs(false).includes("`idlebiz read-team-chat`"));
   });
 
-  it.each(TOOL_NAMES)("teaches %s as the words a shell hands the command", (name) => {
-    const body = JSON.stringify(TOOL_SPECS[name].example);
-    expect(shellWords(commandOf(name))).toEqual([
-      "idlebiz",
-      verbOf(name),
-      ...(body === "{}" ? [] : [body]),
-    ]);
-  });
+  for (const name of TOOL_NAMES) {
+    it(`teaches ${name} as the words a shell hands the command`, () => {
+      const body = JSON.stringify(TOOL_SPECS[name].example);
+      assert.deepEqual(shellWords(commandOf(name)), [
+        "idlebiz",
+        verbOf(name),
+        ...(body === "{}" ? [] : [body]),
+      ]);
+    });
+  }
 });

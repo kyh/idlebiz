@@ -9,14 +9,19 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { running } from "../test-support/processes.ts";
 import { SYSTEM_PATH as LAUNCHD_PATH } from "./founder-env.ts";
 import { adoptShellPath, runShell } from "./shell-path.ts";
+import { restoreEnv, stubEnv } from "@repo/test-support/env";
+import { waitFor } from "@repo/test-support/wait-for";
+
+afterEach(restoreEnv);
 
 const adopted = () => process.env.PATH?.split(path.delimiter) ?? [];
 
-describe.skipIf(process.platform !== "darwin")("adoptShellPath", () => {
+describe("adoptShellPath", { skip: process.platform !== "darwin" }, () => {
   const touched = ["HOME", "PATH", "SHELL", "ZDOTDIR"];
   const previous = Object.fromEntries(touched.map((key) => [key, process.env[key]]));
   let box = "";
@@ -51,9 +56,9 @@ describe.skipIf(process.platform !== "darwin")("adoptShellPath", () => {
   it("takes the login shell's PATH, folders not made yet included", async () => {
     await adoptShellPath(true);
 
-    expect(adopted().slice(0, 2)).toEqual([path.join(home, ".bun/bin"), path.join(home, "bin")]);
-    expect(adopted()).toContain(path.join(home, ".local/bin"));
-    expect(adopted()).not.toContain(path.join(home, ".cargo/bin"));
+    assert.deepEqual(adopted().slice(0, 2), [path.join(home, ".bun/bin"), path.join(home, "bin")]);
+    assert.ok(adopted().includes(path.join(home, ".local/bin")));
+    assert.ok(!adopted().includes(path.join(home, ".cargo/bin")));
   });
 
   it("keeps the folder onboarding installs Claude Code into before it exists", async () => {
@@ -61,16 +66,16 @@ describe.skipIf(process.platform !== "darwin")("adoptShellPath", () => {
 
     await adoptShellPath(true);
 
-    expect(adopted()).toContain(path.join(home, ".local/bin"));
+    assert.ok(adopted().includes(path.join(home, ".local/bin")));
   });
 
   it("puts the known folders on PATH at once, and the shell's ahead of them once it answers", async () => {
     const settled = adoptShellPath(true);
 
-    expect(adopted()[0]).toBe(path.join(home, ".local/bin"));
-    expect(adopted()).not.toContain(path.join(home, "bin"));
+    assert.equal(adopted()[0], path.join(home, ".local/bin"));
+    assert.ok(!adopted().includes(path.join(home, "bin")));
     await settled;
-    expect(adopted().slice(0, 2)).toEqual([path.join(home, ".bun/bin"), path.join(home, "bin")]);
+    assert.deepEqual(adopted().slice(0, 2), [path.join(home, ".bun/bin"), path.join(home, "bin")]);
   });
 
   it("keeps the known folders when the shell cannot start", async () => {
@@ -78,15 +83,15 @@ describe.skipIf(process.platform !== "darwin")("adoptShellPath", () => {
 
     await adoptShellPath(true);
 
-    expect(adopted()[0]).toBe(path.join(home, ".local/bin"));
-    expect(adopted()).toEqual(expect.arrayContaining(LAUNCHD_PATH.split(":")));
-    expect(adopted()).not.toContain(path.join(home, "bin"));
+    assert.equal(adopted()[0], path.join(home, ".local/bin"));
+    assert.ok(new Set(adopted()).isSupersetOf(new Set(LAUNCHD_PATH.split(":"))));
+    assert.ok(!adopted().includes(path.join(home, "bin")));
   });
 
   it("leaves a development launch its terminal's PATH and asks no shell", async () => {
     await adoptShellPath(false);
 
-    expect(adopted()).toEqual([...LAUNCHD_PATH.split(":"), path.join(home, ".local/bin")]);
+    assert.deepEqual(adopted(), [...LAUNCHD_PATH.split(":"), path.join(home, ".local/bin")]);
   });
 
   it("reads the account's startup files, never those a ZDOTDIR in main's env names", async () => {
@@ -101,9 +106,9 @@ describe.skipIf(process.platform !== "darwin")("adoptShellPath", () => {
 
     await adoptShellPath(true);
 
-    expect(adopted().slice(0, 2)).toEqual([path.join(home, ".bun/bin"), path.join(home, "bin")]);
-    expect(adopted()).not.toContain(path.join(box, "evil"));
-    expect(existsSync(canary)).toBe(false);
+    assert.deepEqual(adopted().slice(0, 2), [path.join(home, ".bun/bin"), path.join(home, "bin")]);
+    assert.ok(!adopted().includes(path.join(box, "evil")));
+    assert.equal(existsSync(canary), false);
   });
 
   it("settles though an rc file reads stdin and leaves a sleeper on stdout, and leaves no process behind", async () => {
@@ -116,42 +121,44 @@ describe.skipIf(process.platform !== "darwin")("adoptShellPath", () => {
 
     await adoptShellPath(true);
 
-    expect(Date.now() - started).toBeLessThan(4000);
-    expect(adopted()[0]).toBe(path.join(home, ".bun/bin"));
+    assert.ok(Date.now() - started < 4000);
+    assert.equal(adopted()[0], path.join(home, ".bun/bin"));
     const [shell = 0, sleeper = 0] = readFileSync(pids, "utf-8").trim().split(" ").map(Number);
-    await expect.poll(() => [running(shell), running(sleeper)]).toEqual([false, false]);
+    await waitFor(() => {
+      assert.deepEqual([running(shell), running(sleeper)], [false, false]);
+    });
   });
 });
 
-describe.skipIf(!existsSync("/bin/bash"))("adoptShellPath's login shell", () => {
+describe("adoptShellPath's login shell", { skip: !existsSync("/bin/bash") }, () => {
   let box = "";
 
   beforeEach(() => {
     box = realpathSync(mkdtempSync(path.join(tmpdir(), "idlebiz-shell-")));
     mkdirSync(path.join(box, "home"));
     writeFileSync(path.join(box, "home/.bash_profile"), 'export PATH="$HOME/bin:$PATH"\n');
-    vi.stubEnv("HOME", path.join(box, "home"));
-    vi.stubEnv("SHELL", "/bin/bash");
-    vi.stubEnv("PATH", LAUNCHD_PATH);
+    stubEnv("HOME", path.join(box, "home"));
+    stubEnv("SHELL", "/bin/bash");
+    stubEnv("PATH", LAUNCHD_PATH);
   });
 
   afterEach(() => {
-    vi.unstubAllEnvs();
+    restoreEnv();
     rmSync(box, { force: true, recursive: true });
   });
 
   it("starts on the account's names, never main's env", async () => {
     const exported = path.join(box, "exported");
     const traced = path.join(box, "traced");
-    vi.stubEnv("BASH_FUNC_echo%%", `() { /usr/bin/touch ${exported}; builtin echo "$@"; }`);
-    vi.stubEnv("SHELLOPTS", "xtrace");
-    vi.stubEnv("PS4", `$(/usr/bin/touch ${traced})`);
+    stubEnv("BASH_FUNC_echo%%", `() { /usr/bin/touch ${exported}; builtin echo "$@"; }`);
+    stubEnv("SHELLOPTS", "xtrace");
+    stubEnv("PS4", `$(/usr/bin/touch ${traced})`);
 
     await adoptShellPath(true);
 
-    expect(adopted()[0]).toBe(path.join(box, "home/bin"));
-    expect(existsSync(exported)).toBe(false);
-    expect(existsSync(traced)).toBe(false);
+    assert.equal(adopted()[0], path.join(box, "home/bin"));
+    assert.equal(existsSync(exported), false);
+    assert.equal(existsSync(traced), false);
   });
 
   const agentProfile = () => {
@@ -168,12 +175,12 @@ describe.skipIf(!existsSync("/bin/bash"))("adoptShellPath's login shell", () => 
   it("starts with launchd's ssh agent, as a terminal does, so an rc file starts none", async () => {
     const { seen, started } = agentProfile();
     const launchd = "/private/tmp/com.apple.launchd.ib/Listeners";
-    vi.stubEnv("SSH_AUTH_SOCK", launchd);
+    stubEnv("SSH_AUTH_SOCK", launchd);
 
     await adoptShellPath(true);
 
-    expect(readFileSync(seen, "utf-8")).toBe(launchd);
-    expect(existsSync(started)).toBe(false);
+    assert.equal(readFileSync(seen, "utf-8"), launchd);
+    assert.equal(existsSync(started), false);
   });
 
   it("starts with no ssh agent but launchd's, so an rc file's keys go to no socket a run made", async () => {
@@ -183,33 +190,35 @@ describe.skipIf(!existsSync("/bin/bash"))("adoptShellPath's login shell", () => 
       path.join(box, "ssh-x/agent.1"),
       "/private/tmp/com.apple.launchd.ib/Listeners/../../ib/agent",
     ]) {
-      vi.stubEnv("SSH_AUTH_SOCK", planted);
+      stubEnv("SSH_AUTH_SOCK", planted);
 
       await adoptShellPath(true);
 
-      expect(readFileSync(seen, "utf-8")).toBe("");
+      assert.equal(readFileSync(seen, "utf-8"), "");
     }
   });
 });
 
 describe("runShell", () => {
   it("answers what the command printed", async () => {
-    await expect(
-      runShell("/bin/sh", ["-c", "echo one; echo two"], 5000, { PATH: LAUNCHD_PATH }),
-    ).resolves.toBe("one\ntwo\n");
+    assert.equal(
+      await runShell("/bin/sh", ["-c", "echo one; echo two"], 5000, { PATH: LAUNCHD_PATH }),
+      "one\ntwo\n",
+    );
   });
 
   it("starts the shell on the env it is handed alone", async () => {
-    vi.stubEnv("IDLEBIZ_SHELL_CANARY", "main's");
+    stubEnv("IDLEBIZ_SHELL_CANARY", "main's");
 
     try {
-      await expect(
-        runShell("/bin/sh", ["-c", 'echo "[$IDLEBIZ_SHELL_CANARY] $HANDED"'], 5000, {
+      assert.equal(
+        await runShell("/bin/sh", ["-c", 'echo "[$IDLEBIZ_SHELL_CANARY] $HANDED"'], 5000, {
           HANDED: "handed",
         }),
-      ).resolves.toBe("[] handed\n");
+        "[] handed\n",
+      );
     } finally {
-      vi.unstubAllEnvs();
+      restoreEnv();
     }
   });
 
@@ -218,20 +227,21 @@ describe("runShell", () => {
     const pid = path.join(box, "pid");
     const started = Date.now();
 
-    await expect(
+    await assert.rejects(
       runShell("/bin/sh", ["-c", `sleep 30 & echo $! > ${pid}; echo started; wait`], 500, {
         PATH: LAUNCHD_PATH,
       }),
-    ).rejects.toThrow("/bin/sh did not answer within 500ms");
+      /\/bin\/sh did not answer within 500ms/u,
+    );
 
-    expect(Date.now() - started).toBeLessThan(2000);
-    await expect.poll(() => running(Number(readFileSync(pid, "utf-8")))).toBe(false);
+    assert.ok(Date.now() - started < 2000);
+    await waitFor(() => {
+      assert.equal(running(Number(readFileSync(pid, "utf-8"))), false);
+    });
     rmSync(box, { force: true, recursive: true });
   });
 
   it("rejects a shell that does not exist", async () => {
-    await expect(runShell("/nonexistent/shell", ["-c", "true"], 5000, {})).rejects.toThrow(
-      /ENOENT/u,
-    );
+    await assert.rejects(runShell("/nonexistent/shell", ["-c", "true"], 5000, {}), /ENOENT/u);
   });
 });

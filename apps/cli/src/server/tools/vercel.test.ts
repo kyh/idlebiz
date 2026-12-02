@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { BadRequestError } from "@repo/domain/errors";
 import type { DeployRequest } from "../deploy.ts";
 import type { EnvRequest, EnvResult } from "../vercel-env.ts";
@@ -29,12 +30,12 @@ describe("deploy", () => {
     connectVercel(root);
     const { ctx, asked, deploys } = deployingRun(DEPLOYED);
     store.setProductVercel("acme", VERCEL);
-    expect(await callTool(ctx, "deploy", {})).toEqual({
+    assert.deepEqual(await callTool(ctx, "deploy", {}), {
       kind: "held",
       text: `Held for the founder's sign-off on "${BOUND_ACTION}". End your turn: the task resumes on their answer, and calling the tool again then runs it.`,
     });
-    expect(asked).toEqual([{ command: BOUND_ACTION, rule: "deploy", type: "approval" }]);
-    expect(deploys).toEqual([]);
+    assert.deepEqual(asked, [{ command: BOUND_ACTION, rule: "deploy", type: "approval" }]);
+    assert.deepEqual(deploys, []);
   });
 
   it("deploys once signed off, into the product's project, and spends the sign-off", async () => {
@@ -43,10 +44,11 @@ describe("deploy", () => {
     const product = store.setProductVercel("acme", VERCEL);
     store.grantApproval(ctx.run.taskId, BOUND_ACTION);
 
-    expect(await answerText(ctx, "deploy", {})).toBe(
+    assert.equal(
+      await answerText(ctx, "deploy", {}),
       "Deployed Acme to production: https://acme-1.vercel.app",
     );
-    expect(deploys).toEqual([
+    assert.deepEqual(deploys, [
       {
         cwd: product.workspaceDir,
         target: { binding: VERCEL, kind: "bound" },
@@ -54,8 +56,8 @@ describe("deploy", () => {
         unshippable: [{ kind: "held", name: "VERCEL_TOKEN", value: TOKEN }],
       },
     ]);
-    expect(await answerText(ctx, "deploy", {})).toContain("Held for the founder's sign-off");
-    expect(deploys).toHaveLength(1);
+    assert.match(await answerText(ctx, "deploy", {}), /Held for the founder's sign-off/u);
+    assert.equal(deploys.length, 1);
   });
 
   it("leads with the production domain, since the deployment's own URL sits behind Vercel's login", async () => {
@@ -64,7 +66,8 @@ describe("deploy", () => {
     store.setProductVercel("acme", VERCEL);
     store.grantApproval(ctx.run.taskId, BOUND_ACTION);
 
-    expect(await answerText(ctx, "deploy", {})).toBe(
+    assert.equal(
+      await answerText(ctx, "deploy", {}),
       "Deployed Acme to production: https://acme.vercel.app (this deployment: https://acme-1.vercel.app)",
     );
   });
@@ -72,15 +75,20 @@ describe("deploy", () => {
   it("puts a product bound to nothing into a project named for it, and binds it there", async () => {
     connectVercel(root);
     const { ctx, asked, deploys } = deployingRun({ ...DEPLOYED, project: NEW_PROJECT });
-    expect(await answerText(ctx, "deploy", {})).toContain(`sign-off on "${NEW_ACTION}"`);
-    expect(asked).toEqual([{ command: NEW_ACTION, rule: "deploy", type: "approval" }]);
+    const held = await answerText(ctx, "deploy", {});
+    assert.ok(held.includes(`sign-off on "${NEW_ACTION}"`));
+    assert.deepEqual(asked, [{ command: NEW_ACTION, rule: "deploy", type: "approval" }]);
     store.grantApproval(ctx.run.taskId, NEW_ACTION);
 
-    expect(await answerText(ctx, "deploy", {})).toBe(
+    assert.equal(
+      await answerText(ctx, "deploy", {}),
       "Deployed Acme to production: https://acme-1.vercel.app\nAcme is now bound to the new Vercel project acme, which counts its visitors.",
     );
-    expect(deploys.map((d) => d.target)).toEqual([{ kind: "new", name: "acme" }]);
-    expect(store.getProduct("acme")?.vercel).toEqual(NEW_PROJECT);
+    assert.deepEqual(
+      deploys.map((d) => d.target),
+      [{ kind: "new", name: "acme" }],
+    );
+    assert.deepEqual(store.getProduct("acme")?.vercel, NEW_PROJECT);
   });
 
   it("binds a new project its failed deploy made, so the next deploy lands there too", async () => {
@@ -89,10 +97,11 @@ describe("deploy", () => {
     const { ctx } = deployingRun({ kind: "failed", project: NEW_PROJECT, reason });
     store.grantApproval(ctx.run.taskId, NEW_ACTION);
 
-    expect(await answerText(ctx, "deploy", {})).toBe(
+    assert.equal(
+      await answerText(ctx, "deploy", {}),
       `The deploy of Acme failed: ${reason}\nAcme is now bound to the new Vercel project acme, which counts its visitors.`,
     );
-    expect(store.getProduct("acme")?.vercel).toEqual(NEW_PROJECT);
+    assert.deepEqual(store.getProduct("acme")?.vercel, NEW_PROJECT);
   });
 
   it("leaves a binding the founder made while the deploy ran", async () => {
@@ -110,10 +119,11 @@ describe("deploy", () => {
 
     store.grantApproval(ctx.run.taskId, NEW_ACTION);
 
-    expect(await answerText(ctx, "deploy", {})).toBe(
+    assert.equal(
+      await answerText(ctx, "deploy", {}),
       "Deployed Acme to production: https://acme-1.vercel.app",
     );
-    expect(store.getProduct("acme")?.vercel).toEqual(VERCEL);
+    assert.deepEqual(store.getProduct("acme")?.vercel, VERCEL);
   });
 
   it("asks the founder to bind a product whose name another Vercel project holds", async () => {
@@ -121,10 +131,8 @@ describe("deploy", () => {
     const { ctx, asked } = deployingRun({ kind: "name-taken", name: "acme" });
     store.grantApproval(ctx.run.taskId, NEW_ACTION);
 
-    expect(await answerText(ctx, "deploy", {})).toContain(
-      'Vercel already has a project named "acme"',
-    );
-    expect(asked).toEqual([
+    assert.match(await answerText(ctx, "deploy", {}), /Vercel already has a project named "acme"/u);
+    assert.deepEqual(asked, [
       {
         integration: "vercel",
         productId: "acme",
@@ -132,7 +140,7 @@ describe("deploy", () => {
         type: "integration",
       },
     ]);
-    expect(store.getProduct("acme")?.vercel).toBeNull();
+    assert.equal(store.getProduct("acme")?.vercel, null);
   });
 
   it("deploys only its run's own product, the folder a signed run has to itself", async () => {
@@ -144,11 +152,12 @@ describe("deploy", () => {
       `deploy ${side.id} to production on a new Vercel project named ${side.id}`,
     );
 
-    await expect(answerText(ctx, "deploy", { product: side.id })).rejects.toThrow(
-      'Unrecognized key: "product"',
+    await assert.rejects(
+      answerText(ctx, "deploy", { product: side.id }),
+      /Unrecognized key: "product"/u,
     );
-    expect(asked).toEqual([]);
-    expect(deploys).toEqual([]);
+    assert.deepEqual(asked, []);
+    assert.deepEqual(deploys, []);
   });
 
   it("deploys nothing from a run on no product", async () => {
@@ -158,11 +167,12 @@ describe("deploy", () => {
     store.grantApproval(ctx.run.taskId, BOUND_ACTION);
     store.setProductVercel("acme", VERCEL);
 
-    expect(await answerText(companyRun, "deploy", {})).toBe(
+    assert.equal(
+      await answerText(companyRun, "deploy", {}),
       "Your run is on no product, so it has no folder to deploy: a deploy ships the folder of the run's own product, which that run builds and checks right before the call. Hand the deploy to a teammate on the product with delegate.",
     );
-    expect(asked).toEqual([]);
-    expect(deploys).toEqual([]);
+    assert.deepEqual(asked, []);
+    assert.deepEqual(deploys, []);
   });
 
   it("refuses a folder holding a key set_env set before the founder is asked to sign off", async () => {
@@ -179,11 +189,12 @@ describe("deploy", () => {
     );
     writeFileSync(path.join(product.workspaceDir, "ai.js"), `const key = "${key}";`);
 
-    expect(await answerText(ctx, "deploy", {})).toBe(
+    assert.equal(
+      await answerText(ctx, "deploy", {}),
       "Nothing was deployed: ai.js holds the value set_env set as OPENAI_API_KEY on acme, and a deploy would publish it. Take it out of the folder, read it from process.env.OPENAI_API_KEY instead, then deploy again.",
     );
-    expect(asked).toEqual([]);
-    expect(deploys).toEqual([]);
+    assert.deepEqual(asked, []);
+    assert.deepEqual(deploys, []);
   });
 
   it("refuses a folder holding a key IdleBiz itself uses, before the founder is asked", async () => {
@@ -197,19 +208,19 @@ describe("deploy", () => {
 
     const answer = await answerText(ctx, "deploy", {});
 
-    expect(answer).toContain("pay.js holds IdleBiz's own STRIPE_SECRET_KEY");
-    expect(answer).not.toContain("sk_live_founders_own");
-    expect(asked).toEqual([]);
-    expect(deploys).toEqual([]);
+    assert.ok(answer.includes("pay.js holds IdleBiz's own STRIPE_SECRET_KEY"));
+    assert.ok(!answer.includes("sk_live_founders_own"));
+    assert.deepEqual(asked, []);
+    assert.deepEqual(deploys, []);
   });
 
   it("asks for Vercel, not a sign-off, while no key is saved", async () => {
     const { ctx, asked, deploys } = deployingRun(DEPLOYED);
-    expect(await answerText(ctx, "deploy", {})).toContain("Vercel is not connected");
-    expect(asked).toEqual([
+    assert.match(await answerText(ctx, "deploy", {}), /Vercel is not connected/u);
+    assert.deepEqual(asked, [
       { integration: "vercel", productId: "acme", reason: "to deploy Acme", type: "integration" },
     ]);
-    expect(deploys).toEqual([]);
+    assert.deepEqual(deploys, []);
   });
   it("asks for Vercel anew, and spends no sign-off, while Vercel turns the saved token away", async () => {
     connectVercel(root);
@@ -227,11 +238,12 @@ describe("deploy", () => {
       },
     };
 
-    expect(await answerText(ctx, "deploy", {})).toContain(
-      "Vercel turned IdleBiz's token away: the founder has a Vercel card waiting",
+    assert.match(
+      await answerText(ctx, "deploy", {}),
+      /Vercel turned IdleBiz's token away: the founder has a Vercel card waiting/u,
     );
-    expect(checked).toEqual([TOKEN]);
-    expect(run.asked).toEqual([
+    assert.deepEqual(checked, [TOKEN]);
+    assert.deepEqual(run.asked, [
       {
         integration: "vercel",
         productId: "acme",
@@ -239,14 +251,15 @@ describe("deploy", () => {
         type: "integration",
       },
     ]);
-    expect(run.deploys).toEqual([]);
-    expect(await answerText(run.ctx, "deploy", {})).toBe(
+    assert.deepEqual(run.deploys, []);
+    assert.equal(
+      await answerText(run.ctx, "deploy", {}),
       "Deployed Acme to production: https://acme-1.vercel.app",
     );
   });
 
-  it("spends no sign-off while Vercel cannot be asked about the token", async () => {
-    const logged = vi.spyOn(console, "error");
+  it("spends no sign-off while Vercel cannot be asked about the token", async (t) => {
+    const logged = t.mock.method(console, "error");
     connectVercel(root);
     const run = deployingRun(DEPLOYED);
     store.setProductVercel("acme", VERCEL);
@@ -257,12 +270,13 @@ describe("deploy", () => {
       checkVercelToken: () => Promise.reject(new TypeError("fetch failed")),
     };
 
-    expect(await answerText(ctx, "deploy", {})).toBe(
+    assert.equal(
+      await answerText(ctx, "deploy", {}),
       "Vercel could not be asked whether IdleBiz's token still works (fetch failed); try again.",
     );
-    expect(run.asked).toEqual([]);
-    expect(logged).not.toHaveBeenCalled();
-    expect(await answerText(run.ctx, "deploy", {})).toContain("Deployed Acme");
+    assert.deepEqual(run.asked, []);
+    assert.equal(logged.mock.callCount(), 0);
+    assert.match(await answerText(run.ctx, "deploy", {}), /Deployed Acme/u);
   });
 });
 
@@ -302,40 +316,44 @@ describe("set_env", () => {
       value: "sk_live_founders_own",
     });
 
-    expect(answer).toContain("that value is IdleBiz's own STRIPE_SECRET_KEY");
-    expect(answer).not.toContain("sk_live_founders_own");
-    expect(sets).toEqual([]);
+    assert.ok(answer.includes("that value is IdleBiz's own STRIPE_SECRET_KEY"));
+    assert.ok(!answer.includes("sk_live_founders_own"));
+    assert.deepEqual(sets, []);
   });
 
-  it.each(["sk_live_foundersUnrestricted1", "sk_test_foundersUnrestricted1"])(
-    "refuses a Stripe secret key IdleBiz does not hold: %s",
-    async (value) => {
+  for (const value of ["sk_live_foundersUnrestricted1", "sk_test_foundersUnrestricted1"]) {
+    it(`refuses a Stripe secret key IdleBiz does not hold: ${value}`, async () => {
       connectVercel(root);
       const { ctx, sets } = settingRun();
       store.setProductVercel("acme", VERCEL);
 
       const answer = await answerText(ctx, "set_env", { name: "STRIPE_KEY", value });
 
-      expect(answer).toBe(
+      assert.equal(
+        answer,
         "STRIPE_KEY was not set: that value is a Stripe secret key (sk_), which can charge, refund and pay out on the founder's whole account, and no product holds one. Charging is create_payment_link's; a product that reads Stripe itself gets a restricted key (rk_) from the founder, granted only what it reads (see \"Checking who paid\").",
       );
-      expect(answer).not.toContain(value);
-      expect(sets).toEqual([]);
-    },
-  );
+      assert.ok(!answer.includes(value));
+      assert.deepEqual(sets, []);
+    });
+  }
 
   it("sets a restricted Stripe key the founder made for the product", async () => {
     connectVercel(root);
     const { ctx, sets } = settingRun();
     store.setProductVercel("acme", VERCEL);
 
-    expect(
+    assert.match(
       await answerText(ctx, "set_env", {
         name: "STRIPE_CHECKOUT_READ_KEY",
         value: "rk_live_checkoutReadOnly1",
       }),
-    ).toContain("Set STRIPE_CHECKOUT_READ_KEY on Acme's Vercel project");
-    expect(sets.map(({ value }) => value)).toEqual(["rk_live_checkoutReadOnly1"]);
+      /Set STRIPE_CHECKOUT_READ_KEY on Acme's Vercel project/u,
+    );
+    assert.deepEqual(
+      sets.map(({ value }) => value),
+      ["rk_live_checkoutReadOnly1"],
+    );
   });
 
   it("sets a publishable key under a public name, and lets a deploy ship a file holding it", async () => {
@@ -344,15 +362,17 @@ describe("set_env", () => {
     const product = store.setProductVercel("acme", VERCEL);
     const publishable = "pk_live_acmePublishable1";
 
-    expect(
+    assert.equal(
       await answerText(ctx, "set_env", {
         name: "NEXT_PUBLIC_STRIPE_KEY",
         value: publishable,
       }),
-    ).toBe(
       "Set NEXT_PUBLIC_STRIPE_KEY on Acme's Vercel project acme-site, for production and preview. It takes effect on the next deploy, built into the page for every visitor to read only by a framework that reads the NEXT_PUBLIC_ prefix: Next.js as process.env.NEXT_PUBLIC_…, Vite as import.meta.env.VITE_…, SvelteKit and Astro a PUBLIC_ name. Under any other framework it stays server-only, read as process.env.NEXT_PUBLIC_STRIPE_KEY, and no deploy refuses a file that holds it.",
     );
-    expect(sets.map(({ name }) => name)).toEqual(["NEXT_PUBLIC_STRIPE_KEY"]);
+    assert.deepEqual(
+      sets.map(({ name }) => name),
+      ["NEXT_PUBLIC_STRIPE_KEY"],
+    );
 
     writeFileSync(path.join(product.workspaceDir, "pay.js"), `const pk = "${publishable}";`);
     const deploys: DeployRequest[] = [];
@@ -368,8 +388,10 @@ describe("set_env", () => {
 
     store.grantApproval(ctx.run.taskId, BOUND_ACTION);
 
-    expect(await answerText(deploying, "deploy", {})).toContain("Deployed Acme");
-    expect(deploys[0]?.unshippable).toEqual([{ kind: "held", name: "VERCEL_TOKEN", value: TOKEN }]);
+    assert.match(await answerText(deploying, "deploy", {}), /Deployed Acme/u);
+    assert.deepEqual(deploys[0]?.unshippable, [
+      { kind: "held", name: "VERCEL_TOKEN", value: TOKEN },
+    ]);
   });
 
   it("refuses a secret under a public name, pointing at a server-only one", async () => {
@@ -382,11 +404,12 @@ describe("set_env", () => {
       value: "rk_live_checkoutReadOnly1",
     });
 
-    expect(answer).toBe(
+    assert.equal(
+      answer,
       "VITE_STRIPE_KEY was not set: that value looks like a Stripe secret or restricted key, and a VITE_ name is built into the page, where every visitor reads it. Set it under a server-only name, one without that prefix, which only server code reads as process.env.NAME; a public name is only for what any visitor may see, such as a Stripe publishable key (pk_).",
     );
-    expect(sets).toEqual([]);
-    expect(store.recentTeamMessages()).toEqual([]);
+    assert.deepEqual(sets, []);
+    assert.deepEqual(store.recentTeamMessages(), []);
   });
 
   it("answers a Stripe secret key under a public name as the secret key it is", async () => {
@@ -394,18 +417,18 @@ describe("set_env", () => {
     const { ctx, sets } = settingRun();
     store.setProductVercel("acme", VERCEL);
 
-    expect(
+    assert.match(
       await answerText(ctx, "set_env", {
         name: "NEXT_PUBLIC_STRIPE_KEY",
         value: "sk_live_foundersUnrestricted1",
       }),
-    ).toContain("that value is a Stripe secret key (sk_)");
-    expect(sets).toEqual([]);
+      /that value is a Stripe secret key \(sk_\)/u,
+    );
+    assert.deepEqual(sets, []);
   });
 
-  it.each(["opaqueServerOnly1234", "Bearer opaqueServerOnly1234", "ServerOnly1234"])(
-    "refuses a public name over a value kept under a server-only one: %s",
-    async (value) => {
+  for (const value of ["opaqueServerOnly1234", "Bearer opaqueServerOnly1234", "ServerOnly1234"]) {
+    it(`refuses a public name over a value kept under a server-only one: ${value}`, async () => {
       connectVercel(root);
       const { ctx, sets } = settingRun();
       store.setProductVercel("acme", VERCEL);
@@ -413,14 +436,21 @@ describe("set_env", () => {
 
       const answer = await answerText(ctx, "set_env", { name: "NEXT_PUBLIC_DB_KEY", value });
 
-      expect(answer).toBe(
+      assert.equal(
+        answer,
         "NEXT_PUBLIC_DB_KEY was not set: that value is the one set_env keeps as DB_KEY on acme, server-only, and a NEXT_PUBLIC_ name would build it into the page, where every visitor reads it. Server code reads it as process.env.DB_KEY; a public name is only for what any visitor may see, such as a Stripe publishable key (pk_).",
       );
-      expect(answer).not.toContain(value);
-      expect(sets.map(({ name }) => name)).toEqual(["DB_KEY"]);
-      expect(store.recentTeamMessages().map(({ text }) => text)).toEqual(["🔑 set DB_KEY on Acme"]);
-    },
-  );
+      assert.ok(!answer.includes(value));
+      assert.deepEqual(
+        sets.map(({ name }) => name),
+        ["DB_KEY"],
+      );
+      assert.deepEqual(
+        store.recentTeamMessages().map(({ text }) => text),
+        ["🔑 set DB_KEY on Acme"],
+      );
+    });
+  }
 
   it("sets the variable on the run's product's project with the founder's token, unsigned, and says when it takes effect", async () => {
     connectVercel(root);
@@ -428,10 +458,11 @@ describe("set_env", () => {
     store.setProductVercel("acme", VERCEL);
 
     const answer = await answerText(ctx, "set_env", OPENAI);
-    expect(answer).toBe(
+    assert.equal(
+      answer,
       "Set OPENAI_API_KEY on Acme's Vercel project acme-site, for production and preview. It takes effect on the next deploy; server code reads it as process.env.OPENAI_API_KEY. Never write its value into a file: deploy refuses a folder that holds it.",
     );
-    expect(sets).toEqual([
+    assert.deepEqual(sets, [
       {
         binding: VERCEL,
         name: "OPENAI_API_KEY",
@@ -440,10 +471,11 @@ describe("set_env", () => {
         value: OPENAI.value,
       },
     ]);
-    expect(asked).toEqual([]);
-    expect(store.recentTeamMessages().map(({ text }) => text)).toEqual([
-      "🔑 set OPENAI_API_KEY on Acme",
-    ]);
+    assert.deepEqual(asked, []);
+    assert.deepEqual(
+      store.recentTeamMessages().map(({ text }) => text),
+      ["🔑 set OPENAI_API_KEY on Acme"],
+    );
   });
 
   it("keeps the value in the vault, out of the save, and hands it to the next deploy to refuse", async () => {
@@ -465,7 +497,7 @@ describe("set_env", () => {
     store.grantApproval(ctx.run.taskId, BOUND_ACTION);
 
     await answerText(deploying, "deploy", {});
-    expect(deploys[0]?.unshippable).toEqual([
+    assert.deepEqual(deploys[0]?.unshippable, [
       { ...OPENAI, kind: "env", product: "acme" },
       { kind: "held", name: "VERCEL_TOKEN", value: TOKEN },
     ]);
@@ -474,11 +506,11 @@ describe("set_env", () => {
       (entry) => entry.isFile() && entry.name !== "vault.json",
     );
 
-    expect(saved.length).toBeGreaterThan(0);
+    assert.ok(saved.length > 0);
 
     for (const entry of saved) {
-      expect(readFileSync(path.join(entry.parentPath, entry.name), "utf-8")).not.toContain(
-        OPENAI.value,
+      assert.ok(
+        !readFileSync(path.join(entry.parentPath, entry.name), "utf-8").includes(OPENAI.value),
       );
     }
   });
@@ -493,10 +525,11 @@ describe("set_env", () => {
 
     store.setProductVercel("acme", VERCEL);
 
-    expect(await answerText(refused.ctx, "set_env", OPENAI)).toBe(
+    assert.equal(
+      await answerText(refused.ctx, "set_env", OPENAI),
       "OPENAI_API_KEY was not set on Acme: Vercel turned it down (403): A variable with this name already exists\nset_env only replaces a variable the team set: if acme-site already has OPENAI_API_KEY, it is the founder's, so hand them an ask_boss action to change it.",
     );
-    expect(store.recentTeamMessages()).toEqual([]);
+    assert.deepEqual(store.recentTeamMessages(), []);
 
     const sets: EnvRequest[] = [];
 
@@ -511,7 +544,10 @@ describe("set_env", () => {
 
     await answerText(ctx, "set_env", OPENAI);
     await answerText(ctx, "set_env", { ...OPENAI, value: "sk-proj-acme-rotated" });
-    expect([...refused.sets, ...sets].map((req) => req.replaces)).toEqual([false, false, true]);
+    assert.deepEqual(
+      [...refused.sets, ...sets].map((req) => req.replaces),
+      [false, false, true],
+    );
   });
 
   it("replaces a name only on the project the team set it on, never on one the product is rebound to", async () => {
@@ -526,11 +562,14 @@ describe("set_env", () => {
     store.setProductVercel("acme", VERCEL);
     await answerText(ctx, "set_env", { ...OPENAI, value: "sk-proj-acme-rotated" });
 
-    expect(sets.map(({ binding, replaces }) => [binding.projectId, replaces])).toEqual([
-      ["prj_1", false],
-      ["prj_live", false],
-      ["prj_1", true],
-    ]);
+    assert.deepEqual(
+      sets.map(({ binding, replaces }) => [binding.projectId, replaces]),
+      [
+        ["prj_1", false],
+        ["prj_live", false],
+        ["prj_1", true],
+      ],
+    );
   });
 
   it("sends the value without the whitespace a paste carries", async () => {
@@ -539,25 +578,26 @@ describe("set_env", () => {
     store.setProductVercel("acme", VERCEL);
 
     await answerText(ctx, "set_env", { ...OPENAI, value: ` ${OPENAI.value}\n` });
-    expect(sets[0]?.value).toBe(OPENAI.value);
+    assert.equal(sets[0]?.value, OPENAI.value);
   });
 
   it("tells a run whose product has no project yet to deploy first", async () => {
     connectVercel(root);
     const { ctx, sets } = settingRun();
 
-    expect(await answerText(ctx, "set_env", OPENAI)).toBe(
+    assert.equal(
+      await answerText(ctx, "set_env", OPENAI),
       "Acme has no Vercel project yet: deploy it first, which makes one, then set OPENAI_API_KEY.",
     );
-    expect(sets).toEqual([]);
+    assert.deepEqual(sets, []);
   });
 
   it("asks for Vercel while no key is saved", async () => {
     const { ctx, asked, sets } = settingRun();
     store.setProductVercel("acme", VERCEL);
 
-    expect(await answerText(ctx, "set_env", OPENAI)).toContain("Vercel is not connected");
-    expect(asked).toEqual([
+    assert.match(await answerText(ctx, "set_env", OPENAI), /Vercel is not connected/u);
+    assert.deepEqual(asked, [
       {
         integration: "vercel",
         productId: "acme",
@@ -565,7 +605,7 @@ describe("set_env", () => {
         type: "integration",
       },
     ]);
-    expect(sets).toEqual([]);
+    assert.deepEqual(sets, []);
   });
 
   it("asks for Vercel anew while Vercel turns the saved token away", async () => {
@@ -578,10 +618,11 @@ describe("set_env", () => {
       checkVercelToken: () => Promise.resolve({ kind: "refused" }),
     };
 
-    expect(await answerText(ctx, "set_env", OPENAI)).toContain(
-      "Vercel turned IdleBiz's token away: the founder has a Vercel card waiting",
+    assert.match(
+      await answerText(ctx, "set_env", OPENAI),
+      /Vercel turned IdleBiz's token away: the founder has a Vercel card waiting/u,
     );
-    expect(run.asked).toEqual([
+    assert.deepEqual(run.asked, [
       {
         integration: "vercel",
         productId: "acme",
@@ -589,7 +630,7 @@ describe("set_env", () => {
         type: "integration",
       },
     ]);
-    expect(run.sets).toEqual([]);
+    assert.deepEqual(run.sets, []);
   });
 
   it("refuses a name Vercel keeps as the caller's error", async () => {
@@ -598,11 +639,9 @@ describe("set_env", () => {
     store.setProductVercel("acme", VERCEL);
 
     for (const name of ["VERCEL_URL", "NODE_ENV", "openai_key"]) {
-      await expect(answerText(ctx, "set_env", { ...OPENAI, name })).rejects.toThrow(
-        BadRequestError,
-      );
+      await assert.rejects(answerText(ctx, "set_env", { ...OPENAI, name }), BadRequestError);
     }
 
-    expect(sets).toEqual([]);
+    assert.deepEqual(sets, []);
   });
 });

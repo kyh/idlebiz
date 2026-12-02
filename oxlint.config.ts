@@ -34,9 +34,8 @@ export default defineConfig({
           "apps/cli/src/server/agents/browser-gate.test.ts": 2,
           "apps/cli/src/server/agents/claude-gate.test.ts": 14,
           "apps/cli/src/server/agents/codex-gate.test.ts": 9,
-          "apps/cli/src/server/agents/sandbox.mac.test.ts": 1,
           "apps/cli/src/server/test-support/stand-in-runners.test.ts": 2,
-          "packages/sandbox/src/machine.mac.test.ts": 2,
+          "packages/sandbox/src/machine.mac.test.ts": 1,
         },
       },
     ],
@@ -44,6 +43,14 @@ export default defineConfig({
     "typescript/consistent-return": "off",
     "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
     "typescript/no-confusing-void-expression": "off",
+    "typescript/no-floating-promises": [
+      "error",
+      {
+        allowForKnownSafeCalls: [
+          { from: "package", name: ["describe", "it", "suite", "test"], package: "node:test" },
+        ],
+      },
+    ],
     "typescript/promise-function-async": "off",
     "typescript/strict-boolean-expressions": "off",
     "typescript/strict-void-return": "off",

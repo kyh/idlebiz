@@ -6,7 +6,8 @@ import { priceUsage } from "./pricing.ts";
 import { RUNNERS } from "./registry.ts";
 import { runAcpTurn } from "./acp-session.ts";
 import { usageMeter } from "./acp-usage.ts";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
 
 let cwd = "";
 
@@ -50,7 +51,7 @@ describe("a turn's token usage", () => {
     meter.onUpdate(used(90_000));
     meter.startPrompt();
     meter.onUpdate(used(1000));
-    expect(meter.total().inputTokens).toBe(1000);
+    assert.equal(meter.total().inputTokens, 1000);
   });
 
   it("counts a request the agent re-sends unchanged once", () => {
@@ -58,11 +59,11 @@ describe("a turn's token usage", () => {
     meter.startPrompt();
     meter.onUpdate(used(2000));
     meter.onUpdate(used(2000));
-    expect(meter.total().inputTokens).toBe(2000);
+    assert.equal(meter.total().inputTokens, 2000);
   });
 
   it("counts every model request of the turn when the agent reports only the last", () => {
-    expect(meteredTurn(true)).toEqual({
+    assert.deepEqual(meteredTurn(true), {
       cachedTokens: 3000,
       costUsd: 0,
       inputTokens: 1800,
@@ -71,7 +72,7 @@ describe("a turn's token usage", () => {
   });
 
   it("is the response's own when the agent's updates are not per request", () => {
-    expect(meteredTurn(false)).toEqual({
+    assert.deepEqual(meteredTurn(false), {
       cachedTokens: 1500,
       costUsd: 0,
       inputTokens: 900,
@@ -85,7 +86,7 @@ describe("a turn's token usage", () => {
     meter.onUpdate({ ...used(1000), cost: { amount: 0.5, currency: "USD" } });
     meter.onUpdate({ ...used(2000), cost: { amount: 0.25, currency: "USD" } });
     meter.onResponse({ inputTokens: 900, outputTokens: 600, totalTokens: 1500 });
-    expect(meter.total().costUsd).toBe(0.5);
+    assert.equal(meter.total().costUsd, 0.5);
   });
 });
 
@@ -128,8 +129,8 @@ describe("a resumed turn the agent answered", () => {
       teardownGraceMs: 100,
     });
 
-    expect(result).toMatchObject({ end: { kind: "completed" }, resumed: true });
-    expect(result.usage).toEqual(meteredTurn(true));
+    assert.partialDeepStrictEqual(result, { end: { kind: "completed" }, resumed: true });
+    assert.deepEqual(result.usage, meteredTurn(true));
   });
 });
 
@@ -168,15 +169,15 @@ const cutOff = (usagePerRequest?: true) =>
 describe("a turn cut off before the agent answered", () => {
   it("bills every request the agent reported", async () => {
     const { end, usage } = await cutOff(true);
-    expect(end.kind).toBe("failed");
-    expect(usage).toEqual({ cachedTokens: 0, costUsd: 0, inputTokens: 600_000, outputTokens: 0 });
-    expect(priceUsage(RUNNERS.codex.fallbackRates, usage)).toBeGreaterThan(0);
+    assert.equal(end.kind, "failed");
+    assert.deepEqual(usage, { cachedTokens: 0, costUsd: 0, inputTokens: 600_000, outputTokens: 0 });
+    assert.ok(priceUsage(RUNNERS.codex.fallbackRates, usage) > 0);
   });
 
   it("bills at least the largest context the agent reported when its updates are not per request", async () => {
     const { end, usage } = await cutOff();
-    expect(end.kind).toBe("failed");
-    expect(usage).toEqual({ cachedTokens: 0, costUsd: 0, inputTokens: 300_000, outputTokens: 0 });
+    assert.equal(end.kind, "failed");
+    assert.deepEqual(usage, { cachedTokens: 0, costUsd: 0, inputTokens: 300_000, outputTokens: 0 });
   });
 });
 
@@ -189,6 +190,6 @@ describe("priceUsage", () => {
       outputTokens: 500_000,
     };
 
-    expect(priceUsage(RUNNERS.codex.fallbackRates, usage)).toBeCloseTo(0.125 + 2.5 + 5);
+    assert.ok(Math.abs(priceUsage(RUNNERS.codex.fallbackRates, usage) - (0.125 + 2.5 + 5)) < 0.005);
   });
 });
