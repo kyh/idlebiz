@@ -1,7 +1,6 @@
 packages:
   - apps/*
   - packages/*
-  - tools/*
 
 # One declaration per dep that more than one workspace uses, so versions
 # cannot drift between them, and the ACP adapters.
@@ -26,7 +25,6 @@ catalog:
   tailwindcss: ^4.3.5
   typescript: ^7.0.2
   vite: ^8.3.8
-  vitest: ^5.1.1
   zod: ^4.6.7
 
 catalogPrune: true

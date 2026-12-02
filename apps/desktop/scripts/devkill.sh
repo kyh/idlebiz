@@ -6,7 +6,7 @@
 # supervisor just starts it again.
 #
 # Every pattern is anchored to this repo's absolute path and to the desktop session, so
-# `pnpm dev:web`, `pnpm verify`, tests and `pnpm e2e`'s main here, a dev server in another
+# `pnpm dev:web`, `pnpm verify`, tests and any other main here, a dev server in another
 # checkout, or an installed IdleBiz, survive. Main itself is matched by nothing: it goes with the
 # shell or dev server that started it, and stops its runs first, on its stdin closing or on TERM.
 set -u

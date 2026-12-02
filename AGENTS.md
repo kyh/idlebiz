@@ -30,7 +30,6 @@ pnpm verify        # static gate: typecheck · lint · knip · format · test ·
 pnpm dev:web       # landing page → http://localhost:3000
 pnpm dev:browser   # the office in a browser → http://localhost:31100/ (signs the browser in to main)
 pnpm dev:desktop   # the app's own window (Electron)
-pnpm e2e           # builds the page and main, then drives them in Chromium (part of check:mac)
 ```
 
 No database, no server and no toolchain to provision past `pnpm install`: the shell is
@@ -41,7 +40,7 @@ script and nothing to seed.
 first (`apps/desktop/scripts/devkill.sh`), which terminates this checkout's desktop session — its
 supervisor (`apps/desktop/scripts/dev.ts`), its shell and the dev server, each with main under it —
 then kills any that remain after ten seconds. Main stops its runs first on the TERM. `pnpm dev:web`,
-`pnpm verify`, tests and a running `pnpm e2e` survive it. It leaves an unrelated process on TCP
+`pnpm verify` and tests survive it. It leaves an unrelated process on TCP
 **31100**, the dev server's port, alone, and startup fails while that port is occupied.
 
 Both build main (`apps/cli`'s bundle, `apps/cli/dist`) before the page is served and again on each
@@ -88,15 +87,11 @@ touches the sandbox, a gate, the shell or the pack, and on main before `release:
 fails if `claude`, `codex` or `agent-browser` does not answer `--version`, since a gate suite skips
 on a CLI it cannot run; then `pnpm test` with the sandbox and every gate suite, `pnpm smoke:desktop`
 on a pack of this Mac's own ([Packaging and release](docs/packaging.md)), `pnpm smoke:update` (an
-installed test pack takes the next release from a feed on loopback through its menu-bar item), and
-`pnpm e2e` with `IDLEBIZ_E2E_NO_SKIPS=1`, so a test that would skip fails the run. Both smokes
+installed test pack takes the next release from a feed on loopback through its menu-bar item). Both smokes
 refuse while an IdleBiz runs or the Keychain holds its keys. Every pack, sign and release runs on
 that Mac too; no workflow builds the app.
 
-The e2e suite writes `tools/e2e/test-results/`: `SUMMARY.md` first (each failure's file and line,
-its error, its artifacts and the end of main's log), then `screens/*.png`, the key screenshots
-every run keeps. `pnpm e2e --last-failed` reruns only what failed. What the sandbox refused while a
-suite ran, which a run's own output may not say, is in the system log, each deny Seatbelt logged by
+What the sandbox refused while a suite ran, which a run's own output may not say, is in the system log, each deny Seatbelt logged by
 process, operation and path:
 
 ```sh
@@ -144,41 +139,11 @@ commit. No row without a link.
 
 Prefer fixing code over `oxlint-disable` comments; when a rule is genuinely wrong for a line, disable that line with a stated reason (`// oxlint-disable-next-line rule -- why`).
 
-End-to-end suite — `pnpm e2e` builds the page and main, then drives them with Playwright in Chromium
-(`tools/e2e/`): each launch starts the built main through the dev host
-(`apps/cli/src/dev-host/host.ts`), which answers main's asks of a native app as the shell would, and
-opens the built page main serves on the handoff link main hands it, as the shell's window opens.
-`pnpm -F @repo/e2e e2e` reruns it on the last build. The shell itself (the window, the menu-bar
-icon, the Keychain, the login item) is Electron's, held by its node suites, driven packaged by
-`pnpm smoke:desktop` and `pnpm smoke:update`, and looked at by hand. What the suite covers is its
-tests, in `tools/e2e/src/*.test.ts`. It is not part of `pnpm verify`; `pnpm check:mac` runs it, and
-fails on any skip:
-
-- It needs Playwright's Chromium (`pnpm -F @repo/e2e exec playwright install chromium`, once).
-- Every test that founds a company (the office, the #team approval, the panels, Vercel,
-  Stripe and Printful key entry, sandboxing, the runs and onboarding) needs no login: every launch
-  signs the `claude` and `codex` the adapters bundle in to a stand-in model on loopback
-  (`idlebiz/stand-in-model`, `idlebiz/stand-in-runners`), and main inherits none of the
-  terminal's provider env. Founding still needs the macOS sandbox, so off a Mac each skips on the
-  sandbox's own refusal and only the title screen and the newer save run; on a Mac a CLI that does
-  not sign in fails the test.
-- It needs no network and no real account. Every launch starts main with
-  `tools/e2e/src/stub-services.ts` preloaded, which answers Stripe, Vercel and Printful from
-  canned JSON: an account that takes any key, or, under `launch({ keys: "refused" })`, a Stripe
-  and Vercel that answer every key with a 401. No test sends a key to a vendor: what each
-  really answers a key it refuses is the unit suites' MSW answers to hold (`stripe-key.test.ts`,
-  `vercel.test.ts`, `vercel-connect.test.ts`, `printful-token.test.ts`).
-- It runs beside `pnpm dev:desktop` and `pnpm dev:browser`: each launch serves its page on a port
-  of its own, and opens an isolated root.
-- Runs reach only the stand-in model, and each test asserts the runs it scripted. Each test gets a
-  fresh `IDLEBIZ_ROOT_DIR` and founds through the page's API, called from the test with the page's
-  cookie and origin (`apiOf`), with a hand-written team (no casting run), a $0 cap and autopilot
-  off; the scheduler checks the budget before it spawns anything, so no run starts until a test
-  raises the cap, and then only the work it directs (`src/runs.test.ts`, once per runner, whose
-  onboarding test founds through the page on $5 with autopilot on). Every test ends by asserting
-  its save logged exactly the runs it scripts (`test.use({ runs })`, none by default, or
-  `"settled"` for autopilot's), each one ended and none failed, and the stand-in saw no login but
-  its own.
+**Tests are node tests of substantial logic, and nothing else**: no component tests and no
+end-to-end suite. Logic a component or a screen needs lives in a `.ts` beside it, where a node
+test reaches it. The shell itself (the window, the menu-bar icon, the Keychain, the login item) is
+Electron's, held by its node suites, driven packaged by `pnpm smoke:desktop` and
+`pnpm smoke:update`, and looked at by hand; the page is driven live with agent-browser, below.
 
 Runtime, web — headless with [agent-browser](https://github.com/vercel-labs/agent-browser):
 
@@ -214,7 +179,7 @@ agent-browser snapshot
 ```
 
 On a Mac, `IDLEBIZ_STAND_IN=1` beside that root bills nothing: the dev server signs the CLIs the
-adapters bundle in to the stand-in model, as e2e does, so casting finds a team for any company and
+adapters bundle in to the stand-in model, as the gate suites do, so casting finds a team for any company and
 each run ends on `done`. Only `pnpm dev:browser` reads it, and never on `~/.idlebiz`.
 
 **The office scene** — only with a finished onboarding: a signed-in CLI or the stand-in. Under
@@ -237,16 +202,12 @@ Don't stop at `pnpm verify` — for anything the player can see, drive it and lo
 | Onboarding modal (first screen)        | boot with an empty `IDLEBIZ_ROOT_DIR`          | no          |
 | Office, HUD, dialogue, teams, products | finish onboarding                              | **yes**     |
 | The same, on the stand-in model        | `IDLEBIZ_STAND_IN=1 pnpm dev:browser` on a Mac | no          |
-| The office and its panels, in e2e      | `pnpm e2e` on a Mac (stand-in model)           | no          |
 
 The third row is a hard gate, not a convenience: `renderer/ui/onboarding.tsx` calls
 `onboarding.hires`, which dispatches a real agent run (`server/agents/onboarding.ts`), and its
 flow (`renderer/ui/onboarding-flow.ts`) founds nothing when no hires come back. The fourth passes
 it with no login: casting and every run after it are turns of the CLIs the adapters bundle,
-sandboxed, on the stand-in model, so only a Mac founds there. The last is the e2e suite's, which
-founds through the page's API, and through the onboarding itself once per runner
-(`tools/e2e/src/runs.test.ts`), with no login, on the stand-in model ([Verify a change
-end-to-end](#verify-a-change-end-to-end)). Use `IDLEBIZ_ROOT_DIR` for fixtures; there is no
+sandboxed, on the stand-in model, so only a Mac founds there. Use `IDLEBIZ_ROOT_DIR` for fixtures; there is no
 bundled seeded save. Employee runs started by hand use the signed-in CLI, or the stand-in under
 `IDLEBIZ_STAND_IN=1`.
 
@@ -298,7 +259,7 @@ No test needs a window or Phaser.
   so `CLAUDE_BIN`, `CODEX_BIN`, TMPDIR and `SSH_AUTH_SOCK` reach the gate and sandbox suites
   (`apps/cli/turbo.json`, `packages/sandbox/turbo.json`).
 
-Drive anything requiring a window live instead, or cover it in the e2e suite.
+Drive anything requiring a window live instead.
 
 ## Configuration
 
@@ -354,8 +315,6 @@ packages/
   agent-driver/  @repo/agent-driver — the ACP runtime, over domain.
   sandbox/       @repo/sandbox — the Seatbelt sandbox each run starts under, over domain.
   px-kit/        @repo/px-kit — the pixel UI kit both apps draw with.
-tools/
-  e2e/           @repo/e2e — Playwright over the built page and main, through the dev host.
 .agents/skills/  practices-* — the upstream practice behind each convention, with its link.
 ```
 

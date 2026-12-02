@@ -19,7 +19,6 @@ the dashboard can read your actual Stripe revenue and analytics.
   API, an oRPC contract the server implements.
 - `packages/agent-driver` — spawns the player's `claude` / `codex` CLIs and
   normalizes their event streams.
-- `tools/e2e` — the Playwright suite over the built page and server.
 
 Source asset workspace lives outside the repo at `/Users/kyh/Desktop/vg/office`.
 

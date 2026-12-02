@@ -29,8 +29,8 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
 - `apps/cli/src` — the `idlebiz` binary: `index.ts` and `program.ts` (citty; help and version on
   stdout, every failure on stderr), `commands/serve.ts` (loads main), `commands/tools.ts` (one
   verb per company tool, a client of the control plane), `paths.ts` (the package's own files), and
-  `dev-host/host.ts` (main as the shell runs it, for `pnpm dev:browser` and the e2e suite, which
-  ask it for the handoff the shell's window opens on, held to the shell's deadlines on main).
+  `dev-host/host.ts` (main as the shell runs it, for `pnpm dev:browser`, which asks it for the
+  handoff the shell's window opens on, held to the shell's deadlines on main).
 - `apps/cli/src/server` — main. `serve.ts` (boot on the shell's hello, the relay, quit),
   `save-claim.ts` (boot's claim on the save), `host.ts` (what main asks of the app that runs it,
   and every message of the relay's), `relay/` (its end of the stdio channel),
@@ -114,10 +114,3 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   nothing of main: main hands it the save, its keys' file and its ports. Source-only.
 - `packages/px-kit` — the pixel-UI design system as one stylesheet (palette, `@theme` tokens,
   VG5000, every `.px-*` class), imported by both apps after Tailwind.
-- `tools/e2e` — the Playwright suite over the built page and main (`src/harness.ts` launches them
-  through the dev host, each with the CLIs the adapters bundle signed in to a stand-in model on
-  loopback: `apps/cli/src/server/test-support/stand-in-model.ts`, which the gate suites and
-  `IDLEBIZ_STAND_IN=1 pnpm dev:browser` share, and `stand-in-runners.ts`; `src/stub-services.ts`
-  answers every launch's Stripe, Vercel and Printful calls from canned JSON). `src/runs.test.ts`
-  drives the run loop once per runner, and `src/office-probe.ts` holds what the specs read of the
-  office scene.

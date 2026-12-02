@@ -18,7 +18,7 @@ back as a `FolderRefusedError`, which main words for the founder.
   browser and chat-app profiles, agent-browser's saved logins; a file that holds one is sandboxed
   whole, even where a toolchain reads it on every build, and the caches and plugins beside it
   stay readable), `vault.json` with every name that starts with it, the other runner's home
-  (and, where `CLAUDE_CONFIG_DIR` or `CODEX_HOME` moved it, as the e2e suite's stand-ins do, the
+  (and, where `CLAUDE_CONFIG_DIR` or `CODEX_HOME` moved it, as the stand-in launch does, the
   one in HOME with claude's account file beside it, which the founder's own CLI still keeps),
   and, for a codex run, what of the founder's own it would load
   (`personal` in `RUNNER_HOMES`): their skills (`$CODEX_HOME/skills`, codex's own `.system` ones in

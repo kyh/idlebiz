@@ -52,15 +52,15 @@ const devkill = async () => {
 };
 
 describe("devkill", () => {
-  it("stops the dev session's shell and leaves e2e's main running", async () => {
+  it("stops the dev session's shell and leaves a main it did not start running", async () => {
     const dev = await standIn(shell);
-    const e2e = await standIn(`node ${main} serve`);
+    const other = await standIn(`node ${main} serve`);
 
     await devkill();
     await exited(dev);
 
     assert.equal(alive(dev), false);
-    assert.equal(alive(e2e), true);
+    assert.equal(alive(other), true);
   });
 
   it("stops what the dev supervisor started, whatever its command line", async () => {
