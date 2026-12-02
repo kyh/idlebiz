@@ -295,6 +295,7 @@ describe("retiring a product", () => {
 
     await switchOffRetiredLinks();
 
+    assert.equal(store.loadReport().skipped.length, 1);
     assert.partialDeepStrictEqual(store.loadReport().skipped, [{ kind: "product" }]);
     assert.equal(store.getProduct(side.id), null);
     assert.deepEqual(stripe.switchOffs, []);

@@ -18,6 +18,7 @@ import { freshSave } from "../test-support/save.ts";
 import * as store from "../store/store.ts";
 import { ensureRepository, gitIdentity } from "./run-workspace.ts";
 import { restoreEnv, stubEnv } from "@repo/test-support/env";
+import { faultReported } from "../test-support/reports.ts";
 
 afterEach(restoreEnv);
 
@@ -151,11 +152,7 @@ describe("ensureRepository", () => {
 
     try {
       assert.equal(await ensureRepository(path.join(root, "no-such-workspace")), undefined);
-      assert.ok(
-        logged.mock.calls.some(
-          ({ arguments: [label, detail] }) => label === "[repository]" && detail instanceof Error,
-        ),
-      );
+      assert.ok(faultReported(logged, "repository"));
     } finally {
       logged.mock.restore();
     }

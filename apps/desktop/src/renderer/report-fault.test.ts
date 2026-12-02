@@ -1,13 +1,13 @@
 import { setImmediate as settle } from "node:timers/promises";
 import assert from "node:assert/strict";
 import { afterEach, describe, it, mock } from "node:test";
-import { freshModules } from "@repo/test-support/fresh-modules";
 import { ORPCError } from "@orpc/client";
 import { implement } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { contract } from "@repo/contract/contract";
 import { FAULT_LIMITS } from "@repo/contract/app-contract";
 import { RPC_PREFIX } from "@repo/contract/routes";
+import { createFaultReporter } from "#/renderer/report-fault.ts";
 
 interface Fault {
   where: string;
@@ -54,12 +54,10 @@ const fakeMain = () => {
   };
 };
 
-const freshReporter = async (api: ReturnType<typeof fakeMain>["api"]) => {
+const freshReporter = (api: ReturnType<typeof fakeMain>["api"]) => {
   mock.method(globalThis, "fetch", api);
-  freshModules();
-  const { reportFault } = await import("#/renderer/report-fault.ts");
 
-  return reportFault;
+  return createFaultReporter();
 };
 
 describe("reportFault", () => {
@@ -69,7 +67,7 @@ describe("reportFault", () => {
 
   it("sends where a fault was raised, its message and its stack, clipped to what main takes", async () => {
     const { api, faults } = fakeMain();
-    const reportFault = await freshReporter(api);
+    const reportFault = freshReporter(api);
     const fault = new Error("x".repeat(FAULT_LIMITS.message + 100));
     fault.stack = "y".repeat(FAULT_LIMITS.stack + 100);
     reportFault("z".repeat(FAULT_LIMITS.where + 10), fault, "in <Hud>");
@@ -83,7 +81,7 @@ describe("reportFault", () => {
 
   it("puts what follows the stack after it, and sends no stack when there is none", async () => {
     const { api, faults } = fakeMain();
-    const reportFault = await freshReporter(api);
+    const reportFault = freshReporter(api);
     const fault = new Error("the panel broke");
     fault.stack = "draw@page.js:1:2";
     reportFault("crash-screen", fault, "\n    in Hud");
@@ -102,7 +100,7 @@ describe("reportFault", () => {
   it("sends a few a minute, so a fault in every frame is not sent every frame", async (t) => {
     t.mock.timers.enable({ apis: ["Date"], now: 0 });
     const { api, faults } = fakeMain();
-    const reportFault = await freshReporter(api);
+    const reportFault = freshReporter(api);
 
     for (let frame = 0; frame < 60; frame += 1) {
       reportFault("window", new Error(`frame ${frame}`));
@@ -121,7 +119,7 @@ describe("reportFault", () => {
 
   it("sends none of main's answers, which main logged if they were faults", async () => {
     const { api, faults } = fakeMain();
-    const reportFault = await freshReporter(api);
+    const reportFault = freshReporter(api);
     reportFault("office-boot", new ORPCError("INTERNAL_SERVER_ERROR", { message: "no company" }));
     reportFault("rejection", new ORPCError("CONFLICT", { message: "That task is taken." }));
     reportFault("office-boot", new TypeError("Load failed"));
@@ -134,7 +132,7 @@ describe("reportFault", () => {
 
   it("drops a report main cannot take, never leaving it unhandled", async () => {
     const { api, faults, goAway } = fakeMain();
-    const reportFault = await freshReporter(api);
+    const reportFault = freshReporter(api);
     goAway();
     reportFault("office-boot", new Error("main went away"));
     await settle();

@@ -75,10 +75,13 @@ describe("listings", () => {
     const broken = path.join(companyDir(), "listings", "broken.json");
     writeFileSync(broken, "{");
 
-    assert.partialDeepStrictEqual(store.initStore().skipped, [{ kind: "listing", path: broken }]);
+    const { skipped } = store.initStore();
+    assert.equal(skipped.length, 1);
+    assert.partialDeepStrictEqual(skipped, [{ kind: "listing", path: broken }]);
     store.killProduct(side.id, "dud", null);
     store.initStore();
 
+    assert.equal(store.listListings().length, 1);
     assert.partialDeepStrictEqual(store.listListings(), [{ id: "launch-tee", productId: side.id }]);
   });
 });
@@ -127,7 +130,10 @@ describe("orders", () => {
     const broken = path.join(companyDir(), "orders", "broken.json");
     writeFileSync(broken, "{");
 
-    assert.partialDeepStrictEqual(store.initStore().skipped, [{ kind: "order", path: broken }]);
+    const { skipped } = store.initStore();
+    assert.equal(skipped.length, 1);
+    assert.partialDeepStrictEqual(skipped, [{ kind: "order", path: broken }]);
+    assert.equal(store.listOrders().length, 2);
     assert.partialDeepStrictEqual(store.listOrders(), [
       { id: "order-a", stage: { kind: "pricing", printfulId: 9001 } },
       { id: "order-b" },
@@ -135,6 +141,7 @@ describe("orders", () => {
     store.killProduct(side.id, "dud", null);
     store.updateSale("order-b", { printfulStatus: "pending" });
     store.initStore();
+    assert.equal(store.listOrders().length, 2);
     assert.partialDeepStrictEqual(store.listOrders(), [
       { id: "order-a" },
       { id: "order-b", printfulStatus: "pending" },
@@ -156,6 +163,7 @@ describe("orders", () => {
     });
     assert.equal(store.claimTask(card?.id ?? "", hired.id), null);
     store.initStore();
+    assert.equal(store.listOpenTasks().length, 1);
     assert.partialDeepStrictEqual(store.listOpenTasks(), [
       { origin: "order", state: { ask, kind: "blocked" }, subject },
     ]);

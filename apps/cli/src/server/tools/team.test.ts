@@ -75,6 +75,7 @@ describe("team tools", () => {
         draft,
         instructions: "...",
       });
+      assert.equal(asked.length, 1);
       assert.partialDeepStrictEqual(asked, [{ draft: null, type: "action" }]);
     });
   }
@@ -172,6 +173,7 @@ describe("team tools", () => {
     const refused = await answerText(working, "delegate", elsewhere);
     assert.ok(refused.includes(`Name a bet on ${side.id}`));
     assert.match(await answerText(ctx, "delegate", elsewhere), /Delegated/u);
+    assert.equal(store.listOpenTasks().length, 1);
     assert.partialDeepStrictEqual(store.listOpenTasks(), [{ betId: null, productId: side.id }]);
   });
 
@@ -185,6 +187,7 @@ describe("team tools", () => {
     const bet = await openBet(proposing);
     const named = { ...HANDOFF, bet: bet.id };
     assert.match(await answerText(proposing, "delegate", named), /Delegated/u);
+    assert.equal(store.listOpenTasks().length, 1);
     assert.partialDeepStrictEqual(store.listOpenTasks(), [{ betId: bet.id, origin: "delegated" }]);
   });
 
@@ -193,6 +196,7 @@ describe("team tools", () => {
       const { ctx } = runAs("mae");
       const unfunded: RunContext = { ...ctx, run: { ...ctx.run, origin } };
       assert.match(await answerText(unfunded, "delegate", HANDOFF), /Delegated/u);
+      assert.equal(store.listOpenTasks().length, 1);
       assert.partialDeepStrictEqual(store.listOpenTasks(), [{ betId: null, origin: "delegated" }]);
     });
   }
@@ -219,6 +223,7 @@ describe("team tools", () => {
     const answer = await answerText(ctx, "release", { slug: "priya" });
     assert.ok(answer.includes("Their open work is yours now: 1 task,"));
     assert.ok(answer.includes("Dropped 1 task of theirs"));
+    assert.equal(store.openTasksFor("mae").length, 1);
     assert.partialDeepStrictEqual(store.openTasksFor("mae"), [{ id: ask.id }]);
   });
 

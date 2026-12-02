@@ -148,6 +148,7 @@ describe("bets", () => {
 
     const report = store.initStore();
 
+    assert.equal(report.skipped.length, 1);
     assert.partialDeepStrictEqual(report.skipped, [{ kind: "bet", path: file }]);
     assert.equal(store.getBet(bet.id), null);
   });
@@ -190,9 +191,9 @@ describe("bets", () => {
     store.setBetReading(bet.id, 20, until + 1);
     store.setBetReading(bet.id, 20, until + 2);
     assert.equal(store.getBet(bet.id)?.readAt, until + 1);
-    assert.partialDeepStrictEqual(store.judgeBets(until + 3, null), [
-      { state: { kind: "killed", moved: 20 } },
-    ]);
+    const judged = store.judgeBets(until + 3, null);
+    assert.equal(judged.length, 1);
+    assert.partialDeepStrictEqual(judged, [{ state: { kind: "killed", moved: 20 } }]);
   });
 
   it("counts a bet's queued and running work as in flight", () => {
@@ -241,6 +242,7 @@ describe("bets", () => {
     assert.deepEqual(store.queryTasks({ status: ["blocked", "dead"] }), []);
     store.initStore();
     assert.equal(existsSync(path.join(shippedDir(), task.id, "TASK.md")), true);
+    assert.equal(store.listShippedTasks().length, 1);
     assert.partialDeepStrictEqual(store.listShippedTasks(), [
       { completedAt: 0, id: task.id, state: { kind: "dropped", reason: "bet killed" } },
     ]);
@@ -485,6 +487,7 @@ describe("bets", () => {
     store.initStore();
 
     assert.equal(store.getTask(stopped), null);
+    assert.equal(store.listShippedTasks().length, 1);
     assert.partialDeepStrictEqual(store.listShippedTasks(), [
       { attempts: 0, id: stopped, state: { kind: "dropped", reason: "bet is measuring" } },
     ]);

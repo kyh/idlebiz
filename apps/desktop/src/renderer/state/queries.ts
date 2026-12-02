@@ -23,21 +23,23 @@ import { orpc } from "#/renderer/api.ts";
 import { FEED_LINES } from "#/renderer/state/activity-reducer.ts";
 import { bootOf } from "#/renderer/state/boot.ts";
 
-export const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      gcTime: Number.POSITIVE_INFINITY,
-      networkMode: "always",
-      retry: false,
-      staleTime: Number.POSITIVE_INFINITY,
+/** A cache with the window's defaults: an answer stays until main says it moved. */
+export const createQueryClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: {
+        gcTime: Number.POSITIVE_INFINITY,
+        networkMode: "always",
+        retry: false,
+        staleTime: Number.POSITIVE_INFINITY,
+      },
     },
-  },
-  queryCache: new QueryCache({
-    onError: (error, query) => {
-      console.error("Could not read", query.queryKey[0], error);
-    },
-  }),
-});
+    queryCache: new QueryCache({
+      onError: (error, query) => {
+        console.error("Could not read", query.queryKey[0], error);
+      },
+    }),
+  });
 
 export const companyQuery = orpc.company.get.queryOptions();
 const saveReportQuery = orpc.save.report.queryOptions();
@@ -62,73 +64,98 @@ export const updateQuery = orpc.app.update.queryOptions();
 
 type Keyed<T, E> = QueryExecuteOptions<T, E, T, T, DataTag<QueryKey, T, E>>;
 
-/** The answer the cache holds, or undefined before one lands. */
-export const held = <T, E>(options: Keyed<T, E>) => queryClient.getQueryData(options.queryKey);
+/** The cache's answers outside React, over one client. */
+export interface Answers {
+  /** The answer the cache holds, or undefined before one lands. */
+  held: <T, E>(options: Keyed<T, E>) => T | undefined;
+  /**
+   * An event's change to a held answer, outranking any read in flight as `setAnswer` does. With
+   * nothing held there is nothing to change: the refetch the event asks for answers.
+   */
+  patchAnswer: <T>(queryKey: DataTag<QueryKey, T, unknown>, patch: (held: T) => T) => Promise<void>;
+  queryClient: QueryClient;
+  /** Main's answer: the cache's while it is fresh, else the read in flight, else a new one. */
+  read: <T, E>(options: Keyed<T, E>) => Promise<T>;
+  /**
+   * Main's own answer to a change, held at once: newer than any read of it still in flight, which
+   * is cancelled rather than let land over it.
+   */
+  setAnswer: <T>(queryKey: DataTag<QueryKey, T, unknown>, answer: T) => Promise<void>;
+  /** Asks main ahead of whoever will want the answer; a failure is theirs to see when they read it. */
+  warm: <T, E>(options: Keyed<T, E>) => Promise<void>;
+  /** Hears `select` of an answer now and each time it moves, until the returned function is called. */
+  watch: <T, E, S>(
+    options: Keyed<T, E>,
+    select: (answer: T) => S,
+    heard: (selected: S) => void,
+  ) => () => void;
+}
 
-/** Main's answer: the cache's while it is fresh, else the read in flight, else a new one. */
-export const read: <T, E>(options: Keyed<T, E>) => Promise<T> = async (options) => {
-  try {
-    return await queryClient.query(options);
-  } catch (error) {
-    if (error instanceof CancelledError) {
-      return await read(options);
-    }
+/** The cache's answers outside React, read and written over `queryClient`. */
+export const answersOf = (queryClient: QueryClient) => {
+  const held = <T, E>(options: Keyed<T, E>) => queryClient.getQueryData(options.queryKey);
 
-    throw error;
-  }
-};
+  const read: <T, E>(options: Keyed<T, E>) => Promise<T> = async (options) => {
+    try {
+      return await queryClient.query(options);
+    } catch (error) {
+      if (error instanceof CancelledError) {
+        return await read(options);
+      }
 
-/** Asks main ahead of whoever will want the answer; a failure is theirs to see when they read it. */
-export const warm = async <T, E>(options: Keyed<T, E>) => {
-  await read(options).catch(() => null);
-};
-
-/** Hears `select` of an answer now and each time it moves, until the returned function is called. */
-export const watch = <T, E, S>(
-  options: Keyed<T, E>,
-  select: (answer: T) => S,
-  heard: (selected: S) => void,
-) => {
-  const observer = new QueryObserver(queryClient, {
-    ...options,
-    notifyOnChangeProps: ["data"],
-    select,
-  });
-
-  const hearData = ({ data }: { data: S | undefined }) => {
-    if (data !== undefined) {
-      heard(data);
+      throw error;
     }
   };
 
-  const stop = observer.subscribe(hearData);
-  hearData(observer.getCurrentResult());
+  const warm = async <T, E>(options: Keyed<T, E>) => {
+    await read(options).catch(() => null);
+  };
 
-  return stop;
+  const watch = <T, E, S>(
+    options: Keyed<T, E>,
+    select: (answer: T) => S,
+    heard: (selected: S) => void,
+  ) => {
+    const observer = new QueryObserver(queryClient, {
+      ...options,
+      notifyOnChangeProps: ["data"],
+      select,
+    });
+
+    const hearData = ({ data }: { data: S | undefined }) => {
+      if (data !== undefined) {
+        heard(data);
+      }
+    };
+
+    const stop = observer.subscribe(hearData);
+    hearData(observer.getCurrentResult());
+
+    return stop;
+  };
+
+  const setAnswer = async <T>(queryKey: DataTag<QueryKey, T, unknown>, answer: T) => {
+    await queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData(queryKey, answer);
+  };
+
+  const patchAnswer = async <T>(queryKey: DataTag<QueryKey, T, unknown>, patch: (held: T) => T) => {
+    await queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData(queryKey, (current) =>
+      current === undefined ? undefined : patch(current),
+    );
+  };
+
+  return { held, patchAnswer, queryClient, read, setAnswer, warm, watch } satisfies Answers;
 };
 
-/**
- * Main's own answer to a change, held at once: newer than any read of it still in flight, which
- * is cancelled rather than let land over it.
- */
-export const setAnswer = async <T>(queryKey: DataTag<QueryKey, T, unknown>, answer: T) => {
-  await queryClient.cancelQueries({ queryKey });
-  queryClient.setQueryData(queryKey, answer);
-};
+/** The window's one cache, which its React tree and the office scene share. */
+export const queryClient = createQueryClient();
 
-/**
- * An event's change to a held answer, outranking any read in flight as `setAnswer` does. With
- * nothing held there is nothing to change: the refetch the event asks for answers.
- */
-export const patchAnswer = async <T>(
-  queryKey: DataTag<QueryKey, T, unknown>,
-  patch: (held: T) => T,
-) => {
-  await queryClient.cancelQueries({ queryKey });
-  queryClient.setQueryData(queryKey, (current) =>
-    current === undefined ? undefined : patch(current),
-  );
-};
+/** The window's own cache, read and written outside React. */
+export const answers = answersOf(queryClient);
+
+export const { held, read, setAnswer, watch } = answers;
 
 const NOTHING: never[] = [];
 const NO_REST: RestingRunners = {};

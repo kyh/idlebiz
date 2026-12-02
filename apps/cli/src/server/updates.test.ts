@@ -3,9 +3,10 @@ import { describe, it } from "node:test";
 import type { TestContext } from "node:test";
 import { setImmediate as settle } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
-import { freshModules } from "@repo/test-support/fresh-modules";
 import { waitFor } from "@repo/test-support/wait-for";
+import { setHost } from "./host.ts";
 import type { Host, Launch } from "./host.ts";
+import { createUpdates } from "./updates.ts";
 
 const SIX_HOURS = 6 * 60 * 60_000;
 
@@ -60,12 +61,10 @@ const shellOf = (feed: Feed) => {
   return { boxes, host, installed, told };
 };
 
-const load = async (packaged: boolean, host: Host) => {
-  freshModules();
-  const hostModule = await import("./host.ts");
-  hostModule.setHost(host, launchOf(packaged));
+const load = (packaged: boolean, host: Host) => {
+  setHost(host, launchOf(packaged));
 
-  return await import("./updates.ts");
+  return createUpdates();
 };
 
 const sixHoursOn = async (t: TestContext) => {
@@ -74,7 +73,7 @@ const sixHoursOn = async (t: TestContext) => {
 };
 
 describe("IdleBiz's own updates", () => {
-  it("are off in a dev build, which asks the shell nothing", async () => {
+  it("are off in a dev build, which asks the shell nothing", () => {
     let asked = 0;
 
     const newest = () => {
@@ -83,7 +82,7 @@ describe("IdleBiz's own updates", () => {
       return Promise.resolve({ version: "0.4.0" });
     };
 
-    const updates = await load(false, shellOf(newest).host);
+    const updates = load(false, shellOf(newest).host);
     updates.startUpdateChecks(() => {});
     assert.deepEqual(updates.updateStatus(), {
       kind: "off",
@@ -96,7 +95,7 @@ describe("IdleBiz's own updates", () => {
     t.mock.timers.enable({ apis: ["setInterval"] });
     let newest: { version: string } | null = null;
     const shell = shellOf(() => Promise.resolve(newest));
-    const updates = await load(true, shell.host);
+    const updates = load(true, shell.host);
     const changed = t.mock.fn();
     updates.startUpdateChecks(changed);
     assert.deepEqual(updates.updateStatus(), { kind: "checking" });
@@ -126,7 +125,7 @@ describe("IdleBiz's own updates", () => {
         : Promise.reject(new Error("the release feed did not answer")),
     );
 
-    const updates = await load(true, shell.host);
+    const updates = load(true, shell.host);
     updates.startUpdateChecks(() => {});
     await waitFor(() => {
       assert.deepEqual(updates.updateStatus(), {
@@ -150,7 +149,7 @@ describe("IdleBiz's own updates", () => {
         : Promise.reject(new Error("the release feed did not answer")),
     );
 
-    const updates = await load(true, shell.host);
+    const updates = load(true, shell.host);
     updates.startUpdateChecks(() => {});
     await waitFor(() => {
       assert.deepEqual(updates.updateStatus(), { kind: "available", version: "0.4.0" });
@@ -163,7 +162,7 @@ describe("IdleBiz's own updates", () => {
 
   it("install only a release on offer, and offer it again when its download fails", async () => {
     const shell = shellOf(() => Promise.resolve(null));
-    const updates = await load(true, shell.host);
+    const updates = load(true, shell.host);
     updates.startUpdateChecks(() => {});
     await waitFor(() => {
       assert.deepEqual(updates.updateStatus(), { kind: "current" });
@@ -172,7 +171,7 @@ describe("IdleBiz's own updates", () => {
 
     const offered = shellOf(() => Promise.resolve({ version: "0.4.0" }));
 
-    const offering = await load(true, {
+    const offering = load(true, {
       ...offered.host,
       installUpdate: () => Promise.reject(new Error("the download was cut off")),
     });
@@ -191,7 +190,7 @@ describe("IdleBiz's own updates", () => {
   it("offer what the feed offers once a download finds it has moved on", async () => {
     let newest: { version: string } | null = { version: "0.4.0" };
     const shell = shellOf(() => Promise.resolve(newest));
-    const updates = await load(true, shell.host);
+    const updates = load(true, shell.host);
     updates.startUpdateChecks(() => {});
     await waitFor(() => {
       assert.deepEqual(updates.updateStatus(), { kind: "available", version: "0.4.0" });
@@ -215,7 +214,7 @@ describe("IdleBiz's own updates", () => {
     t.mock.timers.enable({ apis: ["setInterval"] });
     let newest: { version: string } | null = { version: "0.4.0" };
     const shell = shellOf(() => Promise.resolve(newest));
-    const updates = await load(true, shell.host);
+    const updates = load(true, shell.host);
     const changed = t.mock.fn();
     updates.startUpdateChecks(changed);
     await waitFor(() => {
@@ -234,7 +233,7 @@ describe("IdleBiz's own updates", () => {
 
   it("from the menu bar, install as Settings does, and say in a box what stops it", async () => {
     const shell = shellOf(() => Promise.resolve({ version: "0.4.0" }));
-    const updates = await load(true, shell.host);
+    const updates = load(true, shell.host);
     updates.startUpdateChecks(() => {});
     await waitFor(() => {
       assert.deepEqual(updates.updateStatus(), { kind: "available", version: "0.4.0" });
@@ -248,7 +247,7 @@ describe("IdleBiz's own updates", () => {
   });
 
   it("from the menu bar, never reject, even when no box can be shown", async (t) => {
-    const updates = await load(true, {
+    const updates = load(true, {
       ...shellOf(() => Promise.resolve(null)).host,
       messageBox: () => Promise.reject(new Error("the shell is gone")),
     });
