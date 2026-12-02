@@ -123,6 +123,7 @@ describe("create_payment_link", () => {
     assert.ok(said.includes(`Held for the founder's sign-off on "payment link`));
     assert.ok(said.includes("The founder was not asked"));
     assert.ok(!said.includes("the task resumes on their answer"));
+    assert.equal(asked.length, 1);
     assert.partialDeepStrictEqual(asked, [{ type: "action" }]);
     assert.deepEqual(stripe, []);
   });
@@ -472,6 +473,7 @@ describe("create_payment_link", () => {
     });
 
     assert.ok(answer.includes(PAID_URL));
+    assert.equal(stripe.map(({ form }) => form).length, 2);
     assert.partialDeepStrictEqual(
       stripe.map(({ form }) => form),
       [
@@ -543,6 +545,7 @@ describe("create_payment_link", () => {
     });
 
     assert.ok(answer.includes("Stripe won't let IdleBiz's key read checkouts"));
+    assert.equal(run.asked.length, 1);
     assert.partialDeepStrictEqual(run.asked, [{ integration: "stripe", type: "integration" }]);
     assert.deepEqual(run.stripe, []);
   });
@@ -600,6 +603,7 @@ describe("create_payment_link", () => {
       await answerText(ctx, "create_payment_link", LINK),
       /Stripe won't let IdleBiz's key make payment links: the founder has a Stripe card waiting/u,
     );
+    assert.equal(asked.length, 1);
     assert.partialDeepStrictEqual(asked, [{ integration: "stripe", type: "integration" }]);
     assert.ok(
       JSON.stringify(asked).includes("(The provided key does not have the required permissions)"),

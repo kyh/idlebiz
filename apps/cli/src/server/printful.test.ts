@@ -371,12 +371,13 @@ describe("reading Printful's catalog", () => {
       );
     });
 
-    assert.partialDeepStrictEqual(await printfulCatalog({ offset: 50 }, CREDENTIAL), {
-      kind: "products",
-      offset: 50,
-      products: [{ id: 71, name: "Unisex Staple T-Shirt" }],
-      total: 120,
-    });
+    const page = await printfulCatalog({ offset: 50 }, CREDENTIAL);
+    assert.ok(page.kind === "products");
+    assert.partialDeepStrictEqual(page, { offset: 50, total: 120 });
+    assert.deepEqual(
+      page.products.map(({ id, name }) => ({ id, name })),
+      [{ id: 71, name: "Unisex Staple T-Shirt" }],
+    );
     assert.deepEqual(asked, [
       "https://api.printful.com/v2/catalog-products?destination_country=US&limit=50&offset=50 store=42",
     ]);
@@ -396,19 +397,22 @@ describe("reading Printful's catalog", () => {
       ),
     );
 
-    assert.partialDeepStrictEqual(await printfulCatalog({ product: 71 }, CREDENTIAL), {
-      kind: "product",
-      product: {
-        placements: [
-          { placement: "front", technique: "dtg" },
-          { placement: "embroidery_chest_left", technique: "embroidery" },
-        ],
-      },
-      variants: [
+    const catalog = await printfulCatalog({ product: 71 }, CREDENTIAL);
+    assert.ok(catalog.kind === "product");
+    assert.deepEqual(
+      catalog.product.placements.map(({ placement, technique }) => ({ placement, technique })),
+      [
+        { placement: "front", technique: "dtg" },
+        { placement: "embroidery_chest_left", technique: "embroidery" },
+      ],
+    );
+    assert.deepEqual(
+      catalog.variants.map(({ id, label }) => ({ id, label })),
+      [
         { id: 4012, label: "Black / S" },
         { id: 4013, label: "Tee One Size" },
       ],
-    });
+    );
   });
 
   it("names a product the catalog does not have, and tells a token turned away", async () => {

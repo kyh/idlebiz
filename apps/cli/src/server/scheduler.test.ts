@@ -23,6 +23,7 @@ import { unaskedIntegrations } from "./test-support/integrations.ts";
 import { refuseWritesTo } from "./test-support/refused-writes.ts";
 import { foundAcme, freshSave, hire } from "./test-support/save.ts";
 import { waitFor } from "@repo/test-support/wait-for";
+import { faultReported } from "./test-support/reports.ts";
 
 const root = freshSave();
 
@@ -285,12 +286,7 @@ describe("draining the queue", () => {
 
     try {
       assert.doesNotThrow(() => drain.tick());
-      assert.ok(
-        logged.mock.calls.some(
-          ({ arguments: [label, detail] }) =>
-            label === `[start task ${stuck.id}]` && detail instanceof Error,
-        ),
-      );
+      assert.ok(faultReported(logged, `start task ${stuck.id}`));
     } finally {
       undo();
       logged.mock.restore();
@@ -324,16 +320,8 @@ describe("draining the queue", () => {
 
     try {
       assert.doesNotThrow(() => drain.start());
-      assert.ok(
-        logged.mock.calls.some(
-          ({ arguments: [label, detail] }) => label === "[drain queue]" && detail instanceof Error,
-        ),
-      );
-      assert.ok(
-        logged.mock.calls.some(
-          ({ arguments: [label, detail] }) => label === "[autopilot]" && detail instanceof Error,
-        ),
-      );
+      assert.ok(faultReported(logged, "drain queue"));
+      assert.ok(faultReported(logged, "autopilot"));
     } finally {
       drain.stop();
       logged.mock.restore();
@@ -487,6 +475,7 @@ describe("settling a run", () => {
     runs.stop();
     assert.equal(store.getTask(task.id), null);
     assert.partialDeepStrictEqual(store.getCompany(), { ships: 1, spentUsd: 0.5 });
+    assert.equal(runs.ended.length, 1);
     assert.partialDeepStrictEqual(runs.ended, [{ payload: { costUsd: 0.5 }, taskId: task.id }]);
   });
 
@@ -541,6 +530,7 @@ describe("settling a run", () => {
 
     assert.notEqual(kindOf(task), "running");
     assert.equal(store.getCompany()?.spentUsd, 0.5);
+    assert.equal(runs.ended.length, 1);
     assert.partialDeepStrictEqual(runs.ended, [
       { payload: { outcome: { kind: "done" } }, taskId: task.id },
     ]);
@@ -985,6 +975,7 @@ const settleRun = () => {
   const drain = createScheduler(driver, asleep, unaskedIntegrations);
   drain.start();
   drain.stop();
+  assert.equal(settling().length, 1);
   assert.partialDeepStrictEqual(settling(), [{ betId: bet.id }]);
 
   return { bet, drain, running };
@@ -1143,12 +1134,7 @@ describe("a file the save refuses on every tick", () => {
 
     try {
       assert.doesNotThrow(() => drain.start());
-      assert.ok(
-        logged.mock.calls.some(
-          ({ arguments: [label, detail] }) =>
-            label === `[judge bet ${stuck.id}]` && detail instanceof Error,
-        ),
-      );
+      assert.ok(faultReported(logged, `judge bet ${stuck.id}`));
     } finally {
       drain.stop();
       undo();
@@ -1170,12 +1156,7 @@ describe("a file the save refuses on every tick", () => {
 
     try {
       assert.doesNotThrow(() => drain.start());
-      assert.ok(
-        logged.mock.calls.some(
-          ({ arguments: [label, detail] }) =>
-            label === `[mark routine ${routine?.id}]` && detail instanceof Error,
-        ),
-      );
+      assert.ok(faultReported(logged, `mark routine ${routine?.id}`));
     } finally {
       drain.stop();
       undo();
@@ -1205,6 +1186,7 @@ describe("a due routine", () => {
       signedOut.delete("codex");
       drain.start();
       drain.stop();
+      assert.equal(routinesFiled().length, 1);
       assert.partialDeepStrictEqual(routinesFiled(), [{ assigneeId: "ana" }]);
     } finally {
       mock.timers.reset();
@@ -1248,6 +1230,7 @@ describe("a bet that stops taking work mid-run", () => {
     }
 
     assert.equal(store.getTask(task.id), null);
+    assert.equal(store.listShippedTasks().length, 1);
     assert.partialDeepStrictEqual(store.listShippedTasks(), [
       { id: task.id, state: { kind: "dropped", reason: "bet is measuring" } },
     ]);
@@ -1291,6 +1274,7 @@ describe("a bet that stops taking work mid-run", () => {
     }
 
     assert.equal(store.getTask(task.id), null);
+    assert.equal(store.listShippedTasks().length, 1);
     assert.partialDeepStrictEqual(store.listShippedTasks(), [
       { id: task.id, state: { kind: "dropped", reason: "bet closed" } },
     ]);
@@ -1340,9 +1324,11 @@ describe("a release", () => {
     drain.start();
     drain.stop();
 
+    assert.equal(store.openTasksFor("priya").length, 1);
     assert.partialDeepStrictEqual(store.openTasksFor("priya"), [
       { betId: bet.id, origin: "settle", state: { kind: "running" } },
     ]);
+    assert.equal(store.listShippedTasks().length, 1);
     assert.partialDeepStrictEqual(store.listShippedTasks(), [
       { id: task.id, state: { kind: "dropped", reason: "Mae was released" } },
     ]);

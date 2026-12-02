@@ -736,6 +736,7 @@ describe("the order pump", () => {
     await pumpOrders(NOW, "read");
 
     assert.equal(world.creates, 0);
+    assert.equal(store.listOrders().length, 1);
     assert.partialDeepStrictEqual(store.listOrders(), [
       { kind: "unreadable", why: "Stripe's checkout carries no whole US shipping address" },
     ]);
@@ -827,6 +828,7 @@ describe("the order pump", () => {
     await pumpOrders(NOW, "read");
 
     assert.equal(world.creates, 0);
+    assert.equal(store.listOrders().length, 3);
     assert.partialDeepStrictEqual(store.listOrders(), [
       { delivery: "Email the PDF at memos/acme.pdf", kind: "link", name: "Acme teardown" },
       { delivery: null, kind: "link", sessionId: "cs_tip" },
@@ -983,6 +985,7 @@ describe("the order pump", () => {
     assert.equal(orderCards().length, 1);
 
     await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
+    assert.equal(store.listOrders().length, 1);
     assert.partialDeepStrictEqual(store.listOrders(), [{ kind: "unreadable", productId }]);
     assert.equal(orderCards().length, 1);
   });
@@ -996,6 +999,7 @@ describe("the order pump", () => {
 
     await pumpOrders(NOW, "read");
 
+    assert.equal(store.listOrders().length, 1);
     assert.partialDeepStrictEqual(store.listOrders(), [{ kind: "unreadable", livemode: false }]);
     assert.deepEqual(orderCards(), []);
     assert.ok(store.recentTeamMessages().at(-1)?.text.includes("🧪 Test order"));

@@ -10,6 +10,7 @@ import { refuseWritesTo } from "./test-support/refused-writes.ts";
 import { foundAcme, freshSave, hire } from "./test-support/save.ts";
 import { answerFetch, interceptNetwork } from "./test-support/network.ts";
 import { waitFor } from "@repo/test-support/wait-for";
+import { faultReported } from "./test-support/reports.ts";
 
 interceptNetwork();
 
@@ -95,12 +96,7 @@ describe("a pulse", () => {
     try {
       metricsPulse.now();
       await waitFor(() => assert.equal(store.getBet(bet.id)?.reading, 7));
-      assert.ok(
-        logged.mock.calls.some(
-          ({ arguments: [label, detail] }) =>
-            label === "[company metrics]" && detail instanceof Error,
-        ),
-      );
+      assert.ok(faultReported(logged, "company metrics"));
     } finally {
       undo();
       logged.mock.restore();

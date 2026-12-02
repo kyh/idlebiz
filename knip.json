@@ -1,6 +1,10 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreBinaries": ["agent-browser", "codex", "ffmpeg"],
+  "ignoreExportsUsedInFile": {
+    "interface": true,
+    "type": true
+  },
   "workspaces": {
     "apps/cli": {
       "entry": ["src/index.ts", "scripts/*.ts", "src/server/test-support/seed-save.seed.ts"],

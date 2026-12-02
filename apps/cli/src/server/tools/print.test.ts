@@ -301,8 +301,10 @@ describe("sell_print", () => {
       ],
     };
 
+    assert.equal(store.listListings().length, 1);
     assert.partialDeepStrictEqual(store.listListings(), [listing]);
     store.initStore();
+    assert.equal(store.listListings().length, 1);
     assert.partialDeepStrictEqual(store.listListings(), [listing]);
     assert.match(
       await answerText(ctx, "sell_print", { ...PRINT, bet: bet.id }),
@@ -369,6 +371,7 @@ describe("sell_print", () => {
 
     assert.ok(answer.includes(`Listed "Launch tee" on Acme at $28.00`));
     assert.ok(!answer.includes("test mode"));
+    assert.equal(store.listListings().length, 1);
     assert.partialDeepStrictEqual(store.listListings(), [{ id: "launch-tee", livemode: true }]);
   });
 
@@ -384,6 +387,7 @@ describe("sell_print", () => {
         await answerText(ctx, "sell_print", PRINT),
         /Stripe won't let IdleBiz's key make shipping rates or read checkouts and charges: the founder has a Stripe card waiting/u,
       );
+      assert.equal(asked.length, 1);
       assert.partialDeepStrictEqual(asked, [{ integration: "stripe", type: "integration" }]);
       assert.ok(
         !outward(sent)
@@ -614,6 +618,7 @@ describe("sell_print", () => {
       await answerText(ctx, "sell_print", PRINT),
       /Printful turned IdleBiz's token away, which happens when it expires/u,
     );
+    assert.equal(asked.length, 1);
     assert.partialDeepStrictEqual(asked, [{ integration: "printful", type: "integration" }]);
   });
 
@@ -717,6 +722,7 @@ describe("printful_catalog", () => {
     const { asked, ctx, queries } = catalogRun({ kind: "refused" }, { printful: true });
     assert.match(await answerText(ctx, "printful_catalog", {}), /IdleBiz has no Printful token/u);
     assert.deepEqual(queries, []);
+    assert.equal(asked.length, 1);
     assert.partialDeepStrictEqual(asked, [{ integration: "printful", type: "integration" }]);
   });
 
@@ -726,6 +732,7 @@ describe("printful_catalog", () => {
       await answerText(ctx, "printful_catalog", {}),
       /Printful turned IdleBiz's token away/u,
     );
+    assert.equal(asked.length, 1);
     assert.partialDeepStrictEqual(asked, [{ integration: "printful", type: "integration" }]);
   });
 });

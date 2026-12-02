@@ -36,6 +36,7 @@ import { unaskedIntegrations } from "../test-support/integrations.ts";
 import { refuseWritesTo } from "../test-support/refused-writes.ts";
 import { foundAcme, freshSave, hire } from "../test-support/save.ts";
 import { block, firstProduct, launch, recruit, stateOf, writeDead } from "../test-support/store.ts";
+import { faultReported } from "../test-support/reports.ts";
 
 const root = freshSave();
 const asleep = { hold: () => {} };
@@ -470,16 +471,27 @@ describe("the digest", () => {
     );
     store.logActivity({ ...inRun, createdAt: 5, kind: "message", message: "not counted" }, true);
 
-    assert.partialDeepStrictEqual(store.takeDigest(), {
-      dead: 1,
-      hired: ["Mira"],
-      released: [],
-      runs: 1,
-      shipped: 1,
-      ships: ["v0 shipped"],
-      spentUsd: 0.25,
-    });
-    assert.partialDeepStrictEqual(store.takeDigest(), { runs: 0, shipped: 0, ships: [] });
+    const digest = store.takeDigest();
+    assert.ok(digest !== null);
+    const { dead, hired, released, runs, shipped, ships, spentUsd } = digest;
+    assert.deepEqual(
+      { dead, hired, released, runs, shipped, ships, spentUsd },
+      {
+        dead: 1,
+        hired: ["Mira"],
+        released: [],
+        runs: 1,
+        shipped: 1,
+        ships: ["v0 shipped"],
+        spentUsd: 0.25,
+      },
+    );
+    const again = store.takeDigest();
+    assert.ok(again !== null);
+    assert.deepEqual(
+      { runs: again.runs, shipped: again.shipped, ships: again.ships },
+      { runs: 0, shipped: 0, ships: [] },
+    );
   });
 
   it("survives a restart mid-absence", () => {
@@ -487,7 +499,10 @@ describe("the digest", () => {
     store.markSeen(1234);
     store.logActivity({ ...inRun, createdAt: 2000, kind: "ship", message: "while closed" }, true);
     store.initStore();
-    assert.partialDeepStrictEqual(store.takeDigest(), { ships: ["while closed"], since: 1234 });
+    const digest = store.takeDigest();
+    assert.ok(digest !== null);
+    const { ships, since } = digest;
+    assert.deepEqual({ ships, since }, { ships: ["while closed"], since: 1234 });
   });
 
   it("still counts, and the event still goes out, when its file cannot be written", (t) => {
@@ -511,12 +526,7 @@ describe("the digest", () => {
         payload: { costUsd: 0.25, outcome: { kind: "done" }, settled: "done", summary: "done" },
       });
       assert.partialDeepStrictEqual(store.takeDigest(), { runs: 1, since: 1, spentUsd: 0.25 });
-      assert.ok(
-        logged.mock.calls.some(
-          ({ arguments: [label, detail] }) =>
-            label === "[save the digest]" && detail instanceof Error,
-        ),
-      );
+      assert.ok(faultReported(logged, "save the digest"));
     } finally {
       activityEvents.off("activity", listen);
       logged.mock.restore();
@@ -660,6 +670,7 @@ describe("an answered ask", () => {
     assert.equal(store.getCompany()?.ships, 0);
 
     store.initStore();
+    assert.equal(store.listShippedTasks().length, 1);
     assert.partialDeepStrictEqual(store.listShippedTasks(), [
       { id: ask.id, state: { by: next?.id, kind: "superseded" } },
     ]);

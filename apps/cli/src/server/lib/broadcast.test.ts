@@ -13,6 +13,7 @@ import { RPC_PREFIX } from "@repo/contract/routes";
 import type { ActivityEvent } from "@repo/domain/activity";
 import { broadcast, pageEvents } from "./broadcast.ts";
 import { listenLoopback } from "./http.ts";
+import { faultReported } from "../test-support/reports.ts";
 
 const router = { events: implement(contract).events.handler(({ signal }) => pageEvents(signal)) };
 
@@ -77,12 +78,7 @@ describe("main's events", () => {
       broadcast("activity", ended(0.5));
       const heard = await stream.next();
       assert.deepEqual(heard.value, { data: ended(0.5), name: "activity" });
-      assert.ok(
-        logged.mock.calls.some(
-          ({ arguments: [label, detail] }) =>
-            label === "[page event activity]" && detail instanceof Error,
-        ),
-      );
+      assert.ok(faultReported(logged, "page event activity"));
     } finally {
       logged.mock.restore();
     }

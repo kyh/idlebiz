@@ -84,6 +84,14 @@ const OutputItem = z.object({
 
 const codexSaid = (stream: string) => eventsLike(OutputItem, eventsOf(stream)).at(0)?.item;
 
+const SaidMessage = z.object({
+  content: z.array(z.object({ text: z.string(), type: z.literal("output_text") })),
+  type: z.literal("message"),
+});
+
+const codexSaidTexts = (stream: string) =>
+  SaidMessage.parse(codexSaid(stream)).content.map(({ text }) => text);
+
 const post = async (path: string, body: JsonValue, headers: Record<string, string> = {}) => {
   const res = await fetch(`${model.url}${path}`, {
     body: JSON.stringify(body),
@@ -195,11 +203,11 @@ describe("the stand-in model on claude's Messages wire", () => {
     assert.deepEqual(await claudeTo([prompt("no marker here")]), { said: "done" });
     const title = await messages([prompt("MARK-B go")], [{ input_schema: {}, name: "Grep" }]);
     assert.deepEqual(claudeSaid(title.text), { said: "done" });
-    assert.partialDeepStrictEqual(model.requests.at(-1), {
-      marker: null,
-      step: null,
-      tools: ["Grep"],
-    });
+    const last = model.requests.at(-1);
+    assert.deepEqual(
+      { marker: last?.marker, step: last?.step, tools: last?.tools },
+      { marker: null, step: null, tools: ["Grep"] },
+    );
   });
 
   it("reads the step from the last user message, past the system message claude sends after it", async () => {
@@ -255,6 +263,7 @@ describe("the stand-in model on claude's Messages wire", () => {
   it("counts any request's tokens as one", async () => {
     const counted = await post("/v1/messages/count_tokens?beta=true", { messages: [] });
     assert.deepEqual(counted, { status: 200, text: JSON.stringify({ input_tokens: 1 }) });
+    assert.equal(model.requests.length, 1);
     assert.partialDeepStrictEqual(model.requests, [{ protocol: "count_tokens" }]);
   });
 
@@ -374,10 +383,7 @@ describe("the stand-in model on codex's Responses wire", () => {
       { call_id: patched, output, type: "custom_tool_call_output" },
     ]);
 
-    assert.partialDeepStrictEqual(codexSaid(third.text), {
-      content: [{ text: "patched", type: "output_text" }],
-      type: "message",
-    });
+    assert.deepEqual(codexSaidTexts(third.text), ["patched"]);
     assert.deepEqual(model.toolOutputs("MARK-G"), ["ran it", "Success."]);
     assert.deepEqual(
       model.requests.map(({ protocol, step }) => ({ protocol, step })),
@@ -400,6 +406,7 @@ describe("the stand-in model on codex's Responses wire", () => {
       ],
     );
     const Delta = z.object({ delta: z.string(), type: z.literal("response.output_text.delta") });
+    assert.equal(eventsLike(Delta, eventsOf(answered.text)).length, 1);
     assert.partialDeepStrictEqual(eventsLike(Delta, eventsOf(answered.text)), [
       { delta: "streamed" },
     ]);
@@ -412,10 +419,8 @@ describe("the stand-in model on codex's Responses wire", () => {
       format: { name: "codex_output_schema", type: "json_schema" },
     });
 
-    assert.partialDeepStrictEqual(codexSaid(title.text), {
-      content: [{ text: "done" }],
-      type: "message",
-    });
+    assert.deepEqual(codexSaidTexts(title.text), ["done"]);
+    assert.equal(model.requests.length, 1);
     assert.partialDeepStrictEqual(model.requests, [{ marker: null, step: null }]);
   });
 
@@ -434,9 +439,7 @@ describe("the stand-in model casting a team", () => {
 
     model.hires("E2E Stand-in Co", team);
     const cast = await responses([codexPrompt("Company: E2E Stand-in Co\nInvent 5 hires.")]);
-    assert.partialDeepStrictEqual(codexSaid(cast.text), {
-      content: [{ text: JSON.stringify(team), type: "output_text" }],
-    });
+    assert.deepEqual(codexSaidTexts(cast.text), [JSON.stringify(team)]);
     model.script("MARK-I", [{ kind: "say", text: "scripted" }]);
     const brief = await messages([prompt("MARK-I for E2E Stand-in Co")]);
     assert.deepEqual(claudeSaid(brief.text), { said: "scripted" });
@@ -449,9 +452,7 @@ describe("the stand-in model casting a team", () => {
 
     model.hires(null, team);
     const cast = await responses([codexPrompt(foundingTeamPrompt("Any Co", null, "software"))]);
-    assert.partialDeepStrictEqual(codexSaid(cast.text), {
-      content: [{ text: JSON.stringify(team), type: "output_text" }],
-    });
+    assert.deepEqual(codexSaidTexts(cast.text), [JSON.stringify(team)]);
     const run = await messages([prompt("You are operating autonomously to grow Any Co.")]);
     assert.deepEqual(claudeSaid(run.text), { said: "done" });
   });

@@ -19,6 +19,21 @@ import { acpAgentFor, codexSessionConfig, codexSessionEnv, permissionGate } from
 import { createRunnerPool } from "./runner-pool.ts";
 import { restoreEnv, stubEnv } from "@repo/test-support/env";
 
+const ClaudeMeta = z.object({
+  claudeCode: z.object({
+    options: z.object({
+      plugins: z.array(z.object({ path: z.string(), type: z.string() })),
+      settingSources: z.array(z.string()),
+      settings: z.object({
+        disableBundledSkills: z.boolean(),
+        disableClaudeAiConnectors: z.boolean(),
+        permissions: z.object({ deny: z.array(z.string()) }),
+      }),
+      strictMcpConfig: z.boolean(),
+    }),
+  }),
+});
+
 afterEach(restoreEnv);
 
 const root = freshSave();
@@ -85,17 +100,13 @@ describe("acpAgentFor", () => {
   });
 
   it("loads none of the founder's MCP servers or claude.ai connectors into a claude session", () => {
-    assert.partialDeepStrictEqual(acpAgentFor("claude", SANDBOX, SETUP).sessionMeta, {
-      claudeCode: {
-        options: {
-          settings: {
-            disableClaudeAiConnectors: true,
-            permissions: { deny: ["mcp__*", "EnterPlanMode", "ExitPlanMode"] },
-          },
-          strictMcpConfig: true,
-        },
-      },
-    });
+    const { settings, strictMcpConfig } = ClaudeMeta.parse(
+      acpAgentFor("claude", SANDBOX, SETUP).sessionMeta,
+    ).claudeCode.options;
+
+    assert.equal(settings.disableClaudeAiConnectors, true);
+    assert.deepEqual(settings.permissions.deny, ["mcp__*", "EnterPlanMode", "ExitPlanMode"]);
+    assert.equal(strictMcpConfig, true);
   });
 
   it("hands codex the founder's MCP servers, plugins and memories to turn off, and the notes a claude run reads", () => {
@@ -130,15 +141,10 @@ describe("acpAgentFor", () => {
 
   it("loads IdleBiz's skills into a claude session, and no settings, skills or plugins of the founder's or claude's own", () => {
     const { readDirs, sessionMeta } = acpAgentFor("claude", SANDBOX, SETUP);
-    assert.partialDeepStrictEqual(sessionMeta, {
-      claudeCode: {
-        options: {
-          plugins: [{ path: path.join(SKILLS, ".agents"), type: "local" }],
-          settingSources: [],
-          settings: { disableBundledSkills: true },
-        },
-      },
-    });
+    const { plugins, settingSources, settings } = ClaudeMeta.parse(sessionMeta).claudeCode.options;
+    assert.deepEqual(plugins, [{ path: path.join(SKILLS, ".agents"), type: "local" }]);
+    assert.deepEqual(settingSources, []);
+    assert.equal(settings.disableBundledSkills, true);
     assert.deepEqual(readDirs, []);
   });
 

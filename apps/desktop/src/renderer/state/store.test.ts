@@ -4,7 +4,6 @@ import { QueryObserver } from "@tanstack/react-query";
 import type { DataTag, QueryKey, QueryObserverOptions } from "@tanstack/react-query";
 import assert from "node:assert/strict";
 import { afterEach, describe, it, mock } from "node:test";
-import { freshModules } from "@repo/test-support/fresh-modules";
 import type { ActivityEvent } from "@repo/domain/activity";
 import type {
   AuthFlowEvent,
@@ -22,9 +21,13 @@ import { contract } from "@repo/contract/contract";
 import type { PageEvent } from "@repo/contract/events";
 import { RPC_PREFIX } from "@repo/contract/routes";
 import { orpc } from "#/renderer/api.ts";
+import { createPageEvents } from "#/renderer/page-events.ts";
+import { createFaultReporter } from "#/renderer/report-fault.ts";
 import type { Office, OfficeMessages } from "#/renderer/game/office-port.ts";
 import { FEED_LINES } from "#/renderer/state/activity-reducer.ts";
 import type { Boot } from "#/renderer/state/boot.ts";
+import * as cached from "#/renderer/state/queries.ts";
+import { createStore } from "#/renderer/state/store.ts";
 
 const company: Company = {
   autopilot: true,
@@ -380,11 +383,17 @@ const fakeOffice = (heard: (message: keyof OfficeMessages) => void = () => {}) =
 
 const stops: (() => void)[] = [];
 
-const freshPage = async (api: FakeMain["api"]) => {
+const freshPage = (api: FakeMain["api"]) => {
   mock.method(globalThis, "fetch", api);
-  freshModules();
-  const store = await import("#/renderer/state/store.ts");
-  const queries = await import("#/renderer/state/queries.ts");
+
+  const queries = { ...cached, ...cached.answersOf(cached.createQueryClient()) };
+  const reportFault = createFaultReporter();
+
+  const store = createStore({
+    answers: queries,
+    events: createPageEvents(reportFault),
+    reportFault,
+  });
 
   const mounted = <T, E>(options: QueryObserverOptions<T, E, T, T, DataTag<QueryKey, T, E>>) => {
     const observer = new QueryObserver(queries.queryClient, options);
@@ -420,7 +429,7 @@ const freshPage = async (api: FakeMain["api"]) => {
 };
 
 const freshStore = async (api: FakeMain["api"]) => {
-  const page = await freshPage(api);
+  const page = freshPage(api);
   page.store.initStore();
   await settle();
 
@@ -449,7 +458,7 @@ describe("store", () => {
 
   it("asks main once for the company, the roster and the tasks as the window and the office boot", async () => {
     const { api, asked } = fakeMain([]);
-    const { queries, shown, store } = await freshPage(api);
+    const { queries, shown, store } = freshPage(api);
     shown(queries.companyQuery);
     store.initStore();
     const read = await queries.read(queries.companyQuery);
@@ -465,7 +474,7 @@ describe("store", () => {
 
   it("asks main nothing again as its first stream opens, though the window's reads landed first", async () => {
     const { api, asked, opened } = fakeMain([]);
-    const { queries, shown, store } = await freshPage(api);
+    const { queries, shown, store } = freshPage(api);
     shown(queries.companyQuery);
     shown(queries.employeesQuery);
     shown(queries.openTasksQuery);
