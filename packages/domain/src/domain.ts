@@ -418,7 +418,10 @@ export interface TeamMessage {
   createdAt: number;
 }
 
-export type TaskState =
+/** A state for every status and a status for every state: a status left without one makes TaskState `never`. */
+type EveryStatus<T extends { kind: TaskStatus }> = TaskStatus extends T["kind"] ? T : never;
+
+export type TaskState = EveryStatus<
   | { kind: "todo" }
   | {
       kind: "queued";
@@ -433,18 +436,8 @@ export type TaskState =
   | { kind: "superseded"; by: string }
   | { kind: "settled" }
   | { kind: "dropped"; reason: string }
-  | { kind: "dead"; lastError: string };
-
-type _AssertStatesAreStatuses = TaskState["kind"] extends TaskStatus ? true : never;
-
-type _AssertStatusesAreStates = TaskStatus extends TaskState["kind"] ? true : never;
-
-const statesAreStatuses: _AssertStatesAreStatuses = true;
-const statusesAreStates: _AssertStatusesAreStates = true;
-
-void statesAreStatuses;
-
-void statusesAreStates;
+  | { kind: "dead"; lastError: string }
+>;
 
 /** Entering a state, stamped with the moment it settled, if it did. Every change of state goes through here, so the stamp cannot disagree with it. */
 export const entering = (state: TaskState, now: number) =>

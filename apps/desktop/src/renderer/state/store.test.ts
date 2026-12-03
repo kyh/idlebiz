@@ -313,7 +313,7 @@ const fakeMain = (late: readonly Late[]) => {
   };
 
   const handler = new RPCHandler(router, {
-    toFetchResponse: { eventStream: { keepAlive: { enabled: false } } },
+    toFetchResponse: { eventStream: { keepAlive: false } },
   });
 
   const api = async (url: string, init: RequestInit) => {

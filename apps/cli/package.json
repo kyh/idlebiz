@@ -42,7 +42,7 @@
     "@repo/test-support": "workspace:*",
     "@types/node": "catalog:",
     "citty": "^0.2.2",
-    "ignore": "^7.0.16",
+    "ignore": "^7.0.17",
     "msw": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
