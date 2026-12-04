@@ -123,10 +123,10 @@ buyer and the URL is where paying buyers land, so a changed one is signed anew.
   as on and is read like any create's answer, since Stripe made it either way: recorded, or named
   to the agent as one that may stand, never as no link made.
 - Before the sign-off it asks Stripe whether the key still reads payment links
-  (`stripeLinkAccess`), so a key rolled, revoked or expired since it was saved leaves a Stripe
+  (`stripeAccess`'s `link`), so a key rolled, revoked or expired since it was saved leaves a Stripe
   card instead of spending a sign-off on a call that would fail; one Stripe turns away while making
   the link or a listing's (401/403) leaves the same card. A link with a `delivery` is refused
-  before the sign-off while the key cannot read checkout sessions (`stripeCheckoutAccess`), since
+  before the sign-off while the key cannot read checkout sessions (its `checkout`), since
   that read is how each buyer reaches the founder.
 - Its optional `afterPaymentUrl`, where each buyer lands once they have paid, must be https with
   no login or port on one of the product's verified production domains (`productionHosts` in
@@ -144,7 +144,7 @@ buyer and the URL is where paying buyers land, so a changed one is signed anew.
   for the revenue read and for each paid print, whose payment the order pump reads before Printful
   is paid, Read on Checkout Sessions for the order pump and a link's `delivery`, and Write on
   Shipping Rates to sell a print, which `sell_print` checks with a read of all three
-  (`stripeListingAccess`) before it asks for the sign-off.
+  (its `listing`) before it asks for the sign-off.
 - Metrics reads revenue with the same key (`stripeCredential` in `server/metrics.ts`), since every
   payment link and so every tagged charge is on its account; with no key saved nothing reads
   revenue. A key Stripe turns away on that read stays saved and shows in the Budget panel as

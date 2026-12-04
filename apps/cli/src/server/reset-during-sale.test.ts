@@ -58,8 +58,8 @@ describe("a reset while Stripe makes a signed payment link", () => {
         return stripe.promise;
       },
       employee,
-      linkAccess: () => Promise.resolve({ kind: "granted" }),
       run: { betId: null, origin: "founder", productId: "acme", runId: "run", taskId: "task" },
+      stripeAccess: () => Promise.resolve({ kind: "granted" }),
       runners: { pickRunner: () => "claude", restingRunner: () => null, signedIn: () => true },
     };
 

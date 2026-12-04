@@ -61,7 +61,7 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   (every write, atomic and behind the reset gate), `lib/vendor-call.ts` (how a Stripe or
   Printful call failed, sorted once), `vercel-connect.ts` (the Vercel token the
   founder pastes and each product's project binding), `vercel-api.ts` (what every Vercel call
-  shares), `stripe-api.ts` (what every Stripe call shares), `stripe-key.ts` (the Stripe key the
+  shares), `stripe-api.ts` (every call to Stripe, its address, version and timeout kept there), `stripe-key.ts` (the Stripe key the
   founder enters, which charges and reads revenue),
   `deploy.ts` (the Vercel API calls the `deploy` tool makes),
   `vercel-env.ts` (the Vercel call `set_env` makes, and the values a deploy may not ship),

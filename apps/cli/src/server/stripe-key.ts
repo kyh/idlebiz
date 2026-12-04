@@ -1,8 +1,7 @@
-import { getJson } from "./lib/http.ts";
 import type { VendorFault } from "./lib/vendor-call.ts";
 import { STRIPE_SECRET_KEY } from "./vault/names.ts";
 import { deleteSecret, getSecret, setSecret } from "./vault/vault.ts";
-import { STRIPE_API, answeringStripe, isTestKey, stripeHeaders } from "./stripe-api.ts";
+import { answeringStripe, isTestKey, stripeGet } from "./stripe-api.ts";
 import type { StripeKeyStatus } from "@repo/domain/integrations";
 import { forgetStripeRead } from "./metrics.ts";
 import type { StripeAnswer } from "./metrics.ts";
@@ -10,7 +9,7 @@ import { RefusalError } from "./refusal.ts";
 
 const SERVER_KEY = /^[rs]k_(?:live|test)_[0-9A-Za-z]+$/u;
 
-const PROBE = `${STRIPE_API}/v1/payment_links?limit=1`;
+const PROBE = "/v1/payment_links?limit=1";
 
 let refusedKey: string | null = null;
 
@@ -56,7 +55,7 @@ export const saveStripeKey = async (key: string) => {
     );
   }
 
-  const probed = await answeringStripe("key check", () => getJson(PROBE, stripeHeaders(key)));
+  const probed = await answeringStripe("key check", () => stripeGet(key, PROBE));
 
   if (probed.kind !== "ok") {
     throw new RefusalError(turnedAway(probed));

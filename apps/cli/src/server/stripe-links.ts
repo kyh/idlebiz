@@ -1,9 +1,9 @@
 import { unreachable } from "@repo/domain/errors";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { HttpError, getJson, postForm, postFormAnswer } from "./lib/http.ts";
+import { HttpError } from "./lib/http.ts";
 import type { VendorAnswer } from "./lib/vendor-call.ts";
-import { STRIPE_API, answeringStripe, stripeHeaders } from "./stripe-api.ts";
+import { answeringStripe, stripeGet, stripePost } from "./stripe-api.ts";
 import type { JsonValue } from "@repo/domain/json";
 import type { ListingVariant } from "./link-record.ts";
 import { StripeLinkIdSchema } from "./link-record.ts";
@@ -89,12 +89,7 @@ const switchedOffSince = (key: string) => async (replayed: JsonValue) => {
   }
 
   const link = await answeringStripe("payment link lookup", async () =>
-    Switched.parse(
-      await getJson(
-        `${STRIPE_API}/v1/payment_links/${encodeURIComponent(made.data.id)}`,
-        stripeHeaders(key),
-      ),
-    ),
+    Switched.parse(await stripeGet(key, `/v1/payment_links/${encodeURIComponent(made.data.id)}`)),
   );
 
   return link.kind === "ok" && !link.value.active;
@@ -115,13 +110,11 @@ const idempotentPost =
       const more = attempt + 1 < MAX_KEYS_PASSED;
 
       try {
-        const { body, headers } = await postFormAnswer(
-          `${STRIPE_API}${path}`,
-          {
-            ...stripeHeaders(key),
-            "Idempotency-Key": `idlebiz-${digest}${attempt === 0 ? "" : `-${attempt}`}`,
-          },
+        const { body, headers } = await stripePost(
+          key,
+          path,
           form,
+          `idlebiz-${digest}${attempt === 0 ? "" : `-${attempt}`}`,
         );
 
         if (!(more && replayedIn(headers) && (await dead(body)))) {
@@ -220,7 +213,7 @@ export type StripeAccess =
 const accessTo = async (key: string, reads: readonly string[]) => {
   const asked = await answeringStripe("access", async () => {
     for (const read of reads) {
-      await getJson(`${STRIPE_API}${read}`, stripeHeaders(key));
+      await stripeGet(key, read);
     }
   });
 
@@ -238,24 +231,27 @@ const accessTo = async (key: string, reads: readonly string[]) => {
 const CHECKOUTS = "/v1/checkout/sessions?limit=1";
 
 /**
- * Whether `key` reaches what a print sells through, asked before the founder signs off on a
- * listing, so a restricted key is fixed first rather than leave paid orders unsent: the shipping
- * rates a listing makes, the checkout sessions each order is found by, and the charges that show
- * its payment still stands before Printful is paid. Write implies read, so this catches a key
- * with no grant on shipping rates, not one granted Read alone.
+ * What a tool needs a key to reach, each asked before the founder signs off on it, so a key
+ * rolled, revoked, expired or granted too little since it was saved is fixed first rather than
+ * spend the sign-off or leave paid orders unsent. Write implies read, so each is the read every
+ * key with the write has: one granted Read alone gets past it.
+ *
+ * - `link`: payment links.
+ * - `checkout`: checkout sessions, which is how each buyer a link owes a delivery is found.
+ * - `listing`: what a print sells through: the shipping rates a listing makes, the checkout
+ *   sessions each order is found by, and the charges that show its payment still stands before
+ *   Printful is paid.
  */
-export const stripeListingAccess = (key: string) =>
-  accessTo(key, ["/v1/shipping_rates?limit=1", CHECKOUTS, "/v1/charges?limit=1"]);
+export type StripeNeed = "link" | "checkout" | "listing";
 
-/**
- * Whether `key` reaches payment links, asked before the founder signs off on one, so a key rolled,
- * revoked or expired since it was saved is replaced first rather than spend the sign-off. Write
- * implies read, so this is the read every key that can make a link has.
- */
-export const stripeLinkAccess = (key: string) => accessTo(key, ["/v1/payment_links?limit=1"]);
+const READS = {
+  checkout: [CHECKOUTS],
+  link: ["/v1/payment_links?limit=1"],
+  listing: ["/v1/shipping_rates?limit=1", CHECKOUTS, "/v1/charges?limit=1"],
+} satisfies Record<StripeNeed, readonly string[]>;
 
-/** Whether `key` reads checkout sessions, which is how each buyer a link owes a delivery is found. */
-export const stripeCheckoutAccess = (key: string) => accessTo(key, [CHECKOUTS]);
+/** Whether `key` reaches what `need` names. */
+export const stripeAccess = (key: string, need: StripeNeed) => accessTo(key, READS[need]);
 
 /**
  * A print-on-demand item's payment link, tagged like any other so its money counts for the
@@ -313,15 +309,13 @@ type SwitchOffResult =
 
 /** Its URL then shows the buyer the link is deactivated. Asking again of a link already off answers the same. */
 export const switchOffPaymentLink = async (key: string, id: string) => {
-  const answer = await answeringStripe("payment link switch-off", async () =>
-    Switched.parse(
-      await postForm(
-        `${STRIPE_API}/v1/payment_links/${encodeURIComponent(id)}`,
-        stripeHeaders(key),
-        { active: "false" },
-      ),
-    ),
-  );
+  const answer = await answeringStripe("payment link switch-off", async () => {
+    const { body } = await stripePost(key, `/v1/payment_links/${encodeURIComponent(id)}`, {
+      active: "false",
+    });
+
+    return Switched.parse(body);
+  });
 
   switch (answer.kind) {
     case "ok": {

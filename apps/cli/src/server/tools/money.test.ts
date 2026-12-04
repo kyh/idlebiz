@@ -23,7 +23,7 @@ import {
 import { freshSave } from "../test-support/save.ts";
 import * as store from "../store/store.ts";
 import { callTool } from "./index.ts";
-import { stripeLinkAccess, stripePaymentLink } from "../stripe-links.ts";
+import { stripeAccess, stripePaymentLink } from "../stripe-links.ts";
 import { answerFetch, interceptNetwork } from "../test-support/network.ts";
 
 interceptNetwork();
@@ -66,10 +66,9 @@ const chargingRun = (key: string | null = "sk_live_founder") => {
 
   const ctx: RunContext = {
     ...run.ctx,
-    checkoutAccess: () => Promise.resolve({ kind: "granted" }),
     createPaymentLink: stripePaymentLink,
-    linkAccess: () => Promise.resolve({ kind: "granted" }),
     run: { ...run.ctx.run, productId: "acme" },
+    stripeAccess: () => Promise.resolve({ kind: "granted" }),
   };
 
   return { ...run, ctx, stripe };
@@ -532,11 +531,15 @@ describe("create_payment_link", () => {
 
     const ctx: RunContext = {
       ...run.ctx,
-      checkoutAccess: () =>
-        Promise.resolve({
-          kind: "refused",
-          reason: "The provided key does not have rak_checkout_session_read",
-        }),
+      stripeAccess: (_key, need) =>
+        Promise.resolve(
+          need === "checkout"
+            ? {
+                kind: "refused",
+                reason: "The provided key does not have rak_checkout_session_read",
+              }
+            : { kind: "granted" },
+        ),
     };
 
     const answer = await answerText(ctx, "create_payment_link", {
@@ -565,7 +568,7 @@ describe("create_payment_link", () => {
         ),
       );
     });
-    const ctx: RunContext = { ...run.ctx, linkAccess: stripeLinkAccess };
+    const ctx: RunContext = { ...run.ctx, stripeAccess };
 
     const answer = await answerText(ctx, "create_payment_link", LINK);
     assert.ok(

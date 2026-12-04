@@ -1,15 +1,26 @@
+import type { RunnerId } from "@repo/domain/runners";
 import type { AgentUsage } from "./events.ts";
+import { RUNNERS } from "./registry.ts";
+import type { Rates } from "./registry.ts";
 
-/** Estimated USD per million tokens. */
-export interface Rates {
-  input: number;
-  cachedInput: number;
-  output: number;
-}
-
-/** Approximate USD for a run whose CLI didn't report a dollar cost. */
-export const priceUsage = (rates: Rates, usage: AgentUsage) =>
+const priceTokens = (rates: Rates, usage: AgentUsage) =>
   (usage.inputTokens * rates.input +
     usage.cachedTokens * rates.cachedInput +
     usage.outputTokens * rates.output) /
   1_000_000;
+
+/**
+ * What a turn of `runner` cost in USD: what its CLI reported, else its tokens at the CLI's
+ * default model's rates. A turn that read and wrote nothing cost nothing.
+ */
+export const priceRun = (runner: RunnerId, usage: AgentUsage) => {
+  if (usage.costUsd > 0) {
+    return usage.costUsd;
+  }
+
+  if (usage.inputTokens + usage.outputTokens === 0) {
+    return 0;
+  }
+
+  return priceTokens(RUNNERS[runner].fallbackRates, usage);
+};

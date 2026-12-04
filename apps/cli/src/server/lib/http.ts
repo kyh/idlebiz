@@ -1,6 +1,6 @@
 import type { Server } from "node:http";
 import { z } from "zod";
-import { jsonValueSchema, parseJson } from "@repo/domain/json";
+import { parseJson } from "@repo/domain/json";
 import type { JsonValue } from "@repo/domain/json";
 import { listening } from "./listening.ts";
 
@@ -47,45 +47,6 @@ export const fetchOk = async (url: string, init: RequestInit) => {
   }
 
   return res;
-};
-
-const TIMEOUT_MS = 8000;
-
-/** GET a JSON endpoint with a hard timeout; throws HttpError on any non-2xx status. */
-export const getJson = async (url: string, headers: Record<string, string>) => {
-  const res = await fetchOk(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
-
-  return jsonValueSchema.parse(await res.json());
-};
-
-/** POST a form to a JSON endpoint with a hard timeout, answering with the headers too; throws HttpError on any non-2xx status. */
-export const postFormAnswer = async (
-  url: string,
-  headers: Record<string, string>,
-  form: Readonly<Record<string, string>>,
-) => {
-  const res = await fetchOk(url, {
-    body: new URLSearchParams(form),
-    headers,
-    method: "POST",
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-
-  return { body: jsonValueSchema.parse(await res.json()), headers: res.headers } satisfies {
-    body: JsonValue;
-    headers: Headers;
-  };
-};
-
-/** POST a form to a JSON endpoint with a hard timeout; throws HttpError on any non-2xx status. */
-export const postForm = async (
-  url: string,
-  headers: Record<string, string>,
-  form: Readonly<Record<string, string>>,
-) => {
-  const { body } = await postFormAnswer(url, headers, form);
-
-  return body;
 };
 
 /** Bind `what`'s server to an ephemeral loopback port and return the port. */

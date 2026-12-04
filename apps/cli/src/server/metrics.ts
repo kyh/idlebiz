@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { HttpError, getJson } from "./lib/http.ts";
+import { HttpError } from "./lib/http.ts";
 import { STRIPE_SECRET_KEY, VERCEL_TOKEN } from "./vault/names.ts";
 import { getSecret } from "./vault/vault.ts";
-import { STRIPE_API, isTestKey, stripeHeaders } from "./stripe-api.ts";
+import { isTestKey, stripeGet } from "./stripe-api.ts";
 import type { Bet } from "@repo/domain/bets";
 import type { Product } from "@repo/domain/domain";
 import type { JsonValue } from "@repo/domain/json";
@@ -26,9 +26,6 @@ interface BetRead {
 
 /** Stripe took the key, turned it away (401/403), or never answered, which says nothing either way. */
 export type StripeAnswer = "accepted" | "refused" | "unanswered";
-
-const stripeGet = (endpoint: string, key: string) =>
-  getJson(`${STRIPE_API}${endpoint}`, stripeHeaders(key));
 
 const StripeChargePageSchema = z.object({
   data: z
@@ -146,7 +143,7 @@ const stripeCharges = (key: string, since: number | null, countTest: boolean) =>
 
   return sumCharges(
     (after) =>
-      stripeGet(`/v1/charges?limit=100${created}${after ? `&starting_after=${after}` : ""}`, key),
+      stripeGet(key, `/v1/charges?limit=100${created}${after ? `&starting_after=${after}` : ""}`),
     countTest,
   );
 };

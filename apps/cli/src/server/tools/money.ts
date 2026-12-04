@@ -6,17 +6,17 @@ import { makingPaymentLink } from "../reset-links.ts";
 import type { LinkCore, LinkState } from "../link-record.ts";
 import type { Order } from "../order.ts";
 import { RefusalError } from "../refusal.ts";
-import { STRIPE_SECRET_KEY, VERCEL_TOKEN } from "../vault/names.ts";
+import { STRIPE_SECRET_KEY } from "../vault/names.ts";
 import { getSecret } from "../vault/vault.ts";
 import * as store from "../store/store.ts";
 import { isTestKey } from "../stripe-api.ts";
 import { CHECKOUT_SESSION_PARAM } from "../stripe-links.ts";
-import type { StripeAccess } from "../stripe-links.ts";
+import type { StripeNeed } from "../stripe-links.ts";
 import { TOOL_SPECS } from "../tool-specs.ts";
 import type { ToolName } from "../tool-specs.ts";
 import { define, needIntegration, productFor, requireSignOff } from "./define.ts";
 import type { RunContext, Tool } from "./define.ts";
-import { domainsLabel, needVercelToken, productHosts } from "./vercel.ts";
+import { domainsLabel, productHosts, requireVercelToken } from "./vercel.ts";
 
 /** Why money on `product` cannot be counted for `bet`, or null when it can. */
 export const revenueBetRefusal = (bet: string, product: Product) => {
@@ -40,8 +40,9 @@ const RESUMES_ON_LIVE_KEY =
 
 const NO_STRIPE_KEY = `IdleBiz has no Stripe key to charge with: the founder has a Stripe card waiting that takes them to the Budget panel to add one. Continue with what you can — ${RESUMES_ON_LIVE_KEY}`;
 
-/** Ask the founder for a Stripe key to charge with, saying `reason`, which holds the call. */
-export const needStripeKey = (ctx: RunContext, reason: string): never =>
+/** The founder's Stripe key, or the call held on asking them for one, saying `reason`. */
+export const requireStripeKey = (ctx: RunContext, reason: string) =>
+  getSecret(STRIPE_SECRET_KEY) ??
   needIntegration(
     ctx,
     "stripe",
@@ -84,9 +85,11 @@ const afterPaymentPage = async (ctx: RunContext, product: Product, page: string)
     );
   }
 
-  const token =
-    getSecret(VERCEL_TOKEN) ??
-    needVercelToken(ctx, product.id, `to check where ${product.name} sends buyers who paid`);
+  const token = requireVercelToken(
+    ctx,
+    product.id,
+    `to check where ${product.name} sends buyers who paid`,
+  );
 
   const hosts = await productHosts(ctx, product, product.vercel, token);
 
@@ -134,17 +137,23 @@ export interface StripeGrant {
   permissions: string;
 }
 
-const LINK_GRANT: StripeGrant = {
-  can: "make payment links",
-  permissions: "Write on Payment Links, Prices and Products",
-  why: "which charging through one needs",
-};
-
-const DELIVERY_GRANT: StripeGrant = {
-  can: "read checkouts",
-  permissions: "Read on Checkout Sessions",
-  why: "which is how each buyer owed a delivery reaches the founder",
-};
+const GRANTS = {
+  checkout: {
+    can: "read checkouts",
+    permissions: "Read on Checkout Sessions",
+    why: "which is how each buyer owed a delivery reaches the founder",
+  },
+  link: {
+    can: "make payment links",
+    permissions: "Write on Payment Links, Prices and Products",
+    why: "which charging through one needs",
+  },
+  listing: {
+    can: "make shipping rates or read checkouts and charges",
+    permissions: "Write on Shipping Rates, and Read on Checkout Sessions and Charges",
+    why: "which selling a print needs",
+  },
+} satisfies Record<StripeNeed, StripeGrant>;
 
 /** Ask the founder for a Stripe key with `grant` in place of one Stripe turned away, saying `reason`, which ends the call. */
 export const stripeTurnedAway = (ctx: RunContext, grant: StripeGrant, reason: string): never =>
@@ -156,13 +165,10 @@ export const stripeTurnedAway = (ctx: RunContext, grant: StripeGrant, reason: st
     `Stripe won't let IdleBiz's key ${grant.can}.`,
   );
 
-/** End the call unless Stripe says the founder's key has `grant`. */
-export const requireStripeAccess = async (
-  ctx: RunContext,
-  asked: Promise<StripeAccess>,
-  grant: StripeGrant,
-) => {
-  const access = await asked;
+/** End the call unless Stripe says the founder's `key` reaches what `need` names. */
+export const requireStripeAccess = async (ctx: RunContext, key: string, need: StripeNeed) => {
+  const access = await ctx.stripeAccess(key, need);
+  const grant = GRANTS[need];
 
   switch (access.kind) {
     case "granted": {
@@ -346,14 +352,15 @@ export const MONEY_TOOLS = {
       const cents = Math.round(amountUsd * 100);
       const price = formatCents(cents);
 
-      const key =
-        getSecret(STRIPE_SECRET_KEY) ??
-        needStripeKey(ctx, `to sell ${JSON.stringify(name)} at ${price} through a payment link`);
+      const key = requireStripeKey(
+        ctx,
+        `to sell ${JSON.stringify(name)} at ${price} through a payment link`,
+      );
 
-      await requireStripeAccess(ctx, ctx.linkAccess(key), LINK_GRANT);
+      await requireStripeAccess(ctx, key, "link");
 
       if (delivery !== undefined) {
-        await requireStripeAccess(ctx, ctx.checkoutAccess(key), DELIVERY_GRANT);
+        await requireStripeAccess(ctx, key, "checkout");
       }
 
       requireSignOff(
@@ -375,7 +382,7 @@ export const MONEY_TOOLS = {
         });
 
         if (made.kind === "refused") {
-          return stripeTurnedAway(ctx, LINK_GRANT, made.reason);
+          return stripeTurnedAway(ctx, GRANTS.link, made.reason);
         }
 
         if (made.kind === "failed") {

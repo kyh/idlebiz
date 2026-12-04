@@ -19,7 +19,7 @@ import type { PrintFileRead } from "../print-listing.ts";
 import type { CatalogReader, PrintQuoter } from "../printful.ts";
 import { RefusalError } from "../refusal.ts";
 import * as store from "../store/store.ts";
-import type { PaymentLinker, ShippedLinker, StripeAccess } from "../stripe-links.ts";
+import type { PaymentLinker, ShippedLinker, stripeAccess } from "../stripe-links.ts";
 import type { ToolName, ToolOutcome, ToolSpec } from "../tool-specs.ts";
 import type { productionHosts, validateToken } from "../vercel.ts";
 import type { EnvSetter } from "../vercel-env.ts";
@@ -33,10 +33,8 @@ export interface Integrations {
   deploy: Deployer;
   /** Make a payment link on Stripe. */
   createPaymentLink: PaymentLinker;
-  /** Ask Stripe whether the key still reaches payment links, before a sign-off is spent on one. */
-  linkAccess: (key: string) => Promise<StripeAccess>;
-  /** Ask Stripe whether the key reads checkouts, as a link owed a delivery needs. */
-  checkoutAccess: (key: string) => Promise<StripeAccess>;
+  /** Ask Stripe whether the key still reaches what a tool needs, before a sign-off is spent on it. */
+  stripeAccess: typeof stripeAccess;
   /** Set a product project's variable on Vercel. */
   setEnv: EnvSetter;
   /** Ask Vercel whether it still takes the token, before a sign-off is spent on a deploy. */
@@ -47,8 +45,6 @@ export interface Integrations {
   printCatalog: CatalogReader;
   /** Ask Printful what printing a listing and shipping it costs. */
   quotePrint: PrintQuoter;
-  /** Ask Stripe whether the key reaches what a print sells through, before a sign-off is spent on one. */
-  listingAccess: (key: string) => Promise<StripeAccess>;
   /** Make a print-on-demand item's payment link on Stripe. */
   createPrintLink: ShippedLinker;
   /** Read where a product's production deploys are served. */
