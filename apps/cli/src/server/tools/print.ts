@@ -8,8 +8,6 @@ import { STRIPE_FEE_LABEL, priceFloorCents } from "../print-listing.ts";
 import type { CatalogProduct, PrintfulCredential, QuoteRequest } from "../printful.ts";
 import { printfulCredential } from "../printful-token.ts";
 import { RefusalError } from "../refusal.ts";
-import { STRIPE_SECRET_KEY, VERCEL_TOKEN } from "../vault/names.ts";
-import { getSecret } from "../vault/vault.ts";
 import * as store from "../store/store.ts";
 import { isTestKey } from "../stripe-api.ts";
 import { TOOL_SPECS } from "../tool-specs.ts";
@@ -20,13 +18,13 @@ import {
   TEST_MODE,
   UNRECORDED_LINK,
   madeWhileRetiring,
-  needStripeKey,
   requireStripeAccess,
+  requireStripeKey,
   revenueBetRefusal,
   stripeTurnedAway,
 } from "./money.ts";
 import type { StripeGrant } from "./money.ts";
-import { domainsLabel, needVercelToken, productHosts } from "./vercel.ts";
+import { domainsLabel, productHosts, requireVercelToken } from "./vercel.ts";
 
 const NO_PRINTFUL_TOKEN =
   "IdleBiz has no Printful token: the founder has a Printful card waiting that takes them to the Budget panel to add one. Continue with what you can — this task resumes automatically once the token is saved.";
@@ -66,13 +64,16 @@ interface SellingKeys {
 }
 
 const sellingKeys = (ctx: RunContext, product: Product, name: string, price: string) => {
-  const vercel =
-    getSecret(VERCEL_TOKEN) ??
-    needVercelToken(ctx, product.id, `to check where ${product.name} serves its print files`);
+  const vercel = requireVercelToken(
+    ctx,
+    product.id,
+    `to check where ${product.name} serves its print files`,
+  );
 
-  const stripe =
-    getSecret(STRIPE_SECRET_KEY) ??
-    needStripeKey(ctx, `to sell ${JSON.stringify(name)} at ${price} through a payment link`);
+  const stripe = requireStripeKey(
+    ctx,
+    `to sell ${JSON.stringify(name)} at ${price} through a payment link`,
+  );
 
   const printful =
     printfulCredential() ??
@@ -149,12 +150,6 @@ const quotePrint = async (ctx: RunContext, req: QuoteRequest) => {
       return unreachable(quoted);
     }
   }
-};
-
-const PRINT_GRANT: StripeGrant = {
-  can: "make shipping rates or read checkouts and charges",
-  permissions: "Write on Shipping Rates, and Read on Checkout Sessions and Charges",
-  why: "which selling a print needs",
 };
 
 const LISTING_GRANT: StripeGrant = {
@@ -286,7 +281,7 @@ export const PRINT_TOOLS = {
       );
     }
 
-    await requireStripeAccess(ctx, ctx.listingAccess(keys.stripe), PRINT_GRANT);
+    await requireStripeAccess(ctx, keys.stripe, "listing");
 
     const printed = placements
       .map((p) => `${p.placement} (${p.technique}) ${p.fileUrl} sha256:${p.sha256}`)

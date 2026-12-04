@@ -1,8 +1,7 @@
 import { unreachable } from "@repo/domain/errors";
 import { isReady, probeRunners } from "@repo/agent-driver/detect";
 import type { RunnerProbe } from "@repo/agent-driver/detect";
-import { priceUsage } from "@repo/agent-driver/pricing";
-import { RUNNERS } from "@repo/agent-driver/registry";
+import { priceRun } from "@repo/agent-driver/pricing";
 import { runAcpTurn } from "@repo/agent-driver/acp-session";
 import type { AcpTurnEnd, AcpTurnResult } from "@repo/agent-driver/acp-session";
 import { addUsage } from "@repo/agent-driver/events";
@@ -50,18 +49,6 @@ const RestingRunnersSchema = z.object({
   claude: z.number().optional(),
   codex: z.number().optional(),
 });
-
-const priceRun = (emp: Employee, usage: AgentUsage) => {
-  if (usage.costUsd > 0) {
-    return usage.costUsd;
-  }
-
-  if (usage.inputTokens + usage.outputTokens === 0) {
-    return 0;
-  }
-
-  return priceUsage(RUNNERS[emp.runner].fallbackRates, usage);
-};
 
 /** How a turn ended, as its runner now stands (`heed`). */
 type TurnOutcome = Extract<RunOutcome, { kind: "done" | "resting" | "signedOut" | "failed" }>;
@@ -590,7 +577,7 @@ export class RunnerPool {
         signal,
       });
 
-      const usage = { ...res.usage, costUsd: priceRun(emp, res.usage) };
+      const usage = { ...res.usage, costUsd: priceRun(emp.runner, res.usage) };
 
       const outcome = outcomeOf(
         this.heed(emp.runner, res.end),

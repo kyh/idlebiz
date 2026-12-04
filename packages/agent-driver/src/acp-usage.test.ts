@@ -2,8 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
-import { priceUsage } from "./pricing.ts";
-import { RUNNERS } from "./registry.ts";
+import { priceRun } from "./pricing.ts";
 import { runAcpTurn } from "./acp-session.ts";
 import { usageMeter } from "./acp-usage.ts";
 import assert from "node:assert/strict";
@@ -171,7 +170,7 @@ describe("a turn cut off before the agent answered", () => {
     const { end, usage } = await cutOff(true);
     assert.equal(end.kind, "failed");
     assert.deepEqual(usage, { cachedTokens: 0, costUsd: 0, inputTokens: 600_000, outputTokens: 0 });
-    assert.ok(priceUsage(RUNNERS.codex.fallbackRates, usage) > 0);
+    assert.ok(priceRun("codex", usage) > 0);
   });
 
   it("bills at least the largest context the agent reported when its updates are not per request", async () => {
@@ -181,8 +180,8 @@ describe("a turn cut off before the agent answered", () => {
   });
 });
 
-describe("priceUsage", () => {
-  it("prices tokens per million at the runner's rates", () => {
+describe("priceRun", () => {
+  it("prices tokens per million at the runner's rates when its CLI reports no cost", () => {
     const usage = {
       cachedTokens: 1_000_000,
       costUsd: 0,
@@ -190,6 +189,18 @@ describe("priceUsage", () => {
       outputTokens: 500_000,
     };
 
-    assert.ok(Math.abs(priceUsage(RUNNERS.codex.fallbackRates, usage) - (0.125 + 2.5 + 5)) < 0.005);
+    assert.ok(Math.abs(priceRun("codex", usage) - (0.125 + 2.5 + 5)) < 0.005);
+  });
+
+  it("takes the cost the CLI reported", () => {
+    const usage = { cachedTokens: 0, costUsd: 0.42, inputTokens: 2_000_000, outputTokens: 0 };
+
+    assert.equal(priceRun("claude", usage), 0.42);
+  });
+
+  it("charges nothing for a turn that read and wrote nothing", () => {
+    const usage = { cachedTokens: 1_000_000, costUsd: 0, inputTokens: 0, outputTokens: 0 };
+
+    assert.equal(priceRun("codex", usage), 0);
   });
 });

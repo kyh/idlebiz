@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { getJson } from "./lib/http.ts";
-import { STRIPE_API, answeringStripe, stripeHeaders } from "./stripe-api.ts";
+import { answeringStripe, stripeGet } from "./stripe-api.ts";
 
 const AddressSchema = z.object({
   city: z.string().nullish(),
@@ -69,9 +68,9 @@ export const readCheckouts = async (key: string, createdAfter: number) => {
       const from = after === null ? "" : `&starting_after=${after}`;
 
       const listed = PageSchema.parse(
-        await getJson(
-          `${STRIPE_API}/v1/checkout/sessions?limit=${PAGE_SIZE}&created[gt]=${createdAfter}&expand[]=data.line_items${from}`,
-          stripeHeaders(key),
+        await stripeGet(
+          key,
+          `/v1/checkout/sessions?limit=${PAGE_SIZE}&created[gt]=${createdAfter}&expand[]=data.line_items${from}`,
         ),
       );
 
@@ -125,9 +124,9 @@ export type PaymentStanding =
 export const readPaymentStanding = async (key: string, paymentIntent: string) => {
   const read = await answeringStripe("charges", async () =>
     ChargesSchema.parse(
-      await getJson(
-        `${STRIPE_API}/v1/charges?payment_intent=${encodeURIComponent(paymentIntent)}&limit=10`,
-        stripeHeaders(key),
+      await stripeGet(
+        key,
+        `/v1/charges?payment_intent=${encodeURIComponent(paymentIntent)}&limit=10`,
       ),
     ),
   );

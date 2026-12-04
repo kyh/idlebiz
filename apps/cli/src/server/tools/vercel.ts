@@ -31,8 +31,9 @@ const needVercel = (
 ): never =>
   holdOnFounder(ctx, { integration: "vercel", productId, reason, type: "integration" }, sent, why);
 
-/** Ask the founder for a Vercel token for `productId`, saying `reason`, which holds the call. */
-export const needVercelToken = (ctx: RunContext, productId: string, reason: string): never =>
+/** The founder's Vercel token, or the call held on asking them for one for `productId`, saying `reason`. */
+export const requireVercelToken = (ctx: RunContext, productId: string, reason: string) =>
+  getSecret(VERCEL_TOKEN) ??
   needVercel(ctx, productId, reason, VERCEL_WAITING, "Vercel is not connected.");
 
 const deployAction = (productId: string, target: DeployTarget) =>
@@ -113,8 +114,7 @@ export const VERCEL_TOOLS = {
       throw new RefusalError(store.noSuchProduct(productId));
     }
 
-    const token =
-      getSecret(VERCEL_TOKEN) ?? needVercelToken(ctx, product.id, `to deploy ${product.name}`);
+    const token = requireVercelToken(ctx, product.id, `to deploy ${product.name}`);
 
     const target: DeployTarget =
       product.vercel === null
@@ -186,9 +186,7 @@ export const VERCEL_TOOLS = {
       );
     }
 
-    const token =
-      getSecret(VERCEL_TOKEN) ??
-      needVercelToken(ctx, product.id, `to set ${name} on ${product.name}`);
+    const token = requireVercelToken(ctx, product.id, `to set ${name} on ${product.name}`);
 
     const held = heldKeyIn(value);
 

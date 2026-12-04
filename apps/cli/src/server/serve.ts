@@ -40,13 +40,7 @@ import type { SaveClaim } from "./save-claim.ts";
 import { createScheduler } from "./scheduler.ts";
 import { clearVault, openVault } from "./vault/vault.ts";
 import * as store from "./store/store.ts";
-import {
-  stripeCheckoutAccess,
-  stripeLinkAccess,
-  stripeListingAccess,
-  stripePaymentLink,
-  stripeShippedLink,
-} from "./stripe-links.ts";
+import { stripeAccess, stripePaymentLink, stripeShippedLink } from "./stripe-links.ts";
 import type { Integrations } from "./tools/define.ts";
 import { appTray } from "./tray.ts";
 import { installFromMenu, startUpdateChecks, updateStatus } from "./updates.ts";
@@ -59,17 +53,15 @@ openSave(launchRoot(process.env));
 
 const integrations: Integrations = {
   checkVercelToken: validateToken,
-  checkoutAccess: stripeCheckoutAccess,
   createPaymentLink: stripePaymentLink,
   createPrintLink: stripeShippedLink,
   deploy: deployToVercel,
-  linkAccess: stripeLinkAccess,
-  listingAccess: stripeListingAccess,
   printCatalog: printfulCatalog,
   productionHosts,
   quotePrint: printfulQuote,
   readPrintFile,
   setEnv: setVercelEnv,
+  stripeAccess,
 };
 
 const scheduler = createScheduler(

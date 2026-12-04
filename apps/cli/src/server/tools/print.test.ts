@@ -22,7 +22,7 @@ import * as store from "../store/store.ts";
 import { callTool } from "./index.ts";
 import { readPrintFile } from "../print-listing.ts";
 import { printfulCatalog, printfulQuote } from "../printful.ts";
-import { stripeListingAccess, stripeShippedLink } from "../stripe-links.ts";
+import { stripeAccess, stripeShippedLink } from "../stripe-links.ts";
 import { productionHosts } from "../vercel.ts";
 import { answerFetch, interceptNetwork } from "../test-support/network.ts";
 
@@ -184,12 +184,12 @@ const sellingRun = (missing: Keys = {}, sellers: Parameters<typeof fakeSellers>[
   const ctx: RunContext = {
     ...run.ctx,
     createPrintLink: stripeShippedLink,
-    listingAccess: stripeListingAccess,
     printCatalog: printfulCatalog,
     productionHosts,
     quotePrint: printfulQuote,
     readPrintFile,
     run: { ...run.ctx.run, productId: "acme" },
+    stripeAccess,
   };
 
   return { ...run, ctx, sent };
