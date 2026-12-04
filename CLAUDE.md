@@ -207,6 +207,11 @@ orient a reader and link into them, never telling a mechanic again.
   read is a `useQuery` (or one of the hooks over one in `queries.ts`), its failure state too, and
   main's answer to a change is held with `setAnswer`, which outranks reads in flight as a patch
   does.
+- **A component's state machine is one reducer**: values that move together, or a transition
+  with a name (a step, a mode, a send that lands), are one `useReducer` over a pure `next*`
+  function, in a `.ts` beside it when a node test should walk it (`onboarding-flow.ts`), so no
+  transition hides in a pair of setters. A lone value, or a draft that is null while closed, stays
+  a `useState`.
 - **React and the office scene talk through `renderer/game/office-port.ts`**, a typed vocabulary
   over Phaser's emitter. The scene reads main's state from the window's cache, so a boot asks main
   once for each answer.

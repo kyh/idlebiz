@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, orpc } from "#/renderer/api.ts";
+import { useKeyedState } from "#/renderer/hooks/use-keyed-state.ts";
 import { useSubmission } from "#/renderer/hooks/use-submission.ts";
 import { useTransientNote } from "#/renderer/hooks/use-transient-note.ts";
 import { Failure } from "#/renderer/ui/failure.tsx";
@@ -191,9 +192,7 @@ export const BudgetModal = ({ onClose }: { onClose: () => void }) => {
   const company = useCompany();
   const stripeKey = useStripeKey();
   const savedCap = company?.budget.mode === "capped" ? String(company.budget.capUsd) : "";
-  const [draft, setDraft] = useState({ savedCap, value: savedCap });
-  const capInput = draft.savedCap === savedCap ? draft.value : savedCap;
-  const setCapInput = (value: string) => setDraft({ savedCap, value });
+  const [capInput, setCapInput] = useKeyedState(savedCap, savedCap);
   const liveMetrics = company !== null && company.revenueUsd !== null;
   const saving = useSubmission(setBudget);
   const resetting = useSubmission(resetSpend);

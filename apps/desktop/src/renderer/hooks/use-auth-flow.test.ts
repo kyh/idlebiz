@@ -54,3 +54,9 @@ it("fails a login whose start main refused, before any event could say so", () =
   const heard = nextAttempt(started, { message: "Signing in…", type: "progress" });
   assert.equal(withStart(heard, { kind: "failed", message: "late" }), heard);
 });
+
+it("starts a login over, without the last attempt's lines", () => {
+  const failed = replay([{ message: "denied", type: "error" }]);
+  assert.equal(failed.phase, "login-failed");
+  assert.deepEqual(nextAttempt(failed, { type: "start" }), { lines: [], phase: "logging-in" });
+});

@@ -1,6 +1,6 @@
 import { unreachable } from "@repo/domain/errors";
 import type { MenuItem } from "#/renderer/ui/choice-menu.tsx";
-import { STEP_ORDER } from "#/renderer/ui/onboarding-flow.ts";
+import { CAPS, STEP_ORDER } from "#/renderer/ui/onboarding-flow.ts";
 import type { Flow, Step, Team } from "#/renderer/ui/onboarding-flow.ts";
 import { BUSINESS_TYPES } from "@repo/domain/domain";
 
@@ -34,16 +34,11 @@ export const STEP_LABELS = {
   title: "IdleBiz",
 } satisfies Record<Step, string>;
 
-/** The caps on offer; null is the explicit "no ceiling" choice, not an absent one. */
-export const CAPS: readonly (number | null)[] = [5, 20, 50, null];
-
 export const CAP_ITEMS: readonly MenuItem[] = CAPS.map((cap) =>
   cap === null
     ? { hint: "No ceiling — the office uses whatever it needs", label: "No cap" }
     : { label: `$${cap}` },
 );
-
-export const DEFAULT_CAP_INDEX = 1;
 
 export const BIZ_ITEMS: readonly MenuItem[] = BUSINESS_TYPES.map((b) => ({ label: b.label }));
 
