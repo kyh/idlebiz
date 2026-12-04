@@ -1,5 +1,5 @@
 import { unreachable } from "@repo/domain/errors";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useReducer } from "react";
 import { api } from "#/renderer/api.ts";
 import { useSubmission } from "#/renderer/hooks/use-submission.ts";
 import type { Submission } from "#/renderer/hooks/use-submission.ts";
@@ -31,12 +31,19 @@ const probed = (authed: boolean | null) => {
   return (authed ? { lines: [], phase: "signed-in" } : { phase: "signed-out" }) satisfies Auth;
 };
 
+type AttemptEvent = { type: "start" } | AuthFlowEvent;
+
 /**
- * A login's progress after one event. Done adds no line: another runner may be what signed in
- * while the one the founder is signing in to failed, and its last line says how to finish it.
+ * A login's progress after one event. A start begins it over, with no lines yet. Done adds no
+ * line: another runner may be what signed in while the one the founder is signing in to failed,
+ * and its last line says how to finish it.
  */
-export const nextAttempt = (attempt: Attempt | null, e: AuthFlowEvent) => {
+export const nextAttempt = (attempt: Attempt | null, e: AttemptEvent) => {
   switch (e.type) {
+    case "start": {
+      return { lines: [], phase: "logging-in" } satisfies Attempt;
+    }
+
     case "url": {
       return {
         lines: withLine(attempt, "Your browser opened — authorize there, then come back."),
@@ -74,7 +81,7 @@ export const withStart = (auth: Auth, start: Submission) =>
 /** Main's CLI probe until a login starts here, then that login's progress. */
 export const useAuthFlow = (onSignedIn?: () => void) => {
   const { authed } = useAuth();
-  const [attempt, setAttempt] = useState<Attempt | null>(null);
+  const [attempt, dispatch] = useReducer(nextAttempt, null);
   const signedIn = useEffectEvent(() => onSignedIn?.());
 
   const starting = useSubmission(async () => {
@@ -84,7 +91,7 @@ export const useAuthFlow = (onSignedIn?: () => void) => {
   useEffect(
     () =>
       listen("auth", (e: AuthFlowEvent) => {
-        setAttempt((a) => nextAttempt(a, e));
+        dispatch(e);
 
         if (e.type === "done") {
           signedIn();
@@ -94,7 +101,7 @@ export const useAuthFlow = (onSignedIn?: () => void) => {
   );
 
   const login = () => {
-    setAttempt({ lines: [], phase: "logging-in" });
+    dispatch({ type: "start" });
     starting.submit();
   };
 

@@ -1,5 +1,5 @@
 import { unreachable } from "@repo/domain/errors";
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useReducer, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { orpc } from "#/renderer/api.ts";
 import { hear } from "#/renderer/game/office-port.ts";
@@ -176,6 +176,43 @@ const FeedLine = ({ e }: { e: Said }) => {
   );
 };
 
+interface Talk {
+  mode: "menu" | "talk";
+  draft: string;
+}
+
+type TalkEvent =
+  | { kind: "talk" }
+  | { kind: "back" }
+  | { kind: "typed"; draft: string }
+  | { kind: "sent" };
+
+const nextTalk = (talk: Talk, e: TalkEvent) => {
+  switch (e.kind) {
+    case "talk": {
+      return { ...talk, mode: "talk" } satisfies Talk;
+    }
+
+    case "back": {
+      return { ...talk, mode: "menu" } satisfies Talk;
+    }
+
+    case "typed": {
+      return { ...talk, draft: e.draft } satisfies Talk;
+    }
+
+    case "sent": {
+      return { draft: "", mode: "menu" } satisfies Talk;
+    }
+
+    default: {
+      return unreachable(e);
+    }
+  }
+};
+
+const MENU: Talk = { draft: "", mode: "menu" };
+
 const NO_TASKS: Task[] = [];
 const NO_OPTIONS: ChatOption[] = [];
 
@@ -183,9 +220,8 @@ const DialoguePanel = ({ emp, onClose }: { emp: Employee; onClose: () => void })
   useModal();
   const company = useCompany();
   const activity = useStore((s) => s.activity);
-  const [mode, setMode] = useState<"menu" | "talk">("menu");
+  const [{ mode, draft }, dispatch] = useReducer(nextTalk, MENU);
   const [chosen, setChosen] = useState<string | null>(null);
-  const [input, setInput] = useState("");
   const [note, showNote] = useTransientNote(NOTE_MS);
 
   const mine = useMemo(
@@ -220,8 +256,7 @@ const DialoguePanel = ({ emp, onClose }: { emp: Employee; onClose: () => void })
       showNote(`Sent to ${emp.name} ✓`);
 
       if (said.typed) {
-        setInput("");
-        setMode("menu");
+        dispatch({ kind: "sent" });
       }
     },
   );
@@ -245,7 +280,7 @@ const DialoguePanel = ({ emp, onClose }: { emp: Employee; onClose: () => void })
 
     switch (row.kind) {
       case "talk": {
-        setMode("talk");
+        dispatch({ kind: "talk" });
         break;
       }
 
@@ -266,7 +301,7 @@ const DialoguePanel = ({ emp, onClose }: { emp: Employee; onClose: () => void })
   };
 
   const submitTalk = () => {
-    const text = input.trim();
+    const text = draft.trim();
 
     if (text) {
       send(text, true);
@@ -297,7 +332,7 @@ const DialoguePanel = ({ emp, onClose }: { emp: Employee; onClose: () => void })
     e.preventDefault();
 
     if (mode === "talk") {
-      setMode("menu");
+      dispatch({ kind: "back" });
     } else {
       onClose();
     }
@@ -369,9 +404,9 @@ const DialoguePanel = ({ emp, onClose }: { emp: Employee; onClose: () => void })
             {mode === "talk" ? (
               <TalkInput
                 name={emp.name}
-                value={input}
+                value={draft}
                 sending={sending}
-                onChange={setInput}
+                onChange={(typed) => dispatch({ draft: typed, kind: "typed" })}
                 onSubmit={() => {
                   submitTalk();
                 }}

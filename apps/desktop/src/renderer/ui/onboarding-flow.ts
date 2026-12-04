@@ -1,5 +1,8 @@
 import { unreachable } from "@repo/domain/errors";
 import type { Auth } from "#/renderer/hooks/use-auth-flow.ts";
+import { founderChoices } from "@repo/domain/character-seed";
+import { DEFAULT_FOUNDER_SEED, missionFromPitch } from "@repo/domain/domain";
+import type { Budget, BusinessTypeId } from "@repo/domain/domain";
 import type { HireProposal } from "@repo/domain/hire";
 
 export const STEP_ORDER = [
@@ -34,10 +37,45 @@ export type Flow =
   | { step: "budget"; hires: HireProposal[]; failure: string | null }
   | { step: "finalize"; hires: HireProposal[] };
 
-export const START: Flow = { step: "title" };
+/** The looks the founder browses, as sprite seeds. */
+export const LOOKS = founderChoices(6);
 
-export type FlowEvent =
-  | { kind: "next"; auth: Auth["phase"]; founderName: string; companyName: string }
+/** The caps on offer; null is the explicit "no ceiling" choice, not an absent one. */
+export const CAPS: readonly (number | null)[] = [5, 20, 50, null];
+
+const DEFAULT_CAP_INDEX = 1;
+
+/** What the founder has typed and picked: kept across back and a rewrite, so nothing they
+ *  gave is asked for twice. */
+export interface Draft {
+  founderName: string;
+  look: number;
+  companyName: string;
+  biz: BusinessTypeId | null;
+  pitch: string;
+  capIndex: number;
+}
+
+/** The whole founding: where it stands, and what the founder has given it. */
+export interface Founding {
+  flow: Flow;
+  draft: Draft;
+}
+
+export const START: Founding = {
+  draft: {
+    biz: null,
+    capIndex: DEFAULT_CAP_INDEX,
+    companyName: "",
+    founderName: "",
+    look: 0,
+    pitch: "",
+  },
+  flow: { step: "title" },
+};
+
+type FlowEvent =
+  | { kind: "next"; auth: Auth["phase"] }
   | { kind: "back" }
   | { kind: "signed-in" }
   | { kind: "recast" }
@@ -45,6 +83,11 @@ export type FlowEvent =
   | { kind: "cast-failed"; message: string }
   | { kind: "rewrite" }
   | { kind: "found-failed"; message: string };
+
+export type FoundingEvent =
+  | FlowEvent
+  | { kind: "edited"; edit: Partial<Draft> }
+  | { kind: "looked"; by: 1 | -1 };
 
 /** Where "back" goes, or null where it doesn't go anywhere. Only the cheap,
  *  reversible steps rewind: casting the team spends a real CLI call, and past
@@ -65,22 +108,22 @@ export const BACK_STEP = {
 
 const CASTING: Flow = { step: "team", team: { kind: "casting" } };
 
-const onward = (flow: Flow, e: Extract<FlowEvent, { kind: "next" }>) => {
+const onward = (flow: Flow, auth: Auth["phase"], draft: Draft) => {
   switch (flow.step) {
     case "title": {
       return { step: "intro" } satisfies Flow;
     }
 
     case "intro": {
-      if (e.auth === "checking") {
+      if (auth === "checking") {
         return flow;
       }
 
-      return { step: e.auth === "signed-in" ? "founder" : "auth" } satisfies Flow;
+      return { step: auth === "signed-in" ? "founder" : "auth" } satisfies Flow;
     }
 
     case "founder": {
-      return (e.founderName.trim() ? { step: "look" } : flow) satisfies Flow;
+      return (draft.founderName.trim() ? { step: "look" } : flow) satisfies Flow;
     }
 
     case "look": {
@@ -88,7 +131,7 @@ const onward = (flow: Flow, e: Extract<FlowEvent, { kind: "next" }>) => {
     }
 
     case "company": {
-      return (e.companyName.trim() ? { step: "biztype" } : flow) satisfies Flow;
+      return (draft.companyName.trim() ? { step: "biztype" } : flow) satisfies Flow;
     }
 
     case "biztype": {
@@ -122,11 +165,10 @@ const onward = (flow: Flow, e: Extract<FlowEvent, { kind: "next" }>) => {
   }
 };
 
-/** The founding after one event; an event its step does not take leaves it as it was. */
-export const nextFlow = (flow: Flow, e: FlowEvent) => {
+const nextFlow = (flow: Flow, e: FlowEvent, draft: Draft) => {
   switch (e.kind) {
     case "next": {
-      return onward(flow, e);
+      return onward(flow, e.auth, draft);
     }
 
     case "back": {
@@ -175,6 +217,54 @@ export const nextFlow = (flow: Flow, e: FlowEvent) => {
       return unreachable(e);
     }
   }
+};
+
+/** The founding after one event; an event its step does not take leaves it as it was. */
+export const nextFounding = (founding: Founding, e: FoundingEvent) => {
+  switch (e.kind) {
+    case "edited": {
+      return { ...founding, draft: { ...founding.draft, ...e.edit } } satisfies Founding;
+    }
+
+    case "looked": {
+      const look = (founding.draft.look + e.by + LOOKS.length) % LOOKS.length;
+
+      return { ...founding, draft: { ...founding.draft, look } } satisfies Founding;
+    }
+
+    default: {
+      const flow = nextFlow(founding.flow, e, founding.draft);
+
+      return flow === founding.flow ? founding : ({ ...founding, flow } satisfies Founding);
+    }
+  }
+};
+
+export const seedOf = (draft: Draft) => LOOKS[draft.look] ?? DEFAULT_FOUNDER_SEED;
+
+export const capOf = (draft: Draft) => CAPS[draft.capIndex] ?? null;
+
+/** What casting the founding team asks main for. */
+export const castingAsk = (draft: Draft) => ({
+  businessType: draft.biz ?? "custom",
+  companyName: draft.companyName.trim(),
+  mission: missionFromPitch(draft.pitch),
+});
+
+/** What founding the company with `hires` asks main for. */
+export const foundingAsk = (draft: Draft, hires: HireProposal[]) => {
+  const capUsd = capOf(draft);
+  const budget: Budget = capUsd === null ? { mode: "infinite" } : { capUsd, mode: "capped" };
+
+  return {
+    budget,
+    businessType: draft.biz ?? "custom",
+    founderName: draft.founderName.trim(),
+    founderSpriteSeed: seedOf(draft),
+    hires,
+    mission: missionFromPitch(draft.pitch),
+    name: draft.companyName.trim(),
+  };
 };
 
 /**

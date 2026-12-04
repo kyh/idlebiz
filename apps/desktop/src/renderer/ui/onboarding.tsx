@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useReducer, useState } from "react";
+import { useEffect, useEffectEvent, useReducer } from "react";
 import { preload } from "react-dom";
 import { useAuthFlow } from "#/renderer/hooks/use-auth-flow.ts";
 import type { Auth } from "#/renderer/hooks/use-auth-flow.ts";
@@ -11,14 +11,23 @@ import { companyFounded } from "#/renderer/state/store.ts";
 import { AuthStep } from "#/renderer/ui/auth-step.tsx";
 import { EmployeeTag } from "#/renderer/ui/employee-tag.tsx";
 import { useModal } from "#/renderer/ui/modal.tsx";
-import { BACK_STEP, START, failureOf, nextFlow, sceneOf } from "#/renderer/ui/onboarding-flow.ts";
-import type { Flow, Step } from "#/renderer/ui/onboarding-flow.ts";
+import {
+  BACK_STEP,
+  LOOKS,
+  START,
+  capOf,
+  castingAsk,
+  failureOf,
+  foundingAsk,
+  nextFounding,
+  sceneOf,
+  seedOf,
+} from "#/renderer/ui/onboarding-flow.ts";
+import type { Draft, Flow, Step } from "#/renderer/ui/onboarding-flow.ts";
 import {
   BIZ_ITEMS,
-  CAPS,
   CAP_ITEMS,
   CAST_ITEMS,
-  DEFAULT_CAP_INDEX,
   FAILED_ITEMS,
   FOUNDING_STEPS,
   LOOK_ITEMS,
@@ -40,14 +49,7 @@ import { ChoiceMenu } from "#/renderer/ui/choice-menu.tsx";
 import type { Menu } from "#/renderer/ui/choice-menu.tsx";
 import { ConfirmLink } from "#/renderer/ui/confirm-link.tsx";
 import { TypeCursor } from "#/renderer/ui/type-cursor.tsx";
-import {
-  BUSINESS_TYPES,
-  DEFAULT_FOUNDER_SEED,
-  businessTypeById,
-  missionFromPitch,
-} from "@repo/domain/domain";
-import type { Budget, BusinessTypeId } from "@repo/domain/domain";
-import { founderChoices } from "@repo/domain/character-seed";
+import { BUSINESS_TYPES, businessTypeById, missionFromPitch } from "@repo/domain/domain";
 import { errorMessage, unreachable } from "@repo/domain/errors";
 import type { HireProposal } from "@repo/domain/hire";
 
@@ -77,8 +79,6 @@ const useScript = (key: string, pages: readonly string[]) => {
 
   return { advance, done: writer.done, last, promptOpen, shown: writer.shown, skip };
 };
-
-const LOOKS = founderChoices(6);
 
 const TitleScreen = ({ onStart }: { onStart: () => void }) => (
   <div className="ob-title-screen">
@@ -227,18 +227,7 @@ const OnboardingActions = ({
   </div>
 );
 
-const promptFor = (
-  step: Step,
-  form: {
-    founderName: string;
-    companyName: string;
-    pitch: string;
-    biz: BusinessTypeId | null;
-    setFounderName: (v: string) => void;
-    setCompanyName: (v: string) => void;
-    setPitch: (v: string) => void;
-  },
-) => {
+const promptFor = (step: Step, draft: Draft, edit: (edit: Partial<Draft>) => void) => {
   switch (step) {
     case "auth": {
       return { kind: "auth" } satisfies Prompt | null;
@@ -247,27 +236,27 @@ const promptFor = (
     case "founder": {
       return {
         kind: "text",
-        onChange: form.setFounderName,
+        onChange: (founderName) => edit({ founderName }),
         placeholder: "Ada",
-        value: form.founderName,
+        value: draft.founderName,
       } satisfies Prompt | null;
     }
 
     case "company": {
       return {
         kind: "text",
-        onChange: form.setCompanyName,
+        onChange: (companyName) => edit({ companyName }),
         placeholder: "Acme AI",
-        value: form.companyName,
+        value: draft.companyName,
       } satisfies Prompt | null;
     }
 
     case "pitch": {
       return {
         kind: "pitch",
-        onChange: form.setPitch,
-        placeholder: businessTypeById(form.biz ?? "custom").pitchPlaceholder,
-        value: form.pitch,
+        onChange: (pitch) => edit({ pitch }),
+        placeholder: businessTypeById(draft.biz ?? "custom").pitchPlaceholder,
+        value: draft.pitch,
       } satisfies Prompt | null;
     }
 
@@ -366,19 +355,15 @@ const Encounter = ({
 };
 
 export const Onboarding = () => {
-  const [flow, dispatch] = useReducer(nextFlow, START);
+  const [{ flow, draft }, dispatch] = useReducer(nextFounding, START);
   const { step } = flow;
-  const [founderName, setFounderName] = useState("");
-  const [look, setLook] = useState(0);
-  const [companyName, setCompanyName] = useState("");
-  const [biz, setBiz] = useState<BusinessTypeId | null>(null);
-  const [pitch, setPitch] = useState("");
-  const [capIndex, setCapIndex] = useState(DEFAULT_CAP_INDEX);
+  const { founderName, companyName, look } = draft;
   const opening = useSubmission(companyFounded);
   const scene = sceneOf(flow);
   const [cursor, setCursor] = useKeyedState(scene, 0);
 
-  const capUsd = CAPS[capIndex] ?? null;
+  const capUsd = capOf(draft);
+  const edit = (change: Partial<Draft>) => dispatch({ edit: change, kind: "edited" });
 
   useModal();
 
@@ -390,16 +375,12 @@ export const Onboarding = () => {
     window.setTimeout(() => dispatch({ kind: "signed-in" }), 700),
   );
 
-  const mission = missionFromPitch(pitch);
-  const script = useScript(scene, scriptFor(flow, founderName, companyName, mission !== null));
+  const pitched = missionFromPitch(draft.pitch) !== null;
+  const script = useScript(scene, scriptFor(flow, founderName, companyName, pitched));
 
   const cast = useEffectEvent(async () => {
     try {
-      const hires = await api.onboarding.hires({
-        businessType: biz ?? "custom",
-        companyName: companyName.trim(),
-        mission,
-      });
+      const hires = await api.onboarding.hires(castingAsk(draft));
 
       dispatch({ hires, kind: "cast" });
     } catch (error) {
@@ -415,18 +396,8 @@ export const Onboarding = () => {
   }, [casting]);
 
   const found = useEffectEvent(async (hires: HireProposal[]) => {
-    const budget: Budget = capUsd === null ? { mode: "infinite" } : { capUsd, mode: "capped" };
-
     try {
-      await api.onboarding.found({
-        budget,
-        businessType: biz ?? "custom",
-        founderName: founderName.trim(),
-        founderSpriteSeed: LOOKS[look] ?? DEFAULT_FOUNDER_SEED,
-        hires,
-        mission,
-        name: companyName.trim(),
-      });
+      await api.onboarding.found(foundingAsk(draft, hires));
     } catch (error) {
       dispatch({ kind: "found-failed", message: errorMessage(error) });
 
@@ -443,12 +414,12 @@ export const Onboarding = () => {
     }
   }, [founding]);
 
-  const forward = () => dispatch({ auth: auth.phase, companyName, founderName, kind: "next" });
+  const forward = () => dispatch({ auth: auth.phase, kind: "next" });
   const back = () => dispatch({ kind: "back" });
 
   const looks = LOOKS.length;
-  const nextLook = () => setLook((i) => (i + 1) % looks);
-  const prevLook = () => setLook((i) => (i + looks - 1) % looks);
+  const nextLook = () => dispatch({ by: 1, kind: "looked" });
+  const prevLook = () => dispatch({ by: -1, kind: "looked" });
 
   const menuFor = () => {
     switch (flow.step) {
@@ -469,7 +440,7 @@ export const Onboarding = () => {
             const b = BUSINESS_TYPES[i];
 
             if (b) {
-              setBiz(b.id);
+              edit({ biz: b.id });
               forward();
             }
           },
@@ -501,13 +472,13 @@ export const Onboarding = () => {
 
       case "budget": {
         return {
-          cursor: capIndex,
+          cursor: draft.capIndex,
           items: CAP_ITEMS,
-          pick: (i) => {
-            setCapIndex(i);
+          pick: (capIndex) => {
+            edit({ capIndex });
             forward();
           },
-          setCursor: setCapIndex,
+          setCursor: (capIndex) => edit({ capIndex }),
         } satisfies Menu | null;
       }
 
@@ -624,17 +595,8 @@ export const Onboarding = () => {
       ? "Checking your CLI…"
       : hintFor(step, look, looks, capUsd);
 
-  const seed = LOOKS[look] ?? DEFAULT_FOUNDER_SEED;
-
-  const prompt = promptFor(step, {
-    biz,
-    companyName,
-    founderName,
-    pitch,
-    setCompanyName,
-    setFounderName,
-    setPitch,
-  });
+  const seed = seedOf(draft);
+  const prompt = promptFor(step, draft, edit);
 
   if (step === "title") {
     return (

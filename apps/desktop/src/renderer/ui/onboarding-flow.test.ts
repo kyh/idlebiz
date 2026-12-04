@@ -1,8 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { HireProposal } from "@repo/domain/hire";
-import { START, failureOf, nextFlow, sceneOf } from "./onboarding-flow.ts";
-import type { Flow, FlowEvent } from "./onboarding-flow.ts";
+import {
+  CAPS,
+  LOOKS,
+  START,
+  castingAsk,
+  failureOf,
+  foundingAsk,
+  nextFounding,
+  sceneOf,
+} from "./onboarding-flow.ts";
+import type { Flow, Founding, FoundingEvent } from "./onboarding-flow.ts";
 
 const hires: HireProposal[] = [
   {
@@ -15,32 +24,35 @@ const hires: HireProposal[] = [
   },
 ];
 
-type Next = Extract<FlowEvent, { kind: "next" }>;
+type Next = Extract<FoundingEvent, { kind: "next" }>;
 
-const forward = (auth: Next["auth"] = "signed-in") =>
-  ({
-    auth,
-    companyName: "Acme AI",
-    founderName: "Ada",
-    kind: "next",
-  }) satisfies Next;
+const forward = (auth: Next["auth"] = "signed-in") => ({ auth, kind: "next" }) satisfies Next;
 
-const replay = (events: FlowEvent[]) => {
-  let flow = START;
+const named: Founding = {
+  draft: { ...START.draft, companyName: "Acme AI", founderName: "Ada" },
+  flow: START.flow,
+};
+
+const replay = (events: FoundingEvent[], from = named) => {
+  let founding = from;
 
   for (const e of events) {
-    flow = nextFlow(flow, e);
+    founding = nextFounding(founding, e);
   }
 
-  return flow;
+  return founding;
 };
+
+const at = (flow: Flow) => ({ ...named, flow }) satisfies Founding;
+
+const nextFlow = (flow: Flow, e: FoundingEvent) => nextFounding(at(flow), e).flow;
 
 const castFlow: Flow = { step: "team", team: { hires, kind: "cast" } };
 const failedFlow: Flow = { step: "team", team: { kind: "failed", message: "no recruiter" } };
 
 describe("the founding flow", () => {
   it("walks a signed-in founder from the title to the founding", () => {
-    const founding = replay([
+    const { flow } = replay([
       forward(),
       forward(),
       forward(),
@@ -53,11 +65,11 @@ describe("the founding flow", () => {
       forward(),
     ]);
 
-    assert.deepEqual(founding, { hires, step: "finalize" });
+    assert.deepEqual(flow, { hires, step: "finalize" });
   });
 
   it("waits on the intro while the CLI is still being checked", () => {
-    const intro = replay([forward()]);
+    const intro = replay([forward()]).flow;
     assert.equal(nextFlow(intro, forward("checking")), intro);
     assert.deepEqual(nextFlow(intro, forward("signed-out")), { step: "auth" });
     assert.deepEqual(nextFlow(intro, forward("signed-in")), { step: "founder" });
@@ -70,10 +82,13 @@ describe("the founding flow", () => {
   });
 
   it("holds a name step until something is typed", () => {
-    const founder: Flow = { step: "founder" };
-    assert.equal(nextFlow(founder, { ...forward(), founderName: "  " }), founder);
-    const company: Flow = { step: "company" };
-    assert.equal(nextFlow(company, { ...forward(), companyName: "" }), company);
+    const blank = replay([{ edit: { companyName: "", founderName: "  " }, kind: "edited" }]);
+    const founder = { ...blank, flow: { step: "founder" } } satisfies Founding;
+    assert.equal(nextFounding(founder, forward()), founder);
+    const company = { ...blank, flow: { step: "company" } } satisfies Founding;
+    assert.equal(nextFounding(company, forward()), company);
+    const typed = nextFounding(company, { edit: { companyName: "Acme" }, kind: "edited" });
+    assert.deepEqual(nextFounding(typed, forward()).flow, { step: "biztype" });
   });
 
   it("refuses back on the team, the budget and the founding", () => {
@@ -120,7 +135,11 @@ describe("the founding flow", () => {
   });
 
   it("returns a refused founding to the budget with main's reason", () => {
-    const refused = nextFlow({ hires, step: "finalize" }, { kind: "found-failed", message: "no" });
+    const refused: Flow = nextFlow(
+      { hires, step: "finalize" },
+      { kind: "found-failed", message: "no" },
+    );
+
     assert.deepEqual(refused, { failure: "no", hires, step: "budget" });
     assert.equal(failureOf(refused), "no");
     assert.equal(failureOf(nextFlow(refused, forward())), null);
@@ -130,5 +149,52 @@ describe("the founding flow", () => {
     const recast = nextFlow(castFlow, { kind: "recast" });
     assert.notEqual(sceneOf(recast), sceneOf(castFlow));
     assert.equal(sceneOf(nextFlow(recast, { hires, kind: "cast" })), sceneOf(castFlow));
+  });
+
+  it("keeps what the founder gave across back and a rewrite", () => {
+    const pitched = replay(
+      [
+        { edit: { biz: "software", pitch: "Invoices for plumbers" }, kind: "edited" },
+        { kind: "back" },
+      ],
+      at({ step: "pitch" }),
+    );
+
+    assert.deepEqual(pitched.flow, { step: "biztype" });
+    assert.equal(pitched.draft.biz, "software");
+    const rewritten = nextFounding({ ...pitched, flow: failedFlow }, { kind: "rewrite" });
+    assert.deepEqual(rewritten.flow, { step: "pitch" });
+    assert.equal(rewritten.draft.pitch, "Invoices for plumbers");
+  });
+
+  it("browses the looks round in both directions", () => {
+    const back = replay([{ by: -1, kind: "looked" }]);
+    assert.equal(back.draft.look, LOOKS.length - 1);
+    assert.equal(nextFounding(back, { by: 1, kind: "looked" }).draft.look, 0);
+  });
+
+  it("asks main for what the founder typed, trimmed, and the cap they picked", () => {
+    const draft = {
+      ...START.draft,
+      capIndex: CAPS.indexOf(null),
+      companyName: " Acme AI ",
+      founderName: " Ada ",
+      pitch: "  ",
+    };
+
+    assert.deepEqual(castingAsk(draft), {
+      businessType: "custom",
+      companyName: "Acme AI",
+      mission: null,
+    });
+
+    const ask = foundingAsk(draft, hires);
+    assert.deepEqual(ask.budget, { mode: "infinite" });
+    assert.equal(ask.founderName, "Ada");
+    assert.equal(ask.founderSpriteSeed, LOOKS[0]);
+    assert.deepEqual(foundingAsk({ ...draft, capIndex: 0 }, hires).budget, {
+      capUsd: CAPS[0],
+      mode: "capped",
+    });
   });
 });

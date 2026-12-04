@@ -166,25 +166,28 @@ const ProductCard = ({
   );
 };
 
-const NewProduct = () => {
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
+interface ProductDraft {
+  name: string;
+  description: string;
+}
 
-  const { submission, submit } = useSubmission(async () => {
+const BLANK: ProductDraft = { description: "", name: "" };
+
+const NewProduct = () => {
+  const [draft, setDraft] = useState<ProductDraft | null>(null);
+
+  const { submission, submit } = useSubmission(async ({ name, description }: ProductDraft) => {
     await createProduct(name, description);
-    setName("");
-    setDescription("");
-    setOpen(false);
+    setDraft(null);
   });
 
   const busy = submission.kind === "sending";
 
-  if (!open) {
+  if (draft === null) {
     return (
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => setDraft(BLANK)}
         className="px-inset flex min-h-20 items-center justify-center p-2.5 text-sm text-fg-dim"
       >
         + New product
@@ -195,26 +198,26 @@ const NewProduct = () => {
   return (
     <div className="px-inset flex flex-col gap-1.5 p-2.5">
       <input
-        value={name}
-        onChange={(e) => setName(e.target.value)}
+        value={draft.name}
+        onChange={(e) => setDraft({ ...draft, name: e.target.value })}
         placeholder="Name"
         className="px-field"
         autoFocus
       />
       <input
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
+        value={draft.description}
+        onChange={(e) => setDraft({ ...draft, description: e.target.value })}
         placeholder="What it is, in a line"
         className="px-field"
       />
       <div className="flex justify-end gap-1.5">
-        <button type="button" onClick={() => setOpen(false)} className="px-link">
+        <button type="button" onClick={() => setDraft(null)} className="px-link">
           cancel
         </button>
         <button
           type="button"
-          onClick={() => submit()}
-          disabled={busy || !name.trim() || !description.trim()}
+          onClick={() => submit(draft)}
+          disabled={busy || !draft.name.trim() || !draft.description.trim()}
           className="px-btn-accent px-btn"
         >
           Start it
