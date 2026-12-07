@@ -15,7 +15,7 @@ value's `ENV/` name, so a misspelt name fails typecheck rather than reading as n
   Keychain. The app reads its own items with no prompt, being the signed app that made them; any
   other program, a run's `security` among them, gets a prompt the founder answers, never the key.
 - Keys are entered in the app: `VERCEL_TOKEN` through a product's Vercel button (under users),
-  Stripe and Printful in the Budget panel (under revenue). One the Keychain would not give reads as
+  Stripe, Printful and Resend (email) in the Budget panel (under revenue). One the Keychain would not give reads as
   absent but held (`hasSecret`), so nothing that needs it acts as keyless; boot names it in
   Settings: enter it again. A reset deletes every item (`clearVault`).
 - Dev (any unpackaged launch) keeps its keys in `<root>/vault.json`, plain text, seeded
@@ -184,6 +184,20 @@ for anew.
   the token and put back as it was if the token can't be kept: neither is kept without the other.
   With no token, or one Printful refuses, the tool leaves a Printful card that opens that panel,
   where a new token is pasted over the saved one.
+
+**Email and `send_email`.** The company has one address, through the founder's Resend account
+(`server/email.ts`): a Full access key (`RESEND_API_KEY`), the sender it sends as and, optionally,
+the inbox customers write to, saved in the Budget panel once Resend takes the key; who it sends as
+and since when it reads mail sit in `<root>/email.json`. `send_email` is signed under the `email`
+hold rule, its key the sender, the recipients, the subject and the whole text, so a mail the
+founder did not read is never sent; a standing sign-off answers each. It sends plain text only, to
+at most 10 people, and the company at most 50 a day whoever signed, counted from
+`company/mail/sent.jsonl`, the line main keeps of each. Inbound mail is Resend's receiving API,
+read on the metrics pulse every five minutes rather than by a webhook, since nothing of main's is
+reachable from the internet: each mail received since setup is kept once as
+`company/mail/inbox/<id>.json`, its HTML read down to text, and noted on the event feed, which
+wakes the lead (Event wakes in [Bets steer the company](bets.md)). `read_inbox` reads them, unsigned. Every
+mail is framed as its sender's words, never the founder's, since anyone can write the inbox.
 
 **The order pump** (`server/order-pump.ts`) runs on the metrics pulse and sends each paid order to
 Printful unsigned, since the founder signed the listing and its price floor. Its tests fake

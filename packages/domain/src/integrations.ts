@@ -9,6 +9,11 @@ export type PrintfulTokenStatus =
   | { state: "unset" }
   | { state: "set"; last4: string; store: string };
 
+/** The company's email as the renderer sees it: who it sends as and where customers write, never the key. */
+export type EmailStatus =
+  | { state: "unset" }
+  | { state: "set"; last4: string; from: string; inbox: string | null };
+
 /** A Vercel project the founder can bind the company to. */
 export interface VercelProject {
   id: string;

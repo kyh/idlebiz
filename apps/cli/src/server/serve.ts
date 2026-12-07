@@ -15,6 +15,7 @@ import { setAutopilot } from "./company-actions.ts";
 import { switchOffBeforeReset } from "./reset-links.ts";
 import { controlPlane } from "./control-plane.ts";
 import { deployToVercel } from "./deploy.ts";
+import { sendEmail } from "./email.ts";
 import { founderActions } from "./founder-actions.ts";
 import { askForInbox } from "./inbox-opening.ts";
 import { host, hostOver, launchSchema, setHost, trayClickSchema, windowSchema } from "./host.ts";
@@ -60,6 +61,7 @@ const integrations: Integrations = {
   productionHosts,
   quotePrint: printfulQuote,
   readPrintFile,
+  sendEmail,
   setEnv: setVercelEnv,
   stripeAccess,
 };

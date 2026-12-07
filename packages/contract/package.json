@@ -7,6 +7,7 @@
   "exports": {
     "./app-contract": "./src/app-contract.ts",
     "./contract": "./src/contract.ts",
+    "./email-contract": "./src/email-contract.ts",
     "./events": "./src/events.ts",
     "./page-policy": "./src/page-policy.ts",
     "./routes": "./src/routes.ts",

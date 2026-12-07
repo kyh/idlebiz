@@ -1,6 +1,7 @@
 import type { JsonValue } from "@repo/domain/json";
 import type { ToolName } from "../tool-specs.ts";
 import type { RunContext, Tool } from "./define.ts";
+import { EMAIL_TOOLS } from "./email.ts";
 import { MONEY_TOOLS } from "./money.ts";
 import { PORTFOLIO_TOOLS } from "./portfolio.ts";
 import { PRINT_TOOLS } from "./print.ts";
@@ -13,6 +14,7 @@ const TOOLS = {
   ...VERCEL_TOOLS,
   ...MONEY_TOOLS,
   ...PRINT_TOOLS,
+  ...EMAIL_TOOLS,
 } satisfies Record<ToolName, Tool>;
 
 /** Call the tool `name` with whatever the agent sent. */

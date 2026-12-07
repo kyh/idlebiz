@@ -1,10 +1,11 @@
 /** Every rule that holds a signed tool's call for the founder. A saved ask names one, so retiring one breaks the saves still asking under it. */
-export const HOLD_RULE_IDS = ["deploy", "payments"] as const;
+export const HOLD_RULE_IDS = ["deploy", "payments", "email"] as const;
 
 export type HoldRuleId = (typeof HOLD_RULE_IDS)[number];
 
 const HOLD_RULES = {
   deploy: "Deploy the product to a live, public URL.",
+  email: "Send email as the company to people outside it.",
   payments: "Move real money or change records in your Stripe account.",
 } satisfies Record<HoldRuleId, string>;
 

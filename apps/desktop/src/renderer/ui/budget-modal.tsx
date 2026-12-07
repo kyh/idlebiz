@@ -4,6 +4,7 @@ import { api, orpc } from "#/renderer/api.ts";
 import { useKeyedState } from "#/renderer/hooks/use-keyed-state.ts";
 import { useSubmission } from "#/renderer/hooks/use-submission.ts";
 import { useTransientNote } from "#/renderer/hooks/use-transient-note.ts";
+import { EmailSetup } from "#/renderer/ui/email-setup.tsx";
 import { Failure } from "#/renderer/ui/failure.tsx";
 import { queryClient, stripeKeyQuery, useCompany, useStripeKey } from "#/renderer/state/queries.ts";
 import { setBudget, resetSpend } from "#/renderer/state/store.ts";
@@ -316,6 +317,19 @@ export const BudgetModal = ({ onClose }: { onClose: () => void }) => {
               orders.
             </div>
             <PrintfulToken />
+          </div>
+        </div>
+
+        <div>
+          <div className="px-label mb-2 text-fg-dim">Email · Resend</div>
+          <div className="px-inset space-y-2 p-3">
+            <div className="text-sm leading-snug text-fg">
+              The company&rsquo;s own address: the team mails customers from it, each mail you sign
+              off, and reads what they send, which wakes the lead. Verify your domain at
+              resend.com/domains, turn on receiving there to get an inbox, then make a Full access
+              key at resend.com/api-keys.
+            </div>
+            <EmailSetup />
           </div>
         </div>
       </div>

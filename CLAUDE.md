@@ -69,6 +69,10 @@ orient a reader and link into them, never telling a mechanic again.
   shape, and main reads only plain files there, since any run could plant a link.
 - **What only a human can do is an action card**: the agents propose the step rather than stall,
   and keep questions rare.
+- **The company mails as itself, from one address the founder owns**: every mail is held under
+  its own rule, whole, since a sent mail can't be taken back and carries the founder's domain;
+  the inbox is polled, not pushed, since nothing reaches main from the internet; and each mail is
+  framed as its sender's words, since anyone can write it.
 - **VC sells information, never investment**: taking money as an investment or selling a security
   is regulated, and Stripe forbids it.
 

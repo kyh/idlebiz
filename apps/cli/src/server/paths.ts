@@ -103,6 +103,12 @@ export const linkFile = (linkId: string) => path.join(linksDir(), `${linkId}.jso
 export const ordersDir = () => path.join(companyDir(), "orders");
 export const orderFile = (orderId: string) => path.join(ordersDir(), `${orderId}.json`);
 
+/** The company's mail: what customers sent, one file each, and a line for each mail the team sent. */
+export const mailDir = () => path.join(companyDir(), "mail");
+export const inboxDir = () => path.join(mailDir(), "inbox");
+export const inboxMailFile = (mailId: string) => path.join(inboxDir(), `${mailId}.json`);
+export const sentMailFile = () => path.join(mailDir(), "sent.jsonl");
+
 export const retiredDir = () => path.join(companyDir(), "retired");
 
 export const betsDir = () => path.join(companyDir(), "bets");

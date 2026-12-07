@@ -53,6 +53,7 @@ const CompanyDocSchema = z.object({
       ships: z.number().int().nonnegative(),
       spentUsd: z.number().nonnegative(),
       signsOffDeploy: z.boolean(),
+      signsOffEmail: z.boolean().optional(),
       signsOffPayments: z.boolean(),
       users: z.number().optional(),
     }),
@@ -70,9 +71,14 @@ const budgetOf = (m: z.output<typeof BudgetFieldsSchema>) =>
     ? { capUsd: m.budgetCapUsd, mode: "capped" }
     : { mode: "infinite" }) satisfies Budget;
 
-const standingOf = (m: { signsOffDeploy: boolean; signsOffPayments: boolean }) => {
+const standingOf = (m: {
+  signsOffDeploy: boolean;
+  signsOffEmail?: boolean | undefined;
+  signsOffPayments: boolean;
+}) => {
   const signs = {
     deploy: m.signsOffDeploy,
+    email: m.signsOffEmail === true,
     payments: m.signsOffPayments,
   } satisfies Record<HoldRuleId, boolean>;
 
@@ -104,6 +110,7 @@ export const companyToDoc = (co: Company) => {
       ships: co.ships,
       spentUsd: co.spentUsd,
       signsOffDeploy: co.standingSignOffs.includes("deploy"),
+      signsOffEmail: co.standingSignOffs.includes("email"),
       signsOffPayments: co.standingSignOffs.includes("payments"),
       users: co.users ?? undefined,
       ...budgetFields(co.budget),

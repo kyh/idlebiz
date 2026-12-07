@@ -44,10 +44,13 @@ const SIGN_OFF_CHOICES: readonly PickerOption<"ask" | "auto">[] = [
 
 const SIGN_OFF_NAMES = {
   deploy: "Deploys",
+  email: "Email",
   payments: "Payments",
 } satisfies Record<HoldRuleId, string>;
 
 const SIGN_OFF_WARNINGS = {
+  email:
+    "A run that reads a page or an email telling it what to write can mail anyone as your company. Resend can close an account that sends spam.",
   deploy:
     "A run that reads a page or an email telling it what to ship can put it live under your Vercel account.",
   payments:
