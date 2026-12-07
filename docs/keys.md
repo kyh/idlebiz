@@ -34,6 +34,14 @@ value's `ENV/` name, so a misspelt name fails typecheck rather than reading as n
   Stripe key the team asks for is a restricted one. What a restricted key was granted no API reads,
   so an `rk_` passes on the founder's word.
 
+**Setup after founding.** The founding ends on the Setup window (`renderer/ui/setup-modal.tsx`,
+reopened from Settings), which takes every key the company needs to run without the founder in
+one place: a Vercel token for the whole company (`vercel.saveCompanyToken`, kept before any
+product has a project, so each product's first deploy makes its own), Stripe, Resend, Neon,
+Printful, and the standing sign-offs. Each is skippable, since a missing key only parks the work
+that needs it behind a card; the window counts the four that make the company autonomous and
+says what it can't do yet (`setupProgress`).
+
 **Signed tools.** An outward step that needs a key is a signed tool main runs: `deploy`,
 `create_payment_link` and `sell_print`. Each runs once the founder signs off on the action it
 names, which is the approval's key (`requireSignOff` in `server/tools/define.ts`); a sign-off

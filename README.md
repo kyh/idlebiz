@@ -18,16 +18,17 @@ signed-in `claude` or `codex` CLI on PATH. Runs bill that login.
 2. **Found the company.** Name it and say what it should do; it casts a team, and the lead writes
    `brand.md` and `plan.md` into the library (💼 Company panel), opens bets and starts working.
    Autopilot is on from the start.
-3. **Give it reach.** Every key is optional and the team asks for one with a card when it needs
-   it. In order of value:
-   - **Vercel** token (a product's Vercel button): deploys, traffic, domains.
-   - **Stripe** key (Budget panel): payment links and real revenue.
-   - **Resend** key, sender and inbox (Budget panel): mail as the company; customer mail wakes
+3. **Give it reach.** Founding ends on the Setup window (reopen it from ⚙ Settings), which takes
+   every key at once. Each is optional, and the team asks for a missing one with a card. In
+   order of value:
+   - **Vercel** token: deploys, traffic, domains.
+   - **Stripe** key: payment links and real revenue.
+   - **Resend** key, sender and inbox: mail as the company; customer mail wakes
      the lead.
-   - **Neon** organization key (Budget panel): a Postgres database per product.
-   - **Printful** token (Budget panel): print-on-demand goods.
+   - **Neon** organization key: a Postgres database per product.
+   - **Printful** token: print-on-demand goods.
 4. **Decide how hands-off.** Deploys, payments and outgoing mail each wait on your Approve until
-   you sign off on that rule in advance (⚙ Settings). Turn them on for a company that runs
+   you sign off on that rule in advance (Setup window or ⚙ Settings). Turn them on for a company that runs
    without you; leave payments on Ask until you trust it.
 5. **Close the window.** The office keeps working; only what needs you (an approval, a card, a
    question) reaches you as a notification. Buying a domain, DNS records, refunds and anything

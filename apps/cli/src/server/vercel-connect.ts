@@ -5,7 +5,8 @@ import { listProjects, validateToken } from "./vercel.ts";
 import { errorMessage } from "@repo/domain/errors";
 import type { z } from "zod";
 import type { connectInput, saveTokenInput } from "@repo/contract/vercel-contract";
-import type { VercelListing } from "@repo/domain/integrations";
+import type { VercelListing, VercelTokenStatus } from "@repo/domain/integrations";
+import { RefusalError } from "./refusal.ts";
 
 /**
  * What a connection gives the asks waiting on Vercel. The first token saved is what every
@@ -64,6 +65,33 @@ export const saveVercelToken = async ({ productId, token }: z.infer<typeof saveT
   store.requireProduct(productId);
 
   return await saveToken(productId, token);
+};
+
+export const vercelTokenStatus = () => {
+  const token = getSecret(VERCEL_TOKEN);
+
+  return (
+    token ? { last4: token.slice(-4), state: "set" } : { state: "unset" }
+  ) satisfies VercelTokenStatus;
+};
+
+/** Keep a token Vercel takes for the whole company: each product's first deploy makes its project. */
+export const saveCompanyVercelToken = async (token: string) => {
+  const check = await validateToken(token).catch(() => null);
+
+  if (check === null) {
+    throw new RefusalError("Vercel could not be reached — nothing was saved; try again.");
+  }
+
+  if (check.kind === "refused") {
+    throw new RefusalError(
+      "Vercel doesn't take this token: create one at vercel.com/account/tokens with Full Account scope and paste it.",
+    );
+  }
+
+  await setSecret(VERCEL_TOKEN, token);
+
+  return { kind: "token" } satisfies VercelConnection;
 };
 
 export const disconnectVercel = (productId: string) => {

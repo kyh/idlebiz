@@ -87,7 +87,7 @@ const StandingSignOff = ({ company, rule }: { company: Company; rule: HoldRuleId
   );
 };
 
-const StandingSignOffs = ({ company }: { company: Company }) => (
+export const StandingSignOffs = ({ company }: { company: Company }) => (
   <div className="px-inset p-3 text-sm text-fg">
     <div className="px-label text-fg-dim">Sign-offs</div>
     <div className="mt-1 text-xs text-fg-dim">
@@ -205,7 +205,7 @@ const UpdateSetting = () => {
   );
 };
 
-export const Settings = ({ onClose }: { onClose: () => void }) => {
+export const Settings = ({ onClose, onSetup }: { onClose: () => void; onSetup: () => void }) => {
   const company = useCompany();
   const saveIssues = useSaveIssues();
   const [confirm, setConfirm] = useState("");
@@ -284,6 +284,13 @@ export const Settings = ({ onClose }: { onClose: () => void }) => {
             </button>
           </div>
           <Failure submission={savingCap.submission} doing="save the cap" />
+        </div>
+
+        <div className="px-inset flex items-center justify-between gap-2 p-3 text-sm text-fg">
+          <span>Connect what the company needs to run without you.</span>
+          <button type="button" onClick={onSetup} className="px-btn">
+            Setup
+          </button>
         </div>
 
         <StandingSignOffs company={company} />

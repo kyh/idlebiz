@@ -1,6 +1,6 @@
 import { oc, type } from "@orpc/contract";
 import { z } from "zod";
-import type { VercelListing } from "@repo/domain/integrations";
+import type { VercelListing, VercelTokenStatus } from "@repo/domain/integrations";
 import type { Done } from "./done.ts";
 
 const VercelTokenSchema = z.string().trim().min(1);
@@ -23,4 +23,7 @@ export const vercelContract = {
     .input(z.object({ token: VercelTokenSchema.optional() }))
     .output(type<VercelListing>()),
   saveToken: oc.input(saveTokenInput).output(type<Done>()),
+  /** Keeps a token for the whole company, before any product has a project. */
+  saveCompanyToken: oc.input(z.object({ token: VercelTokenSchema })).output(type<Done>()),
+  tokenStatus: oc.output(type<VercelTokenStatus>()),
 };

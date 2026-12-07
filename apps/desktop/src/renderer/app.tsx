@@ -23,6 +23,7 @@ import { BudgetModal } from "#/renderer/ui/budget-modal.tsx";
 import { CompanyPanel } from "#/renderer/ui/company.tsx";
 import { ConnectVercel } from "#/renderer/ui/connect-vercel.tsx";
 import { Settings } from "#/renderer/ui/settings.tsx";
+import { SetupModal } from "#/renderer/ui/setup-modal.tsx";
 import { TeamChannel } from "#/renderer/ui/team-channel.tsx";
 
 const OpenOverlay = ({
@@ -64,7 +65,11 @@ const OpenOverlay = ({
     }
 
     case "settings": {
-      return <Settings onClose={onClose} />;
+      return <Settings onClose={onClose} onSetup={() => onOpen({ kind: "setup" })} />;
+    }
+
+    case "setup": {
+      return <SetupModal onClose={onClose} />;
     }
 
     default: {
@@ -125,7 +130,7 @@ const Screen = ({
     }
 
     case "onboarding": {
-      return <Onboarding />;
+      return <Onboarding onFounded={() => onOverlay({ kind: "setup" })} />;
     }
 
     case "signed-out": {
