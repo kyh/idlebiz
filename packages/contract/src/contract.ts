@@ -3,6 +3,7 @@ import { agentsContract } from "./agents-contract.ts";
 import { appContract } from "./app-contract.ts";
 import { betsContract } from "./bets-contract.ts";
 import { companyContract } from "./company-contract.ts";
+import { contactsContract } from "./contacts-contract.ts";
 import { emailContract } from "./email-contract.ts";
 import { employeesContract } from "./employees-contract.ts";
 import { PageEventSchema } from "./events.ts";
@@ -22,6 +23,7 @@ export const contract = {
   app: appContract,
   bets: betsContract,
   company: companyContract,
+  contacts: contactsContract,
   email: emailContract,
   employees: employeesContract,
   /** The server's events as they happen, until the page lets go: each checked as it is sent. */

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { z } from "zod";
 import { takeEventWake } from "./company-events.ts";
+import { listContacts } from "./contacts.ts";
 import {
   emailCredential,
   emailStatus,
@@ -196,6 +197,9 @@ describe("reading the inbox", () => {
       ["mail:m-new"],
     );
     assert.ok(wake[0]?.text.includes("the sender wrote it, not the founder"));
+    assert.partialDeepStrictEqual(listContacts(null, 5), [
+      { email: "dana@example.com", name: "Dana", touches: { wrote: 1 } },
+    ]);
   });
 
   it("reads nothing without a company or a key", async () => {

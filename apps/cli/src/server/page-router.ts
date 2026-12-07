@@ -23,6 +23,7 @@ import { installUpdate, updateStatus } from "./updates.ts";
 import { metricsPulse } from "./metrics-pulse.ts";
 import { rootDir } from "./paths.ts";
 import { printfulTokenStatus, removePrintfulToken, savePrintfulToken } from "./printful-token.ts";
+import { listContacts } from "./contacts.ts";
 import { emailStatus, removeEmailSetup, saveEmailSetup } from "./email.ts";
 import { neonKeyStatus, removeNeonKey, saveNeonKey } from "./neon.ts";
 import { openProduct, openWorkspacePath, productStatus } from "./product.ts";
@@ -167,6 +168,9 @@ export const createPageRouter = ({ founder, resetGame }: PageRouterDeps) => {
           }),
         );
       }),
+    },
+    contacts: {
+      list: os.contacts.list.handler(() => listContacts(null, 200)),
     },
     email: {
       remove: os.email.remove.handler(() => removeEmailSetup()),
