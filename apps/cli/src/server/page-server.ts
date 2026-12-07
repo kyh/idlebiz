@@ -5,7 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { HANDOFF_PARAM, RPC_PREFIX } from "@repo/contract/routes";
 import { listenLoopback } from "./lib/http.ts";
-import { createPageSession, fromOwnOrigin, loopbackOrigin } from "./page-session.ts";
+import { createPageSession, fromCommand, fromOwnOrigin, loopbackOrigin } from "./page-session.ts";
 import { errorMessage } from "@repo/domain/errors";
 import type { JsonValue } from "@repo/domain/json";
 import { pagePolicy } from "@repo/contract/page-policy";
@@ -34,6 +34,8 @@ export interface PageServer {
   /** `http://127.0.0.1:<port>`, the one origin the window shows. */
   origin: string;
   port: number;
+  /** The bearer that calls main as the founder from a command: what main's door file holds. */
+  founderToken: string;
   /** A link that signs a page in, once, within five minutes, and lands it on the office. */
   handoff: () => Handoff;
   /** Ends every call, event streams included, and stops answering. */
@@ -209,12 +211,56 @@ export const startPageServer = async (options: PageServerOptions) => {
   const document = dir === null ? null : await readFile(path.join(dir, "index.html"), "utf-8");
   let port = 0;
 
+  const answerRpc = async (request: IncomingMessage, response: ServerResponse, url: URL) => {
+    if (!(await options.handleRpc(request, response))) {
+      refuse(response, 404, `main answers no ${request.method ?? "request"} ${url.pathname}`);
+    }
+  };
+
+  const answerCommand = async (
+    request: IncomingMessage,
+    response: ServerResponse,
+    url: URL,
+    authorization: string,
+  ) => {
+    if (!session.founderCalls(authorization)) {
+      refuse(
+        response,
+        401,
+        "That is not the token of the IdleBiz running now: run the command again.",
+      );
+
+      return;
+    }
+
+    const command = fromCommand({
+      originHeader: request.headers.origin,
+      secFetchSite: onlyHeader(request, "sec-fetch-site"),
+    });
+
+    if (!command) {
+      refuse(response, 403, "IdleBiz takes the founder's token from a command, never from a page.");
+
+      return;
+    }
+
+    await answerRpc(request, response, url);
+  };
+
   const answerMain = async (
     request: IncomingMessage,
     response: ServerResponse,
     url: URL,
     origin: string,
   ) => {
+    const authorization = onlyHeader(request, "authorization");
+
+    if (authorization !== undefined) {
+      await answerCommand(request, response, url, authorization);
+
+      return;
+    }
+
     if (!session.signedIn(request.headers.cookie)) {
       refuse(response, 401, "This page is not signed in to IdleBiz: open IdleBiz again.");
 
@@ -233,9 +279,7 @@ export const startPageServer = async (options: PageServerOptions) => {
       return;
     }
 
-    if (!(await options.handleRpc(request, response))) {
-      refuse(response, 404, `main answers no ${request.method ?? "request"} ${url.pathname}`);
-    }
+    await answerRpc(request, response, url);
   };
 
   const answerPage = async (
@@ -344,6 +388,7 @@ export const startPageServer = async (options: PageServerOptions) => {
       handoffUrl: `${ownOrigin}/?${HANDOFF_PARAM}=${session.mintHandoff()}`,
       origin: ownOrigin,
     }),
+    founderToken: session.founderToken,
     origin: ownOrigin,
     port,
     stop: async () => {

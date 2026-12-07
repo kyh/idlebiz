@@ -1,6 +1,7 @@
 import { stripVTControlCharacters } from "node:util";
 import { defineCommand, renderUsage, runCommand } from "citty";
 import type { CommandDef } from "citty";
+import { founderCommands, founderExit } from "./commands/founder.ts";
 import { serveCommand } from "./commands/serve.ts";
 import { TOOL_VERBS, runTool, toolCommands, toolHelp } from "./commands/tools.ts";
 import { readCliVersion } from "./paths.ts";
@@ -8,11 +9,11 @@ import { readCliVersion } from "./paths.ts";
 const program: CommandDef = defineCommand({
   meta: {
     description:
-      "IdleBiz's server, which the desktop app runs, and the company's tools, which its employees call",
+      "IdleBiz's server, which the desktop app runs; the founder's commands, which call the IdleBiz running; and the company's tools, which its employees call",
     name: "idlebiz",
     version: readCliVersion(),
   },
-  subCommands: { serve: serveCommand, ...toolCommands() },
+  subCommands: { serve: serveCommand, ...founderCommands(), ...toolCommands() },
 });
 
 const HELP_FLAGS = new Set(["--help", "-h"]);
@@ -72,7 +73,7 @@ export const runCli = async (argv: readonly string[]) => {
 
     await runCommand(program, { rawArgs: [verb, ...rest] });
 
-    return 0;
+    return founderExit();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     process.stderr.write(forStream(`idlebiz: ${message}\n`, process.stderr));

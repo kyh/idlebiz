@@ -9,6 +9,7 @@ import { watchDenials } from "@repo/sandbox/denials";
 import { FolderRefusedError, machineSandbox } from "@repo/sandbox/machine";
 import type { FolderRefusal } from "@repo/sandbox/machine";
 import { SANDBOX_EXEC } from "@repo/sandbox/profile";
+import { founderDoorIn } from "../founder-door.ts";
 import { pagePorts } from "../page-server.ts";
 import { rootDir } from "../paths.ts";
 import { RefusalError } from "../refusal.ts";
@@ -38,7 +39,7 @@ export const sandboxOf = async (
       apiSocket,
       clis: RUNNER_IDS.map(runnerBin),
       closedPorts: closedPorts(),
-      hostOnly: [vaultFile()],
+      hostOnly: [vaultFile(), founderDoorIn(rootDir())],
       label: label === null ? null : `${RUN_LABEL}${label}`,
       save: rootDir(),
       writable,

@@ -11,8 +11,9 @@ orient a reader and link into them, never telling a mechanic again.
 - **Two programs.** `apps/desktop` is the app the founder installs: an Electron shell
   (`src/shell`) around the office page (Vite + React + Phaser). `apps/cli` is the `idlebiz` binary:
   `idlebiz serve` is main, the node process that owns the save, the keys and the runs, the shell's
-  one child, reached over its stdio. Every other verb is a company tool an employee types in its
-  shell (`idlebiz message-team '{"text":"…"}'`).
+  one child, reached over its stdio. The founder's verbs (`idlebiz status`, `inbox`, `approve`…)
+  call the main running, as the window does; every other verb is a company tool an employee types
+  in its shell (`idlebiz message-team '{"text":"…"}'`).
 - **The save is human-readable markdown**: agentcompanies/v1 packages under `~/.idlebiz/company/`.
   A root holds one save or none, so no record carries a company id.
 - **No users yet, so no adoption code.** A save stamped at any format but this build's is refused:
@@ -200,6 +201,11 @@ orient a reader and link into them, never telling a mechanic again.
 - **Two doors, never one.** The page reaches main over its contract and the runs over the control
   plane: the page's door carries the founder's session cookie on a port the sandbox closes to every
   run.
+- **The window is one view of main; the founder's commands are another.** Every founder verb
+  calls the page's contract on a bearer main writes to a host-only file, taken only from a request
+  no browser stamped, so the whole office is scriptable and testable without a window, and the
+  founder's own agent can run it. A sign-off still wants a person: `approve` needs a terminal,
+  which an agent's shell lacks.
 - **The page's API is a contract** (`packages/contract`): declare the zod schema, never a parallel
   type. The page and main ship in one app, so it may break freely.
 - **The shell and main share the relay's schemas**: the shell bundles them from `idlebiz/host`,
