@@ -206,6 +206,14 @@ const RunControls = ({
       </button>
       <button
         type="button"
+        onClick={() => onOpen({ kind: "company" })}
+        className="px-btn px-btn-icon pointer-events-auto"
+        title="Company: its plan, the library the team keeps, and notes for the team"
+      >
+        <span className="px-icon px-icon-solo">💼</span>
+      </button>
+      <button
+        type="button"
         onClick={() => onOpen({ kind: "settings" })}
         className="px-btn px-btn-icon pointer-events-auto"
         title="Settings"

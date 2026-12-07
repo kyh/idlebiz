@@ -383,12 +383,12 @@ You also OWN headcount (hard cap ${company.maxAgents} seats, ${employees.length}
   return { description, title } satisfies TaskBrief;
 };
 
-export const runPreamble = (product: Product | null, company: Company) => {
+export const runPreamble = (product: Product | null, company: Company, library: string) => {
   if (!product) {
-    return `COMPANY-LEVEL WORK (not for one product). Working directory: ${company.workspaceDir}.`;
+    return `COMPANY-LEVEL WORK (not for one product). Working directory: ${company.workspaceDir}.\n\n${library}`;
   }
 
-  return `PRODUCT: ${product.name} — ${product.description}\nWorking directory: ${product.workspaceDir}\nThe company workspace, shared across products, is at ${company.workspaceDir}.`;
+  return `PRODUCT: ${product.name} — ${product.description}\nWorking directory: ${product.workspaceDir}\nThe company workspace, shared across products, is at ${company.workspaceDir}.\n\n${library}`;
 };
 
 const ROUTINE_NOTE = "\n\n(Recurring company routine — runs every ";

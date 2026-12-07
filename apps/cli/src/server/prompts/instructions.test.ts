@@ -47,6 +47,7 @@ const instructionsFor = (businessType: BusinessTypeId, lead = false) =>
     company: company(businessType),
     employee,
     lead,
+    libraryDir: "/tmp/library",
     memoryDir: "/tmp/memory",
     products: [],
   });
@@ -57,6 +58,7 @@ describe("standingInstructions", () => {
       company: { ...company("software"), mission: null },
       employee,
       lead: false,
+      libraryDir: "/tmp/library",
       memoryDir: "/tmp/memory",
       products: [],
     });

@@ -17,6 +17,7 @@
     "./hold-rules": "./src/hold-rules.ts",
     "./integrations": "./src/integrations.ts",
     "./json": "./src/json.ts",
+    "./library": "./src/library.ts",
     "./runners": "./src/runners.ts"
   },
   "scripts": {

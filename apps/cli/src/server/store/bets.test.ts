@@ -685,7 +685,7 @@ describe("bets", () => {
       store.listProducts().map((p) => p.id),
       [next.id],
     );
-    assert.ok(runPreamble(store.requireProduct(next.id), company).includes(sharedDir()));
+    assert.ok(runPreamble(store.requireProduct(next.id), company, "").includes(sharedDir()));
   });
 
   it("hands a company left with no products a first one with a workspace of its own and nothing shipped", () => {
