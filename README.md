@@ -7,6 +7,35 @@ write real code and docs in a real folder on your machine, coordinate with each
 other, ship products, ask you for permission before doing anything public — and
 the dashboard can read your actual Stripe revenue and analytics.
 
+## Run an autonomous company
+
+What you need: a Mac (each run is held by macOS's sandbox, so no run starts elsewhere) and a
+signed-in `claude` or `codex` CLI on PATH. Runs bill that login.
+
+1. **Launch.** Install the app from [idlebiz.com](https://idlebiz.com), or from a clone run
+   `pnpm install && pnpm dev:desktop` (a development launch keeps its keys in
+   `~/.idlebiz/vault.json` instead of the Keychain).
+2. **Found the company.** Name it and say what it should do; it casts a team, and the lead writes
+   `brand.md` and `plan.md` into the library (💼 Company panel), opens bets and starts working.
+   Autopilot is on from the start.
+3. **Give it reach.** Every key is optional and the team asks for one with a card when it needs
+   it. In order of value:
+   - **Vercel** token (a product's Vercel button): deploys, traffic, domains.
+   - **Stripe** key (Budget panel): payment links and real revenue.
+   - **Resend** key, sender and inbox (Budget panel): mail as the company; customer mail wakes
+     the lead.
+   - **Neon** organization key (Budget panel): a Postgres database per product.
+   - **Printful** token (Budget panel): print-on-demand goods.
+4. **Decide how hands-off.** Deploys, payments and outgoing mail each wait on your Approve until
+   you sign off on that rule in advance (⚙ Settings). Turn them on for a company that runs
+   without you; leave payments on Ask until you trust it.
+5. **Close the window.** The office keeps working; only what needs you (an approval, a card, a
+   question) reaches you as a notification. Buying a domain, DNS records, refunds and anything
+   only a human can do arrive as action cards.
+
+How each piece works is in `docs/`: [bets](docs/bets.md), [keys](docs/keys.md),
+[runs](docs/runs.md), [the save](docs/save.md).
+
 ## Layout
 
 - `apps/desktop` — the game: an Electron app, a shell around a React + Phaser page.
