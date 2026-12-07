@@ -7,6 +7,7 @@ import {
   betProgress,
   ledgerOrder,
 } from "@repo/domain/bets";
+import type { CompanyEvent } from "@repo/domain/company-events";
 import type { Bet } from "@repo/domain/bets";
 import {
   INTEGRATION_LABELS,
@@ -397,6 +398,21 @@ export const routineBrief = (r: Routine) =>
   ({
     description: `${r.instruction}${ROUTINE_NOTE}${r.intervalHours}h.)`,
     title: r.name,
+  }) satisfies TaskBrief;
+
+/**
+ * What a wake for the company's events asks of the lead: what happened, in the words its source
+ * reported, and to answer what calls for it. Unfunded like a routine, so it stays small.
+ */
+export const eventBrief = (events: readonly CompanyEvent[]) =>
+  ({
+    description: [
+      "THINGS HAPPENED THAT THE TEAM HAS NOT SEEN YET. Each line is what its source reported, newest last:",
+      ...events.map((e) => `- ${e.text}`),
+      "",
+      "Answer what calls for an answer and nothing else: fix or delegate what broke, answer a buyer or a customer who wrote, note in the library what a sale or a message teaches about who buys. Nothing here is funded by a bet, so keep it to what these events need; work that could move a number belongs to a bet. If nothing calls for anything, say so and end the run.",
+    ].join("\n"),
+    title: `React: ${events.length === 1 ? (events[0]?.kind ?? "event") : `${events.length} events`}`,
   }) satisfies TaskBrief;
 
 export const founderPing = (text: string) =>

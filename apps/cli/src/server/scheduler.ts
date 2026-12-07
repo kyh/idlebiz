@@ -16,7 +16,8 @@ import { RUN_COST_ESTIMATE_USD, allocate, isClosed } from "@repo/domain/bets";
 import type { Bet } from "@repo/domain/bets";
 import { errorMessage, unreachable } from "@repo/domain/errors";
 import { verbOf } from "./tool-specs.ts";
-import { autonomousBrief, routineBrief, runPreamble } from "./prompts/briefs.ts";
+import { autonomousBrief, eventBrief, routineBrief, runPreamble } from "./prompts/briefs.ts";
+import { takeEventWake } from "./company-events.ts";
 import { libraryPreamble } from "./prompts/library.ts";
 import { libraryBrief } from "./library.ts";
 import { libraryDir } from "./paths.ts";
@@ -43,6 +44,9 @@ const PROPOSAL_RETRY_MS = 15 * 60_000;
 const SHUTDOWN_GRACE_MS = 2000;
 
 const isWorking = (employeeId: string) => store.getEmployee(employeeId)?.status === "working";
+
+const busy = (emp: Employee) =>
+  store.openTasksFor(emp.id).some((t) => t.state.kind === "queued" || t.state.kind === "running");
 
 const empName = (id: string) => store.getEmployee(id)?.name ?? "someone";
 
@@ -426,6 +430,30 @@ class Scheduler {
     }
   }
 
+  private fireEventWake(company: Company) {
+    if (this.runs.size >= BACKGROUND_CAPACITY || company.leaderId === null) {
+      return;
+    }
+
+    const lead = store.getEmployee(company.leaderId);
+
+    if (!lead || lead.status !== "idle" || !this.canStart(lead) || busy(lead)) {
+      return;
+    }
+
+    const events = takeEventWake(Date.now());
+
+    if (events === null) {
+      return;
+    }
+
+    const productId = events.find((e) => e.productId !== null)?.productId ?? null;
+    this.file(lead, eventBrief(events), {
+      origin: "event",
+      productId: productId !== null && store.getProduct(productId) ? productId : null,
+    });
+  }
+
   private canStart(emp: Employee) {
     return this.runners.signedIn(emp.runner) && this.runners.restingRunner(emp.runner) === null;
   }
@@ -443,6 +471,7 @@ class Scheduler {
 
     const employees = store.listEmployees();
     this.fireDueRoutines(company, employees);
+    this.fireEventWake(company);
 
     for (const emp of employees) {
       if (this.runs.size >= BACKGROUND_CAPACITY) {
@@ -457,11 +486,7 @@ class Scheduler {
         continue;
       }
 
-      const open = store
-        .openTasksFor(emp.id)
-        .some((t) => t.state.kind === "queued" || t.state.kind === "running");
-
-      if (open) {
+      if (busy(emp)) {
         continue;
       }
 

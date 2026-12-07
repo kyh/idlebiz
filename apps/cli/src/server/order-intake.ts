@@ -2,6 +2,7 @@ import { unreachable } from "@repo/domain/errors";
 import { createHash } from "node:crypto";
 import * as store from "./store/store.ts";
 import { postToRoom, raiseOrderCard } from "./company-actions.ts";
+import { noteCompanyEvent } from "./company-events.ts";
 import { report } from "./lib/report.ts";
 import { VARIANT_FIELD } from "./stripe-links.ts";
 import { STRIPE_SECRET_KEY } from "./vault/names.ts";
@@ -133,6 +134,10 @@ const keepUnreadable = (
   }
 };
 
+const noteSale = (orderId: string, productId: string, text: string) => {
+  noteCompanyEvent({ at: Date.now(), id: `sale:${orderId}`, kind: "sale", productId, text });
+};
+
 const sinceOff = (state: LinkState) =>
   state.kind === "switched-off" ? ", paid on a link since switched off" : "";
 
@@ -160,10 +165,12 @@ const take = (session: CheckoutSession, listing: Listing) => {
     ? ""
     : " (test mode: Printful only prices a draft, then it is deleted)";
 
-  postToRoom(
-    { kind: "office" },
-    `📦 Sold ${listing.name} (${read.variant.label}) for ${formatCents(paid.collectedCents)} on ${listing.productId}${sinceOff(listing.paymentLink.state)}: it goes to Printful now${test}.`,
-  );
+  const text = `📦 Sold ${listing.name} (${read.variant.label}) for ${formatCents(paid.collectedCents)} on ${listing.productId}${sinceOff(listing.paymentLink.state)}: it goes to Printful now${test}.`;
+  postToRoom({ kind: "office" }, text);
+
+  if (session.livemode) {
+    noteSale(paid.id, listing.productId, text);
+  }
 };
 
 const takeLinkSale = (session: CheckoutSession, productId: string) => {
@@ -195,10 +202,9 @@ const takeLinkSale = (session: CheckoutSession, productId: string) => {
     return;
   }
 
-  postToRoom(
-    { kind: "office" },
-    order.delivery === null ? `${sold}.` : `${sold}: the founder delivers it.`,
-  );
+  const text = order.delivery === null ? `${sold}.` : `${sold}: the founder delivers it.`;
+  postToRoom({ kind: "office" }, text);
+  noteSale(order.id, productId, `${text} Buyer: ${order.email ?? "no email given"}.`);
 };
 
 type SoldOn =

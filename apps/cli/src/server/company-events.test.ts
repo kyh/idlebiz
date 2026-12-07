@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { EVENT_WAKE_COOLDOWN_MS } from "@repo/domain/company-events";
+import { noteCompanyEvent, takeEventWake, waitingEvents, watchDeploys } from "./company-events.ts";
+import * as store from "./store/store.ts";
+import { answerFetch, interceptNetwork } from "./test-support/network.ts";
+import { foundAcme, freshSave } from "./test-support/save.ts";
+import { VERCEL, connectVercel } from "./test-support/tools.ts";
+
+interceptNetwork();
+
+const root = freshSave();
+
+const deploys = (state: string, createdAt = 1000) => {
+  answerFetch(() =>
+    Promise.resolve(
+      Response.json({ deployments: [{ createdAt, state, url: "acme-abc.vercel.app" }] }),
+    ),
+  );
+};
+
+const room = () => store.recentTeamMessages(50).map((m) => m.text);
+
+describe("the event feed", () => {
+  it("hears of nothing before a company is founded", () => {
+    noteCompanyEvent({ at: 0, id: "x", kind: "sale", productId: null, text: "Sold" });
+    foundAcme();
+    assert.equal(waitingEvents(), 0);
+  });
+
+  it("hands the waiting events to one wake, then waits out the cooldown", () => {
+    foundAcme();
+    noteCompanyEvent({ at: 0, id: "a", kind: "sale", productId: "acme", text: "Sold a" });
+
+    assert.deepEqual(
+      takeEventWake(1_000_000)?.map((e) => e.id),
+      ["a"],
+    );
+    assert.equal(waitingEvents(), 0);
+
+    noteCompanyEvent({ at: 0, id: "b", kind: "sale", productId: "acme", text: "Sold b" });
+    assert.equal(takeEventWake(1_000_001), null);
+    assert.deepEqual(
+      takeEventWake(1_000_000 + EVENT_WAKE_COOLDOWN_MS)?.map((e) => e.id),
+      ["b"],
+    );
+  });
+});
+
+describe("watchDeploys", () => {
+  it("reports a product's failed production deploy once, to the room and the feed", async () => {
+    foundAcme();
+    connectVercel(root);
+    store.setProductVercel("acme", VERCEL);
+    deploys("ERROR");
+
+    await watchDeploys();
+    await watchDeploys();
+
+    assert.equal(waitingEvents(), 1);
+    assert.equal(room().filter((t) => t.includes("deploy failed")).length, 1);
+  });
+
+  it("says nothing of a deploy that is ready", async () => {
+    foundAcme();
+    connectVercel(root);
+    store.setProductVercel("acme", { ...VERCEL, projectId: "prj_ready" });
+    deploys("READY");
+
+    await watchDeploys();
+
+    assert.equal(waitingEvents(), 0);
+  });
+});

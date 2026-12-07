@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { TaskOrigin } from "@repo/domain/domain";
@@ -232,5 +234,32 @@ describe("team tools", () => {
     const answer = await answerText(ctx, "release", { slug: "priya" });
     assert.ok(!answer.includes("open work"));
     assert.ok(answer.includes("Released Priya."));
+  });
+});
+
+describe("message_team's receipts", () => {
+  it("posts the receipts it finds and names the ones it cannot", async () => {
+    const { ctx } = runAs("mae");
+    const library = path.join(ctx.company.workspaceDir, "library");
+    mkdirSync(library, { recursive: true });
+    writeFileSync(path.join(library, "brand.md"), "# Acme");
+    writeFileSync(path.join(ctx.company.workspaceDir, "index.html"), "<h1>hi</h1>");
+
+    const answer = await answerText(ctx, "message_team", {
+      refs: [
+        "https://acme.vercel.app",
+        "library/brand.md",
+        "index.html",
+        "../COMPANY.md",
+        "library/missing.md",
+      ],
+      text: "Shipped the landing page",
+    });
+
+    assert.equal(
+      store.recentTeamMessages(1)[0]?.text,
+      "Shipped the landing page (https://acme.vercel.app · library/brand.md · index.html)",
+    );
+    assert.match(answer, /without \.\.\/COMPANY\.md, library\/missing\.md/u);
   });
 });

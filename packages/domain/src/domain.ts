@@ -134,6 +134,7 @@ export const TASK_ORIGINS = [
   "settle",
   "propose",
   "routine",
+  "event",
   "founder",
   "delegated",
   "order",

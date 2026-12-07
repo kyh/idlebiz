@@ -52,8 +52,13 @@ orient a reader and link into them, never telling a mechanic again.
 - **Only money somebody paid counts**: test-mode money (a test card, `stripe trigger`) counts
   nowhere unless a developer opts in for an end-to-end run.
 - **Idle hands only spend against a fundable bet.** `allocate` decides where every run goes and
-  the scheduler only carries it out. Routines and founder pings are the only unfunded work, and a
-  routine is only work that recurs by nature: reviewing or marketing the business is a bet's job.
+  the scheduler only carries it out. Routines, founder pings and event wakes are the only unfunded
+  work, and a routine is only work that recurs by nature: reviewing or marketing the business is a
+  bet's job.
+- **What happens wakes the lead, not a clock**: a sale, a failed deploy or a customer's mail waits
+  on an event feed main fills from what it already reads, and wakes the lead once it is free, at
+  most every 10 minutes and 4 times an hour, so a flood cannot bill a run each. No cron check-in:
+  `allocate` already re-plans every tick, and a check-in would be advice in a prompt.
 - **The policy is data, retuned by replay.** Steering changes go in the policy, not into prompts
   as advice: briefs carry the ledger as facts only.
 - **Prose an employee reads lives in `server/prompts/`.** The store persists it and the scheduler
