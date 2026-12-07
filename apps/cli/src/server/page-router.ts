@@ -23,6 +23,7 @@ import { installUpdate, updateStatus } from "./updates.ts";
 import { metricsPulse } from "./metrics-pulse.ts";
 import { rootDir } from "./paths.ts";
 import { printfulTokenStatus, removePrintfulToken, savePrintfulToken } from "./printful-token.ts";
+import { emailStatus, removeEmailSetup, saveEmailSetup } from "./email.ts";
 import { openProduct, openWorkspacePath, productStatus } from "./product.ts";
 import { chatOptions } from "./prompts/chat-options.ts";
 import { RefusalError } from "./refusal.ts";
@@ -165,6 +166,14 @@ export const createPageRouter = ({ founder, resetGame }: PageRouterDeps) => {
           }),
         );
       }),
+    },
+    email: {
+      remove: os.email.remove.handler(() => removeEmailSetup()),
+      save: os.email.save.handler(async ({ input }) => {
+        await saveEmailSetup(input);
+        founder.resumeIntegrationAsks("email");
+      }),
+      status: os.email.status.handler(() => emailStatus()),
     },
     printful: {
       removeToken: os.printful.removeToken.handler(() => removePrintfulToken()),

@@ -156,6 +156,7 @@ export const betMark = (bet: Bet) =>
 
 const STANDING_NAMES = {
   deploy: "deploys",
+  email: "outgoing email",
   payments: "payments",
 } satisfies Record<HoldRuleId, string>;
 

@@ -1,9 +1,15 @@
 export const STRIPE_SECRET_KEY = "STRIPE_SECRET_KEY";
 export const VERCEL_TOKEN = "VERCEL_TOKEN";
 export const PRINTFUL_TOKEN = "PRINTFUL_TOKEN";
+export const RESEND_API_KEY = "RESEND_API_KEY";
 
 /** Every key IdleBiz itself uses, by name: a misspelt one would read as no key and quietly turn its feature off. */
-export const SECRET_NAMES = [STRIPE_SECRET_KEY, VERCEL_TOKEN, PRINTFUL_TOKEN] as const;
+export const SECRET_NAMES = [
+  STRIPE_SECRET_KEY,
+  VERCEL_TOKEN,
+  PRINTFUL_TOKEN,
+  RESEND_API_KEY,
+] as const;
 
 type SecretName = (typeof SECRET_NAMES)[number];
 

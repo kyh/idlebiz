@@ -33,10 +33,20 @@ const stripeAskCopy = (stripeKey: StripeKeyStatus) => {
   } satisfies ConnectAskCopy;
 };
 
-export const connectAskCopy = (integration: IntegrationKind, stripeKey: StripeKeyStatus) =>
-  (integration === "stripe"
-    ? stripeAskCopy(stripeKey)
-    : {
-        button: `Connect ${INTEGRATION_LABELS[integration]}`,
-        resumes: "Their task resumes automatically once connected.",
-      }) satisfies ConnectAskCopy;
+export const connectAskCopy = (integration: IntegrationKind, stripeKey: StripeKeyStatus) => {
+  if (integration === "stripe") {
+    return stripeAskCopy(stripeKey);
+  }
+
+  return (
+    integration === "email"
+      ? {
+          button: "Set up email",
+          resumes: "Their task resumes automatically once the company has an address.",
+        }
+      : {
+          button: `Connect ${INTEGRATION_LABELS[integration]}`,
+          resumes: "Their task resumes automatically once connected.",
+        }
+  ) satisfies ConnectAskCopy;
+};

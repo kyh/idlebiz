@@ -4,6 +4,7 @@ import { switchOffRetiredLinks } from "./company-actions.ts";
 import { guarded, report } from "./lib/report.ts";
 import { PULSE_MS, fetchRealMetrics, stripeCredential } from "./metrics.ts";
 import { DEPLOYS_READ_MS, watchDeploys } from "./company-events.ts";
+import { INBOX_READ_MS, readInbox } from "./email.ts";
 import { CHECKOUTS_READ_MS } from "./order-intake.ts";
 import { ORDER_TRACK_MS, pumpOrders } from "./order-pump.ts";
 import type { OrderBeat } from "./order-pump.ts";
@@ -15,6 +16,7 @@ let inFlight = false;
 let checkoutsReadAt: number | null = null;
 let ordersTrackedAt: number | null = null;
 let deploysReadAt: number | null = null;
+let inboxReadAt: number | null = null;
 
 const due = (last: number | null, at: number, every: number) => last === null || at - last >= every;
 
@@ -108,6 +110,16 @@ const now = async () => {
     await watchDeploys();
   }
 
+  if (due(inboxReadAt, Date.now(), INBOX_READ_MS)) {
+    inboxReadAt = Date.now();
+
+    try {
+      await readInbox();
+    } catch (error) {
+      report("inbox", error);
+    }
+  }
+
   try {
     const at = Date.now();
     await pumpOrders(at, orderBeat(at));
@@ -148,5 +160,6 @@ export const metricsPulse = {
     streak = null;
     checkoutsReadAt = null;
     ordersTrackedAt = null;
+    inboxReadAt = null;
   },
 };
