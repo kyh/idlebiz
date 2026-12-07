@@ -9,6 +9,7 @@ import { Failure } from "#/renderer/ui/failure.tsx";
 import { queryClient, stripeKeyQuery, useCompany, useStripeKey } from "#/renderer/state/queries.ts";
 import { setBudget, resetSpend } from "#/renderer/state/store.ts";
 import { Modal } from "#/renderer/ui/modal.tsx";
+import { NeonKey } from "#/renderer/ui/neon-key.tsx";
 import { Picker } from "#/renderer/ui/picker.tsx";
 import type { PickerOption } from "#/renderer/ui/picker.tsx";
 import { isOutOfBudget } from "@repo/domain/domain";
@@ -330,6 +331,18 @@ export const BudgetModal = ({ onClose }: { onClose: () => void }) => {
               key at resend.com/api-keys.
             </div>
             <EmailSetup />
+          </div>
+        </div>
+
+        <div>
+          <div className="px-label mb-2 text-fg-dim">Databases · Neon</div>
+          <div className="px-inset space-y-2 p-3">
+            <div className="text-sm leading-snug text-fg">
+              Gives each product that needs one a Postgres database of its own, on your Neon
+              account, its URL set on the product&rsquo;s Vercel project where only its server reads
+              it. Make an organization API key in the Neon Console under Organization settings.
+            </div>
+            <NeonKey />
           </div>
         </div>
       </div>

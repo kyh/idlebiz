@@ -17,6 +17,7 @@ import { controlPlane } from "./control-plane.ts";
 import { deployToVercel } from "./deploy.ts";
 import { attachDomain, domainOffer } from "./domains.ts";
 import { sendEmail } from "./email.ts";
+import { createDatabase } from "./neon.ts";
 import { founderActions } from "./founder-actions.ts";
 import { askForInbox } from "./inbox-opening.ts";
 import { host, hostOver, launchSchema, setHost, trayClickSchema, windowSchema } from "./host.ts";
@@ -56,6 +57,7 @@ openSave(launchRoot(process.env));
 const integrations: Integrations = {
   attachDomain,
   checkVercelToken: validateToken,
+  createDatabase,
   createPaymentLink: stripePaymentLink,
   createPrintLink: stripeShippedLink,
   deploy: deployToVercel,

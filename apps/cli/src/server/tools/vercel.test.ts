@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import { BadRequestError } from "@repo/domain/errors";
 import type { DeployRequest } from "../deploy.ts";
 import type { AttachResult } from "../domains.ts";
+import type { DatabaseResult } from "../neon.ts";
 import type { EnvRequest, EnvResult } from "../vercel-env.ts";
 import type { RunContext } from "./define.ts";
 import {
@@ -742,5 +743,75 @@ describe("attach_domain", () => {
 
     assert.deepEqual(attaches, ["acme.dev"]);
     assert.ok(answer.includes("TXT _vercel.acme.dev → vc-domain-verify=acme.dev,abc"));
+  });
+});
+
+const DB_URL = "postgresql://owner:secret@ep-x-pooler.neon.tech/neondb";
+
+const MADE: DatabaseResult = { kind: "created", projectId: "prj-neon", url: DB_URL };
+
+const databaseRun = (made: DatabaseResult = MADE) => {
+  const run = settingRun();
+  const named: string[] = [];
+
+  const ctx: RunContext = {
+    ...run.ctx,
+    createDatabase: (_key, name) => {
+      named.push(name);
+
+      return Promise.resolve(made);
+    },
+  };
+
+  return { ...run, ctx, named };
+};
+
+const connectNeon = () =>
+  writeFileSync(
+    path.join(root, "vault.json"),
+    JSON.stringify({ NEON_API_KEY: "napi_key_0000000000000000", VERCEL_TOKEN: TOKEN }),
+  );
+
+describe("create_database", () => {
+  it("leaves a Neon card while IdleBiz has no Neon key", async () => {
+    connectVercel(root);
+
+    const { asked, ctx, named } = databaseRun();
+    store.setProductVercel("acme", VERCEL);
+
+    await answerText(ctx, "create_database", {});
+
+    assert.partialDeepStrictEqual(asked, [{ integration: "neon", type: "integration" }]);
+    assert.deepEqual(named, []);
+  });
+
+  it("makes the product's database and sets its URL on Vercel, never telling the team it", async () => {
+    connectNeon();
+
+    const { ctx, named, sets } = databaseRun();
+    store.setProductVercel("acme", VERCEL);
+
+    const answer = await answerText(ctx, "create_database", {});
+
+    assert.deepEqual(named, ["idlebiz-acme"]);
+    assert.partialDeepStrictEqual(sets, [{ name: "DATABASE_URL", replaces: false, value: DB_URL }]);
+    assert.ok(answer.includes("process.env.DATABASE_URL"));
+    assert.ok(!answer.includes(DB_URL));
+
+    const again = await answerText(ctx, "create_database", {});
+
+    assert.ok(again.includes("already has a database"));
+    assert.equal(named.length, 1);
+  });
+
+  it("refuses a product that has never deployed", async () => {
+    connectNeon();
+
+    const { ctx, named } = databaseRun();
+
+    const answer = await answerText(ctx, "create_database", {});
+
+    assert.ok(answer.includes("has no Vercel project yet"));
+    assert.deepEqual(named, []);
   });
 });

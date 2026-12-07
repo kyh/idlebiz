@@ -160,7 +160,7 @@ export const TOOL_SPECS = {
   }),
   request_integration: tool({
     body: z.strictObject({ kind: z.enum(INTEGRATION_KINDS), reason: z.string().trim().min(1) }),
-    doc: 'the business needs a real-world connection: `"vercel"` (hosting, deploys, traffic analytics), `"stripe"` (the Stripe key IdleBiz charges with and counts revenue with), `"printful"` (printing and shipping what sell_print lists) or `"email"` (an address of the company, which send_email sends from and read_inbox reads). The founder gets a card to connect it; this task resumes automatically once they connect, and for `"stripe"` only once the key is live: while it is in test mode it keeps waiting.',
+    doc: 'the business needs a real-world connection: `"vercel"` (hosting, deploys, traffic analytics), `"stripe"` (the Stripe key IdleBiz charges with and counts revenue with), `"printful"` (printing and shipping what sell_print lists) `"email"` (an address of the company, which send_email sends from and read_inbox reads) or `"neon"` (the key create_database makes Postgres databases with). The founder gets a card to connect it; this task resumes automatically once they connect, and for `"stripe"` only once the key is live: while it is in test mode it keeps waiting.',
     example: { kind: "vercel", reason: "..." },
     leadOnly: null,
   }),
@@ -272,6 +272,12 @@ export const TOOL_SPECS = {
     body: z.strictObject({ domain: DomainNameSchema, product: z.string().min(1).optional() }),
     doc: 'point a domain the founder owns on Vercel at your run\'s product (name another with `"product":"<slug>"`): it becomes a production domain of the product\'s Vercel project, so the product is served there and its bets count visitors who land there. The product must have deployed once. The founder signs off, as on a deploy: the first call is held, and calling again once they answer attaches it. The answer says whether Vercel serves it already or names the DNS record the founder must add where the domain is registered: hand that to them as an ask_boss action.',
     example: { domain: "acme.dev" },
+    leadOnly: null,
+  }),
+  create_database: tool({
+    body: z.strictObject({ product: z.string().min(1).optional() }),
+    doc: 'give your run\'s product (name another with `"product":"<slug>"`) a Postgres database of its own: IdleBiz makes a Neon project with the founder\'s key and sets its pooled connection URL as `DATABASE_URL` on the product\'s Vercel project, server-only, for production and preview. The product must have deployed once. Nobody on the team sees the URL: server code reads `process.env.DATABASE_URL`, so create tables from code that runs on Vercel (a migration in the build command, or on first request), never by hand. One database a product: a second call is refused.',
+    example: {},
     leadOnly: null,
   }),
   send_email: tool({

@@ -7,6 +7,7 @@ import { emailContract } from "./email-contract.ts";
 import { employeesContract } from "./employees-contract.ts";
 import { PageEventSchema } from "./events.ts";
 import { libraryContract } from "./library-contract.ts";
+import { neonContract } from "./neon-contract.ts";
 import { onboardingContract } from "./onboarding-contract.ts";
 import { printfulContract } from "./printful-contract.ts";
 import { productsContract } from "./products-contract.ts";
@@ -26,6 +27,7 @@ export const contract = {
   /** The server's events as they happen, until the page lets go: each checked as it is sent. */
   events: oc.output(asyncIteratorObject(PageEventSchema)),
   library: libraryContract,
+  neon: neonContract,
   onboarding: onboardingContract,
   printful: printfulContract,
   products: productsContract,

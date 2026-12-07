@@ -116,6 +116,15 @@ rule since it serves the product at a new public address, and answers the DNS re
 on when it cannot verify the domain yet. Once verified, `productionHosts` lists it, so links and
 bets count it as the product's.
 
+**Neon and `create_database`.** The founder's Neon organization key (`NEON_API_KEY`, the Budget
+panel; `server/neon.ts`) makes one Neon project a product, named `idlebiz-<product>`, when a run
+calls `create_database` on a product with a bound Vercel project. Its pooled connection URL goes
+straight to that project as `DATABASE_URL` through `setEnv` and is kept as a set_env value, so no
+run is ever told it and a deploy refuses a folder holding it, as for any server-only value
+(see Vercel and `deploy` above). A product with a `DATABASE_URL` IdleBiz set
+is refused a second. It is unsigned, as `set_env` is: it spends nothing on Neon's free plan and
+puts nothing live. A retired product's database stays on the founder's Neon account.
+
 **Stripe and `create_payment_link`.** `create_payment_link` prices in USD and makes a Stripe
 payment link with the founder's own key (`server/stripe-links.ts`), tagging each payment for its
 product and a named revenue bet on it, open or measuring, and the link alone with the `delivery`

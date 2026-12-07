@@ -24,6 +24,7 @@ import { metricsPulse } from "./metrics-pulse.ts";
 import { rootDir } from "./paths.ts";
 import { printfulTokenStatus, removePrintfulToken, savePrintfulToken } from "./printful-token.ts";
 import { emailStatus, removeEmailSetup, saveEmailSetup } from "./email.ts";
+import { neonKeyStatus, removeNeonKey, saveNeonKey } from "./neon.ts";
 import { openProduct, openWorkspacePath, productStatus } from "./product.ts";
 import { chatOptions } from "./prompts/chat-options.ts";
 import { RefusalError } from "./refusal.ts";
@@ -174,6 +175,14 @@ export const createPageRouter = ({ founder, resetGame }: PageRouterDeps) => {
         founder.resumeIntegrationAsks("email");
       }),
       status: os.email.status.handler(() => emailStatus()),
+    },
+    neon: {
+      keyStatus: os.neon.keyStatus.handler(() => neonKeyStatus()),
+      removeKey: os.neon.removeKey.handler(() => removeNeonKey()),
+      saveKey: os.neon.saveKey.handler(async ({ input }) => {
+        await saveNeonKey(input.key);
+        founder.resumeIntegrationAsks("neon");
+      }),
     },
     printful: {
       removeToken: os.printful.removeToken.handler(() => removePrintfulToken()),
