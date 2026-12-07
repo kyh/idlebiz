@@ -28,14 +28,16 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   processes), the dev supervisor (`dev.ts`) and `devkill.sh`.
 - `apps/cli/src` — the `idlebiz` binary: `index.ts` and `program.ts` (citty; help and version on
   stdout, every failure on stderr), `commands/serve.ts` (loads main), `commands/tools.ts` (one
-  verb per company tool, a client of the control plane), `paths.ts` (the package's own files), and
+  verb per company tool, a client of the control plane), `commands/founder.ts` (the founder's
+  verbs, a client of the page's contract through main's door file), `paths.ts` (the package's own files), and
   `dev-host/host.ts` (main as the shell runs it, for `pnpm dev:browser`, which asks it for the
   handoff the shell's window opens on, held to the shell's deadlines on main).
 - `apps/cli/src/server` — main. `serve.ts` (boot on the shell's hello, the relay, quit),
   `save-claim.ts` (boot's claim on the save), `host.ts` (what main asks of the app that runs it,
   and every message of the relay's), `relay/` (its end of the stdio channel),
   `page-server.ts` (the window's page on loopback: the handoff and the guards;
-  `page-session.ts` the sign-in), `page-router.ts` (the page's contract implemented, its event
+  `page-session.ts` the sign-in and the founder's bearer; `founder-door.ts` the file that hands it
+  to the founder's commands), `page-router.ts` (the page's contract implemented, its event
   stream fed by `lib/broadcast.ts`; `lib/answers.ts` words what does not return),
   `store/store.ts` (the one company in memory, every command on it, and its writes),
   `store/load.ts` (reading packages and records off disk, and the load report naming each one

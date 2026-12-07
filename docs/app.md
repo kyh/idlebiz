@@ -52,6 +52,20 @@ which only that run's sandbox reaches, and what it does is the run's.
   it on a fresh handoff when a launch at login never did. Each boot binds a port of its own, so
   nothing of the page is kept between boots (`no-store`), and the page keeps nothing in the
   browser's storage.
+- **The founder's commands.** `idlebiz status`, `inbox`, `approve`, `deny`, `answer`, `connect`,
+  `autopilot`, `tell`, `watch` and `found` (`commands/founder.ts`) are a second client of the same
+  contract, so the window is one view of main among others and the founder's own agent can run
+  the company from a terminal. Main writes `<root>/founder-door.json` once its page serves (mode
+  600: the page's origin, main's pid and a bearer minted per boot, `server/founder-door.ts`) and
+  takes it away as it quits; a command reads it from `IDLEBIZ_ROOT_DIR`'s save, else
+  `~/.idlebiz`, and calls `/rpc` with `Authorization: Bearer`. Main takes that bearer only from a
+  request no browser stamped (no `Origin`, no `Sec-Fetch-Site`), so a page that learned it cannot
+  spend it, and the door file is host-only, which no run reads, on a port no run reaches
+  ([A run's sandbox](sandbox.md#a-runs-sandbox)). A key is pasted at a hidden prompt or piped in, never an
+  argument a shell's history keeps. `approve` asks the person at a terminal to type `approve` and
+  refuses without one, since an agent's shell has none: a tripwire, not a boundary, so the
+  window's Approve stays where a sign-off is read; `deny` needs no terminal. An installed
+  IdleBiz's command is the launcher it writes at each boot, `~/.idlebiz/bin/idlebiz`.
 - **The relay.** The shell starts main on node (`shell/main-process.ts`): `node
   <server>/dist/index.js serve`, where `<server>` is `Contents/Resources/server` in the .app and
   `apps/cli` in a checkout (`shell/runtime.ts`). It reaches no part of the page's API: it talks to

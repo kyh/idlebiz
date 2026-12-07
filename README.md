@@ -34,6 +34,20 @@ signed-in `claude` or `codex` CLI on PATH. Runs bill that login.
    question) reaches you as a notification. Buying a domain, DNS records, refunds and anything
    only a human can do arrive as action cards.
 
+**From a terminal, or your own agent.** The window is one view; `idlebiz` is another, calling
+the IdleBiz running (`~/.idlebiz/bin/idlebiz` once the app has started, or
+`node apps/cli/dist/index.js` from a clone; `IDLEBIZ_ROOT_DIR` picks the save):
+
+```sh
+idlebiz found --name Acme --idea "invoicing for freelance designers"
+pbpaste | idlebiz connect vercel        # also stripe, neon, printful, email --from you@acme.com
+idlebiz status                          # the company at a glance
+idlebiz watch                           # follow the office until Ctrl-C
+idlebiz inbox                           # what waits on you
+idlebiz tell "@mara focus on the first sale"
+idlebiz approve <task>                  # types a confirmation: a person at a terminal only
+```
+
 How each piece works is in `docs/`: [bets](docs/bets.md), [keys](docs/keys.md),
 [runs](docs/runs.md), [the save](docs/save.md).
 
@@ -41,8 +55,9 @@ How each piece works is in `docs/`: [bets](docs/bets.md), [keys](docs/keys.md),
 
 - `apps/desktop` — the game: an Electron app, a shell around a React + Phaser page.
 - `apps/cli` — the `idlebiz` binary: `idlebiz serve` is main, the node process that runs the
-  company, which the app runs as its child and which serves the page; every other verb is a
-  company tool the employees call.
+  company, which the app runs as its child and which serves the page; the founder's verbs
+  (`status`, `inbox`, `approve`…) call the main running; every other verb is a company tool the
+  employees call.
 - `apps/web` — the landing page (Next.js), styled with the game's pixel-UI kit.
   Download button resolves the latest `.dmg` from GitHub releases.
 - `packages/domain`, `packages/contract` — the vocabulary both sides share, and the page's

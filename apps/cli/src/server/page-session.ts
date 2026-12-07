@@ -3,6 +3,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 export const SESSION_COOKIE = "idlebiz_session";
 export const HANDOFF_TTL_MS = 5 * 60_000;
 const SECRET_BYTES = 32;
+const BEARER = "Bearer ";
 
 const mintSecret = () => randomBytes(SECRET_BYTES).toString("base64url");
 
@@ -22,12 +23,15 @@ const cookieValues = (header: string | undefined, name: string) =>
 
 interface PageSession {
   signedIn: (cookieHeader?: string) => boolean;
+  founderToken: string;
+  founderCalls: (authorization: string) => boolean;
   mintHandoff: () => string;
   redeemHandoff: (nonce: string) => string | null;
 }
 
 export const createPageSession = (now: () => number = Date.now) => {
   const secret = mintSecret();
+  const founderToken = mintSecret();
   const handoffs = new Map<string, number>();
 
   const dropExpired = () => {
@@ -41,6 +45,10 @@ export const createPageSession = (now: () => number = Date.now) => {
   };
 
   const session: PageSession = {
+    founderCalls: (authorization) =>
+      authorization.startsWith(BEARER) &&
+      sameSecret(authorization.slice(BEARER.length), founderToken),
+    founderToken,
     mintHandoff: () => {
       dropExpired();
       const nonce = mintSecret();
@@ -84,3 +92,13 @@ export const fromOwnOrigin = (request: {
   request.secFetchSite === undefined
     ? request.originHeader === request.origin
     : request.secFetchSite === "same-origin" || request.secFetchSite === "none";
+
+/**
+ * Whether a request came from a program rather than a page: a browser stamps every fetch a page
+ * makes with an Origin or with fetch metadata, and a command sends neither, so a page that learned
+ * the founder's token still cannot spend it.
+ */
+export const fromCommand = (request: {
+  originHeader?: string | undefined;
+  secFetchSite?: string | undefined;
+}) => request.originHeader === undefined && request.secFetchSite === undefined;

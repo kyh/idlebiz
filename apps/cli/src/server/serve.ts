@@ -33,6 +33,7 @@ import { openedAtLogin } from "./login-item.ts";
 import { metricsPulse } from "./metrics-pulse.ts";
 import { createPageRouter } from "./page-router.ts";
 import { devPageOrigin, startPageServer } from "./page-server.ts";
+import { closeFounderDoor, openFounderDoor } from "./founder-door.ts";
 import type { PageServer, PageSource } from "./page-server.ts";
 import { launchRoot, openSave, rootDir, runBinDir } from "./paths.ts";
 import { readPrintFile } from "./print-listing.ts";
@@ -164,6 +165,11 @@ const quit = async () => {
       await stopAgents();
     } finally {
       controlPlane.stop();
+
+      if (page !== null) {
+        closeFounderDoor(rootDir());
+      }
+
       await page?.stop();
       claim?.release();
     }
@@ -240,6 +246,11 @@ const boot = async (launch: Launch) => {
   });
 
   page = served;
+  openFounderDoor(rootDir(), {
+    origin: served.origin,
+    pid: process.pid,
+    token: served.founderToken,
+  });
 
   activityEvents.on("activity", (e) => {
     broadcast("activity", e);

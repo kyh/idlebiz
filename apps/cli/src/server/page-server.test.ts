@@ -220,6 +220,30 @@ describe("main's page server", () => {
     assert.equal(unknown.status, 404);
   });
 
+  it("answers the founder's commands on their bearer, never a page that carries it", async () => {
+    const server = await built();
+
+    const call = (headers: Record<string, string>) =>
+      ask(server.port, {
+        body: JSON.stringify({ json: null }),
+        headers: { "content-type": "application/json", ...headers },
+        method: "POST",
+        path: `${RPC_PREFIX}/company/get`,
+      });
+
+    const bearer = `Bearer ${server.founderToken}`;
+    const wrong = await call({ authorization: "Bearer not-it" });
+    assert.equal(wrong.status, 401);
+    const fromPage = await call({ authorization: bearer, origin: server.origin });
+    assert.equal(fromPage.status, 403);
+    const fetched = await call({ authorization: bearer, "sec-fetch-site": "same-origin" });
+    assert.equal(fetched.status, 403);
+    assert.deepEqual(calls, []);
+    const command = await call({ authorization: bearer });
+    assert.equal(command.status, 200);
+    assert.deepEqual(calls, [`${RPC_PREFIX}/company/get`]);
+  });
+
   it("ends a page's open event stream as it stops", async () => {
     const server = await built();
     const cookie = await signIn(server);

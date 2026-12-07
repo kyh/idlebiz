@@ -4,6 +4,7 @@ import {
   HANDOFF_TTL_MS,
   SESSION_COOKIE,
   createPageSession,
+  fromCommand,
   fromOwnOrigin,
   loopbackOrigin,
 } from "./page-session.ts";
@@ -19,6 +20,21 @@ const cookieOf = (setCookie: string | null) => {
 };
 
 describe("the page's session", () => {
+  it("takes the founder's token as a bearer alone, never as a cookie", () => {
+    const session = createPageSession();
+    assert.equal(session.founderCalls(`Bearer ${session.founderToken}`), true);
+    assert.equal(session.founderCalls(session.founderToken), false);
+    assert.equal(session.founderCalls(`Bearer ${session.founderToken}x`), false);
+    assert.equal(session.signedIn(`${SESSION_COOKIE}=${session.founderToken}`), false);
+    assert.equal(createPageSession().founderCalls(`Bearer ${session.founderToken}`), false);
+  });
+
+  it("calls a request a command's only when no browser stamped it", () => {
+    assert.equal(fromCommand({}), true);
+    assert.equal(fromCommand({ originHeader: "http://127.0.0.1:1" }), false);
+    assert.equal(fromCommand({ secFetchSite: "none" }), false);
+  });
+
   it("signs a page in once per handoff, with a cookie no script reads", () => {
     const session = createPageSession();
     const nonce = session.mintHandoff();
