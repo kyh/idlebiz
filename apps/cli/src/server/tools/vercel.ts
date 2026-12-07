@@ -6,7 +6,7 @@ import { unshippableIn } from "../deploy.ts";
 import type { DeployTarget } from "../deploy.ts";
 import { publicPrefixOf, publicValueRefusal } from "../env-name.ts";
 import { RefusalError } from "../refusal.ts";
-import { VERCEL_TOKEN } from "../vault/names.ts";
+import { NEON_API_KEY, VERCEL_TOKEN } from "../vault/names.ts";
 import { getSecret, heldKeyIn, heldKeys } from "../vault/vault.ts";
 import * as store from "../store/store.ts";
 import { holdsStripeSecretKey } from "../stripe-api.ts";
@@ -18,7 +18,14 @@ import {
   teamSetEnv,
   unshippableEnvValues,
 } from "../vercel-env.ts";
-import { define, holdOnFounder, post, productFor, requireSignOff } from "./define.ts";
+import {
+  define,
+  holdOnFounder,
+  needIntegration,
+  post,
+  productFor,
+  requireSignOff,
+} from "./define.ts";
 import type { RunContext, Tool } from "./define.ts";
 
 const VERCEL_WAITING =
@@ -137,6 +144,8 @@ const offerLine = (offer: Exclude<DomainOffer, { kind: "refused" }>) => {
     }
   }
 };
+
+const DATABASE_URL = "DATABASE_URL";
 
 const recordLine = (record: DnsRecord) => `${record.type} ${record.domain} → ${record.value}`;
 
@@ -276,6 +285,71 @@ export const VERCEL_TOOLS = {
         return unreachable(attached);
       }
     }
+  }),
+  create_database: define(TOOL_SPECS.create_database, async (ctx, { product: named }) => {
+    const product = productNamed(ctx, named);
+
+    if (product.vercel === null) {
+      throw new RefusalError(
+        `${product.name} has no Vercel project yet: deploy it first, which makes one, then create its database.`,
+      );
+    }
+
+    const binding = product.vercel;
+
+    if (teamSetEnv(product, binding.projectId, DATABASE_URL)) {
+      throw new RefusalError(
+        `${product.name} already has a database: its server reads process.env.${DATABASE_URL}.`,
+      );
+    }
+
+    const key =
+      getSecret(NEON_API_KEY) ??
+      needIntegration(
+        ctx,
+        "neon",
+        `to give ${product.name} a Postgres database`,
+        "IdleBiz has no Neon key: the founder has a Neon card waiting that takes them to the Budget panel to add one. Continue with what you can — this task resumes automatically once it is saved.",
+        "IdleBiz has no Neon key.",
+      );
+
+    const token = requireVercelToken(ctx, product.id, `to set ${product.name}'s database URL`);
+    await requireLiveVercelToken(ctx, product, token, `while giving ${product.name} a database`);
+
+    const made = await ctx.createDatabase(key, `idlebiz-${product.id}`);
+
+    if (made.kind === "refused") {
+      return needIntegration(
+        ctx,
+        "neon",
+        "Neon turned IdleBiz's key away: paste a new one",
+        "Neon turned IdleBiz's key away: the founder has a Neon card waiting to paste a new one. Continue with what you can — this task resumes automatically once it is saved.",
+        "Neon turned IdleBiz's key away.",
+      );
+    }
+
+    if (made.kind === "failed") {
+      throw new RefusalError(`No database was made for ${product.name}: ${made.reason}`);
+    }
+
+    const set = await ctx.setEnv({
+      binding,
+      name: DATABASE_URL,
+      replaces: false,
+      token,
+      value: made.url,
+    });
+
+    if (!set.ok) {
+      throw new RefusalError(
+        `Neon made ${product.name}'s database (project ${made.projectId}), but Vercel did not take its URL: ${set.error}. Ask the founder, with an ask_boss action, to copy its pooled connection URL from the Neon Console into ${binding.projectName}'s ${DATABASE_URL} on Vercel.`,
+      );
+    }
+
+    await keepEnvValue(product, binding.projectId, DATABASE_URL, made.url);
+    post(ctx, `🗄️ ${product.name} has a Postgres database`);
+
+    return `${product.name} has a Postgres database (Neon project ${made.projectId}). ${DATABASE_URL} is set on ${binding.projectName} for production and preview and takes effect on the next deploy; server code reads process.env.${DATABASE_URL}. Create its tables from code that runs on Vercel, and never write the URL into a file: deploy refuses a folder that holds it.`;
   }),
   set_env: define(TOOL_SPECS.set_env, async (ctx, { name, value, product: named }) => {
     const productId = productFor(ctx, named);

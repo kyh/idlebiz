@@ -7,6 +7,7 @@ const unasked = (what: string) => () =>
 export const unaskedIntegrations: Integrations = {
   attachDomain: unasked("attached a domain"),
   checkVercelToken: unasked("checked the Vercel token"),
+  createDatabase: unasked("made a database"),
   createPaymentLink: unasked("made a payment link"),
   createPrintLink: unasked("listed a print"),
   deploy: unasked("deployed"),

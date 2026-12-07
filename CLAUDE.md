@@ -76,6 +76,9 @@ orient a reader and link into them, never telling a mechanic again.
 - **No tool buys a domain**: registering spends the founder's money and names them as
   registrant, whose address IdleBiz would otherwise keep, so the team finds and prices one and the
   founder buys it from an action card; attaching it is a tool.
+- **A product's database URL never reaches a run**: main makes it with the founder's Neon key and
+  hands it to Vercel as a server-only value, so a run builds against `process.env.DATABASE_URL`
+  and no workspace file or prompt can leak a credential to the founder's data.
 - **VC sells information, never investment**: taking money as an investment or selling a security
   is regulated, and Stripe forbids it.
 

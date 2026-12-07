@@ -20,12 +20,13 @@ export const spriteSeedFor = (role: string, name: string, salt = "") =>
   `${role}-${name}-${Date.now().toString(36)}${salt}`;
 
 /** What an integration ask waits on; `stripe` is the founder's own key, which charges and reads revenue. */
-export const INTEGRATION_KINDS = ["vercel", "stripe", "printful", "email"] as const;
+export const INTEGRATION_KINDS = ["vercel", "stripe", "printful", "email", "neon"] as const;
 
 export type IntegrationKind = (typeof INTEGRATION_KINDS)[number];
 
 export const INTEGRATION_LABELS = {
   email: "Email",
+  neon: "Neon",
   printful: "Printful",
   stripe: "Stripe",
   vercel: "Vercel",
@@ -48,7 +49,7 @@ export const BlockedAskSchema = z.discriminatedUnion("type", [
     integration: z.enum(INTEGRATION_KINDS),
     /**
      * The product whose Vercel project answers a Vercel ask, which a run may name other than its
-     * own; null for the company's own keys (Stripe, Printful, email) and a Vercel ask any product answers.
+     * own; null for the company's own keys (Stripe, Printful, email, Neon) and a Vercel ask any product answers.
      */
     productId: z.string().nullable(),
     reason: z.string(),

@@ -15,6 +15,7 @@ import type { RunnerPool } from "../agents/runner-pool.ts";
 import { postToRoom } from "../company-actions.ts";
 import type { Deployer } from "../deploy.ts";
 import type { DomainAttacher, DomainOfferReader } from "../domains.ts";
+import type { DatabaseMaker } from "../neon.ts";
 import type { sendEmail } from "../email.ts";
 import { report } from "../lib/report.ts";
 import type { PrintFileRead } from "../print-listing.ts";
@@ -55,6 +56,8 @@ export interface Integrations {
   domainOffer: DomainOfferReader;
   /** Add a domain to a product's Vercel project. */
   attachDomain: DomainAttacher;
+  /** Make a Postgres database on Neon. */
+  createDatabase: DatabaseMaker;
   /** Send a mail as the company through Resend. */
   sendEmail: typeof sendEmail;
 }
