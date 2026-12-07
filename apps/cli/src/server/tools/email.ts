@@ -1,3 +1,5 @@
+import { listContacts, noteContact } from "../contacts.ts";
+import type { Contact } from "@repo/domain/contacts";
 import { emailCredential, inboxMail, sentSince } from "../email.ts";
 import type { InboundMail } from "../email.ts";
 import { RefusalError } from "../refusal.ts";
@@ -25,7 +27,40 @@ const mailLines = (mail: InboundMail) =>
     mail.text,
   ].join("\n");
 
+const contactLine = (contact: Contact) => {
+  const who = contact.name === null ? contact.email : `${contact.name} <${contact.email}>`;
+  const { bought, mailed, wrote } = contact.touches;
+
+  const bits = [
+    bought > 0
+      ? `bought ${bought}x${contact.product === null ? "" : ` (${contact.product})`}`
+      : null,
+    wrote > 0 ? `wrote ${wrote}x` : null,
+    mailed > 0 ? `mailed ${mailed}x` : null,
+  ].filter((bit) => bit !== null);
+
+  const notes = contact.notes.slice(-3).map((n) => `\n  · ${n.by}: ${n.text}`);
+
+  return `${who} — ${bits.join(", ") || "no dealings yet"}, last ${new Date(contact.lastSeen).toISOString().slice(0, 10)}${notes.join("")}`;
+};
+
 export const EMAIL_TOOLS = {
+  note_contact: define(TOOL_SPECS.note_contact, (ctx, { email, name, note }) => {
+    noteContact(email.toLowerCase(), ctx.employee.name, note, name ?? null);
+
+    return `Noted on ${email.toLowerCase()}.`;
+  }),
+  read_contacts: define(TOOL_SPECS.read_contacts, (_ctx, { limit, query }) => {
+    const contacts = listContacts(query ?? null, limit ?? 10);
+
+    if (contacts.length === 0) {
+      return query === undefined
+        ? "Nobody yet: people appear here once they write the inbox, are mailed or pay."
+        : `Nobody matches "${query}".`;
+    }
+
+    return contacts.map(contactLine).join("\n");
+  }),
   read_inbox: define(TOOL_SPECS.read_inbox, (_ctx, { from, limit }) => {
     if (emailCredential() === null) {
       return "The company has no inbox yet: once the founder sets up its email, mail customers send it lands here.";

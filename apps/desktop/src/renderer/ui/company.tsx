@@ -8,6 +8,7 @@ import { RichText } from "#/renderer/ui/linkify.tsx";
 import { Modal } from "#/renderer/ui/modal.tsx";
 import { BRAND_FILE, PLAN_FILE } from "@repo/domain/library";
 import type { LibraryEntry, PlanProgress } from "@repo/domain/library";
+import type { Contact } from "@repo/domain/contacts";
 import { errorMessage } from "@repo/domain/errors";
 import { formatDate } from "@repo/domain/format";
 import { cn } from "cn";
@@ -27,6 +28,56 @@ const fileQuery = (path: string) =>
     refetchOnMount: "always",
     staleTime: 0,
   }) as const;
+
+const contactsQuery = {
+  ...orpc.contacts.list.queryOptions(),
+  refetchInterval: LIBRARY_REFRESH_MS,
+  refetchOnMount: "always",
+  staleTime: 0,
+} as const;
+
+const dealings = ({ touches, product }: Contact) =>
+  [
+    touches.bought > 0 ? `💵 ${touches.bought}${product === null ? "" : ` ${product}`}` : null,
+    touches.wrote > 0 ? `📨 ${touches.wrote}` : null,
+    touches.mailed > 0 ? `📧 ${touches.mailed}` : null,
+  ]
+    .filter((bit) => bit !== null)
+    .join(" · ");
+
+const Contacts = () => {
+  const contacts = useQuery(contactsQuery);
+
+  if (contacts.isError) {
+    return <div className="text-sm text-danger">{errorMessage(contacts.error)}</div>;
+  }
+
+  if (contacts.data?.length === 0) {
+    return (
+      <div className="text-sm text-fg-dim">
+        Nobody yet: people appear once they write in, are mailed or pay.
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-h-56 space-y-1 overflow-y-auto">
+      {contacts.data?.map((contact) => (
+        <div key={contact.email} className="px-inset px-3 py-2 text-sm">
+          <div className="flex justify-between gap-2">
+            <span className="truncate text-fg select-text">
+              {contact.name === null ? contact.email : `${contact.name} · ${contact.email}`}
+            </span>
+            <span className="shrink-0 text-xs text-fg-dim">{dealings(contact)}</span>
+          </div>
+          {contact.notes.at(-1) ? (
+            <div className="truncate text-xs text-fg-mid">{contact.notes.at(-1)?.text}</div>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  );
+};
 
 const PlanBar = ({ plan }: { plan: PlanProgress | null }) => {
   if (plan === null) {
@@ -188,6 +239,10 @@ export const CompanyPanel = ({ onClose }: { onClose: () => void }) => {
               />
             ))}
           </div>
+        </div>
+        <div>
+          <div className="px-label mb-2 text-fg-dim">People</div>
+          <Contacts />
         </div>
         <div>
           <div className="px-label mb-2 text-fg-dim">Tell the team</div>

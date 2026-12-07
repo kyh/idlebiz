@@ -132,3 +132,24 @@ describe("read_inbox", () => {
     assert.ok(!dana.includes("body second"));
   });
 });
+
+describe("the team's contact book", () => {
+  it("keeps a teammate's note on a person and reads it back with their dealings", async () => {
+    const { ctx } = mailingRun();
+
+    const empty = await answerText(ctx, "read_contacts", {});
+
+    assert.ok(empty.startsWith("Nobody yet"));
+
+    await answerText(ctx, "note_contact", {
+      email: "Dana@Example.com",
+      name: "Dana",
+      note: "Wants a team plan",
+    });
+
+    const read = await answerText(ctx, "read_contacts", { query: "team" });
+
+    assert.ok(read.startsWith("Dana <dana@example.com> — no dealings yet"));
+    assert.ok(read.includes("· Priya: Wants a team plan"));
+  });
+});

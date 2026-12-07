@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import * as store from "./store/store.ts";
 import { postToRoom, raiseOrderCard } from "./company-actions.ts";
 import { noteCompanyEvent } from "./company-events.ts";
+import { touchContact } from "./contacts.ts";
 import { report } from "./lib/report.ts";
 import { VARIANT_FIELD } from "./stripe-links.ts";
 import { STRIPE_SECRET_KEY } from "./vault/names.ts";
@@ -134,8 +135,13 @@ const keepUnreadable = (
   }
 };
 
-const noteSale = (orderId: string, productId: string, text: string) => {
-  noteCompanyEvent({ at: Date.now(), id: `sale:${orderId}`, kind: "sale", productId, text });
+const noteSale = (orderId: string, productId: string, text: string, email: string | null) => {
+  const at = Date.now();
+  noteCompanyEvent({ at, id: `sale:${orderId}`, kind: "sale", productId, text });
+
+  if (email !== null) {
+    touchContact(email, "bought", at, productId);
+  }
 };
 
 const sinceOff = (state: LinkState) =>
@@ -169,7 +175,7 @@ const take = (session: CheckoutSession, listing: Listing) => {
   postToRoom({ kind: "office" }, text);
 
   if (session.livemode) {
-    noteSale(paid.id, listing.productId, text);
+    noteSale(paid.id, listing.productId, text, paid.email);
   }
 };
 
@@ -204,7 +210,7 @@ const takeLinkSale = (session: CheckoutSession, productId: string) => {
 
   const text = order.delivery === null ? `${sold}.` : `${sold}: the founder delivers it.`;
   postToRoom({ kind: "office" }, text);
-  noteSale(order.id, productId, `${text} Buyer: ${order.email ?? "no email given"}.`);
+  noteSale(order.id, productId, `${text} Buyer: ${order.email ?? "no email given"}.`, order.email);
 };
 
 type SoldOn =

@@ -10,6 +10,7 @@
     "./character-frame": "./src/character-frame.ts",
     "./character-seed": "./src/character-seed.ts",
     "./company-events": "./src/company-events.ts",
+    "./contacts": "./src/contacts.ts",
     "./digest": "./src/digest.ts",
     "./domain": "./src/domain.ts",
     "./errors": "./src/errors.ts",

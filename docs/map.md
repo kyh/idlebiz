@@ -78,7 +78,8 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   kept print order to Printful), `order-card.ts` (how the founder's order cards name an order),
   `printful-token.ts` (the Printful token the founder enters and the one store it sells
   through, kept as one credential), `neon.ts` (the Neon key and the project
-  `create_database` makes), `email.ts` (the company's Resend setup, `send_email`'s send
+  `create_database` makes), `contacts.ts` (the contact book main keeps from
+  mail and orders), `email.ts` (the company's Resend setup, `send_email`'s send
   and the inbox read on the pulse), `print-listing.ts` (what `sell_print` checks before it
   lists), `vault/` (IdleBiz's keys: the Keychain's through the shell, or a development launch's file), `metrics.ts`, `tray.ts`, `login-item.ts` (open at login), `updates.ts`
   (when the founder hears of an update, and its install asked of the shell).

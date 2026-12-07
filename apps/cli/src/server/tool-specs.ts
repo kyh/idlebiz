@@ -66,6 +66,8 @@ const MAX_PRINT_VARIANTS = 6;
 
 const MAX_RECEIPTS = 5;
 
+const MAX_CONTACTS_READ = 30;
+
 const MAX_DOMAIN_LOOKUPS = 5;
 
 const MAX_MAIL_RECIPIENTS = 10;
@@ -278,6 +280,28 @@ export const TOOL_SPECS = {
     body: z.strictObject({ product: z.string().min(1).optional() }),
     doc: 'give your run\'s product (name another with `"product":"<slug>"`) a Postgres database of its own: IdleBiz makes a Neon project with the founder\'s key and sets its pooled connection URL as `DATABASE_URL` on the product\'s Vercel project, server-only, for production and preview. The product must have deployed once. Nobody on the team sees the URL: server code reads `process.env.DATABASE_URL`, so create tables from code that runs on Vercel (a migration in the build command, or on first request), never by hand. One database a product: a second call is refused.',
     example: {},
+    leadOnly: null,
+  }),
+  read_contacts: tool({
+    body: z.strictObject({
+      limit: z.number().int().min(1).max(MAX_CONTACTS_READ).optional(),
+      query: z.string().trim().min(1).max(200).optional(),
+    }),
+    doc: `the people the company has dealt with, most recent first: everyone who wrote its inbox, was mailed with send_email or paid, each with their name if known, how many times each happened, the product they bought, and the team's notes on them. \`"query":"<text>"\` keeps those whose address, name or notes have it; \`limit\` reads up to ${MAX_CONTACTS_READ} (10 unless set). Read it before writing to someone, so nobody is mailed twice for the same reason.`,
+    example: { query: "acme.com" },
+    leadOnly: null,
+  }),
+  note_contact: tool({
+    body: z.strictObject({
+      email: z.email().max(200),
+      name: z.string().trim().min(1).max(80).optional(),
+      note: z.string().trim().min(1).max(500),
+    }),
+    doc: "keep a note on a person for the whole team: what they asked for, what you promised, where they stand (a lead, a customer, not interested). read_contacts shows the latest notes. `name` records their name if you learned it.",
+    example: {
+      email: "dana@example.com",
+      note: "Wants a team plan; promised an answer by Friday.",
+    },
     leadOnly: null,
   }),
   send_email: tool({

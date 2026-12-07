@@ -79,6 +79,8 @@ orient a reader and link into them, never telling a mechanic again.
 - **A product's database URL never reaches a run**: main makes it with the founder's Neon key and
   hands it to Vercel as a server-only value, so a run builds against `process.env.DATABASE_URL`
   and no workspace file or prompt can leak a credential to the founder's data.
+- **The contact book is main's, fed by what it already reads**: mail in, mail out and paid
+  checkouts make a person, never a run's word, so nobody is invented into it; runs only add notes.
 - **VC sells information, never investment**: taking money as an investment or selling a security
   is regulated, and Stripe forbids it.
 

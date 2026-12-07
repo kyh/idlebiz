@@ -83,6 +83,17 @@ Any run writes there and main reads it unsandboxed, so main reads only plain fil
 library: a library folder that is itself a link, a file behind a linked folder, a link or a hard
 link is never listed or read, as team notes are read (`readTeamNotes`).
 
+## The contact book
+
+The people the company has dealt with are main's to keep, in `company/contacts.json`
+(`server/contacts.ts`, the record `@repo/domain/contacts`), from what main already reads: each
+inbound mail's sender (`readInbox`), each recipient of `send_email`, and each live buyer whose
+email a checkout gave (`noteSale` in `server/order-intake.ts`). One person is one lowercased
+address, counting how often each happened, the name a header gave and the product they bought;
+the newest 2000 are kept. Runs add notes with `note_contact`, the last 20 a person kept, and read
+the book with `read_contacts`; the Company panel lists it. Mail itself lives beside it under
+`company/mail/` ([Keys and what spends them](keys.md)).
+
 ## Activity and running state
 
 `publishActivity` (`server/activity.ts`) stamps, persists and fans out one `ActivityEvent`

@@ -108,6 +108,7 @@ export const mailDir = () => path.join(companyDir(), "mail");
 export const inboxDir = () => path.join(mailDir(), "inbox");
 export const inboxMailFile = (mailId: string) => path.join(inboxDir(), `${mailId}.json`);
 export const sentMailFile = () => path.join(mailDir(), "sent.jsonl");
+export const contactsFile = () => path.join(companyDir(), "contacts.json");
 
 export const retiredDir = () => path.join(companyDir(), "retired");
 

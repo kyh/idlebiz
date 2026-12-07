@@ -5,6 +5,7 @@ import type { emailSetupInput } from "@repo/contract/email-contract";
 import type { EmailStatus } from "@repo/domain/integrations";
 import { jsonValueSchema } from "@repo/domain/json";
 import { noteCompanyEvent } from "./company-events.ts";
+import { touchContact } from "./contacts.ts";
 import { appendJsonl, readJsonFile, readJsonlTail, writeJsonFile } from "./lib/fs.ts";
 import { HttpError, fetchOk } from "./lib/http.ts";
 import { report } from "./lib/report.ts";
@@ -157,14 +158,13 @@ export const sendEmail = async (credential: EmailCredential, mail: OutgoingMail,
     throw new Error("Resend answered a send with no id");
   }
 
+  const at = Date.now();
   mkdirSync(mailDir(), { recursive: true });
-  appendJsonl(sentMailFile(), {
-    at: Date.now(),
-    by,
-    id: sent.data.id,
-    subject: mail.subject,
-    to: mail.to,
-  });
+  appendJsonl(sentMailFile(), { at, by, id: sent.data.id, subject: mail.subject, to: mail.to });
+
+  for (const to of mail.to) {
+    touchContact(to, "mailed", at);
+  }
 
   return sent.data.id;
 };
@@ -265,6 +265,7 @@ export const readInbox = async () => {
   for (const { id } of fresh) {
     try {
       const mail = await keepInbound(credential.key, id);
+      touchContact(mail.from, "wrote", mail.receivedAt);
       noteCompanyEvent({
         at: mail.receivedAt,
         id: `mail:${mail.id}`,
