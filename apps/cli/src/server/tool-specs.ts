@@ -6,6 +6,7 @@ import {
   MIN_BET_TARGET,
 } from "@repo/domain/bets";
 import { INTEGRATION_KINDS, KillReasonSchema, ProductDraftSchema } from "@repo/domain/domain";
+import { DomainNameSchema } from "./domains.ts";
 import { EnvNameSchema } from "./env-name.ts";
 import { formatUsd } from "@repo/domain/format";
 import type { JsonValue } from "@repo/domain/json";
@@ -64,6 +65,8 @@ export const MAX_ENV_VALUE_BYTES = MAX_REQUEST_BYTES - 4 * 1024;
 const MAX_PRINT_VARIANTS = 6;
 
 const MAX_RECEIPTS = 5;
+
+const MAX_DOMAIN_LOOKUPS = 5;
 
 const MAX_MAIL_RECIPIENTS = 10;
 
@@ -251,6 +254,24 @@ export const TOOL_SPECS = {
     body: z.strictObject({ product: z.string().min(1).optional() }),
     doc: "the latest paid orders on your run's product (name another with `\"product\":\"<slug>\"`), through sell_print's listings and create_payment_link's links: each buyer's email, and for a print their name and shipping address, what they bought and paid, and where it stands, so you can answer a buyer; for a retired product, where each of its payment links stands. IdleBiz sends each print to Printful itself, and hands the founder a card for each paid link that names a delivery; refunds, and anything Printful needs a person for, are the founder's, who has a card for each order that needs them.",
     example: {},
+    leadOnly: null,
+  }),
+  find_domain: tool({
+    body: z.strictObject({
+      domains: z
+        .array(DomainNameSchema)
+        .min(1)
+        .max(MAX_DOMAIN_LOOKUPS)
+        .refine((names) => new Set(names).size === names.length, "name each domain once"),
+    }),
+    doc: `whether each of up to ${MAX_DOMAIN_LOOKUPS} domains is free to register and what it costs, read through Vercel's registrar with the founder's token. Registering one spends the founder's money and names them as its registrant, so no tool buys one: pick the best free name, then hand the founder an ask_boss action to buy it on Vercel, naming the domain and the price this answered. Once they answer Done, attach_domain points it at the product.`,
+    example: { domains: ["acme.dev", "getacme.com"] },
+    leadOnly: null,
+  }),
+  attach_domain: tool({
+    body: z.strictObject({ domain: DomainNameSchema, product: z.string().min(1).optional() }),
+    doc: 'point a domain the founder owns on Vercel at your run\'s product (name another with `"product":"<slug>"`): it becomes a production domain of the product\'s Vercel project, so the product is served there and its bets count visitors who land there. The product must have deployed once. The founder signs off, as on a deploy: the first call is held, and calling again once they answer attaches it. The answer says whether Vercel serves it already or names the DNS record the founder must add where the domain is registered: hand that to them as an ask_boss action.',
+    example: { domain: "acme.dev" },
     leadOnly: null,
   }),
   send_email: tool({

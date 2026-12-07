@@ -15,6 +15,7 @@ import { setAutopilot } from "./company-actions.ts";
 import { switchOffBeforeReset } from "./reset-links.ts";
 import { controlPlane } from "./control-plane.ts";
 import { deployToVercel } from "./deploy.ts";
+import { attachDomain, domainOffer } from "./domains.ts";
 import { sendEmail } from "./email.ts";
 import { founderActions } from "./founder-actions.ts";
 import { askForInbox } from "./inbox-opening.ts";
@@ -53,10 +54,12 @@ initLog();
 openSave(launchRoot(process.env));
 
 const integrations: Integrations = {
+  attachDomain,
   checkVercelToken: validateToken,
   createPaymentLink: stripePaymentLink,
   createPrintLink: stripeShippedLink,
   deploy: deployToVercel,
+  domainOffer,
   printCatalog: printfulCatalog,
   productionHosts,
   quotePrint: printfulQuote,

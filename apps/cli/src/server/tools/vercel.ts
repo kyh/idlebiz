@@ -1,5 +1,7 @@
 import type { Product, VercelBinding } from "@repo/domain/domain";
-import { errorMessage } from "@repo/domain/errors";
+import { errorMessage, unreachable } from "@repo/domain/errors";
+import { formatUsd } from "@repo/domain/format";
+import type { DnsRecord, DomainOffer } from "../domains.ts";
 import { unshippableIn } from "../deploy.ts";
 import type { DeployTarget } from "../deploy.ts";
 import { publicPrefixOf, publicValueRefusal } from "../env-name.ts";
@@ -98,6 +100,46 @@ export const productHosts = async (
 export const domainsLabel = (hosts: readonly string[]) =>
   hosts.length === 0 ? "none yet" : hosts.join(", ");
 
+const productNamed = (ctx: RunContext, named: string | undefined) => {
+  const productId = productFor(ctx, named);
+
+  if (productId === null) {
+    throw new RefusalError("There is no product yet — create_product first.");
+  }
+
+  const product = store.getProduct(productId);
+
+  if (!product) {
+    throw new RefusalError(store.noSuchProduct(productId));
+  }
+
+  return product;
+};
+
+const offerLine = (offer: Exclude<DomainOffer, { kind: "refused" }>) => {
+  switch (offer.kind) {
+    case "taken": {
+      return `${offer.domain}: taken.`;
+    }
+
+    case "free": {
+      const term = offer.years === 1 ? "the first year" : `the first ${offer.years} years`;
+
+      return `${offer.domain}: free, ${formatUsd(offer.priceUsd)} for ${term}, then ${formatUsd(offer.renewalUsd)} a year.`;
+    }
+
+    case "unreadable": {
+      return `${offer.domain}: Vercel could not say (${offer.reason}).`;
+    }
+
+    default: {
+      return unreachable(offer);
+    }
+  }
+};
+
+const recordLine = (record: DnsRecord) => `${record.type} ${record.domain} → ${record.value}`;
+
 export const VERCEL_TOOLS = {
   deploy: define(TOOL_SPECS.deploy, async (ctx) => {
     const { productId } = ctx.run;
@@ -166,6 +208,74 @@ export const VERCEL_TOOLS = {
         : `${deployed.alias} (this deployment: ${deployed.url})`;
 
     return `Deployed ${product.name} to production: ${live}${bindNote}`;
+  }),
+  find_domain: define(TOOL_SPECS.find_domain, async (ctx, { domains }) => {
+    const product = productNamed(ctx, undefined);
+    const token = requireVercelToken(ctx, product.id, `to look up domains for ${product.name}`);
+    const scope = { teamId: product.vercel?.teamId ?? null, token };
+    const offers = await Promise.all(domains.map((domain) => ctx.domainOffer(scope, domain)));
+    const lines: string[] = [];
+
+    for (const offer of offers) {
+      if (offer.kind === "refused") {
+        return vercelTurnedAway(ctx, product, "while looking up domains");
+      }
+
+      lines.push(offerLine(offer));
+    }
+
+    return `${lines.join("\n")}\nNo tool buys a domain: hand the founder an ask_boss action to buy the one you pick on Vercel, at the price above, then attach_domain it.`;
+  }),
+  attach_domain: define(TOOL_SPECS.attach_domain, async (ctx, { domain, product: named }) => {
+    const product = productNamed(ctx, named);
+
+    if (product.vercel === null) {
+      throw new RefusalError(
+        `${product.name} has no Vercel project yet: deploy it first, which makes one, then attach ${domain}.`,
+      );
+    }
+
+    const binding = product.vercel;
+    const token = requireVercelToken(ctx, product.id, `to attach ${domain} to ${product.name}`);
+    await requireLiveVercelToken(ctx, product, token, `while attaching ${domain}`);
+    requireSignOff(
+      ctx,
+      `serve ${product.id} at ${domain} on Vercel project ${binding.projectName}`,
+      "deploy",
+    );
+
+    const attached = await ctx.attachDomain(binding, token, domain);
+
+    switch (attached.kind) {
+      case "refused": {
+        return vercelTurnedAway(ctx, product, `while attaching ${domain}`);
+      }
+
+      case "failed": {
+        throw new RefusalError(`${domain} was not attached to ${product.name}: ${attached.reason}`);
+      }
+
+      case "verified": {
+        post(ctx, `🌐 ${product.name} is served at ${domain}`);
+
+        return `${domain} now serves ${product.name}'s production deploys. Link to https://${domain} from now on, and set PRODUCT.md's entry to it.`;
+      }
+
+      case "unverified": {
+        post(ctx, `🌐 ${domain} added to ${product.name}, waiting on DNS`);
+
+        const records =
+          attached.records.length === 0
+            ? "Vercel named no record: the founder points the domain's nameservers at Vercel, or adds the A or CNAME record Vercel's dashboard shows for it."
+            : `The founder adds this DNS record where the domain is registered:\n${attached.records.map(recordLine).join("\n")}`;
+
+        return `${domain} was added to ${product.name}'s Vercel project, but Vercel cannot verify it yet. ${records}\nHand that to the founder as an ask_boss action; Vercel serves the domain once it sees the record.`;
+      }
+
+      default: {
+        return unreachable(attached);
+      }
+    }
   }),
   set_env: define(TOOL_SPECS.set_env, async (ctx, { name, value, product: named }) => {
     const productId = productFor(ctx, named);

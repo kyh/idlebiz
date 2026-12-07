@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BadRequestError } from "@repo/domain/errors";
 import type { DeployRequest } from "../deploy.ts";
+import type { AttachResult } from "../domains.ts";
 import type { EnvRequest, EnvResult } from "../vercel-env.ts";
 import type { RunContext } from "./define.ts";
 import {
@@ -643,5 +644,103 @@ describe("set_env", () => {
     }
 
     assert.deepEqual(sets, []);
+  });
+});
+
+const VERIFIED: AttachResult = { kind: "verified" };
+
+const domainRun = (attached: AttachResult = VERIFIED) => {
+  const run = runAs("priya");
+  const attaches: string[] = [];
+  const offers: string[] = [];
+
+  const ctx: RunContext = {
+    ...run.ctx,
+    attachDomain: (_binding, _token, domain) => {
+      attaches.push(domain);
+
+      return Promise.resolve(attached);
+    },
+    checkVercelToken: () => Promise.resolve({ account: "kai", kind: "valid" }),
+    domainOffer: (scope, domain) => {
+      offers.push(`${scope.teamId ?? "own"} ${domain}`);
+
+      return Promise.resolve(
+        domain === "acme.dev"
+          ? { domain, kind: "free", priceUsd: 12, renewalUsd: 15, years: 1 }
+          : { domain, kind: "taken" },
+      );
+    },
+    run: { ...run.ctx.run, productId: "acme" },
+  };
+
+  return { ...run, attaches, ctx, offers };
+};
+
+const ATTACH_ACTION = "serve acme at acme.dev on Vercel project acme-site";
+
+describe("find_domain", () => {
+  it("prices each free domain in the product's Vercel team and says no tool buys one", async () => {
+    connectVercel(root);
+    const { ctx, offers } = domainRun();
+    store.setProductVercel("acme", VERCEL);
+
+    const answer = await answerText(ctx, "find_domain", { domains: ["Acme.dev", "acme.com"] });
+
+    assert.deepEqual(offers, ["team_1 acme.dev", "team_1 acme.com"]);
+    assert.ok(answer.includes("acme.dev: free, $12.00 for the first year, then $15.00 a year."));
+    assert.ok(answer.includes("acme.com: taken."));
+    assert.ok(answer.includes("No tool buys a domain"));
+  });
+
+  it("leaves a Vercel card while Vercel is not connected", async () => {
+    const { asked, ctx, offers } = domainRun();
+
+    await answerText(ctx, "find_domain", { domains: ["acme.dev"] });
+
+    assert.partialDeepStrictEqual(asked, [{ integration: "vercel", productId: "acme" }]);
+    assert.deepEqual(offers, []);
+  });
+});
+
+describe("attach_domain", () => {
+  it("refuses a product that has never deployed", async () => {
+    connectVercel(root);
+    const { ctx, attaches } = domainRun();
+
+    const answer = await answerText(ctx, "attach_domain", { domain: "acme.dev" });
+
+    assert.ok(answer.includes("has no Vercel project yet"));
+    assert.deepEqual(attaches, []);
+  });
+
+  it("holds for the founder's sign-off, as a deploy does", async () => {
+    connectVercel(root);
+    const { asked, attaches, ctx } = domainRun();
+    store.setProductVercel("acme", VERCEL);
+
+    await answerText(ctx, "attach_domain", { domain: "acme.dev" });
+
+    assert.deepEqual(asked, [{ command: ATTACH_ACTION, rule: "deploy", type: "approval" }]);
+    assert.deepEqual(attaches, []);
+  });
+
+  it("attaches once signed, and names the DNS record Vercel waits on", async () => {
+    connectVercel(root);
+
+    const { attaches, ctx } = domainRun({
+      kind: "unverified",
+      records: [
+        { domain: "_vercel.acme.dev", type: "TXT", value: "vc-domain-verify=acme.dev,abc" },
+      ],
+    });
+
+    store.setProductVercel("acme", VERCEL);
+    store.grantApproval(ctx.run.taskId, ATTACH_ACTION);
+
+    const answer = await answerText(ctx, "attach_domain", { domain: "acme.dev" });
+
+    assert.deepEqual(attaches, ["acme.dev"]);
+    assert.ok(answer.includes("TXT _vercel.acme.dev → vc-domain-verify=acme.dev,abc"));
   });
 });
