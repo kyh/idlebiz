@@ -36,6 +36,9 @@ export const toolCacheDir = () => path.join(rootDir(), "cache");
 export const runBinDir = () => path.join(rootDir(), "bin");
 export const companyFile = () => path.join(companyDir(), "COMPANY.md");
 export const sharedDir = () => path.join(companyDir(), "shared");
+
+/** The company library: what the team knows, in the company workspace every run writes. */
+export const libraryDir = () => path.join(sharedDir(), "library");
 const stateDir = () => path.join(companyDir(), "state");
 export const recentShipsFile = () => path.join(stateDir(), "recent-ships.json");
 export const sinceLastLookFile = () => path.join(stateDir(), "since-last-look.json");

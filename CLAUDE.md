@@ -58,6 +58,10 @@ orient a reader and link into them, never telling a mechanic again.
   as advice: briefs carry the ledger as facts only.
 - **Prose an employee reads lives in `server/prompts/`.** The store persists it and the scheduler
   gathers what it is grounded in; neither authors text.
+- **The company knows itself through its library**: `brand.md` and `plan.md` open every run's
+  task, so each teammate speaks with one voice and works toward one plan, and the rest is the
+  team's shared research. It is plain files runs write, not a tool: knowledge is the team's to
+  shape, and main reads only plain files there, since any run could plant a link.
 - **What only a human can do is an action card**: the agents propose the step rather than stall,
   and keep questions rare.
 - **VC sells information, never investment**: taking money as an investment or selling a security

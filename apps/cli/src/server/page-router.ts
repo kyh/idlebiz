@@ -17,6 +17,7 @@ import { takeOpening } from "./inbox-opening.ts";
 import { answerOf } from "./lib/answers.ts";
 import { broadcast, pageEvents } from "./lib/broadcast.ts";
 import { report } from "./lib/report.ts";
+import { addFounderNote, libraryView, readLibraryFile } from "./library.ts";
 import { launchAtLogin, setLaunchAtLogin } from "./login-item.ts";
 import { installUpdate, updateStatus } from "./updates.ts";
 import { metricsPulse } from "./metrics-pulse.ts";
@@ -131,6 +132,23 @@ export const createPageRouter = ({ founder, resetGame }: PageRouterDeps) => {
       }),
     },
     events: os.events.handler(({ signal }) => pageEvents(signal)),
+    library: {
+      addNote: os.library.addNote.handler(({ input }) => {
+        store.requireCompany();
+
+        return { path: addFounderNote(input) };
+      }),
+      read: os.library.read.handler(({ input }) => {
+        store.requireCompany();
+
+        return readLibraryFile(input.path);
+      }),
+      view: os.library.view.handler(() => {
+        store.requireCompany();
+
+        return libraryView();
+      }),
+    },
     onboarding: {
       found: os.onboarding.found.handler(({ input: { hires, ...company } }) =>
         store.foundCompany({

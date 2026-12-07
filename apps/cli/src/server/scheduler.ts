@@ -17,6 +17,9 @@ import type { Bet } from "@repo/domain/bets";
 import { errorMessage, unreachable } from "@repo/domain/errors";
 import { verbOf } from "./tool-specs.ts";
 import { autonomousBrief, routineBrief, runPreamble } from "./prompts/briefs.ts";
+import { libraryPreamble } from "./prompts/library.ts";
+import { libraryBrief } from "./library.ts";
+import { libraryDir } from "./paths.ts";
 import type { Assignment, TaskBrief } from "./prompts/briefs.ts";
 import {
   MAX_TASK_ATTEMPTS,
@@ -721,7 +724,8 @@ class Scheduler {
       emp,
       company,
       {
-        description: `${runPreamble(product, company)}\n\n${task.description ?? ""}`.trim(),
+        description:
+          `${runPreamble(product, company, libraryPreamble(libraryDir(), libraryBrief()))}\n\n${task.description ?? ""}`.trim(),
         id: task.id,
         title: task.title,
         workspace,
