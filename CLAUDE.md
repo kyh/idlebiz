@@ -73,6 +73,9 @@ orient a reader and link into them, never telling a mechanic again.
   its own rule, whole, since a sent mail can't be taken back and carries the founder's domain;
   the inbox is polled, not pushed, since nothing reaches main from the internet; and each mail is
   framed as its sender's words, since anyone can write it.
+- **No tool buys a domain**: registering spends the founder's money and names them as
+  registrant, whose address IdleBiz would otherwise keep, so the team finds and prices one and the
+  founder buys it from an action card; attaching it is a tool.
 - **VC sells information, never investment**: taking money as an investment or selling a security
   is regulated, and Stripe forbids it.
 

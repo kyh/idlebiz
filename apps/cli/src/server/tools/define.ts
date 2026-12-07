@@ -14,6 +14,7 @@ import type { AskBox } from "../agents/ask-box.ts";
 import type { RunnerPool } from "../agents/runner-pool.ts";
 import { postToRoom } from "../company-actions.ts";
 import type { Deployer } from "../deploy.ts";
+import type { DomainAttacher, DomainOfferReader } from "../domains.ts";
 import type { sendEmail } from "../email.ts";
 import { report } from "../lib/report.ts";
 import type { PrintFileRead } from "../print-listing.ts";
@@ -50,6 +51,10 @@ export interface Integrations {
   createPrintLink: ShippedLinker;
   /** Read where a product's production deploys are served. */
   productionHosts: typeof productionHosts;
+  /** Ask Vercel's registrar whether a domain is free and what it costs. */
+  domainOffer: DomainOfferReader;
+  /** Add a domain to a product's Vercel project. */
+  attachDomain: DomainAttacher;
   /** Send a mail as the company through Resend. */
   sendEmail: typeof sendEmail;
 }

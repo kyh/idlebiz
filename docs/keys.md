@@ -107,6 +107,15 @@ handed back for that product has reached runs anyway: their reply sits in the ta
   title before the log cuts any title to one short line (`loggedToolName`, `scheduler.ts`): a
   command may put the value before the verb.
 
+**Domains.** `find_domain` asks Vercel's registrar, with the founder's token, whether each name
+is free and what it costs (`server/domains.ts`), unsigned. No tool buys one: registering spends
+the founder's money and names them as registrant, whose name, address and phone IdleBiz would
+otherwise have to keep, so the team hands the founder an action card to buy it. `attach_domain`
+then adds it to the product's bound project as a production domain, signed under the `deploy`
+rule since it serves the product at a new public address, and answers the DNS record Vercel waits
+on when it cannot verify the domain yet. Once verified, `productionHosts` lists it, so links and
+bets count it as the product's.
+
 **Stripe and `create_payment_link`.** `create_payment_link` prices in USD and makes a Stripe
 payment link with the founder's own key (`server/stripe-links.ts`), tagging each payment for its
 product and a named revenue bet on it, open or measuring, and the link alone with the `delivery`
