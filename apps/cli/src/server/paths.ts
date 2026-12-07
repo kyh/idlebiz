@@ -51,6 +51,10 @@ export const ordersCursorFile = () => path.join(stateDir(), "orders-cursor.json"
 
 /** Until when each runner rests on a usage limit, an overload or a refusal of access; deleted, each task waiting on one spawns once more to be refused. */
 export const runnerRestFile = () => path.join(stateDir(), "runner-rest.json");
+
+/** What happened to the company that waits on the team, and when the lead was last woken for it; deleted, nothing waits and a source's next read reports again. */
+export const eventFeedFile = () => path.join(stateDir(), "company-events.json");
+
 export const activityFile = () => path.join(companyDir(), "activity.jsonl");
 
 export const agentsDir = () => path.join(companyDir(), "agents");

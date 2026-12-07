@@ -3,6 +3,7 @@ import { publishActivity } from "./activity.ts";
 import { switchOffRetiredLinks } from "./company-actions.ts";
 import { guarded, report } from "./lib/report.ts";
 import { PULSE_MS, fetchRealMetrics, stripeCredential } from "./metrics.ts";
+import { DEPLOYS_READ_MS, watchDeploys } from "./company-events.ts";
 import { CHECKOUTS_READ_MS } from "./order-intake.ts";
 import { ORDER_TRACK_MS, pumpOrders } from "./order-pump.ts";
 import type { OrderBeat } from "./order-pump.ts";
@@ -13,6 +14,7 @@ let timer: ReturnType<typeof setInterval> | null = null;
 let inFlight = false;
 let checkoutsReadAt: number | null = null;
 let ordersTrackedAt: number | null = null;
+let deploysReadAt: number | null = null;
 
 const due = (last: number | null, at: number, every: number) => last === null || at - last >= every;
 
@@ -100,6 +102,11 @@ const now = async () => {
   }
 
   await switchOffRetiredLinks();
+
+  if (due(deploysReadAt, Date.now(), DEPLOYS_READ_MS)) {
+    deploysReadAt = Date.now();
+    await watchDeploys();
+  }
 
   try {
     const at = Date.now();

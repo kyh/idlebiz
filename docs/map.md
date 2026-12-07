@@ -57,7 +57,7 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   refusals' wording, the boot check's verdict and the denials it logs),
   `agents/bundled-skills.ts` (where IdleBiz's skills ship), `agents/claude-user-settings.ts`
   (what of the founder's claude settings a run still carries: its sign-in and model),
-  `activity.ts` (the one publisher), `library.ts` (the company library: what main reads of it, safely, and the founder's notes), `prompts/` (what employees are told), `lib/fs.ts`
+  `activity.ts` (the one publisher), `company-events.ts` (the event feed: what happened that wakes the lead, and the failed-deploy watch), `library.ts` (the company library: what main reads of it, safely, and the founder's notes), `prompts/` (what employees are told), `lib/fs.ts`
   (every write, atomic and behind the reset gate), `lib/vendor-call.ts` (how a Stripe or
   Printful call failed, sorted once), `vercel-connect.ts` (the Vercel token the
   founder pastes and each product's project binding), `vercel-api.ts` (what every Vercel call
@@ -92,7 +92,7 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
 - `packages/domain` — zod only, importing no other package of the repo's: `domain.ts` (the
   company, its people, products and tasks), `runners.ts` (the runners' ids and the names the
   founder knows them by), `bets.ts` (the bets, their judge and the allocator),
-  `activity.ts` (the event grammar), `digest.ts`, `hire.ts`, `integrations.ts`, `library.ts` (the library's paths, its notes and the plan's progress), `hold-rules.ts`
+  `activity.ts` (the event grammar), `digest.ts`, `hire.ts`, `integrations.ts`, `company-events.ts` (the event feed's rules), `library.ts` (the library's paths, its notes and the plan's progress), `hold-rules.ts`
   (every rule that holds a call, what its card says and whether signing leases it; data only,
   for the page), `format.ts` (money's formatting), `errors.ts`, `json.ts`, `character-frame.ts`
   (a sheet's frames: the box, the walk and sit strips, the origin and soles) and

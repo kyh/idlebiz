@@ -63,6 +63,8 @@ export const MAX_ENV_VALUE_BYTES = MAX_REQUEST_BYTES - 4 * 1024;
 
 const MAX_PRINT_VARIANTS = 6;
 
+const MAX_RECEIPTS = 5;
+
 const USERS_FLOOR = `a users target is a whole number of visitors, at least ${MIN_BET_TARGET.users}: fewer is won by the founder's own clicks`;
 const REVENUE_FLOOR = `a revenue target is at least ${formatUsd(MIN_BET_TARGET.revenue)}: less is won by a single charge`;
 
@@ -109,9 +111,15 @@ export const TOOL_SPECS = {
     leadOnly: null,
   }),
   message_team: tool({
-    body: z.strictObject({ text: z.string().trim().min(1) }),
-    doc: "post a one-line update, decision, ask, or handoff to the team room so teammates see it live. The room already shows your name — never prefix messages with it.",
-    example: { text: "..." },
+    body: z.strictObject({
+      refs: z.array(z.string().trim().min(1).max(300)).max(MAX_RECEIPTS).optional(),
+      text: z.string().trim().min(1),
+    }),
+    doc: `post a one-line update, decision, ask, or handoff to the team room so teammates see it live. The room already shows your name — never prefix messages with it. When the update reports work done, add \`refs\`: up to ${MAX_RECEIPTS} receipts for it, each an https URL (the deploy, a post, a payment link) or a path in your working directory or the library (\`library/brand.md\`). IdleBiz posts only the receipts it can find and says which it could not, so the founder can open what you made.`,
+    example: {
+      refs: ["https://example.vercel.app", "library/research/competitors.md"],
+      text: "...",
+    },
     leadOnly: null,
   }),
   read_team_chat: tool({

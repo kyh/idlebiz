@@ -49,6 +49,13 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
   let its work run unfunded. The portfolio's caps (5 live products, 3 live bets a product) are the
   store's: `createProduct` and `openBet` refuse past them, the founder's New product too, and a
   proposal offers new ground as a new product only while `portfolioHasRoom`.
+- **Event wakes.** What happens to the company without anyone asking (a live sale from order
+  intake, a product's failed production deploy, read every 5 minutes, and inbound mail) is noted
+  once on the event feed (`server/company-events.ts`, `state/company-events.json`; the pure rules
+  in `@repo/domain/company-events`). Each autopilot tick, before any heartbeat, a free lead with
+  nothing queued is filed one `event` run carrying every waiting event as its source worded it
+  (`eventBrief`), once `wakeDue` allows: after a 10-minute cooldown and at most 4 wakes an hour.
+  It funds no bet, as a routine does not, so its brief keeps it to what the events need.
 - **Waiting on the founder** is modelled in `allocate` once: a bet with a blocked task gets no
   hands — settle runs carry their bet, so that covers them — and a lead whose last proposal is
   blocked is not asked again. Nor is one whose last proposal ended done with no news on the

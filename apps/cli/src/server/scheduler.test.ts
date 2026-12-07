@@ -19,6 +19,7 @@ import { activityEvents } from "./activity.ts";
 import { createScheduler, loggedToolName } from "./scheduler.ts";
 import { founderActions } from "./founder-actions.ts";
 import { setAutopilot } from "./company-actions.ts";
+import { noteCompanyEvent } from "./company-events.ts";
 import { unaskedIntegrations } from "./test-support/integrations.ts";
 import { refuseWritesTo } from "./test-support/refused-writes.ts";
 import { foundAcme, freshSave, hire } from "./test-support/save.ts";
@@ -1682,5 +1683,53 @@ describe("a tool call's title in the activity log", () => {
     const log = readFileSync(activityFile(), "utf-8");
     assert.equal(log.match(/"message":"set_env"/gu)?.length, setEnvTitles.length);
     assert.ok(!log.includes("Zq7"));
+  });
+});
+
+const reacting = () => store.listOpenTasks().filter((t) => t.origin === "event");
+
+const sale = (id: string) =>
+  noteCompanyEvent({
+    at: Date.now(),
+    id,
+    kind: "sale",
+    productId: null,
+    text: `💵 Sold the guide (${id})`,
+  });
+
+describe("waking the lead for what happened", () => {
+  it("files the lead one run for every event waiting, ahead of the next bet", () => {
+    found();
+    sale("a");
+    sale("b");
+    const drain = createScheduler(scripted().driver, asleep, unaskedIntegrations);
+
+    drain.start();
+    drain.stop();
+
+    const [wake] = reacting();
+    assert.equal(reacting().length, 1);
+    assert.equal(wake?.assigneeId, "priya");
+    assert.match(wake?.description ?? "", /Sold the guide \(a\)[\s\S]*Sold the guide \(b\)/u);
+    assert.equal(proposing().length, 0);
+  });
+
+  it("wakes nobody for an event heard of before, nor while autopilot is off", () => {
+    found();
+    sale("a");
+    setAutopilot(false);
+    const drain = createScheduler(scripted().driver, asleep, unaskedIntegrations);
+
+    drain.start();
+    drain.stop();
+    assert.equal(reacting().length, 0);
+
+    setAutopilot(true);
+    drain.start();
+    drain.stop();
+    sale("a");
+    drain.start();
+    drain.stop();
+    assert.equal(reacting().length, 1);
   });
 });

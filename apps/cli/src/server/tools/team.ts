@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { unreachable } from "@repo/domain/errors";
 import { RUN_COST_ESTIMATE_USD, betMoney, hasRoomFor, isSpentOut } from "@repo/domain/bets";
 import type { Bet } from "@repo/domain/bets";
@@ -5,6 +7,7 @@ import { hasRole, spriteSeedFor } from "@repo/domain/domain";
 import type { BlockedAsk, Employee } from "@repo/domain/domain";
 import { plural } from "@repo/domain/format";
 import { publishActivity } from "../activity.ts";
+import { libraryDir } from "../paths.ts";
 import { roomTranscript } from "../prompts/briefs.ts";
 import { RefusalError } from "../refusal.ts";
 import * as store from "../store/store.ts";
@@ -12,6 +15,35 @@ import { TOOL_SPECS } from "../tool-specs.ts";
 import type { ToolName } from "../tool-specs.ts";
 import { askFounder, define, post, productFor } from "./define.ts";
 import type { RunContext, Tool } from "./define.ts";
+
+const workspaceOfRun = (ctx: RunContext) =>
+  (ctx.run.productId === null ? null : store.getProduct(ctx.run.productId))?.workspaceDir ??
+  ctx.company.workspaceDir;
+
+const LIBRARY_PREFIX = "library/";
+
+const isWithin = (root: string, rel: string) => {
+  const target = path.resolve(root, rel);
+
+  return target.startsWith(`${path.resolve(root)}${path.sep}`) && existsSync(target);
+};
+
+const isReceipt = (workspace: string, ref: string) => {
+  if (ref.startsWith("https://")) {
+    return URL.canParse(ref);
+  }
+
+  if (ref.startsWith(LIBRARY_PREFIX)) {
+    return isWithin(libraryDir(), ref.slice(LIBRARY_PREFIX.length));
+  }
+
+  return !path.isAbsolute(ref) && isWithin(workspace, ref);
+};
+
+const receiptsOf = (workspace: string, refs: readonly string[]) => ({
+  found: refs.filter((ref) => isReceipt(workspace, ref)),
+  missing: refs.filter((ref) => !isReceipt(workspace, ref)),
+});
 
 const nameOf = (id: string) => store.getEmployee(id)?.name ?? "someone";
 
@@ -108,10 +140,16 @@ export const TEAM_TOOLS = {
         : "The founder has your action card. Note it and continue with anything that does not wait on it.",
     );
   }),
-  message_team: define(TOOL_SPECS.message_team, (ctx, { text }) => {
-    post(ctx, text.slice(0, 400));
+  message_team: define(TOOL_SPECS.message_team, (ctx, { text, refs = [] }) => {
+    const { found, missing } = receiptsOf(workspaceOfRun(ctx), refs);
+    post(
+      ctx,
+      found.length === 0 ? text.slice(0, 400) : `${text.slice(0, 400)} (${found.join(" · ")})`,
+    );
 
-    return "Posted to the team room.";
+    return missing.length === 0
+      ? "Posted to the team room."
+      : `Posted to the team room without ${missing.join(", ")}: no https URL, and no file or folder of that name in your working directory or the library.`;
   }),
   read_team_chat: define(TOOL_SPECS.read_team_chat, () =>
     roomTranscript(store.recentTeamMessages(15), nameOf),
