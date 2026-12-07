@@ -31,7 +31,7 @@ const stripeKeyMoved = async () => {
   await queryClient.invalidateQueries({ queryKey: stripeKeyQuery.queryKey });
 };
 
-const ChargingKey = ({ stripeKey }: { stripeKey: StripeKeyStatus }) => {
+export const ChargingKey = ({ stripeKey }: { stripeKey: StripeKeyStatus }) => {
   const [draft, setDraft] = useState("");
 
   const saving = useSubmission(async (key: string) => {
@@ -113,7 +113,7 @@ const printfulTokenMoved = async () => {
   await queryClient.invalidateQueries({ queryKey: printfulToken.queryKey });
 };
 
-const PrintfulToken = () => {
+export const PrintfulToken = () => {
   const { data: status, error } = useQuery(printfulToken);
   const [draft, setDraft] = useState("");
 

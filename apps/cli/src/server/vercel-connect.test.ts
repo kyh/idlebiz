@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import { RefusalError } from "./refusal.ts";
 import * as store from "./store/store.ts";
 import { getSecret, setSecret } from "./vault/vault.ts";
 import {
   connectVercel,
   disconnectVercel,
   listVercelProjects,
+  saveCompanyVercelToken,
   saveVercelToken,
+  vercelTokenStatus,
 } from "./vercel-connect.ts";
 import { foundAcme, freshSave } from "./test-support/save.ts";
 import { answerFetch, interceptNetwork } from "./test-support/network.ts";
@@ -281,4 +284,18 @@ it("lists a project the personal account and its team both return once, under th
       { id: "prj_docs", name: "docs", teamId: "team_a", teamName: "Acme Inc" },
     ],
   });
+});
+
+it("keeps a company token Vercel takes, before any product has a project, showing its last four", async () => {
+  answerFetch(() => Response.json({ user: { username: "kai" } }));
+
+  assert.deepEqual(await saveCompanyVercelToken("vc_company_token_abcd"), { kind: "token" });
+  assert.deepEqual(vercelTokenStatus(), { last4: "abcd", state: "set" });
+});
+
+it("keeps no company token Vercel turns away", async () => {
+  answerFetch(() => Response.json({ error: { code: "forbidden" } }, { status: 403 }));
+
+  await assert.rejects(saveCompanyVercelToken("vc_bad"), RefusalError);
+  assert.deepEqual(vercelTokenStatus(), { state: "unset" });
 });

@@ -354,7 +354,8 @@ const Encounter = ({
   );
 };
 
-export const Onboarding = () => {
+/** The founding, from the title card to the office; `onFounded` hears once the company exists. */
+export const Onboarding = ({ onFounded }: { onFounded: () => void }) => {
   const [{ flow, draft }, dispatch] = useReducer(nextFounding, START);
   const { step } = flow;
   const { founderName, companyName, look } = draft;
@@ -404,6 +405,7 @@ export const Onboarding = () => {
       return;
     }
 
+    onFounded();
     opening.submit();
   });
 

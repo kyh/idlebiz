@@ -17,6 +17,9 @@ export type EmailStatus =
 /** The founder's Neon key as the renderer sees it: its last four, never the key. */
 export type NeonKeyStatus = { state: "unset" } | { state: "set"; last4: string };
 
+/** The founder's Vercel token as the renderer sees it: its last four, never the token. */
+export type VercelTokenStatus = { state: "unset" } | { state: "set"; last4: string };
+
 /** A Vercel project the founder can bind the company to. */
 export interface VercelProject {
   id: string;

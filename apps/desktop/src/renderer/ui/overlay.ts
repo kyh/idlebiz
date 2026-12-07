@@ -6,4 +6,5 @@ export type Overlay =
   | { kind: "teams" }
   | { kind: "budget" }
   | { kind: "settings" }
+  | { kind: "setup" }
   | { kind: "vercel"; productId: string | null };

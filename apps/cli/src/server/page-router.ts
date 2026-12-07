@@ -35,7 +35,9 @@ import {
   connectVercel,
   disconnectVercel,
   listVercelProjects,
+  saveCompanyVercelToken,
   saveVercelToken,
+  vercelTokenStatus,
 } from "./vercel-connect.ts";
 import type { VercelConnection } from "./vercel-connect.ts";
 
@@ -256,9 +258,13 @@ export const createPageRouter = ({ founder, resetGame }: PageRouterDeps) => {
       }),
       disconnect: os.vercel.disconnect.handler(({ input }) => disconnectVercel(input.productId)),
       projects: os.vercel.projects.handler(({ input }) => listVercelProjects(input.token)),
+      saveCompanyToken: os.vercel.saveCompanyToken.handler(async ({ input }) => {
+        vercelConnected(await saveCompanyVercelToken(input.token));
+      }),
       saveToken: os.vercel.saveToken.handler(async ({ input }) => {
         vercelConnected(await saveVercelToken(input));
       }),
+      tokenStatus: os.vercel.tokenStatus.handler(() => vercelTokenStatus()),
     },
   });
 };
