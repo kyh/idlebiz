@@ -1,3 +1,4 @@
+import { passthrough } from "msw";
 import { HttpResponse, http } from "msw/http";
 import { setupServer } from "msw/node";
 import { after, afterEach, before } from "node:test";
@@ -48,4 +49,9 @@ export const answerFetch = (
 /** Every request fails, as one to a host that cannot be reached does. */
 export const failFetch = () => {
   network.use(http.all("*", () => HttpResponse.error()));
+};
+
+/** Lets requests to loopback reach the servers the test itself started, past every answer set before it. */
+export const passLoopback = () => {
+  network.use(http.all(/^http:\/\/127\.0\.0\.1:\d+\//u, () => passthrough()));
 };
