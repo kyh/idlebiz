@@ -65,7 +65,9 @@ which only that run's sandbox reaches, and what it does is the run's.
   argument a shell's history keeps. `approve` asks the person at a terminal to type `approve` and
   refuses without one, since an agent's shell has none: a tripwire, not a boundary, so the
   window's Approve stays where a sign-off is read; `deny` needs no terminal. An installed
-  IdleBiz's command is the launcher it writes at each boot, `~/.idlebiz/bin/idlebiz`.
+  IdleBiz's command is the launcher it writes at each boot, `~/.idlebiz/bin/idlebiz`. `commands/founder.cycle.test.ts` runs a whole loop through
+  them on Linux, with a scripted employee in place of a run: connect mail, `tell` the lead, the
+  lead's mail held, `approve` refused without a terminal and typed at one, the mail sent.
 - **The relay.** The shell starts main on node (`shell/main-process.ts`): `node
   <server>/dist/index.js serve`, where `<server>` is `Contents/Resources/server` in the .app and
   `apps/cli` in a checkout (`shell/runtime.ts`). It reaches no part of the page's API: it talks to

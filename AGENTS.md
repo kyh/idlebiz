@@ -228,7 +228,8 @@ No test needs a window or Phaser.
 
 - `pnpm --filter idlebiz test` covers main: schemas, codecs, the store and
   integration behaviour under temporary save roots, real loopback and socket requests, the page's
-  router and the `idlebiz` verbs against a live control plane. A test file opens its save with
+  router, the `idlebiz` verbs against a live control plane, and the founder's verbs against a live
+  page server, through a whole loop of the office (`commands/founder.cycle.test.ts`). A test file opens its save with
   `tempSave` or `freshSave` and founds Kai's Acme with `foundAcme` (`server/test-support/save.ts`):
   `server/paths.ts` reads the root when a path is asked for and refuses one before any save is
   open, so a test that opens none fails rather than writing the founder's.
