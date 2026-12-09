@@ -184,7 +184,8 @@ orient a reader and link into them, never telling a mechanic again.
   process counts as gone once it is a zombie (`test-support/processes.ts`), since a container's
   PID 1 may reap nothing. `idlebiz`'s test script sets `NODE_USE_ENV_PROXY=0`, since Node's
   env proxy routes `fetch` past MSW, and a test never reaches the network.
-- **The store is one synchronous object.** Don't split it by entity or make it async: its
+- **The store is one synchronous object.** One in-memory company (`store/state.ts`), its commands
+  in a file per entity behind `store/store.ts`, never one store per entity and never async: its
   synchronous check-and-set is what makes the task lock correct.
 - **Every write is whole; few are durable.** No reader sees half a file, but only one whose loss
   blocks the office or loses what the founder gave is flushed before its rename: on the Mac the
