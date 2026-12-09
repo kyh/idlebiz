@@ -33,11 +33,11 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   `dev-host/host.ts` (main as the shell runs it, for `pnpm dev:browser`, which asks it for the
   handoff the shell's window opens on, held to the shell's deadlines on main).
 - `apps/cli/src/server` — main. `serve.ts` (boot on the shell's hello, the relay, quit),
-  `save-claim.ts` (boot's claim on the save), `host.ts` (what main asks of the app that runs it,
+  `app/save-claim.ts` (boot's claim on the save), `host.ts` (what main asks of the app that runs it,
   and every message of the relay's), `relay/` (its end of the stdio channel),
-  `page-server.ts` (the window's page on loopback: the handoff and the guards;
-  `page-session.ts` the sign-in and the founder's bearer; `founder-door.ts` the file that hands it
-  to the founder's commands), `page-router.ts` (the page's contract implemented, its event
+  `page/server.ts` (the window's page on loopback: the handoff and the guards;
+  `page/session.ts` the sign-in and the founder's bearer; `page/founder-door.ts` the file that hands it
+  to the founder's commands), `page/router.ts` (the page's contract implemented, its event
   stream fed by `lib/broadcast.ts`; `lib/answers.ts` words what does not return),
   `store/store.ts` (the one company in memory, every command on it, and its writes),
   `store/load.ts` (reading packages and records off disk, and the load report naming each one
@@ -45,13 +45,13 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   `store/*-codec.ts` (one strict zod schema per package kind, which its encoder is typed against
   and its decoder parses; `company-codec.ts` owns the save format stamp),
   `paths.ts` (the on-disk save format, documented at the top), `scheduler.ts` (the idle loop,
-  which alone keeps the Mac awake, through `keep-awake.ts`), `founder-actions.ts` (what the
-  founder hands the team, filed and queued through the scheduler), `company-actions.ts` (a change
+  which alone keeps the Mac awake, through `app/keep-awake.ts`), `page/founder-actions.ts` (what the
+  founder hands the team, filed and queued through the scheduler), `company/actions.ts` (a change
   everyone hears about), `agents/` (runs: `runner-pool.ts` the `RunnerPool`, its runners, their
   rests and each task's turn, `session.ts` an ACP session under its sandbox and every permission ask
   it raises, `run-workspace.ts` the folders and env main readies a run, `ask-box.ts` its one ask
   of the founder), `control-plane.ts` (HTTP on a unix socket per run, which the agents' `idlebiz`
-  command calls back into; `agent-launcher.ts` writes that command at boot),
+  command calls back into; `app/agent-launcher.ts` writes that command at boot),
   `tool-specs.ts` (every company tool, described once) and `tools/` (each bound to its
   implementation: `define.ts` the binding, the asks and the holds, then the team's, portfolio,
   Vercel, money and print tools), `refusal.ts`,
@@ -59,31 +59,31 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   refusals' wording, the boot check's verdict and the denials it logs),
   `agents/bundled-skills.ts` (where IdleBiz's skills ship), `agents/claude-user-settings.ts`
   (what of the founder's claude settings a run still carries: its sign-in and model),
-  `activity.ts` (the one publisher), `company-events.ts` (the event feed: what happened that wakes the lead, and the failed-deploy watch), `library.ts` (the company library: what main reads of it, safely, and the founder's notes), `prompts/` (what employees are told), `lib/fs.ts`
+  `company/activity.ts` (the one publisher), `company/events.ts` (the event feed: what happened that wakes the lead, and the failed-deploy watch), `company/library.ts` (the company library: what main reads of it, safely, and the founder's notes), `prompts/` (what employees are told), `lib/fs.ts`
   (every write, atomic and behind the reset gate), `lib/vendor-call.ts` (how a Stripe or
-  Printful call failed, sorted once), `vercel-connect.ts` (the Vercel token the
-  founder pastes and each product's project binding), `vercel-api.ts` (what every Vercel call
-  shares), `stripe-api.ts` (every call to Stripe, its address, version and timeout kept there), `stripe-key.ts` (the Stripe key the
+  Printful call failed, sorted once), `vercel/connect.ts` (the Vercel token the
+  founder pastes and each product's project binding), `vercel/api.ts` (what every Vercel call
+  shares), `stripe/api.ts` (every call to Stripe, its address, version and timeout kept there), `stripe/key.ts` (the Stripe key the
   founder enters, which charges and reads revenue),
-  `deploy.ts` (the Vercel API calls the `deploy` tool makes), `domains.ts` (Vercel's registrar
+  `vercel/deploy.ts` (the Vercel API calls the `deploy` tool makes), `vercel/domains.ts` (Vercel's registrar
   read `find_domain` makes, and the call `attach_domain` makes),
-  `vercel-env.ts` (the Vercel call `set_env` makes, and the values a deploy may not ship),
-  `env-name.ts` (what set_env may name),
-  `stripe-links.ts` (the Stripe calls `create_payment_link` and `sell_print` make, and the
-  switch-off of a retired product's links), `reset-links.ts` (every live link switched off before
-  a reset deletes the save), `link-record.ts` (a payment link as the save keeps
+  `vercel/env.ts` (the Vercel call `set_env` makes, and the values a deploy may not ship),
+  `company/env-name.ts` (what set_env may name),
+  `stripe/links.ts` (the Stripe calls `create_payment_link` and `sell_print` make, and the
+  switch-off of a retired product's links), `stripe/reset-links.ts` (every live link switched off before
+  a reset deletes the save), `stripe/link-record.ts` (a payment link as the save keeps
   it: a `create_payment_link` link on its own, a listing's inside the listing),
-  `printful.ts` (Printful's API: its catalog, and pricing a print),
-  `printful-orders.ts` (Printful's order calls), `stripe-checkouts.ts` (the read of Stripe's
-  checkout sessions and a payment's charges), `order-intake.ts` (each paid checkout on the
-  company's links kept as an order, and each link sale's delivery carded), `order-pump.ts` (each
-  kept print order to Printful), `order-card.ts` (how the founder's order cards name an order),
-  `printful-token.ts` (the Printful token the founder enters and the one store it sells
-  through, kept as one credential), `neon.ts` (the Neon key and the project
-  `create_database` makes), `contacts.ts` (the contact book main keeps from
-  mail and orders), `email.ts` (the company's Resend setup, `send_email`'s send
-  and the inbox read on the pulse), `print-listing.ts` (what `sell_print` checks before it
-  lists), `vault/` (IdleBiz's keys: the Keychain's through the shell, or a development launch's file), `metrics.ts`, `tray.ts`, `login-item.ts` (open at login), `updates.ts`
+  `printful/api.ts` (Printful's API: its catalog, and pricing a print),
+  `printful/orders.ts` (Printful's order calls), `stripe/checkouts.ts` (the read of Stripe's
+  checkout sessions and a payment's charges), `orders/intake.ts` (each paid checkout on the
+  company's links kept as an order, and each link sale's delivery carded), `orders/pump.ts` (each
+  kept print order to Printful), `orders/card.ts` (how the founder's order cards name an order),
+  `printful/token.ts` (the Printful token the founder enters and the one store it sells
+  through, kept as one credential), `company/neon.ts` (the Neon key and the project
+  `create_database` makes), `mail/contacts.ts` (the contact book main keeps from
+  mail and orders), `mail/email.ts` (the company's Resend setup, `send_email`'s send
+  and the inbox read on the pulse), `printful/listing.ts` (what `sell_print` checks before it
+  lists), `vault/` (IdleBiz's keys: the Keychain's through the shell, or a development launch's file), `company/metrics.ts`, `app/tray.ts`, `app/login-item.ts` (open at login), `app/updates.ts`
   (when the founder hears of an update, and its install asked of the shell).
 - `apps/cli/resources` — what main reads beside its bundle: IdleBiz's skills (`skills/`).
 - `apps/web` — the landing page, its trust pages and their Markdown for agents; it holds no

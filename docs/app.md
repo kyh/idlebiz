@@ -11,7 +11,7 @@ which only that run's sandbox reaches, and what it does is the run's.
 
 - **The page's API.** `packages/contract` declares every procedure the page calls of main (oRPC, one
   file per domain, `<domain>-contract.ts`, whose zod schemas are the inputs' types), and
-  `server/page-router.ts` implements it, so a procedure missing or mistyped fails to compile. The
+  `server/page/router.ts` implements it, so a procedure missing or mistyped fails to compile. The
   page calls `api.<domain>.<procedure>()` (`renderer/api.ts`, one client for the page) on its own
   origin: under `/rpc`, behind the session cookie and same-origin guards ("The window", below). One
   middleware words every answer that does not return (`server/lib/answers.ts`): a `RefusalError` is
@@ -31,11 +31,11 @@ which only that run's sandbox reaches, and what it does is the run's.
   window's first reads and asks for none of them again, so a boot asks main once for each answer:
   a change main makes between serving one and hearing the page waits for the next event that
   moves it, a window of milliseconds that is accepted.
-- **The window** is main's own page, served on loopback (`server/page-server.ts`). The shell asks
+- **The window** is main's own page, served on loopback (`server/page/server.ts`). The shell asks
   main for a `handoff` each time it makes the window, waiting ten seconds, and opens it there: a
   one-time link, spent at its first use and dead unspent after five minutes, whose answer sets the
   page's session cookie (HttpOnly, SameSite=Strict, a secret minted per boot) and drops the nonce
-  from the address (`server/page-session.ts`). The founder's approve button is on that port, so the
+  from the address (`server/page/session.ts`). The founder's approve button is on that port, so the
   sandbox closes it to every run ([A run's sandbox](sandbox.md#a-runs-sandbox)); main answers only a request
   naming 127.0.0.1 or localhost at its own port, since any other name is a page that rebound its own
   onto loopback; its calls and events need the session and the page's own origin (`Sec-Fetch-Site`,
@@ -56,7 +56,7 @@ which only that run's sandbox reaches, and what it does is the run's.
   `autopilot`, `tell`, `watch` and `found` (`commands/founder.ts`) are a second client of the same
   contract, so the window is one view of main among others and the founder's own agent can run
   the company from a terminal. Main writes `<root>/founder-door.json` once its page serves (mode
-  600: the page's origin, main's pid and a bearer minted per boot, `server/founder-door.ts`) and
+  600: the page's origin, main's pid and a bearer minted per boot, `server/page/founder-door.ts`) and
   takes it away as it quits; a command reads it from `IDLEBIZ_ROOT_DIR`'s save, else
   `~/.idlebiz`, and calls `/rpc` with `Authorization: Bearer`. Main takes that bearer only from a
   request no browser stamped (no `Origin`, no `Sec-Fetch-Site`), so a page that learned it cannot
@@ -75,7 +75,7 @@ which only that run's sandbox reaches, and what it does is the run's.
   which the shell runs too, as `idlebiz/relay`), and main's stdout carries the protocol alone:
   anything else main or a library writes there is moved to stderr. Main asks the shell for what only
   a native app does (`server/host.ts`): a message box, the clipboard, Finder and the browser, the
-  menu-bar icon (main decides it, `server/tray.ts`; the shell draws it, `shell/tray.ts`), a
+  menu-bar icon (main decides it, `server/app/tray.ts`; the shell draws it, `shell/tray.ts`), a
   notification, the login item, the Mac kept awake, a relaunch, and an update checked or installed.
   The shell says hello first, with what only it knows: whether it is the packaged app, the dev
   server's address in dev, whether the login item launched it, the vault's keys; main
@@ -111,21 +111,21 @@ which only that run's sandbox reaches, and what it does is the run's.
   killed ends main too, after its runs; a main still there five seconds later is killed with its
   process group. Main leads a group of its own, so a Ctrl-C under `pnpm dev:desktop` reaches the shell
   alone, which stops main once. There is no restart: main owns the save, and a second main under one
-  that has not let go would be refused it (`server/save-claim.ts`).
+  that has not let go would be refused it (`server/app/save-claim.ts`).
 - **Awake and at login.** The scheduler alone keeps the Mac out of idle sleep, and only while a
-  run is in flight (`keepAwake`, `server/keep-awake.ts`: a user-initiated activity the shell
+  run is in flight (`keepAwake`, `server/app/keep-awake.ts`: a user-initiated activity the shell
   holds, `shell/keep-awake.ts`, never past a closed lid). Settings can open IdleBiz at login
-  (`server/login-item.ts`): the macOS login item (`SMAppService`, which Electron's
+  (`server/app/login-item.ts`): the macOS login item (`SMAppService`, which Electron's
   `setLoginItemSettings` calls, `shell/login-item.ts`) is its only record, only a packaged app
   registers one, and a
   launch at login starts in the menu bar.
 - **With the window closed.** The menu-bar icon carries what waits on the founder: its title
-  counts it, and its menu lists the first five waiting items (`server/tray.ts`). A click on one
+  counts it, and its menu lists the first five waiting items (`server/app/tray.ts`). A click on one
   tells main `inbox` as the shell shows the window, and the page asks `app.takeOpening` and opens
-  its Inbox (`server/inbox-opening.ts`): on boot, each time the window comes back (as it asks for
+  its Inbox (`server/mail/inbox-opening.ts`): on boot, each time the window comes back (as it asks for
   the digest), and on the `opening` event main sends then, since a window already in front gets
   no focus. What needs the founder is a notification: `alertOf`
-  (`server/founder-alerts.ts`) names every activity kind, so a kind added fails to compile until
+  (`server/app/founder-alerts.ts`) names every activity kind, so a kind added fails to compile until
   it says whether it alerts, and alerts that land within three seconds post as one. An ask, once its
   run ends on it and the Inbox shows it, an open order card, a spent budget, a bet won or killed and a task given up on alert; an approval
   a standing sign-off answers does not, since #team says it was. Signing off is the window's: a
@@ -135,7 +135,7 @@ which only that run's sandbox reaches, and what it does is the run's.
   release alone: the latest GitHub release's `latest-mac.yml`, whose zip Squirrel.Mac installs only
   when it is signed by the identity the installed app is. A build packed with no feed takes no
   updates. Main decides when the founder hears of
-  one (`server/updates.ts`): it asks the shell (`host.checkUpdate`) at boot and every six hours,
+  one (`server/app/updates.ts`): it asks the shell (`host.checkUpdate`) at boot and every six hours,
   notifies once a version each launch, and offers it in Settings and as a menu-bar item, which both
   install through main (the shell tells main `update` on the item's click), so both show one
   status, which reaches the page as main's `update` event each time it moves. A check that fails

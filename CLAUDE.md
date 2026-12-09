@@ -195,7 +195,7 @@ orient a reader and link into them, never telling a mechanic again.
   report, never read with a default.
 - **A company tool is described once**, in `server/tool-specs.ts`, so the instructions, the verb
   and the server cannot disagree.
-- **A change everyone should hear about goes through `server/company-actions.ts`**, whoever made
+- **A change everyone should hear about goes through `server/company/actions.ts`**, whoever made
   it, and its `postToRoom` is the room's only writer, so the room agents read and #team hold the
   same lines and no office news reads as the founder's word.
 - **Two doors, never one.** The page reaches main over its contract and the runs over the control
@@ -210,7 +210,7 @@ orient a reader and link into them, never telling a mechanic again.
   type. The page and main ship in one app, so it may break freely.
 - **The shell and main share the relay's schemas**: the shell bundles them from `idlebiz/host`,
   so a method added, renamed or reshaped fails to compile at whichever end was not changed with it.
-- **Everything main says happened goes through `server/activity.ts`**: a second emit path would
+- **Everything main says happened goes through `server/company/activity.ts`**: a second emit path would
   be a listener somebody forgot.
 - **The activity log is an audit trail, not a query store**: state that outlives a run is written
   where it is known.

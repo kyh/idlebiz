@@ -51,7 +51,7 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
   proposal offers new ground as a new product only while `portfolioHasRoom`.
 - **Event wakes.** What happens to the company without anyone asking (a live sale from order
   intake, a product's failed production deploy, read every 5 minutes, and inbound mail) is noted
-  once on the event feed (`server/company-events.ts`, `state/company-events.json`; the pure rules
+  once on the event feed (`server/company/events.ts`, `state/company-events.json`; the pure rules
   in `@repo/domain/company-events`). Each autopilot tick, before any heartbeat, a free lead with
   nothing queued is filed one `event` run carrying every waiting event as its source worded it
   (`eventBrief`), once `wakeDue` allows: after a 10-minute cooldown and at most 4 wakes an hour.

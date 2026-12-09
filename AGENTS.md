@@ -54,7 +54,7 @@ electron-vite and relaunches it.
 
 The app is inert without a **signed-in `claude` or `codex` CLI on PATH**: it can't onboard, hire
 or run anything. `packages/agent-driver/src/detect.ts` probes `claude auth status` /
-`codex login status`; `agents.hasAuth` (`server/page-router.ts`) gates the UI behind
+`codex login status`; `agents.hasAuth` (`server/page/router.ts`) gates the UI behind
 `renderer/ui/auth-gate.tsx`. IdleBiz stores no model-provider credentials of its own — every
 run bills against the player's existing CLI login.
 
@@ -283,7 +283,7 @@ rather than crashing boot.
 - `IDLEBIZ_COUNT_TEST_MONEY=1`, a development launch's, counts test-mode Stripe charges toward
   revenue and bets, for an end-to-end run of a revenue bet on a test key. Without it only
   live-mode money counts: a test-mode key reads as "Stripe is in test mode — no charge counts" in
-  the brief and `measure_bet` refuses a revenue bet on it (`server/metrics.ts`).
+  the brief and `measure_bet` refuses a revenue bet on it (`server/company/metrics.ts`).
 - `IDLEBIZ_ROOT_DIR` overrides the save and secrets directory for a development main's isolated
   runs (`server/paths.ts`); the packaged app takes `--root=<dir>` instead (`pnpm smoke:desktop`).
   Defaults to `~/.idlebiz`; use a fresh temporary directory for desktop verification.

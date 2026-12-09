@@ -1,15 +1,15 @@
 import type { Product, VercelBinding } from "@repo/domain/domain";
 import { errorMessage, unreachable } from "@repo/domain/errors";
 import { formatUsd } from "@repo/domain/format";
-import type { DnsRecord, DomainOffer } from "../domains.ts";
-import { unshippableIn } from "../deploy.ts";
-import type { DeployTarget } from "../deploy.ts";
-import { publicPrefixOf, publicValueRefusal } from "../env-name.ts";
+import type { DnsRecord, DomainOffer } from "../vercel/domains.ts";
+import { unshippableIn } from "../vercel/deploy.ts";
+import type { DeployTarget } from "../vercel/deploy.ts";
+import { publicPrefixOf, publicValueRefusal } from "../company/env-name.ts";
 import { RefusalError } from "../refusal.ts";
 import { NEON_API_KEY, VERCEL_TOKEN } from "../vault/names.ts";
 import { getSecret, heldKeyIn, heldKeys } from "../vault/vault.ts";
 import * as store from "../store/store.ts";
-import { holdsStripeSecretKey } from "../stripe-api.ts";
+import { holdsStripeSecretKey } from "../stripe/api.ts";
 import { TOOL_SPECS } from "../tool-specs.ts";
 import type { ToolName } from "../tool-specs.ts";
 import {
@@ -17,7 +17,7 @@ import {
   serverOnlyValueIn,
   teamSetEnv,
   unshippableEnvValues,
-} from "../vercel-env.ts";
+} from "../vercel/env.ts";
 import {
   define,
   holdOnFounder,

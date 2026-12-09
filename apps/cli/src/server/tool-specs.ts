@@ -6,11 +6,11 @@ import {
   MIN_BET_TARGET,
 } from "@repo/domain/bets";
 import { INTEGRATION_KINDS, KillReasonSchema, ProductDraftSchema } from "@repo/domain/domain";
-import { DomainNameSchema } from "./domains.ts";
-import { EnvNameSchema } from "./env-name.ts";
+import { DomainNameSchema } from "./vercel/domains.ts";
+import { EnvNameSchema } from "./company/env-name.ts";
 import { formatUsd } from "@repo/domain/format";
 import type { JsonValue } from "@repo/domain/json";
-import { CATALOG_PAGE, PrintPlacementSchema } from "./link-record.ts";
+import { CATALOG_PAGE, PrintPlacementSchema } from "./stripe/link-record.ts";
 import { shellQuote } from "./lib/shell-quote.ts";
 
 const EMPTY = z.strictObject({});

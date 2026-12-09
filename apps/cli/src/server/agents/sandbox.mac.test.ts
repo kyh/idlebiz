@@ -4,7 +4,7 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { isDeepStrictEqual } from "node:util";
-import { startPageServer } from "../page-server.ts";
+import { startPageServer } from "../page/server.ts";
 import { RefusalError } from "../refusal.ts";
 import { tempSave } from "../test-support/save.ts";
 import { sandboxOf, sandboxRuns } from "./sandbox.ts";

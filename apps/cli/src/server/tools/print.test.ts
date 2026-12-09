@@ -3,7 +3,7 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { z } from "zod";
-import type { CatalogQuery, CatalogRead } from "../printful.ts";
+import type { CatalogQuery, CatalogRead } from "../printful/api.ts";
 import type { RunContext } from "./define.ts";
 import type { StripeAnswer } from "../test-support/tools.ts";
 import {
@@ -20,10 +20,10 @@ import {
 import { freshSave } from "../test-support/save.ts";
 import * as store from "../store/store.ts";
 import { callTool } from "./index.ts";
-import { readPrintFile } from "../print-listing.ts";
-import { printfulCatalog, printfulQuote } from "../printful.ts";
-import { stripeAccess, stripeShippedLink } from "../stripe-links.ts";
-import { productionHosts } from "../vercel.ts";
+import { readPrintFile } from "../printful/listing.ts";
+import { printfulCatalog, printfulQuote } from "../printful/api.ts";
+import { stripeAccess, stripeShippedLink } from "../stripe/links.ts";
+import { productionHosts } from "../vercel/projects.ts";
 import { answerFetch, interceptNetwork } from "../test-support/network.ts";
 
 interceptNetwork();

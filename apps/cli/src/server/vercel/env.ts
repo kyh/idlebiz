@@ -1,0 +1,187 @@
+import { z } from "zod";
+import { HttpError } from "../lib/http.ts";
+import { ENV_PREFIX } from "../vault/names.ts";
+import { MIN_SECRET_LENGTH, hasSecret, secretsUnder, setSecret } from "../vault/vault.ts";
+import type { EnvSecretName } from "../vault/names.ts";
+import { VercelSaid, vercelCall, vercelRefusalOf, vercelSays } from "./api.ts";
+import type { Product, VercelBinding } from "@repo/domain/domain";
+import { isPublicEnvName } from "../company/env-name.ts";
+import { errorMessage } from "@repo/domain/errors";
+
+/** One variable for a product's bound project, set with the founder's token. */
+export interface EnvRequest {
+  token: string;
+  binding: VercelBinding;
+  name: string;
+  value: string;
+  /**
+   * The team set this name before, so its value is replaced. Any other name is only ever
+   * created: the founder may have bound a live project whose variables are theirs.
+   */
+  replaces: boolean;
+}
+
+/** `error` is why Vercel holds no new value, in its words when it gave any, never the value's. */
+export type EnvResult = { ok: true } | { ok: false; error: string };
+
+export type EnvSetter = (req: EnvRequest) => Promise<EnvResult>;
+
+/** A value a teammate set on a product's project under a server-only name, which no deploy may ship. */
+export interface KeptEnvValue {
+  kind: "env";
+  product: string;
+  name: string;
+  value: string;
+}
+
+type ProductRef = Pick<Product, "id">;
+
+const keptKey = ({ id }: ProductRef, projectId: string, name: string) =>
+  `${ENV_PREFIX}${id}/${encodeURIComponent(projectId)}/${name}` satisfies EnvSecretName;
+
+/** Whether set_env set `name` on the product's project before, even a value this launch cannot open. */
+export const teamSetEnv = (product: ProductRef, projectId: string, name: string) =>
+  hasSecret(keptKey(product, projectId, name));
+
+/** Keep a value Vercel now holds, both as the team's name to replace and for the deploy guard. */
+export const keepEnvValue = async (
+  product: ProductRef,
+  projectId: string,
+  name: string,
+  value: string,
+) => {
+  await setSecret(keptKey(product, projectId, name), value);
+};
+
+/**
+ * Every value set_env set under a server-only name, on any product (kept in the vault, never
+ * the save, which runs read): one product's key ships as publicly from another's folder. A value
+ * under a public name is built into the page anyway, so a file holding it ships nothing new. That
+ * trusts the name, not the framework: a prefix the product's framework does not read (`VITE_` in
+ * a Next.js app) leaves its value server-only and unguarded.
+ */
+export const unshippableEnvValues = () =>
+  [...secretsUnder(ENV_PREFIX)].flatMap<KeptEnvValue>(([key, value]) => {
+    const [product, project, name, ...rest] = key.split("/");
+
+    return product === undefined ||
+      project === undefined ||
+      name === undefined ||
+      rest.length > 0 ||
+      isPublicEnvName(name)
+      ? []
+      : [{ kind: "env", name, product, value }];
+  });
+
+/**
+ * The server-only variable whose value a public one would build into the page: one that holds
+ * `value` or is held in it. The deploy guard reads only the folder, never what a build inlines,
+ * so this is all that stands between a kept key and every visitor.
+ */
+export const serverOnlyValueIn = (value: string) =>
+  unshippableEnvValues().find(
+    (kept) =>
+      (kept.value.length >= MIN_SECRET_LENGTH && value.includes(kept.value)) ||
+      (value.length >= MIN_SECRET_LENGTH && kept.value.includes(value)),
+  ) ?? null;
+
+const ENV_TIMEOUT_MS = 10_000;
+
+const Answer = z.object({ failed: z.array(z.object({ error: VercelSaid })).default([]) });
+
+const Listed = z.object({
+  envs: z.array(
+    z.object({
+      key: z.string(),
+      target: z.union([z.array(z.string()), z.string()]).optional(),
+      type: z.string(),
+      updatedAt: z.number().optional(),
+    }),
+  ),
+});
+
+const envRoute = ({ projectId }: VercelBinding) =>
+  `/v10/projects/${encodeURIComponent(projectId)}/env`;
+
+const landedSince = async ({ binding, name, token }: EnvRequest, startedAt: number) => {
+  try {
+    const res = await vercelCall(
+      envRoute(binding),
+      { teamId: binding.teamId, token },
+      { signal: AbortSignal.timeout(ENV_TIMEOUT_MS) },
+    );
+
+    const vercelNow = Date.parse(res.headers.get("date") ?? "");
+
+    if (Number.isNaN(vercelNow)) {
+      return false;
+    }
+
+    const since = vercelNow - (Date.now() - startedAt);
+
+    return Listed.parse(await res.json()).envs.some(
+      (env) =>
+        env.key === name &&
+        env.type === "sensitive" &&
+        env.target?.includes("production") === true &&
+        env.target.includes("preview") &&
+        env.updatedAt !== undefined &&
+        env.updatedAt >= since,
+    );
+  } catch {
+    return false;
+  }
+};
+
+const reasonOf = (said: z.infer<typeof VercelSaid>, { token, value }: EnvRequest) =>
+  vercelSays(said, [value, "[the value]"], [token, "[the token]"]);
+
+/**
+ * Set a variable on the product's project through Vercel's API, here in main so an
+ * employee's process never holds the token: sensitive, so nobody reads it back from the
+ * dashboard, for production and preview. A 201 can still carry a failure, so `failed` is
+ * read too. Nothing is retried as another type: a variable made readable is one the team
+ * never asked for.
+ */
+export const setVercelEnv: EnvSetter = async (req) => {
+  const { binding, name, replaces, token, value } = req;
+  const startedAt = Date.now();
+
+  try {
+    const res = await vercelCall(
+      envRoute(binding),
+      { teamId: binding.teamId, token },
+      {
+        init: {
+          body: JSON.stringify({
+            key: name,
+            target: ["production", "preview"],
+            type: "sensitive",
+            value,
+          }),
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+        },
+        query: replaces ? { upsert: "true" } : {},
+        signal: AbortSignal.timeout(ENV_TIMEOUT_MS),
+      },
+    );
+
+    const [failed] = Answer.parse(await res.json()).failed;
+
+    return failed === undefined
+      ? { ok: true }
+      : { error: `Vercel turned it down: ${reasonOf(failed.error, req)}`, ok: false };
+  } catch (error) {
+    if (!(error instanceof HttpError)) {
+      return (await landedSince(req, startedAt))
+        ? { ok: true }
+        : { error: errorMessage(error), ok: false };
+    }
+
+    const said = vercelRefusalOf(error);
+    const why = said === null ? "" : `: ${reasonOf(said, req)}`;
+
+    return { error: `Vercel turned it down (${error.status})${why}`, ok: false };
+  }
+};
