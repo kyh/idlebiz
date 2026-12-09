@@ -3,10 +3,10 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BadRequestError } from "@repo/domain/errors";
-import type { DeployRequest } from "../deploy.ts";
-import type { AttachResult } from "../domains.ts";
-import type { DatabaseResult } from "../neon.ts";
-import type { EnvRequest, EnvResult } from "../vercel-env.ts";
+import type { DeployRequest } from "../vercel/deploy.ts";
+import type { AttachResult } from "../vercel/domains.ts";
+import type { DatabaseResult } from "../company/neon.ts";
+import type { EnvRequest, EnvResult } from "../vercel/env.ts";
 import type { RunContext } from "./define.ts";
 import {
   BOUND_ACTION,

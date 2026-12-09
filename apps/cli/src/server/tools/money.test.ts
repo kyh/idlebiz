@@ -23,7 +23,7 @@ import {
 import { freshSave } from "../test-support/save.ts";
 import * as store from "../store/store.ts";
 import { callTool } from "./index.ts";
-import { stripeAccess, stripePaymentLink } from "../stripe-links.ts";
+import { stripeAccess, stripePaymentLink } from "../stripe/links.ts";
 import { answerFetch, interceptNetwork } from "../test-support/network.ts";
 
 interceptNetwork();

@@ -28,7 +28,7 @@ value's `ENV/` name, so a misspelt name fails typecheck rather than reading as n
   pasted through ([A run's sandbox](sandbox.md#a-runs-sandbox); a clipboard manager's history on disk is read
   as any file is, [What stays open](sandbox.md#what-stays-open)), and an action's reply, a question's
   answer, a room message and an order card's note holding one are refused (`refuseHeldKey` in
-  `server/company-actions.ts`; an order card's also refuses anything shaped like a Stripe key), and
+  `server/company/actions.ts`; an order card's also refuses anything shaped like a Stripe key), and
   so is `set_env` given one. Both also refuse any Stripe secret key (`sk_`, `holdsStripeSecretKey`),
   IdleBiz's or not: it charges, refunds and pays out on the whole account with no sign-off, so a
   Stripe key the team asks for is a restricted one. What a restricted key was granted no API reads,
@@ -55,7 +55,7 @@ shared. No tool sets a project's domains or sells a subscription: those stay the
 rule (`deploy` or `payments`), switched in Settings and kept in the company's `company.md` as
 `signsOffDeploy` and `signsOffPayments`. It answers through the founder's own door, so nothing
 about a sign-off changes but who clicked: the call is still held, the task still blocks, and
-`answerStanding` (`server/founder-actions.ts`) answers it with `resolveApproval` as the founder's
+`answerStanding` (`server/page/founder-actions.ts`) answers it with `resolveApproval` as the founder's
 Approve would, so the grant, the continuation and its workspace to itself are the same. It runs
 when a run ends blocked, when the founder switches a rule on (answering what already waits), and
 at boot; each answer is posted to the room. No company tool sets it, and the save is outside what
@@ -64,7 +64,7 @@ outside content (a page, `read_orders`' emails) can then open links on the found
 account with nobody looking.
 
 **Vercel and `deploy`.** `deploy` uploads the product's folder through Vercel's API with the
-founder's `VERCEL_TOKEN` (`server/deploy.ts`), and Vercel builds it on its own machines. The
+founder's `VERCEL_TOKEN` (`server/vercel/deploy.ts`), and Vercel builds it on its own machines. The
 action signed is `deploy <product> to production on Vercel project <name>` (or
 `on a new Vercel project named <product>` for a product bound to none).
 
@@ -87,7 +87,7 @@ action signed is `deploy <product> to production on Vercel project <name>` (or
   binding. A refused token shows on each bound product as "vercel refused".
 
 **`set_env` and the deploy's key scan.** `set_env` sets a variable on the product's bound project,
-sensitive, for production and preview (`server/vercel-env.ts`), unsigned, since a key the founder
+sensitive, for production and preview (`server/vercel/env.ts`), unsigned, since a key the founder
 handed back for that product has reached runs anyway: their reply sits in the task.
 
 - It only creates a name set_env never set there, and replaces only one it did: the founder may
@@ -102,7 +102,7 @@ handed back for that product has reached runs anyway: their reply sits in the ta
   asks for the sign-off, and again over what it uploads. Only values of 8 characters or more are
   scanned. It is a tripwire, not a boundary: an encoded or split key passes, and nothing scans
   what the founder pushes by hand.
-- Vercel's own names are refused as a name (`server/env-name.ts`). A name with a prefix a
+- Vercel's own names are refused as a name (`server/company/env-name.ts`). A name with a prefix a
   framework builds into the page (`NEXT_PUBLIC_`, `VITE_`…) is set, so a publishable key (`pk_`)
   stays out of the source, but never over a value shaped like a secret (`publicValueRefusal`:
   Stripe's `sk_`/`rk_`/`whsec_`, a private key block, GitHub, OpenAI, Anthropic, AWS, Resend and
@@ -116,7 +116,7 @@ handed back for that product has reached runs anyway: their reply sits in the ta
   command may put the value before the verb.
 
 **Domains.** `find_domain` asks Vercel's registrar, with the founder's token, whether each name
-is free and what it costs (`server/domains.ts`), unsigned. No tool buys one: registering spends
+is free and what it costs (`server/vercel/domains.ts`), unsigned. No tool buys one: registering spends
 the founder's money and names them as registrant, whose name, address and phone IdleBiz would
 otherwise have to keep, so the team hands the founder an action card to buy it. `attach_domain`
 then adds it to the product's bound project as a production domain, signed under the `deploy`
@@ -125,7 +125,7 @@ on when it cannot verify the domain yet. Once verified, `productionHosts` lists 
 bets count it as the product's.
 
 **Neon and `create_database`.** The founder's Neon organization key (`NEON_API_KEY`, the Budget
-panel; `server/neon.ts`) makes one Neon project a product, named `idlebiz-<product>`, when a run
+panel; `server/company/neon.ts`) makes one Neon project a product, named `idlebiz-<product>`, when a run
 calls `create_database` on a product with a bound Vercel project. Its pooled connection URL goes
 straight to that project as `DATABASE_URL` through `setEnv` and is kept as a set_env value, so no
 run is ever told it and a deploy refuses a folder holding it, as for any server-only value
@@ -134,7 +134,7 @@ is refused a second. It is unsigned, as `set_env` is: it spends nothing on Neon'
 puts nothing live. A retired product's database stays on the founder's Neon account.
 
 **Stripe and `create_payment_link`.** `create_payment_link` prices in USD and makes a Stripe
-payment link with the founder's own key (`server/stripe-links.ts`), tagging each payment for its
+payment link with the founder's own key (`server/stripe/links.ts`), tagging each payment for its
 product and a named revenue bet on it, open or measuring, and the link alone with the `delivery`
 its buyers are owed, which Stripe copies onto each checkout. It keeps each link it makes under
 `links/`. The action signed is `payment link "<name>" at $<amount> on <product> for bet <slug>
@@ -156,10 +156,10 @@ buyer and the URL is where paying buyers land, so a changed one is signed anew.
   that read is how each buyer reaches the founder.
 - Its optional `afterPaymentUrl`, where each buyer lands once they have paid, must be https with
   no login or port on one of the product's verified production domains (`productionHosts` in
-  `server/vercel.ts`, as `sell_print`'s files), and main adds
+  `server/vercel/projects.ts`, as `sell_print`'s files), and main adds
   `session_id={CHECKOUT_SESSION_ID}`, which Stripe fills (`after_completion[type]=redirect`).
 - With no key it leaves the founder a Stripe card that opens the Budget panel, whose charging-key
-  row saves a key only once Stripe has taken it (`server/stripe-key.ts`) and resumes the work that
+  row saves a key only once Stripe has taken it (`server/stripe/key.ts`) and resumes the work that
   waited on it: every Stripe card is one `stripe` ask, a key to charge with or to count revenue
   with alike, and none resumes on a test-mode key, which counts no money unless a development
   launch sets `IDLEBIZ_COUNT_TEST_MONEY=1` (the packaged app drops it,
@@ -171,21 +171,21 @@ buyer and the URL is where paying buyers land, so a changed one is signed anew.
   is paid, Read on Checkout Sessions for the order pump and a link's `delivery`, and Write on
   Shipping Rates to sell a print, which `sell_print` checks with a read of all three
   (its `listing`) before it asks for the sign-off.
-- Metrics reads revenue with the same key (`stripeCredential` in `server/metrics.ts`), since every
+- Metrics reads revenue with the same key (`stripeCredential` in `server/company/metrics.ts`), since every
   payment link and so every tagged charge is on its account; with no key saved nothing reads
   revenue. A key Stripe turns away on that read stays saved and shows in the Budget panel as
-  refused (`noteStripeRead` and `stripeKeyStatus` in `server/stripe-key.ts`, asked again on each
+  refused (`noteStripeRead` and `stripeKeyStatus` in `server/stripe/key.ts`, asked again on each
   pulse) until a read Stripe takes, or a key pasted over it. That may be the same key: a
   restricted key's grants are edited in place, so saving one drops the read kept of it
   (`forgetStripeRead`) and the pulse it starts asks Stripe again.
 - Stripe's and Printful's calls run through `answering` (`server/lib/vendor-call.ts`), all but the
-  revenue read (`metrics.ts`, which settles each read apart) and the Printful token's check: it
+  revenue read (`company/metrics.ts`, which settles each read apart) and the Printful token's check: it
   sorts how a call failed and reports an answer its schema refuses once, under the call's name,
   and each caller folds that into its own result.
 
 **Printful and `sell_print`.** `sell_print` lists a Printful print-on-demand item
-(`server/print-listing.ts`). Agents find variant ids, placements and techniques with
-`printful_catalog` (`printfulCatalog` in `server/printful.ts`), which main reads with the token
+(`server/printful/listing.ts`). Agents find variant ids, placements and techniques with
+`printful_catalog` (`printfulCatalog` in `server/printful/api.ts`), which main reads with the token
 (v2 serves the catalog only to a signed-in caller). The action signed is `sell "<name>" (variants
 <ids>) printing <placement> (<technique>) <file URL> sha256:<digest> at $<price> via Printful on
 <product> for bet <slug>`, the file's whole digest, so a design deployed over the URL is signed
@@ -194,7 +194,7 @@ for anew.
 - Its print files must be images the product's own verified production domains serve now, each
   read whole and hashed (`readPrintFile`). Printful's estimate prices each variant with them at
   the listing's price (California taxes that, not Printful's own) to Los Angeles, Seattle, Denver
-  (Colorado adds a retail delivery fee), Alaska and Hawaii (`server/printful.ts`, polled every 3s
+  (Colorado adds a retail delivery fee), Alaska and Hawaii (`server/printful/api.ts`, polled every 3s
   and backing off on a 429), and a price below the floor is refused before the founder is asked
   (`priceFloorCents`: the dearest estimate plus Stripe's 4.4% + 30¢ at its dearest, less the
   shipping the buyer pays), as is a Stripe key that cannot read shipping rates, checkout sessions
@@ -202,17 +202,17 @@ for anew.
 - Signed, it makes a Stripe price, a fixed shipping rate at Printful's dearest shipping and a
   card-only payment link collecting US addresses only, a dropdown for the variant when there are
   several, tagged like `create_payment_link`'s and with `metadata[listing]`, each POST under an
-  idempotency key of its fields (`stripeShippedLink` in `server/stripe-links.ts`), and saves the
+  idempotency key of its fields (`stripeShippedLink` in `server/stripe/links.ts`), and saves the
   listing under `listings/` with each file's sha256 and whether its link is live.
 - The Printful token and its one store are the founder's, pasted in the Budget panel and kept only
-  once Printful shows it can place orders in exactly one store (`server/printful-token.ts`). The
+  once Printful shows it can place orders in exactly one store (`server/printful/token.ts`). The
   store is no secret, so it sits in the save's `printful-store.json`, never the vault, written before
   the token and put back as it was if the token can't be kept: neither is kept without the other.
   With no token, or one Printful refuses, the tool leaves a Printful card that opens that panel,
   where a new token is pasted over the saved one.
 
 **Email and `send_email`.** The company has one address, through the founder's Resend account
-(`server/email.ts`): a Full access key (`RESEND_API_KEY`), the sender it sends as and, optionally,
+(`server/mail/email.ts`): a Full access key (`RESEND_API_KEY`), the sender it sends as and, optionally,
 the inbox customers write to, saved in the Budget panel once Resend takes the key; who it sends as
 and since when it reads mail sit in `<root>/email.json`. `send_email` is signed under the `email`
 hold rule, its key the sender, the recipients, the subject and the whole text, so a mail the
@@ -225,12 +225,12 @@ reachable from the internet: each mail received since setup is kept once as
 wakes the lead (Event wakes in [Bets steer the company](bets.md)). `read_inbox` reads them, unsigned. Every
 mail is framed as its sender's words, never the founder's, since anyone can write the inbox.
 
-**The order pump** (`server/order-pump.ts`) runs on the metrics pulse and sends each paid order to
+**The order pump** (`server/orders/pump.ts`) runs on the metrics pulse and sends each paid order to
 Printful unsigned, since the founder signed the listing and its price floor. Its tests fake
 Stripe, the product's site and Printful at `fetch` (`server/order-pump.test.ts`).
 
 - While a Stripe key is saved, every 30 minutes it makes one account-wide read of Stripe's
-  checkout sessions (`server/order-intake.ts`, through `server/stripe-checkouts.ts`, line items
+  checkout sessions (`server/orders/intake.ts`, through `server/stripe/checkouts.ts`, line items
   expanded; a list per link, or a faster beat, would spend the reads Stripe allows, which metrics
   already mostly spends on a quiet store) from a `created[gt]` cursor in
   `state/orders-cursor.json`, one per key that has read (named by its mode and a digest, never the
@@ -242,7 +242,7 @@ Stripe, the product's site and Printful at `fetch` (`server/order-pump.test.ts`)
 - A session on a listing's link with `payment_status` `paid` (complete alone is not paid) is kept
   as an order under `orders/`, on disk before Printful hears of it; its Printful `external_id` is
   the session id's hash, looked up (`/v2/orders/@<id>`) before a draft is made
-  (`server/printful-orders.ts`), so a restart never makes one twice. The design is read again and
+  (`server/printful/orders.ts`), so a restart never makes one twice. The design is read again and
   must hash as signed.
 - A draft charges nothing; it is polled every pulse until priced (a bounded number of reads) and
   confirmed only on a read that shows it still a draft costing no more than Stripe collected less
@@ -269,7 +269,7 @@ Stripe, the product's site and Printful at `fetch` (`server/order-pump.test.ts`)
   an order and its trouble, a link left on, or what stops the pump), which dedupes it and settles
   it, its title only copy rendered from it; no assignee, no product, so no bet stalls, no
   retirement drops it and no teammate can claim it. The founder's Done or Can't closes it with no
-  run, as `settled` history (`settleOrderCard` in `server/company-actions.ts`), and goes to the
+  run, as `settled` history (`settleOrderCard` in `server/company/actions.ts`), and goes to the
   room, where support reads it. Refunds are the founder's, in Stripe, and each card says so. A
   closed window notifies each new order card, as it does each ask
   ([With the window closed](app.md#the-page-the-shell-and-main)).
@@ -277,7 +277,7 @@ Stripe, the product's site and Printful at `fetch` (`server/order-pump.test.ts`)
 
 **Retiring a product** switches off, in main with the founder's key, every payment link it sells
 through, a listing's and each `create_payment_link` link, whose record main keeps under `links/`
-(`switchOffRetiredLinks` in `server/company-actions.ts`, run by the retirement and every pulse,
+(`switchOffRetiredLinks` in `server/company/actions.ts`, run by the retirement and every pulse,
 which sends `POST /v1/payment_links/<id>` with `active=false`; `server/retired-links.test.ts`), so
 it takes no new money; checkouts already paid still count and still ship, and one opened before
 the switch and paid after is kept like any other.
@@ -298,7 +298,7 @@ the switch and paid after is kept like any other.
 
 **A reset** waits for each signed link Stripe is still making to be recorded and refuses a new one
 (`makingPaymentLink`), then switches off every live link not yet off before it deletes the save
-(`switchOffBeforeReset` in `server/reset-links.ts`), since nothing is left after to ship its prints or record a buyer. Its
+(`switchOffBeforeReset` in `server/stripe/reset-links.ts`), since nothing is left after to ship its prints or record a buyer. Its
 warning names each link Stripe left on, each paid print Printful never confirmed (but a held one
 whose card the founder settled), and each paid order whose card still waits on the founder (a
 delivery, one IdleBiz cannot send).

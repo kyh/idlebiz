@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
 import type { ActivityEvent } from "@repo/domain/activity";
 import { UNNAMED_PRODUCT_DESCRIPTION } from "@repo/domain/domain";
-import { activityEvents, publishActivity } from "../activity.ts";
+import { activityEvents, publishActivity } from "../company/activity.ts";
 import { RefusalError } from "../refusal.ts";
 import { parseDoc, serializeDoc } from "./frontmatter.ts";
 import { taskToDoc } from "./task-codec.ts";

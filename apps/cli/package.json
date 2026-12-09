@@ -1,6 +1,6 @@
 {
   "name": "idlebiz",
-  "version": "0.0.10",
+  "version": "0.0.11",
   "private": true,
   "description": "The `idlebiz` binary: `serve` is the whole server (the save, the scheduler, the runs, the company's tools and the page the window shows), which the desktop shell runs on the node it ships",
   "author": "kyh",

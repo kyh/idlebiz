@@ -14,7 +14,7 @@ import { BUSINESS_TYPE_IDS, BudgetSchema } from "@repo/domain/domain";
 import { BusinessTypeSchema } from "@repo/domain/hire";
 import { defineCommand } from "citty";
 import { z } from "zod";
-import { readFounderDoor } from "../server/founder-door.ts";
+import { readFounderDoor } from "../server/page/founder-door.ts";
 import { launchRoot } from "../server/paths.ts";
 
 /** What a founder's command reads and writes: the env naming the save, a terminal if one is there. */

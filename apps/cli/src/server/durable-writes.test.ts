@@ -4,7 +4,7 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it, mock } from "node:test";
 import { atomicWrite } from "./lib/fs.ts";
-import { savePrintfulToken } from "./printful-token.ts";
+import { savePrintfulToken } from "./printful/token.ts";
 import { setSecret } from "./vault/vault.ts";
 import * as store from "./store/store.ts";
 import { foundAcme, freshSave } from "./test-support/save.ts";

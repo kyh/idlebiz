@@ -1,379 +1,194 @@
 # AGENTS.md
 
 **IdleBiz** is a retro RPG-style idle business sim where the employees are the player's own
-coding CLIs. The app is two programs: `apps/desktop`, an Electron shell around the office page, and
-`apps/cli`, the `idlebiz` binary, whose `idlebiz serve` is main, the node process that spawns real
-`claude` / `codex` sessions and saves the whole company as human-readable markdown under
-`~/.idlebiz/`. Every other verb of `idlebiz` is a company tool the employees call. A small Next.js
-landing page (`apps/web`) ships the download; the app sends it nothing.
+coding CLIs. `apps/desktop` is an Electron shell around the office page; `apps/cli` is the
+`idlebiz` binary, whose `idlebiz serve` is main: it spawns real `claude` / `codex` sessions and
+saves the company as markdown under `~/.idlebiz/`. Every other `idlebiz` verb is a company tool
+runs call. `apps/web` is the landing page; the app sends it nothing.
 
-This is the tool-agnostic guide for coding agents, meant to be run, not just read: the workflow
-(run, verify and ship a change), the map and the traps, kept short enough for every agent to load
-whole. How each mechanic works is told once, in its own file under `docs/`
-([How it works](#how-it-works) lists them). The premises and decisions behind them, each with its
-reason, are `CLAUDE.md`'s: read it first. Claude reads both.
+This guide is the workflow, the map and the traps. Each mechanic is told once under `docs/`
+([How it works](#how-it-works)); the decisions behind them are `CLAUDE.md`'s, read it first.
 
-Paths below are short: `server/…` and `commands/…` are under `apps/cli/src/`, `renderer/…` and
-`shell/…` under `apps/desktop/src/`, and `@repo/<package>/<module>` is
-`packages/<package>/src/<module>.ts`.
+Paths are short: `server/…` and `commands/…` are under `apps/cli/src/`, `renderer/…` and
+`shell/…` under `apps/desktop/src/`, `@repo/<pkg>/<module>` is `packages/<pkg>/src/<module>.ts`.
 
-> Naming: this file is repo documentation. The `AGENTS.md` files under
-> `~/.idlebiz/company/agents/<slug>/` are game data — the in-game employee's own
-> instructions (`server/paths.ts`) — and a product's workspace `AGENTS.md` is its team's notes
-> ([A run's env, login and notes](docs/runs.md#a-runs-env-login-and-notes)). Unrelated.
+> The `AGENTS.md` files under `~/.idlebiz/company/agents/<slug>/` are game data (an employee's
+> instructions), and a product workspace's `AGENTS.md` is its team's notes. Unrelated to this one.
 
 ## Quickstart
 
 ```sh
 pnpm install
-pnpm verify        # static gate: typecheck · lint · knip · format · test · build
+pnpm verify        # typecheck · lint · knip · format · test · build
 pnpm dev:web       # landing page → http://localhost:3000
-pnpm dev:browser   # the office in a browser → http://localhost:31100/ (signs the browser in to main)
+pnpm dev:browser   # the office in a browser → http://localhost:31100/
 pnpm dev:desktop   # the app's own window (Electron)
 ```
 
-No database, no server and no toolchain to provision past `pnpm install`: the shell is
-TypeScript, and the first `pnpm dev:desktop` downloads Electron's binary. There is no bootstrap
-script and nothing to seed.
-
-**`pnpm dev:desktop` and `pnpm dev:browser` are not plain dev servers.** Each runs `pnpm dev:kill`
-first (`apps/desktop/scripts/devkill.sh`), which terminates this checkout's desktop session — its
-supervisor (`apps/desktop/scripts/dev.ts`), its shell and the dev server, each with main under it —
-then kills any that remain after ten seconds. Main stops its runs first on the TERM. `pnpm dev:web`,
-`pnpm verify` and tests survive it. It leaves an unrelated process on TCP
-**31100**, the dev server's port, alone, and startup fails while that port is occupied.
-
-Both build main (`apps/cli`'s bundle, `apps/cli/dist`) before the page is served and again on each
-change (`apps/desktop/vite.config.ts` watch-builds it): `dev:desktop`'s supervisor restarts the
-shell when main's bundle changes, and `dev:browser` restarts main itself. Either way the page stays
-main's: main hands it Vite's files, so a change to the page hot-reloads on main's origin, and its
-hot-reload socket dials Vite directly. A change to the shell (`src/shell`) rebuilds it with
-electron-vite and relaunches it.
+Nothing to provision or seed past `pnpm install`. `dev:desktop` and `dev:browser` first run
+`pnpm dev:kill` (`apps/desktop/scripts/devkill.sh`), which stops this checkout's desktop session
+(supervisor, shell, dev server, main) and kills what remains after ten seconds; `dev:web`, `verify`
+and tests survive it. Startup fails while another process holds port **31100**. Both watch-build
+main (`apps/cli/dist`) and restart it on change; the page hot-reloads on main's origin, and a shell
+change relaunches the shell.
 
 ## The one hard prerequisite
 
-The app is inert without a **signed-in `claude` or `codex` CLI on PATH**: it can't onboard, hire
-or run anything. `packages/agent-driver/src/detect.ts` probes `claude auth status` /
-`codex login status`; `agents.hasAuth` (`server/page-router.ts`) gates the UI behind
-`renderer/ui/auth-gate.tsx`. IdleBiz stores no model-provider credentials of its own — every
-run bills against the player's existing CLI login.
-
-Preflight — run these three before deciding what you can verify:
+The app is inert without a **signed-in `claude` or `codex` CLI on PATH**
+(`packages/agent-driver/src/detect.ts`; the UI gate is `renderer/ui/auth-gate.tsx`). IdleBiz keeps
+no model credentials: runs bill the player's CLI login. Preflight before deciding what you can
+verify:
 
 ```sh
-claude --version          # or: codex --version — at least one must resolve
-codex --version
-agent-browser --version   # missing ⇒ npm i -g agent-browser && agent-browser install
+claude --version; codex --version   # at least one
+agent-browser --version             # missing ⇒ npm i -g agent-browser && agent-browser install
 ```
 
-A sandbox without those CLIs can still do the full static gate and can still drive the
-CLI-free surfaces below; it cannot reach a populated office.
+Runs need macOS: elsewhere main boots but starts no run. Without a CLI you still get the static
+gate and the CLI-free surfaces below.
 
 ## Verify a change end-to-end
 
-Static gate:
+`pnpm verify` is the static gate. `.github/workflows/ci.yml` runs the same six steps on Linux for
+every push to main and every PR: keep the lists in step, and pin each action by commit SHA.
+Vercel's build of `apps/web` is a second check.
 
-```sh
-pnpm verify
-```
-
-`.github/workflows/ci.yml`'s `ci` job runs the same six steps on Linux on every push to main and
-every PR, as named steps: keep the two lists in step. Its actions are pinned by commit SHA and
-bumped by hand; a new step pins its action the same way. Vercel's build of `apps/web` is a second
-remote check. `pnpm knip` checks unused files, exports and dependencies.
-
-What only a Mac can run, CI does not: `pnpm check:mac` runs it on the owner's Mac, on a branch that
-touches the sandbox, a gate, the shell or the pack, and on main before `release:publish`. It first
-fails if `claude`, `codex` or `agent-browser` does not answer `--version`, since a gate suite skips
-on a CLI it cannot run; then `pnpm test` with the sandbox and every gate suite, `pnpm smoke:desktop`
-on a pack of this Mac's own ([Packaging and release](docs/packaging.md)), `pnpm smoke:update` (an
-installed test pack takes the next release from a feed on loopback through its menu-bar item). Both smokes
-refuse while an IdleBiz runs or the Keychain holds its keys. Every pack, sign and release runs on
-that Mac too; no workflow builds the app.
-
-What the sandbox refused while a suite ran, which a run's own output may not say, is in the system log, each deny Seatbelt logged by
-process, operation and path:
+`pnpm check:mac` runs what only a Mac can, on the owner's Mac: on a branch touching the sandbox, a
+gate, the shell or the pack, and on main before `release:publish`. It fails if `claude`, `codex`
+or `agent-browser` is missing, then runs `pnpm test` with every gate suite, `pnpm smoke:desktop`
+and `pnpm smoke:update` ([Packaging and release](docs/packaging.md)). What the sandbox refused:
 
 ```sh
 log show --last 60m --style compact --predicate 'sender == "Sandbox"' | grep -E 'deny\('
 ```
 
-**The compiler's strictness is `tsconfig.base.json`**: it extends the shared
-`@kyh/tsconfig/base.json` (`strict`, `noUncheckedIndexedAccess`) and adds this repo's own
-(`exactOptionalPropertyTypes`, `noImplicitReturns`, `noImplicitOverride`, `erasableSyntaxOnly`,
-unused locals and parameters). Every workspace's tsconfig extends it and adds only what is its own
-(`lib`, `types`, `include`, `jsx`, and `apps/web`'s Next plugin). There are no tsconfig `paths`:
-`apps/web` and `apps/desktop` alias `#/*` to `./src/*` in their `package.json` `imports`, which
-Node, TypeScript, Turbopack and Vite all read ([Node: subpath
-imports](https://nodejs.org/api/packages.html#subpath-imports)), so code imports
-`#/lib/site-config.ts`, `#/renderer/api.ts`; another workspace's code goes through its `exports`.
-The code the page runs (the renderer, `@repo/domain`, `@repo/contract`) extends
-`tsconfig.page.json`, the page's ES2023 ceiling; the renderer adds the DOM in `renderer/env.d.ts`.
-`pnpm typecheck` runs turbo's `generate` first (`next typegen` in `apps/web`), so a fresh clone
-checks Next's route types too.
-Type-aware lint reads those generated types and runs no `generate` of its own: on a fresh clone
-`pnpm lint` before `pnpm typecheck` fails `no-unsafe-*` on the markdown route's `RouteContext`.
+**Compiler.** `tsconfig.base.json` extends `@kyh/tsconfig/base.json` and adds
+`exactOptionalPropertyTypes`, `noImplicitReturns`, `noImplicitOverride`, `erasableSyntaxOnly` and
+unused checks; workspaces add only `lib`, `types`, `include`, `jsx`. Page code extends
+`tsconfig.page.json` (ES2023). `pnpm typecheck` runs `next typegen` first; on a fresh clone run it
+before `pnpm lint`, whose type-aware rules read those types.
 
-**Lint is a clean gate.** `oxlint.config.ts` extends the ultracite presets
-(`ultracite/oxlint/core`, `react`, `anti-slop`, `landmines`; `next` scoped to `apps/web`); every
-rule is an error and `lint` fails on the first one, a warning or an unused disable included
-(`options.denyWarnings`, `reportUnusedDisableDirectives`). It is type-aware (`options.typeAware`,
-run by the `oxlint-tsgolint` devDependency): without it the presets' `no-floating-promises`,
-`no-misused-promises`, `switch-exhaustiveness-check`, `no-deprecated` and `no-unsafe-*` are skipped
-without a word. Node runs `apps/*/scripts` by stripping types and resolves nothing, so every
-relative and `#/` import, in every workspace, names its `.ts` or `.tsx` (`import/extensions`, type
-imports included), and Node never runs JSX: a script that needs a component's logic finds it in a
-`.ts` beside the component. landmines refuses prose comments, annotated return types, test
-doubles, fixed sleeps and raised timeouts, and wants each `.test.ts` beside its subject:
-CLAUDE.md's Code section says what to write instead, and gives the reason for each rule set
-otherwise. Fix the code, don't add overrides. A switch that must name every case ends in `default: return unreachable(x)`; the
-activity reducer's table of slices is typed over every kind instead
-(`satisfies Record<ActivityKind, …>`).
+**Lint** (`oxlint.config.ts`) is type-aware and fails on any warning or unused disable. Every
+relative and `#/` import names its `.ts`/`.tsx`, since node strips types and resolves nothing, and
+node never runs JSX. CLAUDE.md's Code section has the rules set otherwise and what to write
+instead of a prose comment, an annotated return or a test double. A disable, when a rule is truly
+wrong for a line: `// oxlint-disable-next-line rule -- why`.
 
-**Follow the upstream guide, and record it.** A tooling, Next.js or oRPC convention here follows
-that tool's own documented practice. The `practices-*` skills (`.agents/skills/`, linked into
-`.claude/skills/`: tooling, nextjs, orpc) say how this repo does each thing and link the public
-page it follows; they load when you work in that area. Read the linked page before building,
-since the link is the source of truth. Adding or changing a convention changes its row in the same
-commit. No row without a link.
+**Follow the upstream guide.** The `practices-*` skills (tooling, nextjs, orpc, testing) say how
+this repo does each thing and link the page it follows; read the link before building. A changed
+convention changes its row in the same commit. No row without a link.
 
-Prefer fixing code over `oxlint-disable` comments; when a rule is genuinely wrong for a line, disable that line with a stated reason (`// oxlint-disable-next-line rule -- why`).
+**Drive what the player sees.** The page runs in a browser, driven with
+[agent-browser](https://github.com/vercel-labs/agent-browser). Parallel agents pass their own
+`--session <name>`. Locate by `snapshot -i` refs or `find role … --name`, never `find text`. A
+background tab gets no animation frames: `agent-browser tab keep live`.
 
-**Tests are node tests of substantial logic, and nothing else**: no component tests and no
-end-to-end suite. Logic a component or a screen needs lives in a `.ts` beside it, where a node
-test reaches it. The shell itself (the window, the menu-bar icon, the Keychain, the login item) is
-Electron's, held by its node suites, driven packaged by `pnpm smoke:desktop` and
-`pnpm smoke:update`, and looked at by hand; the page is driven live with agent-browser, below.
-
-Runtime, web — headless with [agent-browser](https://github.com/vercel-labs/agent-browser):
+> **Use an empty temporary save root.** Boot drains queued work at once, even with autopilot off,
+> and an existing company can launch paid runs: ask before a dev launch on the real `~/.idlebiz`
+> (which refuses to boot while the installed app holds it).
 
 ```sh
-pnpm dev:web &
-agent-browser open http://localhost:3000
-agent-browser snapshot          # accessibility tree with @eN refs
-agent-browser screenshot /tmp/web.png
-```
-
-Agents working in parallel each pass their own `--session <name>` to `agent-browser`, or they share one browser. Locate by `snapshot -i` refs or `find role … --name`, never `find text`, which can match a hidden duplicate label. A background tab gets no animation frames, so menus won't open: `agent-browser tab keep live` fixes it.
-
-Runtime, desktop — drive the office in a browser. `pnpm dev:browser` runs main as the shell does,
-and main serves the page, its files from the dev server, as it serves the window. Open
-`http://localhost:31100/`: each visit asks the main running then for a one-time handoff and lands
-the browser on main's page, signed in, so after an edit to main restarts it, the same address
-lands on the new one. Nothing here drives the app's own window (the packaged app's fuses turn
-inspection off), so the browser is the one the agents drive; `pnpm dev:desktop` is for looking at
-the real window.
-
-> **Use an empty temporary save root for desktop verification.** Boot starts the scheduler,
-> which immediately drains queued work, even with autopilot off. Existing companies can
-> launch paid CLI sessions, so ask before a dev launch on the real `~/.idlebiz`.
-> `IDLEBIZ_ROOT_DIR` overrides the default `~/.idlebiz` root.
-> Isolation protects the real save, but onboarding and employee runs still bill the signed-in
-> CLI. A dev launch on `~/.idlebiz` while the installed IdleBiz has it open refuses to boot
-> ([The save](docs/save.md#the-save)).
-
-```sh
-IDLEBIZ_ROOT_DIR="$(mktemp -d)" pnpm dev:browser   # serves http://localhost:31100/
-agent-browser open http://localhost:31100/
+IDLEBIZ_ROOT_DIR="$(mktemp -d)" pnpm dev:browser
+agent-browser open http://localhost:31100/   # each visit takes a one-time handoff, signed in
 agent-browser snapshot
 ```
 
-On a Mac, `IDLEBIZ_STAND_IN=1` beside that root bills nothing: the dev server signs the CLIs the
-adapters bundle in to the stand-in model, as the gate suites do, so casting finds a team for any company and
-each run ends on `done`. Only `pnpm dev:browser` reads it, and never on `~/.idlebiz`.
-
-**The office scene** — only with a finished onboarding: a signed-in CLI or the stand-in. Under
-headless automation Phaser's boot can stall (`document.hidden` never flips), so the canvas stays
-blank until you step it:
+On a Mac, `IDLEBIZ_STAND_IN=1` beside that root runs every turn on the stand-in model and bills
+nothing. Nothing drives the Electron window itself (fuses turn inspection off): look at it by eye.
+Headless Phaser can stall on boot; step it:
 
 ```sh
 agent-browser eval 'window.__game.scene.start("office")'
 agent-browser eval 'window.__game.loop.step(performance.now())'
-agent-browser screenshot /tmp/office.png
 ```
-
-Don't stop at `pnpm verify` — for anything the player can see, drive it and look.
-
-## What is verifiable without a signed-in CLI
 
 | Surface                                | How to reach it                                | CLI needed? |
 | -------------------------------------- | ---------------------------------------------- | ----------- |
 | `apps/web` landing                     | `pnpm dev:web`                                 | no          |
-| Onboarding modal (first screen)        | boot with an empty `IDLEBIZ_ROOT_DIR`          | no          |
+| Onboarding (first screens)             | `pnpm dev:browser` on an empty root            | no          |
 | Office, HUD, dialogue, teams, products | finish onboarding                              | **yes**     |
 | The same, on the stand-in model        | `IDLEBIZ_STAND_IN=1 pnpm dev:browser` on a Mac | no          |
 
-The third row is a hard gate, not a convenience: `renderer/ui/onboarding.tsx` calls
-`onboarding.hires`, which dispatches a real agent run (`server/agents/onboarding.ts`), and its
-flow (`renderer/ui/onboarding-flow.ts`) founds nothing when no hires come back. The fourth passes
-it with no login: casting and every run after it are turns of the CLIs the adapters bundle,
-sandboxed, on the stand-in model, so only a Mac founds there. Use `IDLEBIZ_ROOT_DIR` for fixtures; there is no
-bundled seeded save. Employee runs started by hand use the signed-in CLI, or the stand-in under
-`IDLEBIZ_STAND_IN=1`.
-
-## Platform matrix
-
-| Platform            | Dev command        | Agent-verifiable at runtime?                      |
-| ------------------- | ------------------ | ------------------------------------------------- |
-| Desktop, in browser | `pnpm dev:browser` | **Yes** — agent-browser at http://localhost:31100 |
-| Desktop, its window | `pnpm dev:desktop` | By eye: nothing here drives the Electron window   |
-| Web (Next.js)       | `pnpm dev:web`     | **Yes** — headless via agent-browser              |
-
-The browser and the window run the same page, which main serves, over the same main: only the host
-that runs main differs (the dev host, or the shell).
+Founding is a real run (`server/agents/onboarding.ts`) and founds nothing with no hires back, so
+the third row is a hard gate. There is no seeded save.
 
 ## Tests
 
-No test needs a window or Phaser.
+No test needs a window or Phaser. The shell's native parts are held by its node suites and the
+two smokes, and looked at by hand.
 
-- `pnpm --filter idlebiz test` covers main: schemas, codecs, the store and
-  integration behaviour under temporary save roots, real loopback and socket requests, the page's
-  router, the `idlebiz` verbs against a live control plane, and the founder's verbs against a live
-  page server, through a whole loop of the office (`commands/founder.cycle.test.ts`). A test file opens its save with
-  `tempSave` or `freshSave` and founds Kai's Acme with `foundAcme` (`server/test-support/save.ts`):
-  `server/paths.ts` reads the root when a path is asked for and refuses one before any save is
-  open, so a test that opens none fails rather than writing the founder's.
-- `pnpm --filter @repo/sandbox test` renders the profile, and on macOS runs it on canary files
-  under a stand-in home and on what launchd, cfprefsd, the find pasteboard and a mount would do in
-  this session for a run, each undone after, and reads a run's denies back from the system log
-  (`machine.mac.test.ts`). Main's suite runs its own half on a Mac (`sandbox.mac.test.ts`: this
-  machine's sandbox, main's ports and refusals) and main's login-shell probe on a stand-in home's
-  startup files (`shell-path.test.ts`). Where a `claude` or `codex` CLI is installed, the gate suites
-  (`server/agents/claude-gate.test.ts`, `codex-gate.test.ts`) drive the real CLI through the app's
-  ACP adapter, sandboxed, against a stand-in model on loopback, billing nothing, on a scratch config
-  that never touches its login.
-  They fail once a command nests a sandbox, an ask in Manual skips IdleBiz, codex asks at all, a
-  founder's MCP server starts, a command escapes the sandbox, or a run rewrites the founder's config;
-  claude's runs under founder settings that turn its sandbox on, and codex's checks that the sandbox
-  refuses a patch moving a file into the save. Where `agent-browser` is installed, the real
-  agent-browser runs under a run's sandbox (`browser-gate.test.ts`). All skip elsewhere; `pnpm
-  check:mac` runs every one, on the CLIs the Mac has installed.
-- `pnpm --filter @repo/agent-driver test` covers an ACP turn against stand-in agents
-  (permissions, resume, teardown, how a turn ends, usage) and the failure classes.
-- `pnpm --filter @repo/desktop test` covers the page's geometry and state, and the shell's pure
-  parts under node (main's supervision against a stand-in main, the navigation pin, the runtime's
-  paths and env, main's log), and the pack's refusals.
-- The root `pnpm test` runs every suite through turbo, `TEST_CONCURRENCY` at a
-  time (4 unless set), and replays any suite but main's whose inputs have not changed: main's gates
-  run or skip on the CLIs this machine has. turbo hands every other suite only the env its config
-  names, and main's and the sandbox's the shell's whole env, as `pnpm --filter idlebiz test` does,
-  so `CLAUDE_BIN`, `CODEX_BIN`, TMPDIR and `SSH_AUTH_SOCK` reach the gate and sandbox suites
-  (`apps/cli/turbo.json`, `packages/sandbox/turbo.json`).
-
-Drive anything requiring a window live instead.
+- `pnpm --filter idlebiz test`: main, under temporary save roots, real loopback and sockets, the
+  page's router, every verb, and a whole office loop (`commands/founder.cycle.test.ts`). A test
+  opens its save with `tempSave`/`freshSave` and founds Acme with `foundAcme`
+  (`server/test-support/save.ts`); `server/paths.ts` refuses a path before a save is open.
+- On a Mac: `@repo/sandbox` runs the profile on canaries (`machine.mac.test.ts`), main runs
+  `sandbox.mac.test.ts` and `shell-path.test.ts`, and the gate suites (`server/agents/claude-gate`,
+  `codex-gate`, `browser-gate`) drive the real CLIs, sandboxed, against a stand-in model: they
+  fail if a command nests a sandbox, escapes it, starts a founder's MCP server or rewrites their
+  config. All skip elsewhere.
+- `@repo/agent-driver`: an ACP turn against stand-in agents. `@repo/desktop`: page geometry and
+  state, the shell's pure parts, the pack's refusals.
+- Root `pnpm test` runs every suite through turbo, `TEST_CONCURRENCY` (default 4) at a time;
+  main's and the sandbox's suites get the whole env, so `CLAUDE_BIN`, `CODEX_BIN`, TMPDIR and
+  `SSH_AUTH_SOCK` reach them.
 
 ## Configuration
 
-Nothing is required to run. Every key is optional and its absence disables one feature
-rather than crashing boot.
+Nothing is required; each missing key disables one feature.
 
-- IdleBiz's keys live in the macOS Keychain (a development launch's in `<root>/vault.json`), not
-  a `.env`, and are entered in the app
-  ([Keys and what spends them](docs/keys.md)).
-- The shell's env reaches main, but for every `NODE_*` and `OPENSSL_*` variable, which the shell
-  and the dev host both drop (`main_env`, `mainEnv`): none loads code into main, and no `NODE_ENV`
-  of a terminal's or a test runner's reaches the runs, which inherit main's env less its
-  credential-shaped names, as in a terminal launch
-  ([A run's env, login and notes](docs/runs.md#a-runs-env-login-and-notes)). A packaged launch
-  takes HOME, SHELL, USER, LOGNAME, TMPDIR and PATH from the system and drops the switches below
-  ([Main's env](docs/app.md#the-page-the-shell-and-main)).
-- `CLAUDE_BIN` / `CODEX_BIN` override the CLI paths, for a development main and the gate suites
-  (`packages/agent-driver/src/detect.ts`); the packaged app drops them, as it does
-  `CLAUDE_CONFIG_DIR` and `CODEX_HOME`.
-- `IDLEBIZ_COUNT_TEST_MONEY=1`, a development launch's, counts test-mode Stripe charges toward
-  revenue and bets, for an end-to-end run of a revenue bet on a test key. Without it only
-  live-mode money counts: a test-mode key reads as "Stripe is in test mode — no charge counts" in
-  the brief and `measure_bet` refuses a revenue bet on it (`server/metrics.ts`).
-- `IDLEBIZ_ROOT_DIR` overrides the save and secrets directory for a development main's isolated
-  runs (`server/paths.ts`); the packaged app takes `--root=<dir>` instead (`pnpm smoke:desktop`).
-  Defaults to `~/.idlebiz`; use a fresh temporary directory for desktop verification.
-- `IDLEBIZ_STAND_IN=1`, `pnpm dev:browser`'s alone, runs every turn on the stand-in model, on an
-  `IDLEBIZ_ROOT_DIR` of its own and never `~/.idlebiz`; main never sees it
-  (`apps/desktop/vite.config.ts`), and the packaged app drops it.
-- The root `.env` (see `.env.example`) is release-only
-  ([Packaging and release](docs/packaging.md)).
+- Keys live in the macOS Keychain (a development launch's in `<root>/vault.json`), entered in the
+  app ([Keys](docs/keys.md)).
+- The shell and dev host drop every `NODE_*` and `OPENSSL_*` var before main; runs inherit main's
+  env less credential-shaped names ([Runs](docs/runs.md#a-runs-env-login-and-notes)). A packaged
+  launch takes HOME, SHELL, USER, LOGNAME, TMPDIR and PATH from the system and drops these switches:
+- `CLAUDE_BIN` / `CODEX_BIN`: CLI paths, for a dev main and the gate suites.
+- `IDLEBIZ_COUNT_TEST_MONEY=1`: counts test-mode Stripe charges, for an end-to-end revenue bet on
+  a test key (`server/company/metrics.ts`).
+- `IDLEBIZ_ROOT_DIR`: the save root (default `~/.idlebiz`); the packaged app takes `--root=`.
+- `IDLEBIZ_STAND_IN=1`: `pnpm dev:browser` only, never on `~/.idlebiz`.
+- The root `.env` (`.env.example`) is release-only ([Packaging](docs/packaging.md)).
 
 ## Map
 
-Turborepo + pnpm.
-
 ```
-apps/
-  desktop/       @repo/desktop — the app the founder installs: an Electron shell (src/shell/),
-                 the office page (src/renderer/, React + Phaser) and the pack and its smokes
-                 (scripts/).
-  cli/           idlebiz — the server and the binary. `idlebiz serve` is main (src/server/); every
-                 other verb is a company tool (src/commands/tools.ts); src/dev-host/ runs main as
-                 the shell would; resources/ holds what main reads. The build is dist/index.js
-                 with its chunks flat beside it (src/paths.ts counts on that), and the desktop
-                 page's build staged as dist/page (scripts/stage-page.ts), which serve hands the
-                 window.
-  web/           @repo/web — the landing page (Next.js on Vercel): the download and the trust
-                 pages.
-packages/
-  domain/        @repo/domain — the vocabulary both sides share, pure.
-  contract/      @repo/contract — the page's API, contract-first.
-  agent-driver/  @repo/agent-driver — the ACP runtime, over domain.
-  sandbox/       @repo/sandbox — the Seatbelt sandbox each run starts under, over domain.
-  px-kit/        @repo/px-kit — the pixel UI kit both apps draw with.
-.agents/skills/  practices-* — the upstream practice behind each convention, with its link.
+apps/desktop/   Electron shell (src/shell/), office page (src/renderer/), pack and smokes (scripts/)
+apps/cli/       idlebiz: main (src/server/), company verbs (src/commands/), dev host, resources/
+apps/web/       landing page (Next.js on Vercel)
+packages/       domain (shared vocabulary), contract (page API), agent-driver (ACP runtime),
+                sandbox (Seatbelt), px-kit (pixel UI kit)
+.agents/skills/ practices-* (the upstream practice behind each convention)
 ```
 
-Where each thing lives in it, file by file, is [docs/map.md](docs/map.md).
+`apps/cli/src/server/` groups main by concern: `store/`, `agents/`, `prompts/`, `tools/`,
+`company/`, `page/`, `app/`, `mail/`, `orders/`, `stripe/`, `vercel/`, `printful/`, `vault/`,
+`relay/`, `lib/`. File by file: [docs/map.md](docs/map.md).
 
 ## How it works
 
-Each mechanic is described once, in its file under `docs/`, and read before it is changed;
-`CLAUDE.md` holds the decision behind it.
-
-- [The save and the store](docs/save.md): the save on disk, activity and running state, the store
-  and the company's tools.
-- [Bets steer the company](docs/bets.md): the verdict, the window, the mark, revenue, where a run
-  goes, the replay.
-- [How a product earns](docs/earning.md): the business models, checking who paid, action cards.
-- [Runs](docs/runs.md): a run's env, login and team notes, failures and rests, IdleBiz's skills.
-- [The sandbox and what judges a run](docs/sandbox.md): what a run reads, writes and reaches, the
-  runner's own judge, what stays open.
-- [Keys and what spends them](docs/keys.md): IdleBiz's keys, the signed tools, Vercel, Stripe,
-  Printful, the order pump, retiring a product, a reset.
-- [The app](docs/app.md): the page, the shell and main, what the siblings share, the renderer's
-  state, the budget.
-- [Packaging and release](docs/packaging.md): the pack, signing and notarizing, the release, the
-  smokes.
-- [Map](docs/map.md): what each folder holds, file by file.
+- [The save and the store](docs/save.md): the save, activity, running state, the company's tools.
+- [Bets steer the company](docs/bets.md): verdict, window, mark, revenue, allocation, replay.
+- [How a product earns](docs/earning.md): business models, checking who paid, action cards.
+- [Runs](docs/runs.md): env, login, team notes, failures and rests, IdleBiz's skills.
+- [The sandbox](docs/sandbox.md): what a run reads, writes and reaches; what stays open.
+- [Keys and what spends them](docs/keys.md): signed tools, Vercel, Stripe, Printful, reset.
+- [The app](docs/app.md): page, shell and main, the siblings, renderer state, the budget.
+- [Packaging and release](docs/packaging.md): pack, sign, notarize, release, smokes.
+- [Map](docs/map.md): every folder, file by file.
 
 ## Traps that fail silently
 
-- **sandbox-exec cannot nest.** Once a profile denies anything, applying another inside it fails
-  (`sandbox_apply: Operation not permitted`), so any sandbox a runner or its tools start inside
-  ours makes every command fail. claude's own is forced off in its flag-tier settings
-  (`packages/agent-driver/src/registry.ts`), whatever the founder's say. Runs start Chrome without
-  its own (`AGENT_BROWSER_ARGS=--no-sandbox`). codex runs in `agent-full-access`, its one mode
-  with no sandbox of its own. Both adapters and the ACP sdk are pinned exactly in the
-  `pnpm-workspace.yaml` catalog: a bump may rename a mode or change the wire `acp-session.ts`
-  speaks, and must pass `claude-gate.test.ts` and `codex-gate.test.ts` on a Mac with both CLIs,
-  which `pnpm check:mac` runs. The boot check runs plain node, so it cannot see a runner's
-  own sandbox; the gate tests can ([Tests](#tests)).
-- **A utility beats the px-kit.** The `.px-*` classes in `packages/px-kit/px-kit.css` and each
-  app's own classes sit in Tailwind's `components` layer, the apps' element rules in `base`, as
-  Tailwind documents, so a utility on the same element wins: `text-[12px]` on a `.px-btn` resizes
-  that one button, the per-component size CLAUDE.md rules out. Before putting a utility on an
-  element with a `.px-*` class, check px-kit.css for the same property: many set font-size,
-  colour, background or padding (`.px-btn`, `.px-opt`, `.px-hint`, `.px-inset`…).
-  `renderer/px-kit-overrides.test.ts` fails on one in any class string of the desktop renderer
-  that names a kit class; a class built at runtime goes unread, and there the utility wins
-  unnoticed. A variant is a kit modifier (`.px-hint-danger`, `.px-inset-hover`), never a utility,
-  and a colour in a class string is one of the kit's tokens (`text-fg-mid`, `bg-veil/90`), never
-  a hex of a component's own, which the same test refuses. Cursors are the apps': no kit class sets
-  one, each app does by element. Icons are font glyphs, so "icon size" is font-size: use `.px-icon`.
-- **The office's art and its collision don't know about each other.**
-  `renderer/game/office-design.json` is the one office: placed sprites, each naming its PNG under
-  `public/`, over a 16px collision grid, with the seats, points of interest, door and spawn.
-  `office-layout.test.ts` checks only what would break the app: the schema (the renderer parses it
-  before React mounts, so a bad edit blanks it), art that exists, and every seat, point of
-  interest and door reachable from spawn. `buildRoom` draws `objects`; the walk grid reads
-  `collision`; nothing keeps the two in step. The body probe is 16x12 but the sprite is 32x64, so
-  art overhangs the body by ~8px, and a hand edit to either section can render a character against
-  the void or paint furniture over their face. The walker adds two rules the collision does not
-  state, both in `walkGridOf` (`renderer/game/office-grid.ts`): a seat's cell is solid (sitters
-  are placed on the chair; walkers never stand in it) and open floor no body can probe is sealed.
+- **sandbox-exec cannot nest**: a sandbox started inside ours makes every command fail. claude's
+  own is forced off (`packages/agent-driver/src/registry.ts`), Chrome runs with
+  `AGENT_BROWSER_ARGS=--no-sandbox`, codex runs in `agent-full-access`. Both ACP adapters and the
+  SDK are pinned exactly in the `pnpm-workspace.yaml` catalog: a bump must pass the claude and
+  codex gate suites on a Mac ([Tests](#tests)), since the boot check cannot see a runner's sandbox.
+- **A utility beats the px-kit**: kit classes sit in Tailwind's `components` layer, so
+  `text-[12px]` on a `.px-btn` wins. Check `packages/px-kit/px-kit.css` before adding a utility to
+  a kit element; use a kit modifier (`.px-hint-danger`) and kit colour tokens instead.
+  `renderer/px-kit-overrides.test.ts` catches literal class strings only, not ones built at
+  runtime. Icons are glyphs: size them with `.px-icon`.
+- **The office's art and collision don't know each other**: `renderer/game/office-design.json`
+  holds sprites over a 16px collision grid; `office-layout.test.ts` checks only schema, art and
+  reachability. The body probe is 16x12 under a 32x64 sprite, so a hand edit can stand a character
+  in the void or behind furniture. `walkGridOf` (`renderer/game/office-grid.ts`) also makes seats
+  solid and seals floor no body can probe.

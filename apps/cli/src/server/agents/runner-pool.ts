@@ -20,7 +20,7 @@ import type {
 } from "@repo/domain/domain";
 import { RUNNER_IDS } from "@repo/domain/runners";
 import type { RunnerId } from "@repo/domain/runners";
-import { pathWithLauncher } from "../agent-launcher.ts";
+import { pathWithLauncher } from "../app/agent-launcher.ts";
 import { controlPlane } from "../control-plane.ts";
 import type { ToolCaller } from "../control-plane.ts";
 import { readJsonFile, writeJsonFile } from "../lib/fs.ts";

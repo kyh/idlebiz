@@ -138,13 +138,13 @@ Channel: <the one place the launch goes, and its rules on self-promotion>
     this page, listed before `/b/:bet`, since Vercel takes the first that matches:
     `{"source":"/b/<bet slug>","destination":"/<this page>"}`.
   - `revenue` bet: any page, but its buy button is the link made for that bet.
-- [ ] **Unlock route** first, as "Checking who paid" in your instructions shows: a server route
+- [ ] **Unlock route** first, as the checking-who-paid skill shows: a server route
       such as `/unlock`, deployed to production, because `afterPaymentUrl` must already be
       live there.
 - [ ] **Keys**: one read key and one signing secret serve every item on the product, so skip
       this when an earlier item already set them; note in the product's workspace once they
       are, so the next item knows. Otherwise, an ask_boss action for the founder to make the
-      restricted key (Checkout Sessions: Read only, exactly as "Checking who paid" words it),
+      restricted key (Checkout Sessions: Read only, exactly as the checking-who-paid skill words it),
       then set_env it as `STRIPE_CHECKOUT_READ_KEY`. Make `UNLOCK_SIGNING_SECRET` with
       `openssl rand -base64 32` and set_env it too. A variable takes effect on the next deploy.
 - [ ] **Payment link**: create_payment_link with `name` (what the buyer gets), `amountUsd`,
@@ -153,7 +153,7 @@ Channel: <the one place the launch goes, and its rules on self-promotion>
 - [ ] Put the link's id in the unlock check and its URL on the buy button, then deploy again.
 - [ ] One link per item per revenue bet: the bet tag is fixed when the link is made, so a new
       bet on the same item needs a new link.
-- [ ] "Checking who paid" checks one link. With several links, map each link id to its item
+- [ ] The checking-who-paid route checks one link. With several links, map each link id to its item
       (a new bet's link to the same item as the last), pick the item from the session's
       `payment_link` in the unlock route, refuse an id the map lacks, keep a cookie per item
       with the item in what it signs, and redirect to that item's page rather than `/`.
