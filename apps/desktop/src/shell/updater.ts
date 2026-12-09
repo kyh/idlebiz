@@ -1,4 +1,3 @@
-import { once } from "node:events";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { app, autoUpdater as squirrel, dialog } from "electron";
@@ -77,7 +76,9 @@ export const installUpdate = async (version: string) => {
       throw new Error(`IdleBiz ${offered} has replaced ${version} as the newest`);
     }
 
-    await Promise.all([autoUpdater.downloadUpdate(), once(squirrel, "update-downloaded")]);
+    const squirrelDownloaded = Promise.withResolvers<null>();
+    squirrel.once("update-downloaded", () => squirrelDownloaded.resolve(null));
+    await Promise.all([autoUpdater.downloadUpdate(), squirrelDownloaded.promise]);
   } catch (error) {
     installing = false;
     throw error;

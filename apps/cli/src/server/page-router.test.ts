@@ -27,7 +27,7 @@ describe("the page's router", () => {
       where: "office-boot",
     });
     assert.deepEqual(
-      logged.mock.calls.map((call) => call.arguments),
+      logged.mock.calls.map(({ arguments: [label, detail] }) => [String(label), String(detail)]),
       [
         ["[page:crash-screen]", "the panel broke"],
         ["[page:office-boot]", "it threw\nboot@page.js:1:2"],
