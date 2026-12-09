@@ -5,8 +5,8 @@ import {
   nameProduct,
   retireProduct,
   startProduct,
-} from "../company-actions.ts";
-import { measureRefusal } from "../metrics.ts";
+} from "../company/actions.ts";
+import { measureRefusal } from "../company/metrics.ts";
 import { betLedger, betMark } from "../prompts/briefs.ts";
 import { RefusalError } from "../refusal.ts";
 import * as store from "../store/store.ts";

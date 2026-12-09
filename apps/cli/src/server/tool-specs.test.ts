@@ -130,7 +130,7 @@ describe("tool specs", () => {
   }
 
   it("tells the lead each metric's floor", () => {
-    assert.ok(toolDocs(true).includes("at least 10 users, a whole number, or $5.00"));
+    assert.ok(toolDocs(true, true).includes("at least 10 users, a whole number, or $5.00"));
   });
 
   it("serves each tool at its own name and nothing at any other path", () => {
@@ -144,20 +144,20 @@ describe("tool specs", () => {
   });
 
   it("shows the lead's tools to the lead alone", () => {
-    assert.ok(!toolDocs(false).includes("**open_bet**"));
-    assert.ok(toolDocs(false).includes("**delegate**"));
-    assert.ok(toolDocs(false).includes("**deploy**"));
-    assert.ok(toolDocs(false).includes("**create_payment_link**"));
-    assert.ok(toolDocs(true).includes("**open_bet**"));
+    assert.ok(!toolDocs(false, true).includes("**open_bet**"));
+    assert.ok(toolDocs(false, true).includes("**delegate**"));
+    assert.ok(toolDocs(false, true).includes("**deploy**"));
+    assert.ok(toolDocs(false, true).includes("**create_payment_link**"));
+    assert.ok(toolDocs(true, true).includes("**open_bet**"));
   });
 
   it("renders the call an agent can paste", () => {
     assert.ok(
-      toolDocs(false).includes(
+      toolDocs(false, true).includes(
         `\`idlebiz ask-boss '{"action":"Post the launch thread on r/SideProject","draft":"...","instructions":"..."}'\``,
       ),
     );
-    assert.ok(toolDocs(false).includes("`idlebiz read-team-chat`"));
+    assert.ok(toolDocs(false, true).includes("`idlebiz read-team-chat`"));
   });
 
   for (const name of TOOL_NAMES) {

@@ -54,7 +54,7 @@ active queue until their bet stops or their product retires, because the Inbox c
 employees use them to identify unresolved problems. `listOpenTasks` answers open work only; the
 one reader of history is `shippingLog`, which sends each ship as a line without its brief.
 
-One main holds a save at a time. Boot claims it before it reads it (`server/save-claim.ts`: a socket
+One main holds a save at a time. Boot claims it before it reads it (`server/app/save-claim.ts`: a socket
 main listens on in `<save>/.main/` (`~/.idlebiz-run/<save digest>.main/` when that path passes the
 103 bytes macOS allows a socket; past both boot refuses, `claimDir`) while it runs, which a second
 main on that save finds answering), so a main on a save another holds (`pnpm dev:desktop` while the
@@ -69,7 +69,7 @@ own and so could never hand over to an installed IdleBiz anyway.
 ## The library
 
 The company's knowledge is its library, `shared/library/` in the company workspace
-(`libraryDir` in `server/paths.ts`, read by `server/library.ts`): markdown every run reads and
+(`libraryDir` in `server/paths.ts`, read by `server/company/library.ts`): markdown every run reads and
 writes as plain files, up to two folders deep (`LibraryPathSchema`, `@repo/domain/library`). Two
 files are the company's identity and direction: `brand.md` (offer, audience, voice) and `plan.md`
 (milestones as a `- [ ]` checklist), both the lead's to keep. Every run's task opens with the
@@ -86,9 +86,9 @@ link is never listed or read, as team notes are read (`readTeamNotes`).
 ## The contact book
 
 The people the company has dealt with are main's to keep, in `company/contacts.json`
-(`server/contacts.ts`, the record `@repo/domain/contacts`), from what main already reads: each
+(`server/mail/contacts.ts`, the record `@repo/domain/contacts`), from what main already reads: each
 inbound mail's sender (`readInbox`), each recipient of `send_email`, and each live buyer whose
-email a checkout gave (`noteSale` in `server/order-intake.ts`). One person is one lowercased
+email a checkout gave (`noteSale` in `server/orders/intake.ts`). One person is one lowercased
 address, counting how often each happened, the name a header gave and the product they bought;
 the newest 2000 are kept. Runs add notes with `note_contact`, the last 20 a person kept, and read
 the book with `read_contacts`; the Company panel lists it. Mail itself lives beside it under
@@ -96,7 +96,7 @@ the book with `read_contacts`; the Company panel lists it. Mail itself lives bes
 
 ## Activity and running state
 
-`publishActivity` (`server/activity.ts`) stamps, persists and fans out one `ActivityEvent`
+`publishActivity` (`server/company/activity.ts`) stamps, persists and fans out one `ActivityEvent`
 (`@repo/domain/activity`, a discriminated union on `kind` with typed payloads). Consumers switch
 on `kind`; nobody re-parses a payload.
 
@@ -132,7 +132,7 @@ and `control-plane.ts` is only transport, which serves each tool at its name alo
 posted to `/v1/<tool_name>` on the run's socket), so `callTool` takes a `ToolName` and what it
 answers is shaped once (`ToolAnswerSchema`) for both ends.
 
-- Main writes a launcher at each boot (`server/agent-launcher.ts`, `~/.idlebiz/bin/idlebiz`), since
+- Main writes a launcher at each boot (`server/app/agent-launcher.ts`, `~/.idlebiz/bin/idlebiz`), since
   a Mac may have no node for the package's `#!/usr/bin/env node` bin: a `sh` script that runs the
   bundle main was started from on main's own node, first on each run's PATH, outside every folder a
   run writes. The verb sends its request to the control plane its run was handed
@@ -152,11 +152,11 @@ answers is shaped once (`ToolAnswerSchema`) for both ends.
   that main could not take (a body that does not parse), exits 1 with why on stderr. Outside a run
   there is nothing to call, and it says so.
 - A change everyone should hear about (a bet, a product, autopilot) goes through
-  `server/company-actions.ts`, whoever made it: a tool, the scheduler or the founder's page. Its
+  `server/company/actions.ts`, whoever made it: a tool, the scheduler or the founder's page. Its
   `postToRoom` is the team room's only writer, and names the speaker (founder, office or
   employee).
 - What the founder hands the team (a room message, a direct request, an answer, a sign-off, an
-  assignment, a connection resuming the asks it answers) is `server/founder-actions.ts`, which
+  assignment, a connection resuming the asks it answers) is `server/page/founder-actions.ts`, which
   files and queues through the scheduler's `file` and `enqueue`. The scheduler keeps the tick,
   admission, autopilot and the runs, and is handed at boot the integrations a run's tools call out
   with (`Integrations` in `server/tools/define.ts`), so tests fake them: `unaskedIntegrations`

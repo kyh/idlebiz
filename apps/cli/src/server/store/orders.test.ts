@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { Listing } from "../link-record.ts";
+import type { Listing } from "../stripe/link-record.ts";
 import * as store from "./store.ts";
 import { alumniDir, companyDir, retiredDir } from "../paths.ts";
 import { foundAcme, freshSave } from "../test-support/save.ts";

@@ -19,9 +19,9 @@ Sessions: Read, which the founder makes on an `ask_boss` action and the team kee
 `set_env`), unlocking only a session `paid` on its link. It asks Stripe once per purchase, since
 reads count against the founder's whole account, then trusts a cookie it signs with a secret of
 its own; a session still `unpaid` (a bank debit clearing) is kept to check again, and a 429 or
-5xx is never "not paid". A paid session id unlocks for whoever holds it, which the instructions
+5xx is never "not paid". A paid session id unlocks for whoever holds it, which the skill
 say, with how to tie a purchase to one buyer where the product has sign-in or a database. The
-instructions teach it under "Checking who paid", with a Next.js route. What only the founder can
+`checking-who-paid` skill teaches it, with a Next.js route, and the instructions point every run there. What only the founder can
 hand over, a link's `delivery` says, and the order pump cards the founder for each paid checkout
 on it.
 

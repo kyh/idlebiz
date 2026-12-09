@@ -32,7 +32,7 @@ export const companyDir = () => path.join(rootDir(), "company");
 /** The cache every run may write, beside the save. */
 export const toolCacheDir = () => path.join(rootDir(), "cache");
 
-/** Where main writes the `idlebiz` command each run finds first on its PATH (agent-launcher.ts), which no run writes. */
+/** Where main writes the `idlebiz` command each run finds first on its PATH (app/agent-launcher.ts), which no run writes. */
 export const runBinDir = () => path.join(rootDir(), "bin");
 export const companyFile = () => path.join(companyDir(), "COMPANY.md");
 export const sharedDir = () => path.join(companyDir(), "shared");

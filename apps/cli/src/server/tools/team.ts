@@ -6,7 +6,7 @@ import type { Bet } from "@repo/domain/bets";
 import { hasRole, spriteSeedFor } from "@repo/domain/domain";
 import type { BlockedAsk, Employee } from "@repo/domain/domain";
 import { plural } from "@repo/domain/format";
-import { publishActivity } from "../activity.ts";
+import { publishActivity } from "../company/activity.ts";
 import { libraryDir } from "../paths.ts";
 import { roomTranscript } from "../prompts/briefs.ts";
 import { RefusalError } from "../refusal.ts";

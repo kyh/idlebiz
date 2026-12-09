@@ -1,5 +1,5 @@
 import { BRAND_FILE, PLAN_FILE } from "@repo/domain/library";
-import type { LibraryBrief } from "../library.ts";
+import type { LibraryBrief } from "../company/library.ts";
 
 const LISTED_IN_BRIEF = 40;
 

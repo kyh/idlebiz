@@ -7,9 +7,9 @@ import { BadRequestError } from "@repo/domain/errors";
 import { BET, PAID_URL, PRO_LINK, openBet, runAs } from "../test-support/tools.ts";
 import { freshSave } from "../test-support/save.ts";
 import * as store from "../store/store.ts";
-import { fetchRealMetrics } from "../metrics.ts";
-import { activityEvents } from "../activity.ts";
-import { startProduct } from "../company-actions.ts";
+import { fetchRealMetrics } from "../company/metrics.ts";
+import { activityEvents } from "../company/activity.ts";
+import { startProduct } from "../company/actions.ts";
 import { callTool } from "./index.ts";
 import { answerFetch, interceptNetwork } from "../test-support/network.ts";
 

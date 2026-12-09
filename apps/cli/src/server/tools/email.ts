@@ -1,7 +1,7 @@
-import { listContacts, noteContact } from "../contacts.ts";
+import { listContacts, noteContact } from "../mail/contacts.ts";
 import type { Contact } from "@repo/domain/contacts";
-import { emailCredential, inboxMail, sentSince } from "../email.ts";
-import type { InboundMail } from "../email.ts";
+import { emailCredential, inboxMail, sentSince } from "../mail/email.ts";
+import type { InboundMail } from "../mail/email.ts";
 import { RefusalError } from "../refusal.ts";
 import { MAX_SENDS_PER_DAY, TOOL_SPECS } from "../tool-specs.ts";
 import type { ToolName } from "../tool-specs.ts";

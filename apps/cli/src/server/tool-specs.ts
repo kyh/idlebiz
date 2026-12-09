@@ -6,11 +6,11 @@ import {
   MIN_BET_TARGET,
 } from "@repo/domain/bets";
 import { INTEGRATION_KINDS, KillReasonSchema, ProductDraftSchema } from "@repo/domain/domain";
-import { DomainNameSchema } from "./domains.ts";
-import { EnvNameSchema } from "./env-name.ts";
+import { DomainNameSchema } from "./vercel/domains.ts";
+import { EnvNameSchema } from "./company/env-name.ts";
 import { formatUsd } from "@repo/domain/format";
 import type { JsonValue } from "@repo/domain/json";
-import { CATALOG_PAGE, PrintPlacementSchema } from "./link-record.ts";
+import { CATALOG_PAGE, PrintPlacementSchema } from "./stripe/link-record.ts";
 import { shellQuote } from "./lib/shell-quote.ts";
 
 const EMPTY = z.strictObject({});
@@ -168,7 +168,7 @@ export const TOOL_SPECS = {
   }),
   deploy: tool({
     body: z.strictObject({}),
-    doc: `publish the product's folder to production on Vercel and get its live URL back. It deploys your run's own product, the folder your run has to itself once the founder signs off: a run on no product deploys nothing, and another product's deploy goes to a teammate on it with delegate. The folder's files go up as they are, less what \`.vercelignore\` and Vercel's defaults leave out (node_modules, .git, .env.local), and Vercel builds them on its own machines, with the settings in \`vercel.json\`. A product with no Vercel project gets a new one named after it. The founder signs off on each deploy: the first call is held, and calling again once they answer runs it, so build and check it passes in that same run, right before the call. A key the product needs goes in with set_env, never in a file: a deploy refuses a folder holding a value set_env was given under a server-only name. No tool sets the project's domains: a product that needs one sends the founder an ask_boss action. It answers once Vercel is done, which can take up to ${DEPLOY_TIMEOUT_MS / 60_000} minutes: let the call run that long.`,
+    doc: `publish the product's folder to production on Vercel and get its live URL back. It deploys your run's own product, the folder your run has to itself once the founder signs off: a run on no product deploys nothing, and another product's deploy goes to a teammate on it with delegate. The folder's files go up as they are, less what \`.vercelignore\` and Vercel's defaults leave out (node_modules, .git, .env.local), and Vercel builds them on its own machines, with the settings in \`vercel.json\`. A product with no Vercel project gets a new one named after it. The founder signs off on each deploy: the first call is held, and calling again once they answer runs it, so build and check it passes in that same run, right before the call. A key the product needs goes in with set_env, never in a file: a deploy refuses a folder holding a value set_env was given under a server-only name. A domain the founder owns is attached with attach_domain. It answers once Vercel is done, which can take up to ${DEPLOY_TIMEOUT_MS / 60_000} minutes: let the call run that long.`,
     example: {},
     leadOnly: null,
   }),
@@ -473,8 +473,14 @@ export const commandOf = (name: ToolName) => {
   return body === "{}" ? `idlebiz ${verbOf(name)}` : `idlebiz ${verbOf(name)} ${shellQuote(body)}`;
 };
 
-/** The tool list as an employee's instructions carry it; the lead's tools only for the lead. */
-export const toolDocs = (lead: boolean) =>
+const PRINT_TOOLS: ReadonlySet<ToolName> = new Set(["printful_catalog", "sell_print"]);
+
+/**
+ * The tool list as an employee's instructions carry it: the lead's tools only for the lead, and
+ * the print tools only for a business that sells prints.
+ */
+export const toolDocs = (lead: boolean, sellsPrints: boolean) =>
   TOOL_NAMES.filter((name) => lead || TOOL_SPECS[name].leadOnly === null)
+    .filter((name) => sellsPrints || !PRINT_TOOLS.has(name))
     .map((name) => `- **${name}** — ${TOOL_SPECS[name].doc}\n  \`${commandOf(name)}\``)
     .join("\n");

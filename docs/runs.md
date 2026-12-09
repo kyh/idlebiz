@@ -124,4 +124,6 @@ a session is handed, and `.agents` is also the claude plugin `idlebiz`
 offered each one shipped. No `allowed-tools` and no `!` shell lines in a SKILL.md
 (`bundled-skills.test.ts` holds each to that, and to a `name` matching its folder). The first,
 `digital-product`, is the playbook for selling a guide, template or unlock direct, through the
-product's own page and create_payment_link, so a bet counts each sale.
+product's own page and create_payment_link, so a bet counts each sale; `checking-who-paid` is the
+server route that unlocks a purchase, kept out of the standing instructions since only a run
+building an unlock needs it.
