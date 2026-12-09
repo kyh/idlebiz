@@ -77,8 +77,17 @@ export const installUpdate = async (version: string) => {
     }
 
     const squirrelDownloaded = Promise.withResolvers<null>();
-    squirrel.once("update-downloaded", () => squirrelDownloaded.resolve(null));
-    await Promise.all([autoUpdater.downloadUpdate(), squirrelDownloaded.promise]);
+    const downloaded = () => squirrelDownloaded.resolve(null);
+    const refused = (error: Error) => squirrelDownloaded.reject(error);
+    squirrel.once("update-downloaded", downloaded);
+    squirrel.once("error", refused);
+
+    try {
+      await Promise.all([autoUpdater.downloadUpdate(), squirrelDownloaded.promise]);
+    } finally {
+      squirrel.off("update-downloaded", downloaded);
+      squirrel.off("error", refused);
+    }
   } catch (error) {
     installing = false;
     throw error;
