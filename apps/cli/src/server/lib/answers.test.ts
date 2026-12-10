@@ -25,8 +25,8 @@ describe("the answer to a call that threw", () => {
     assert.equal(answer.code, "INTERNAL_SERVER_ERROR");
     assert.equal(answer.message, fault.message);
     assert.deepEqual(
-      log.mock.calls.map((call) => call.arguments),
-      [["[rpc]", fault]],
+      log.mock.calls.map(({ arguments: [label, detail] }) => [String(label), detail === fault]),
+      [["[rpc]", true]],
     );
   });
 

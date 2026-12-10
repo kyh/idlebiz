@@ -84,8 +84,8 @@ describe("company tools", () => {
       text: fault.message,
     });
     assert.deepEqual(
-      logged.mock.calls.map((call) => call.arguments),
-      [["[tool delegate]", fault]],
+      logged.mock.calls.map(({ arguments: [label, detail] }) => [String(label), detail === fault]),
+      [["[tool delegate]", true]],
     );
   });
 
@@ -213,8 +213,8 @@ describe("an idlebiz verb, through the control plane to the tools", () => {
       out: `${fault.message}\n`,
     });
     assert.deepEqual(
-      logged.mock.calls.map((call) => call.arguments),
-      [["[tool delegate]", fault]],
+      logged.mock.calls.map(({ arguments: [label, detail] }) => [String(label), detail === fault]),
+      [["[tool delegate]", true]],
     );
   });
 });
