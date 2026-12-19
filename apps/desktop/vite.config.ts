@@ -354,7 +354,7 @@ export default defineConfig(({ mode }) => ({
   publicDir: path.resolve(configDir, "public"),
   root: path.resolve(configDir, "src/renderer"),
   server: {
-    hmr: { clientPort: DEV_PORT, host: "localhost" },
+    ws: { clientPort: DEV_PORT, host: "localhost" },
     port: DEV_PORT,
     strictPort: true,
   },
