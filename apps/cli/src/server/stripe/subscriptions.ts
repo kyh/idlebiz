@@ -131,6 +131,17 @@ export const readSubscriptions = (
     return rows.map(standingOf);
   });
 
+/** One subscription by its id, whatever price it is on now. */
+export const readSubscription = (
+  key: string,
+  id: string,
+): Promise<VendorAnswer<SubscriptionStanding>> =>
+  answeringStripe("subscription", async () =>
+    standingOf(
+      SubscriptionSchema.parse(await stripeGet(key, `/v1/subscriptions/${encodeURIComponent(id)}`)),
+    ),
+  );
+
 /** Stop a subscription renewing: its buyer keeps what they paid for until the period ends, and is charged no more. */
 export const cancelAtPeriodEnd = (
   key: string,

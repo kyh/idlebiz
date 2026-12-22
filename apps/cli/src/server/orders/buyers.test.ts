@@ -35,6 +35,7 @@ interface Subscription {
   id: string;
   status: string;
   cancel_at: number | null;
+  moved?: boolean;
 }
 
 interface Invoice {
@@ -63,8 +64,20 @@ const fakeWorld = (sessions: CheckoutSession[]) => {
     subscriptions: new Array<Subscription>(),
   };
 
+  const answered = ({ cancel_at, id, status }: Subscription) => ({
+    cancel_at,
+    id,
+    latest_invoice: world.invoices.findLast((invoice) => invoice.subscription === id)?.id,
+    status,
+  });
+
   const stripe = (pathname: string, params: URLSearchParams, posted: boolean) => {
     const id = /^\/v1\/subscriptions\/(?<id>\w+)$/u.exec(pathname)?.groups?.id;
+    const named = world.subscriptions.find((subscription) => subscription.id === id);
+
+    if (named !== undefined && !posted) {
+      return Response.json(answered(named));
+    }
 
     if (id !== undefined && posted) {
       if (world.cancelAnswer !== 200) {
@@ -98,10 +111,7 @@ const fakeWorld = (sessions: CheckoutSession[]) => {
 
     if (pathname === "/v1/subscriptions" && params.get("price") === PRICE) {
       return Response.json({
-        data: world.subscriptions.map((subscription) => ({
-          ...subscription,
-          latest_invoice: world.invoices.findLast((i) => i.subscription === subscription.id)?.id,
-        })),
+        data: world.subscriptions.filter(({ moved }) => moved !== true).map(answered),
         has_more: false,
       });
     }
@@ -471,6 +481,22 @@ describe("a subscription", () => {
 
     await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
     assert.deepEqual(keptSessions(), ["cs_ada", "in_third", "in_declined"]);
+  });
+
+  it("still cards a renewal once the founder moved its buyer to another price", async () => {
+    const { renew, world } = owedEachMonth();
+    await pumpOrders(NOW, "read");
+
+    for (const subscription of world.subscriptions) {
+      subscription.moved = true;
+    }
+
+    renew("in_second");
+    await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
+    assert.deepEqual(keptSessions(), ["cs_ada", "in_second"]);
+
+    assert.equal(await switchOffBeforeReset().then((left) => left?.includes("sub_cs_ada")), false);
+    assert.deepEqual(world.cancelled, ["sub_cs_ada"]);
   });
 
   it("reads its invoices again after a renewal could not be kept", async () => {

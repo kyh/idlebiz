@@ -4,7 +4,7 @@ import { postToRoom } from "../company/room.ts";
 import { report } from "../lib/report.ts";
 import * as store from "../store/store.ts";
 import { isTestKey } from "../stripe/api.ts";
-import { subscriptionInvoices } from "../stripe/subscriptions.ts";
+import { readSubscription, subscriptionInvoices } from "../stripe/subscriptions.ts";
 import type { PaidInvoice, SubscriptionStanding } from "../stripe/subscriptions.ts";
 import { linkVendor } from "../stripe/link-record.ts";
 import type { CompanyLink, LinkVendor } from "../stripe/link-record.ts";
@@ -191,16 +191,31 @@ const readSubscriber = async (standing: SubscriptionStanding) => {
   }
 };
 
+const readMoved = async (key: string, id: string) => {
+  const read = await readSubscription(key, id);
+
+  if (read.kind === "ok") {
+    await readSubscriber(read.value);
+  } else {
+    report("subscriptions", new Error(`${id} could not be read: ${read.reason}`));
+  }
+};
+
 /**
  * Read where each subscription the company sold stands, and hand the founder what they owe each
  * buyer whose subscription renewed. A subscription the product serves by itself, or Whop does,
  * needs nothing here. Stripe's invoices are read only once it has a new one, from its first, so no
- * renewal is missed however long the app was closed. Reads nothing while the company has sold none.
+ * renewal is missed however long the app was closed. One the founder moved to another price at
+ * Stripe is listed under none of ours, so it is read by its id. Reads nothing while the company has
+ * sold none.
  */
 export const readSubscribers = async () => {
   if (subscribers().length === 0) {
     return;
   }
+
+  const listed = new Set<string>();
+  const unreadLinks = new Set<string>();
 
   for (const held of store.paymentLinks()) {
     const read = reads(held) ? await subscriptionsOn(held) : null;
@@ -211,11 +226,32 @@ export const readSubscribers = async () => {
 
     if (read.kind !== "ok") {
       report("subscriptions", new Error(`${held.link.id} could not be read: ${read.reason}`));
+      unreadLinks.add(held.link.id);
       continue;
     }
 
     for (const standing of read.value) {
+      listed.add(standing.id);
       await readSubscriber(standing);
+    }
+  }
+
+  const key = getSecret(STRIPE_SECRET_KEY);
+
+  if (key === null) {
+    return;
+  }
+
+  const live = !isTestKey(key);
+
+  for (const { kind, livemode, subscription } of subscribers()) {
+    if (
+      kind === "link" &&
+      livemode === live &&
+      !listed.has(subscription.id) &&
+      !unreadLinks.has(subscription.linkId)
+    ) {
+      await readMoved(key, subscription.id);
     }
   }
 };
