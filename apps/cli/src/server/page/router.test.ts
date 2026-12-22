@@ -1,8 +1,17 @@
 import { createRouterClient } from "@orpc/server";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import * as store from "../store/store.ts";
+import { answerFetch, interceptNetwork } from "../test-support/network.ts";
+import { foundAcme, freshSave } from "../test-support/save.ts";
+import { WHOP_ACCOUNT, WHOP_KEY } from "../test-support/whop.ts";
+import { WHOP_PERMISSIONS } from "../whop/key.ts";
 import { founderActions } from "./founder-actions.ts";
 import { createPageRouter } from "./router.ts";
+
+interceptNetwork();
+
+freshSave();
 
 const page = () =>
   createRouterClient(
@@ -16,6 +25,28 @@ const page = () =>
       resetGame: () => Promise.resolve(),
     }),
   );
+
+describe("adding a Whop key", () => {
+  it("takes back a yes to payments given before it covered Whop, once", async () => {
+    foundAcme();
+    store.setStandingSignOff("payments", true);
+    store.setStandingSignOff("deploy", true);
+    answerFetch((url) =>
+      Response.json(
+        url.includes("/permissions")
+          ? { data: WHOP_PERMISSIONS.map((action) => ({ action, granted: true })) }
+          : { id: WHOP_ACCOUNT, title: "Acme Guides" },
+      ),
+    );
+
+    await page().whop.saveKey({ key: WHOP_KEY });
+    assert.deepEqual(store.requireCompany().standingSignOffs, ["deploy"]);
+
+    store.setStandingSignOff("payments", true);
+    await page().whop.saveKey({ key: WHOP_KEY });
+    assert.deepEqual(store.requireCompany().standingSignOffs, ["deploy", "payments"]);
+  });
+});
 
 describe("the page's router", () => {
   it("keeps a fault the page raised in main's log, named as the page's, its stack after it", async (t) => {

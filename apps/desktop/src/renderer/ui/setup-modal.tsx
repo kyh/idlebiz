@@ -105,7 +105,7 @@ export const SetupModal = ({ onClose }: { onClose: () => void }) => {
         <Step
           done={whop?.state === "set"}
           title="Whop · optional"
-          why="A second way to sell guides, courses and memberships: the team uploads them, and Whop hosts them, lets each buyer in and emails them. Finish Whop's seller setup so it can pay you out, then make an Account API key at whop.com/dashboard/developer with the Admin role."
+          why="A second way to sell guides, courses and memberships: the team uploads them, and Whop hosts them, lets each buyer in and emails them. Finish Whop's seller setup so it can pay you out, then make an Account API key at whop.com/dashboard/developer with the Admin role. Adding it sets payments back to asking you first."
         >
           <WhopKey />
         </Step>

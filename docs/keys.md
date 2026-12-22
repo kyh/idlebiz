@@ -61,7 +61,8 @@ when a run ends blocked, when the founder switches a rule on (answering what alr
 at boot; each answer is posted to the room. No company tool sets it, and the save is outside what
 a run writes, so no run grants itself one. Payments warns beside its switch: a run that reads
 outside content (a page, `read_orders`' emails) can then open links on the founder's Stripe
-account with nobody looking.
+account, or sell on their Whop one, with nobody looking. Adding a Whop key switches it off
+(`askPaymentsAgain`), so a yes given for Stripe alone never covers Whop; replacing the key does not.
 
 **Vercel and `deploy`.** `deploy` uploads the product's folder through Vercel's API with the
 founder's `VERCEL_TOKEN` (`server/vercel/deploy.ts`), and Vercel builds it on its own machines. The

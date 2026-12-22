@@ -271,7 +271,13 @@ export const createPageRouter = ({ founder, resetGame }: PageRouterDeps) => {
       keyStatus: os.whop.keyStatus.handler(() => whopKeyStatus()),
       removeKey: os.whop.removeKey.handler(() => removeWhopKey()),
       saveKey: os.whop.saveKey.handler(async ({ input }) => {
+        const added = whopKeyStatus().state === "unset";
         await saveWhopKey(input.key);
+
+        if (added) {
+          founder.askPaymentsAgain();
+        }
+
         founder.resumeIntegrationAsks("whop");
       }),
     },
