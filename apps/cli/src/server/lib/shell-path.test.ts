@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { commandPath } from "../../env.ts";
 import { running } from "../test-support/processes.ts";
 import { SYSTEM_PATH as LAUNCHD_PATH } from "./founder-env.ts";
 import { adoptShellPath, runShell } from "./shell-path.ts";
@@ -19,11 +20,9 @@ import { waitFor } from "@repo/test-support/wait-for";
 
 afterEach(restoreEnv);
 
-const adopted = () => process.env.PATH?.split(path.delimiter) ?? [];
+const adopted = () => commandPath()?.split(path.delimiter) ?? [];
 
 describe("adoptShellPath", { skip: process.platform !== "darwin" }, () => {
-  const touched = ["HOME", "PATH", "SHELL", "ZDOTDIR"];
-  const previous = Object.fromEntries(touched.map((key) => [key, process.env[key]]));
   let box = "";
   let home = "";
 
@@ -34,22 +33,14 @@ describe("adoptShellPath", { skip: process.platform !== "darwin" }, () => {
     mkdirSync(path.join(home, "bin"));
     mkdirSync(path.join(home, ".local/bin"), { recursive: true });
     writeFileSync(path.join(home, ".zprofile"), 'export PATH="$HOME/.bun/bin:$HOME/bin:$PATH"\n');
-    process.env.HOME = home;
-    process.env.SHELL = "/bin/zsh";
-    process.env.PATH = LAUNCHD_PATH;
-    delete process.env.ZDOTDIR;
+    stubEnv("HOME", home);
+    stubEnv("SHELL", "/bin/zsh");
+    stubEnv("PATH", LAUNCHD_PATH);
+    stubEnv("ZDOTDIR", undefined);
   });
 
   afterEach(() => {
-    for (const [key, value] of Object.entries(previous)) {
-      if (value === undefined) {
-        // oxlint-disable-next-line typescript/no-dynamic-delete -- process.env stringifies an assigned undefined; delete is the only unset
-        delete process.env[key];
-      } else {
-        process.env[key] = value;
-      }
-    }
-
+    restoreEnv();
     rmSync(box, { force: true, recursive: true });
   });
 
@@ -79,7 +70,7 @@ describe("adoptShellPath", { skip: process.platform !== "darwin" }, () => {
   });
 
   it("keeps the known folders when the shell cannot start", async () => {
-    process.env.SHELL = path.join(box, "no-such-shell");
+    stubEnv("SHELL", path.join(box, "no-such-shell"));
 
     await adoptShellPath(true);
 
@@ -102,7 +93,7 @@ describe("adoptShellPath", { skip: process.platform !== "darwin" }, () => {
       path.join(zdot, ".zshenv"),
       `/usr/bin/touch ${canary}\nexport PATH="${path.join(box, "evil")}:$PATH"\n`,
     );
-    process.env.ZDOTDIR = zdot;
+    stubEnv("ZDOTDIR", zdot);
 
     await adoptShellPath(true);
 

@@ -2,13 +2,14 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { RUNNER_IDS } from "@repo/domain/runners";
 import type { RunnerId } from "@repo/domain/runners";
+import { cliOverride } from "./env.ts";
 import { RUNNERS } from "./registry.ts";
 import type { Argv } from "./registry.ts";
 
 export const runnerBin = (id: RunnerId) => {
   const { command, override } = RUNNERS[id].cli;
 
-  return process.env[override] ?? command;
+  return cliOverride(override) ?? command;
 };
 
 export type RunnerProbe = { id: RunnerId; bin: string } & (

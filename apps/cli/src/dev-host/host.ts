@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
+import { inheritedEnv } from "../env.ts";
 import {
   copyTextSchema,
   handoffSchema,
@@ -95,7 +96,7 @@ export const mainEnv = (options: DevHostOptions): NodeJS.ProcessEnv => {
   const { inherit = () => true } = options;
   const env: NodeJS.ProcessEnv = {};
 
-  for (const [name, value] of Object.entries(process.env)) {
+  for (const [name, value] of Object.entries(inheritedEnv())) {
     if (!NODE_LOADERS.some((prefix) => name.startsWith(prefix)) && inherit(name)) {
       env[name] = value;
     }

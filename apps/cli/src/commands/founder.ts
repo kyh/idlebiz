@@ -15,6 +15,7 @@ import { unreachable } from "@repo/domain/errors";
 import { BusinessTypeSchema } from "@repo/domain/hire";
 import { defineCommand } from "citty";
 import { z } from "zod";
+import { inheritedEnv } from "../env.ts";
 import { readFounderDoor } from "../server/page/founder-door.ts";
 import { launchRoot } from "../server/paths.ts";
 
@@ -59,7 +60,7 @@ const askAtTerminal = async (prompt: string, hidden: boolean) => {
 
 const PROCESS_IO: FounderIo = {
   ask: askAtTerminal,
-  env: process.env,
+  env: inheritedEnv(),
   out: (line) => process.stdout.write(`${line}\n`),
   stdin: () => text(process.stdin),
   terminal: process.stdin.isTTY && process.stderr.isTTY,

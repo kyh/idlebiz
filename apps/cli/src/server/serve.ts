@@ -6,6 +6,7 @@ import { BodyLimitPlugin, RPCHandler } from "@orpc/server/node";
 import { z } from "zod";
 import { endAllAgents } from "@repo/agent-driver/acp-session";
 import { RPC_PREFIX } from "@repo/contract/routes";
+import { inheritedEnv, startedShell } from "../env.ts";
 import { packageFile } from "../paths.ts";
 import { activityEvents } from "./company/activity.ts";
 import { writeAgentLauncher } from "./app/agent-launcher.ts";
@@ -53,7 +54,7 @@ import { setVercelEnv } from "./vercel/env.ts";
 
 initLog();
 
-openSave(launchRoot(process.env));
+openSave(launchRoot(inheritedEnv()));
 
 const integrations: Integrations = {
   attachDomain,
@@ -212,7 +213,7 @@ const boot = async (launch: Launch) => {
   setHost(hostOver(peer), launch);
 
   if (launch.packaged) {
-    const refused = identityRefusal(homedir(), process.env.SHELL, userInfo());
+    const refused = identityRefusal(homedir(), startedShell(), userInfo());
 
     if (refused !== null) {
       throw new Error(refused);
