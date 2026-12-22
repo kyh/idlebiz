@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parseDoc } from "../store/frontmatter.ts";
 import { bundledSkillsDir } from "./bundled-skills.ts";
+import { TOOL_NAMES } from "../tool-specs.ts";
 
 const SKILLS = path.join(bundledSkillsDir(), ".agents/skills");
 
@@ -21,6 +22,33 @@ describe("IdleBiz's bundled skills", () => {
       assert.ok(!body.includes("!`"));
     });
   }
+});
+
+describe("what the skills say of the tools", () => {
+  const prose = shipped
+    .map((name) => readFileSync(path.join(SKILLS, name, "SKILL.md"), "utf-8"))
+    .join("\n");
+
+  it("names only tools there are", () => {
+    const words = new Set(prose.match(/\b(?:[a-z]+_)+[a-z]+\b/gu));
+    const verbs = [
+      "read",
+      "send",
+      "open",
+      "measure",
+      "kill",
+      "create",
+      "set",
+      "sell",
+      "ask",
+      "note",
+    ];
+    const calls = [...words].filter((w) => verbs.includes(w.split("_")[0] ?? ""));
+    assert.deepEqual(
+      calls.filter((w) => !TOOL_NAMES.some((name) => name === w)),
+      [],
+    );
+  });
 });
 
 describe("checking-who-paid", () => {

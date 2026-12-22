@@ -227,7 +227,7 @@ const noPitch = (company: Company, products: readonly Product[]) => {
     ? `, give ${unnamed.name} (${unnamed.id}) its name and a one-line description of it with name_product`
     : "";
 
-  return `The founder gave no pitch: what ${company.name} builds is your pick. Choose something its business type can sell with the tools here${naming}, say in the team room what the team will try and why, and keep it in the product's AGENTS.md. Bets whose number does not move get killed, so pick, bet small and move on.`;
+  return `The founder gave no pitch: what ${company.name} builds is your pick. Load the picking-what-to-sell skill, choose something its business type can sell with the tools here${naming}, say in the team room what the team will try and why, and keep it in the product's AGENTS.md. Bets whose number does not move get killed, so pick, bet small and move on.`;
 };
 
 const assignmentBrief = (
