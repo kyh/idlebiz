@@ -4,26 +4,25 @@ import { standingInstructions, turnPrompt } from "./instructions.ts";
 import { BUSINESS_TYPE_IDS } from "@repo/domain/domain";
 import type { BusinessTypeId, Company, Employee } from "@repo/domain/domain";
 
-const company = (businessType: BusinessTypeId) =>
-  ({
-    autopilot: true,
-    budget: { mode: "infinite" },
-    businessType,
-    createdAt: 0,
-    founderName: "Ada",
-    founderSpriteSeed: "s",
-    id: "acme",
-    leaderId: "lead",
-    maxAgents: 12,
-    mission: "a deal-flow newsletter",
-    name: "Acme",
-    revenueUsd: null,
-    ships: 0,
-    spentUsd: 0,
-    standingSignOffs: [],
-    users: null,
-    workspaceDir: "/tmp/acme",
-  }) satisfies Company;
+const company = (businessType: BusinessTypeId): Company => ({
+  autopilot: true,
+  budget: { mode: "infinite" },
+  businessType,
+  createdAt: 0,
+  founderName: "Ada",
+  founderSpriteSeed: "s",
+  id: "acme",
+  leaderId: "lead",
+  maxAgents: 12,
+  mission: "a deal-flow newsletter",
+  name: "Acme",
+  revenueUsd: null,
+  ships: 0,
+  spentUsd: 0,
+  standingSignOffs: [],
+  users: null,
+  workspaceDir: "/tmp/acme",
+});
 
 const employee: Employee = {
   createdAt: 0,

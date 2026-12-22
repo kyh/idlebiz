@@ -332,15 +332,15 @@ const sheetPath = (n: number) =>
 const walkFrame = (dir: Dir, t: number) =>
   WALK_START[dir] + (Math.floor(t * WALK_FPS) % STRIP_FRAMES);
 
-const facingOf = (from: Point, to: Point) => {
+const facingOf = (from: Point, to: Point): Dir => {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
 
   if (Math.abs(dx) > Math.abs(dy)) {
-    return (dx < 0 ? "left" : "right") satisfies Dir;
+    return dx < 0 ? "left" : "right";
   }
 
-  return (dy < 0 ? "up" : "down") satisfies Dir;
+  return dy < 0 ? "up" : "down";
 };
 
 type Leg =
@@ -377,7 +377,7 @@ interface Step {
   facing: Dir;
 }
 
-const alongPath = (pathPoints: Point[], distance: number) => {
+const alongPath = (pathPoints: Point[], distance: number): Step => {
   let left = distance;
 
   for (let i = 1; i < pathPoints.length; i += 1) {
@@ -396,13 +396,13 @@ const alongPath = (pathPoints: Point[], distance: number) => {
       return {
         at: { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f },
         facing: facingOf(a, b),
-      } satisfies Step;
+      };
     }
 
     left -= length;
   }
 
-  return { at: pathPoints[0] ?? { x: 0, y: 0 }, facing: "down" } satisfies Step;
+  return { at: pathPoints[0] ?? { x: 0, y: 0 }, facing: "down" };
 };
 
 const legSprite = (
@@ -412,7 +412,7 @@ const legSprite = (
   sheet: string,
   seats: Seat[],
   seatDepths: number[],
-) => {
+): SpriteDraw | null => {
   switch (leg.kind) {
     case "seated": {
       const seat = seats[leg.seat];
@@ -429,7 +429,7 @@ const legSprite = (
         sheet,
         x: seat.x,
         y: seat.y,
-      } satisfies SpriteDraw | null;
+      };
     }
 
     case "stand": {
@@ -441,7 +441,7 @@ const legSprite = (
         sheet,
         x: leg.at.x,
         y: leg.at.y,
-      } satisfies SpriteDraw | null;
+      };
     }
 
     case "walk": {
@@ -455,7 +455,7 @@ const legSprite = (
         sheet,
         x: at.x,
         y: at.y,
-      } satisfies SpriteDraw | null;
+      };
     }
 
     default: {
@@ -503,13 +503,10 @@ const SEATED = [
 const COOLER_SEAT = 5;
 
 const actors: Actor[] = [
-  ...SEATED.map(
-    ({ seat, sheet }) =>
-      ({
-        legs: [{ kind: "seated", seat, seconds: VIDEO.seconds }],
-        sheet,
-      }) satisfies Actor,
-  ),
+  ...SEATED.map(({ seat, sheet }): Actor => ({
+    legs: [{ kind: "seated", seat, seconds: VIDEO.seconds }],
+    sheet,
+  })),
   {
     legs: [
       { kind: "seated", seat: COOLER_SEAT, seconds: 0.6 },
@@ -579,15 +576,14 @@ const revenueAt = (t: number) => {
 const usageAt = (t: number) =>
   USAGE.from + (USAGE.to - USAGE.from) * clamp01(t / ROLLBACK.from) * (1 - rolledBack(t));
 
-const cameraAt = (t: number) =>
-  ({
-    x: CAMERA.x,
-    y:
-      CAMERA.top +
-      ((CAMERA.bottom - CAMERA.top) * (1 - Math.cos((2 * Math.PI * t) / VIDEO.seconds))) / 2,
-  }) satisfies Point;
+const cameraAt = (t: number): Point => ({
+  x: CAMERA.x,
+  y:
+    CAMERA.top +
+    ((CAMERA.bottom - CAMERA.top) * (1 - Math.cos((2 * Math.PI * t) / VIDEO.seconds))) / 2,
+});
 
-const frameAt = (t: number, seats: Seat[], seatDepths: number[]) => {
+const frameAt = (t: number, seats: Seat[], seatDepths: number[]): FrameSpec => {
   const sprites = actors.flatMap((actor) => spriteAt(actor, t, seats, seatDepths) ?? []);
   const recent = SALES.findLast((s) => t >= s.at && t < s.at + SALE_FLOAT_SECONDS);
 
@@ -605,7 +601,7 @@ const frameAt = (t: number, seats: Seat[], seatDepths: number[]) => {
     sale,
     sprites,
     usage: usageLabel(usageAt(t)),
-  } satisfies FrameSpec;
+  };
 };
 
 const WORDMARK = { art: { h: 728, w: 1029, x: 257, y: 166 }, width: 1513 } as const;
@@ -663,12 +659,15 @@ const MIME = new Map([
 const SERVED = ["apps/desktop/public/", "packages/px-kit/"];
 const addressSchema = z.object({ port: z.number() });
 
-const respond = async (pathname: string, page: string) => {
+const respond = async (
+  pathname: string,
+  page: string,
+): Promise<{
+  body: Buffer | string;
+  type: string;
+} | null> => {
   if (pathname === "/") {
-    return { body: page, type: "text/html" } satisfies {
-      body: Buffer | string;
-      type: string;
-    } | null;
+    return { body: page, type: "text/html" };
   }
 
   const file = path.join(REPO_ROOT, pathname);
@@ -680,10 +679,7 @@ const respond = async (pathname: string, page: string) => {
   }
 
   try {
-    return { body: await readFile(file), type } satisfies {
-      body: Buffer | string;
-      type: string;
-    } | null;
+    return { body: await readFile(file), type };
   } catch {
     return null;
   }
@@ -702,7 +698,7 @@ const answer = async (request: IncomingMessage, response: ServerResponse, page: 
   }
 };
 
-const serve = async (page: string) => {
+const serve = async (page: string): Promise<{ server: Server; url: string }> => {
   const server = createServer((request, response) => {
     void answer(request, response, page);
   });
@@ -711,7 +707,7 @@ const serve = async (page: string) => {
   await once(server, "listening");
   const { port } = addressSchema.parse(server.address());
 
-  return { server, url: `http://127.0.0.1:${port}/` } satisfies { server: Server; url: string };
+  return { server, url: `http://127.0.0.1:${port}/` };
 };
 
 const ffmpeg = (args: string[]) => {
@@ -732,14 +728,11 @@ const main = async () => {
     ),
   );
 
-  const seats = layout.seats.map(
-    (seat) =>
-      ({
-        facing: seat.role === "work" ? seat.facing : "down",
-        x: seat.x,
-        y: seat.y,
-      }) satisfies Seat,
-  );
+  const seats = layout.seats.map((seat): Seat => ({
+    facing: seat.role === "work" ? seat.facing : "down",
+    x: seat.x,
+    y: seat.y,
+  }));
 
   const view = { height: VIDEO.height * CAPTURE_SCALE, width: VIDEO.width * CAPTURE_SCALE };
 

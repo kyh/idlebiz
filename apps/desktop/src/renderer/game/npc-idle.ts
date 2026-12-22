@@ -34,7 +34,7 @@ const IDLE_CHAT_LINES: readonly string[] = [
   "backlog?",
 ];
 
-const besideOf = (at: PixelPoint) => ({ x: at.x + 26, y: at.y + 6 }) satisfies PixelPoint;
+const besideOf = (at: PixelPoint): PixelPoint => ({ x: at.x + 26, y: at.y + 6 });
 
 const showIdleBubble = (npc: Npc) => {
   const line = IDLE_CHAT_LINES[Math.floor(Math.random() * IDLE_CHAT_LINES.length)] ?? "ok";

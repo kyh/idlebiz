@@ -47,38 +47,36 @@ export interface Situation {
   readonly desk: Dir | null;
 }
 
-const emoteOf = ({ activity, asking, waiting }: Situation) => {
+const emoteOf = ({ activity, asking, waiting }: Situation): Emote | null => {
   if (activity.kind === "blocked" || asking || waiting) {
-    return "alert" satisfies Emote | null;
+    return "alert";
   }
 
-  return (
-    activity.kind === "working" && activity.pose === "thinking" ? "think" : null
-  ) satisfies Emote | null;
+  return activity.kind === "working" && activity.pose === "thinking" ? "think" : null;
 };
 
-const stanceOf = ({ activity, desk }: Situation) => {
+const stanceOf = ({ activity, desk }: Situation): Stance => {
   if (activity.kind === "idle") {
-    return { facing: "down", kind: "still" } satisfies Stance;
+    return { facing: "down", kind: "still" };
   }
 
   if (desk && activity.kind === "working" && activity.pose === "typing") {
-    return { facing: desk, kind: "typing" } satisfies Stance;
+    return { facing: desk, kind: "typing" };
   }
 
-  return { facing: desk ?? "down", kind: "still" } satisfies Stance;
+  return { facing: desk ?? "down", kind: "still" };
 };
 
-export const lookOf = (situation: Situation) => {
+export const lookOf = (situation: Situation): Look => {
   if (situation.phase === "queued") {
-    return { emote: null, stance: null } satisfies Look;
+    return { emote: null, stance: null };
   }
 
   const emote = emoteOf(situation);
 
   if (situation.phase !== "settled" || situation.walking) {
-    return { emote, stance: null } satisfies Look;
+    return { emote, stance: null };
   }
 
-  return { emote, stance: stanceOf(situation) } satisfies Look;
+  return { emote, stance: stanceOf(situation) };
 };

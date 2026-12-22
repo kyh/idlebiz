@@ -1,7 +1,9 @@
 import { z } from "zod";
 import type { NeonKeyStatus } from "@repo/domain/integrations";
 import { jsonValueSchema } from "@repo/domain/json";
-import { HttpError, fetchOk } from "../lib/http.ts";
+import { fetchOk } from "../lib/http.ts";
+import type { HttpError } from "../lib/http.ts";
+import { answering } from "../lib/vendor-call.ts";
 import { RefusalError } from "../refusal.ts";
 import { NEON_API_KEY } from "../vault/names.ts";
 import { deleteSecret, getSecret, setSecret } from "../vault/vault.ts";
@@ -30,12 +32,13 @@ const neonSays = (error: HttpError) => {
   return said.success ? `Neon said: ${said.data.message}` : `Neon answered ${error.status}`;
 };
 
-export const neonKeyStatus = () => {
+const answeringNeon = <T>(what: string, call: () => Promise<T>) =>
+  answering("Neon", what, call, neonSays);
+
+export const neonKeyStatus = (): NeonKeyStatus => {
   const key = getSecret(NEON_API_KEY);
 
-  return (
-    key ? { last4: key.slice(-4), state: "set" } : { state: "unset" }
-  ) satisfies NeonKeyStatus;
+  return key ? { last4: key.slice(-4), state: "set" } : { state: "unset" };
 };
 
 /** Keep the founder's Neon key once Neon takes it for listing projects. */
@@ -46,14 +49,13 @@ export const saveNeonKey = async (key: string) => {
     );
   }
 
-  try {
-    await neon(key, "/projects?limit=1");
-  } catch (error) {
+  const taken = await answeringNeon("key check", () => neon(key, "/projects?limit=1"));
+
+  if (taken.kind !== "ok") {
     throw new RefusalError(
-      error instanceof HttpError && error.refused
+      taken.kind === "refused"
         ? "Neon doesn't take this key: create an organization API key and paste it."
-        : `${error instanceof HttpError ? neonSays(error) : "Neon could not be reached"} — nothing was saved; try again.`,
-      { cause: error },
+        : `Nothing was saved, try again: ${taken.reason}.`,
     );
   }
 
@@ -64,15 +66,13 @@ export const removeNeonKey = async () => {
   await deleteSecret(NEON_API_KEY);
 };
 
+const ConnectionSchema = z.object({
+  connection_parameters: z.object({ pooler_host: z.string().optional() }).optional(),
+  connection_uri: z.string(),
+});
+
 const CreatedSchema = z.object({
-  connection_uris: z
-    .array(
-      z.object({
-        connection_parameters: z.object({ pooler_host: z.string().optional() }).optional(),
-        connection_uri: z.string(),
-      }),
-    )
-    .min(1),
+  connection_uris: z.tuple([ConnectionSchema], ConnectionSchema),
   project: z.object({ id: z.string() }),
 });
 
@@ -94,40 +94,33 @@ const pooled = (uri: string, poolerHost: string | undefined) => {
 };
 
 /** Make a Neon project named `name` with the founder's key, answering its pooled connection URL. */
-export const createDatabase = async (key: string, name: string) => {
-  try {
-    const created = CreatedSchema.parse(
+export const createDatabase = async (key: string, name: string): Promise<DatabaseResult> => {
+  const created = await answeringNeon("project", async () =>
+    CreatedSchema.parse(
       await neon(key, "/projects", {
         body: JSON.stringify({ project: { name } }),
         headers: { "Content-Type": "application/json" },
         method: "POST",
       }),
-    );
+    ),
+  );
 
-    const [first] = created.connection_uris;
-
-    if (first === undefined) {
-      return {
-        kind: "failed",
-        reason: "Neon answered with no connection URL",
-      } satisfies DatabaseResult;
-    }
-
-    return {
-      kind: "created",
-      projectId: created.project.id,
-      url: pooled(first.connection_uri, first.connection_parameters?.pooler_host),
-    } satisfies DatabaseResult;
-  } catch (error) {
-    if (error instanceof HttpError && error.refused) {
-      return { kind: "refused" } satisfies DatabaseResult;
-    }
-
-    return {
-      kind: "failed",
-      reason: error instanceof HttpError ? neonSays(error) : "Neon could not be reached",
-    } satisfies DatabaseResult;
+  if (created.kind === "refused") {
+    return { kind: "refused" };
   }
+
+  if (created.kind !== "ok") {
+    return { kind: "failed", reason: created.reason };
+  }
+
+  const { connection_uris: uris, project } = created.value;
+  const [{ connection_parameters: parameters, connection_uri: uri }] = uris;
+
+  return {
+    kind: "created",
+    projectId: project.id,
+    url: pooled(uri, parameters?.pooler_host),
+  };
 };
 
 export type DatabaseMaker = typeof createDatabase;

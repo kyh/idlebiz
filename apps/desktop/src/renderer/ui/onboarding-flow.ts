@@ -108,10 +108,10 @@ export const BACK_STEP = {
 
 const CASTING: Flow = { step: "team", team: { kind: "casting" } };
 
-const onward = (flow: Flow, auth: Auth["phase"], draft: Draft) => {
+const onward = (flow: Flow, auth: Auth["phase"], draft: Draft): Flow => {
   switch (flow.step) {
     case "title": {
-      return { step: "intro" } satisfies Flow;
+      return { step: "intro" };
     }
 
     case "intro": {
@@ -119,23 +119,23 @@ const onward = (flow: Flow, auth: Auth["phase"], draft: Draft) => {
         return flow;
       }
 
-      return { step: auth === "signed-in" ? "founder" : "auth" } satisfies Flow;
+      return { step: auth === "signed-in" ? "founder" : "auth" };
     }
 
     case "founder": {
-      return (draft.founderName.trim() ? { step: "look" } : flow) satisfies Flow;
+      return draft.founderName.trim() ? { step: "look" } : flow;
     }
 
     case "look": {
-      return { step: "company" } satisfies Flow;
+      return { step: "company" };
     }
 
     case "company": {
-      return (draft.companyName.trim() ? { step: "biztype" } : flow) satisfies Flow;
+      return draft.companyName.trim() ? { step: "biztype" } : flow;
     }
 
     case "biztype": {
-      return { step: "pitch" } satisfies Flow;
+      return { step: "pitch" };
     }
 
     case "pitch": {
@@ -143,15 +143,13 @@ const onward = (flow: Flow, auth: Auth["phase"], draft: Draft) => {
     }
 
     case "team": {
-      return (
-        flow.team.kind === "cast" ? { failure: null, hires: flow.team.hires, step: "budget" } : flow
-      ) satisfies Flow;
+      return flow.team.kind === "cast"
+        ? { failure: null, hires: flow.team.hires, step: "budget" }
+        : flow;
     }
 
     case "budget": {
-      return (
-        flow.hires.length > 0 ? { hires: flow.hires, step: "finalize" } : flow
-      ) satisfies Flow;
+      return flow.hires.length > 0 ? { hires: flow.hires, step: "finalize" } : flow;
     }
 
     case "auth":
@@ -165,7 +163,7 @@ const onward = (flow: Flow, auth: Auth["phase"], draft: Draft) => {
   }
 };
 
-const nextFlow = (flow: Flow, e: FlowEvent, draft: Draft) => {
+const nextFlow = (flow: Flow, e: FlowEvent, draft: Draft): Flow => {
   switch (e.kind) {
     case "next": {
       return onward(flow, e.auth, draft);
@@ -174,11 +172,11 @@ const nextFlow = (flow: Flow, e: FlowEvent, draft: Draft) => {
     case "back": {
       const prev = BACK_STEP[flow.step];
 
-      return (prev === null ? flow : { step: prev }) satisfies Flow;
+      return prev === null ? flow : { step: prev };
     }
 
     case "signed-in": {
-      return (flow.step === "auth" ? { step: "founder" } : flow) satisfies Flow;
+      return flow.step === "auth" ? { step: "founder" } : flow;
     }
 
     case "recast": {
@@ -186,31 +184,25 @@ const nextFlow = (flow: Flow, e: FlowEvent, draft: Draft) => {
     }
 
     case "cast": {
-      return (
-        flow.step === "team" && flow.team.kind === "casting"
-          ? { step: "team", team: { hires: e.hires, kind: "cast" } }
-          : flow
-      ) satisfies Flow;
+      return flow.step === "team" && flow.team.kind === "casting"
+        ? { step: "team", team: { hires: e.hires, kind: "cast" } }
+        : flow;
     }
 
     case "cast-failed": {
-      return (
-        flow.step === "team" && flow.team.kind === "casting"
-          ? { step: "team", team: { kind: "failed", message: e.message } }
-          : flow
-      ) satisfies Flow;
+      return flow.step === "team" && flow.team.kind === "casting"
+        ? { step: "team", team: { kind: "failed", message: e.message } }
+        : flow;
     }
 
     case "rewrite": {
-      return (
-        flow.step === "team" && flow.team.kind === "failed" ? { step: "pitch" } : flow
-      ) satisfies Flow;
+      return flow.step === "team" && flow.team.kind === "failed" ? { step: "pitch" } : flow;
     }
 
     case "found-failed": {
-      return (
-        flow.step === "finalize" ? { failure: e.message, hires: flow.hires, step: "budget" } : flow
-      ) satisfies Flow;
+      return flow.step === "finalize"
+        ? { failure: e.message, hires: flow.hires, step: "budget" }
+        : flow;
     }
 
     default: {
@@ -220,16 +212,16 @@ const nextFlow = (flow: Flow, e: FlowEvent, draft: Draft) => {
 };
 
 /** The founding after one event; an event its step does not take leaves it as it was. */
-export const nextFounding = (founding: Founding, e: FoundingEvent) => {
+export const nextFounding = (founding: Founding, e: FoundingEvent): Founding => {
   switch (e.kind) {
     case "edited": {
-      return { ...founding, draft: { ...founding.draft, ...e.edit } } satisfies Founding;
+      return { ...founding, draft: { ...founding.draft, ...e.edit } };
     }
 
     case "looked": {
       const look = (founding.draft.look + e.by + LOOKS.length) % LOOKS.length;
 
-      return { ...founding, draft: { ...founding.draft, look } } satisfies Founding;
+      return { ...founding, draft: { ...founding.draft, look } };
     }
 
     default: {

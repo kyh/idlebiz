@@ -25,7 +25,7 @@ const eventOf = (line: string) => {
 };
 
 /** A Sandbox log event as a denial whose label starts with `prefix`, or null for any other line. */
-export const denialOf = (line: string, prefix: string) => {
+export const denialOf = (line: string, prefix: string): Denial | null => {
   const event = eventOf(line);
   const groups = event === null ? undefined : DENY.exec(event.eventMessage)?.groups;
 
@@ -38,7 +38,7 @@ export const denialOf = (line: string, prefix: string) => {
     operation: groups.operation ?? "",
     process: groups.process ?? "",
     target: groups.target ?? "",
-  } satisfies Denial | null;
+  };
 };
 
 /**
@@ -46,7 +46,7 @@ export const denialOf = (line: string, prefix: string) => {
  * (`log stream`, which any user may read for their own processes). Stops with the host: the
  * returned function, or the host's exit.
  */
-export const watchDenials = (prefix: string, onDenial: (denial: Denial) => void) => {
+export const watchDenials = (prefix: string, onDenial: (denial: Denial) => void): (() => void) => {
   const stream = spawn(
     "/usr/bin/log",
     [
@@ -74,8 +74,8 @@ export const watchDenials = (prefix: string, onDenial: (denial: Denial) => void)
     }
   });
 
-  return (() => {
+  return () => {
     process.off("exit", stop);
     stop();
-  }) satisfies () => void;
+  };
 };

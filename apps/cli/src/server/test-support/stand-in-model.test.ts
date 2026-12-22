@@ -116,22 +116,20 @@ const claudeTo = async (history: JsonValue[], tools?: JsonValue[]) => {
   return claudeSaid(answered.text);
 };
 
-const prompt = (said: string) => ({ content: said, role: "user" }) satisfies JsonValue;
+const prompt = (said: string): JsonValue => ({ content: said, role: "user" });
 
-const called = (id: string, command: string) =>
-  ({
-    content: [{ id, input: { command }, name: "Bash", type: "tool_use" }],
-    role: "assistant",
-  }) satisfies JsonValue;
+const called = (id: string, command: string): JsonValue => ({
+  content: [{ id, input: { command }, name: "Bash", type: "tool_use" }],
+  role: "assistant",
+});
 
-const result = (id: string, output: string) =>
-  ({
-    content: [
-      { content: [{ text: output, type: "text" }], tool_use_id: id, type: "tool_result" },
-      { text: "<system-reminder>a reminder</system-reminder>", type: "text" },
-    ],
-    role: "user",
-  }) satisfies JsonValue;
+const result = (id: string, output: string): JsonValue => ({
+  content: [
+    { content: [{ text: output, type: "text" }], tool_use_id: id, type: "tool_result" },
+    { text: "<system-reminder>a reminder</system-reminder>", type: "text" },
+  ],
+  role: "user",
+});
 
 const TURN_TEXT = { verbosity: "low" };
 
@@ -144,12 +142,11 @@ const codexTo = async (input: JsonValue[]) => {
   return codexSaid(answered.text);
 };
 
-const codexPrompt = (said: string) =>
-  ({
-    content: [{ text: said, type: "input_text" }],
-    role: "user",
-    type: "message",
-  }) satisfies JsonValue;
+const codexPrompt = (said: string): JsonValue => ({
+  content: [{ text: said, type: "input_text" }],
+  role: "user",
+  type: "message",
+});
 
 const idOf = (said: ReturnType<typeof claudeSaid>) => {
   if (!("id" in said)) {

@@ -9,7 +9,7 @@ import type { Order, Sale } from "../orders/order.ts";
 import { current, maybeCurrent, recordIn } from "./state.ts";
 import { requireMadeProduct } from "./products.ts";
 
-export const listListings = () => [...current().listings] satisfies Listing[];
+export const listListings = (): Listing[] => [...current().listings];
 
 /** Listing ids are unique across the company's products (`newListingId`). */
 export const getListing = (id: string) => current().listings.find((l) => l.id === id) ?? null;
@@ -55,7 +55,7 @@ export const recordListing = (listing: Listing) => {
   saveListing(listing);
 };
 
-export const listChargeLinks = () => [...current().links] satisfies ChargeLink[];
+export const listChargeLinks = (): ChargeLink[] => [...current().links];
 
 export const getChargeLink = (id: string) => current().links.find((l) => l.id === id) ?? null;
 
@@ -81,25 +81,22 @@ export const recordChargeLink = (link: ChargeLink) => {
 };
 
 /** Every payment link the company made, a listing's and create_payment_link's alike. */
-export const paymentLinks = () => {
+export const paymentLinks = (): CompanyLink[] => {
   const { links, listings } = current();
 
   return [
-    ...listings.map(
-      (listing) =>
-        ({
-          kind: "print",
-          link: {
-            ...listing.paymentLink,
-            livemode: listing.livemode,
-            name: listing.name,
-            productId: listing.productId,
-          },
-          listing,
-        }) satisfies CompanyLink,
-    ),
-    ...links.map((link) => ({ kind: "charge", link }) satisfies CompanyLink),
-  ] satisfies CompanyLink[];
+    ...listings.map((listing): CompanyLink => ({
+      kind: "print",
+      link: {
+        ...listing.paymentLink,
+        livemode: listing.livemode,
+        name: listing.name,
+        productId: listing.productId,
+      },
+      listing,
+    })),
+    ...links.map((link): CompanyLink => ({ kind: "charge", link })),
+  ];
 };
 
 /** What retiring a link's product did to it at Stripe. It happened, so the cache keeps it even when the save throws. */
@@ -129,7 +126,7 @@ export const setLinkState = (held: CompanyLink, state: LinkState) => {
   }
 };
 
-export const listOrders = () => [...current().orders] satisfies Order[];
+export const listOrders = (): Order[] => [...current().orders];
 
 const saveOrder = (order: Order) => {
   writeJsonFile(orderFile(order.id), order);

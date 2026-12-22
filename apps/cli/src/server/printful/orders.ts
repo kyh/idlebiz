@@ -38,7 +38,7 @@ export interface PrintfulOrder {
   costs: PrintfulCosts;
 }
 
-const orderOf = (answer: JsonValue) => {
+const orderOf = (answer: JsonValue): PrintfulOrder => {
   const { costs, id, status } = OrderReadSchema.parse(answer).data;
 
   return {
@@ -48,7 +48,7 @@ const orderOf = (answer: JsonValue) => {
         : { kind: costs.calculation_status },
     id,
     status,
-  } satisfies PrintfulOrder;
+  };
 };
 
 /** One paid order as Printful is asked to print it: the listing's variant and design, at the listing's retail prices. */
@@ -66,7 +66,7 @@ interface DraftOrder {
   retailShippingCents: number;
 }
 
-const draftBody = (draft: DraftOrder) => {
+const draftBody = (draft: DraftOrder): JsonValue => {
   const { recipient: to } = draft;
 
   const recipient = Object.fromEntries(
@@ -102,7 +102,7 @@ const draftBody = (draft: DraftOrder) => {
     recipient,
     retail_costs: { currency: "USD", shipping: dollars(draft.retailShippingCents) },
     shipping: "STANDARD",
-  } satisfies JsonValue;
+  };
 };
 
 /** Printful's order calls, each answered as what the order pump acts on. */

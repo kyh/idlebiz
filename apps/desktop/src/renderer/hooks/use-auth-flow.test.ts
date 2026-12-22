@@ -36,9 +36,7 @@ it("keeps a signed-out runner's terminal command when another runner makes the s
 
 it("keeps the last four lines of a long attempt", () => {
   const auth = replay(
-    ["a", "b", "c", "d", "e"].map(
-      (message) => ({ message, type: "progress" }) satisfies AuthFlowEvent,
-    ),
+    ["a", "b", "c", "d", "e"].map((message): AuthFlowEvent => ({ message, type: "progress" })),
   );
 
   assert.deepEqual(auth, { lines: ["b", "c", "d", "e"], phase: "logging-in" });

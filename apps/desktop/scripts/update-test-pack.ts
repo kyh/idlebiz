@@ -80,7 +80,12 @@ const within = (dir: string, file: string) => {
   );
 };
 
-const inScratchRefusals = (what: string, named: string, scratch: string, pack: Pack) => {
+const inScratchRefusals = (
+  what: string,
+  named: string,
+  scratch: string,
+  pack: Pack,
+): [boolean, string][] => {
   const file = pack.real(named);
 
   return [
@@ -89,7 +94,7 @@ const inScratchRefusals = (what: string, named: string, scratch: string, pack: P
       within(pack.real(pack.checkout), file),
       `a test pack's ${what} is never in the checkout, which every run can read: ${named}`,
     ],
-  ] satisfies [boolean, string][];
+  ];
 };
 
 const refusalsOf = (spec: UpdateTestSpec, pack: Pack) => {

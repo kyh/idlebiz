@@ -176,7 +176,7 @@ const MessagesRequest = z.object({
   tools: z.array(z.looseObject({ name: z.string() })).optional(),
 });
 
-const readMessages = (body: string) => {
+const readMessages = (body: string): Read | null => {
   const parsed = MessagesRequest.safeParse(jsonOf(body));
 
   if (!parsed.success) {
@@ -192,7 +192,7 @@ const readMessages = (body: string) => {
     own: tools.some(({ name }) => name === "Bash"),
     results: resultsIn(messages.flatMap(({ content }) => content)),
     tools: tools.map(({ name }) => name),
-  } satisfies Read | null;
+  };
 };
 
 const ResponsesRequest = z.object({
@@ -201,7 +201,7 @@ const ResponsesRequest = z.object({
   tools: z.array(z.looseObject({ name: z.string().optional() })).optional(),
 });
 
-const readResponses = (body: string) => {
+const readResponses = (body: string): Read | null => {
   const parsed = ResponsesRequest.safeParse(jsonOf(body));
 
   if (!parsed.success) {
@@ -217,7 +217,7 @@ const readResponses = (body: string) => {
     own: asked?.format === undefined,
     results: resultsIn(input),
     tools: tools.flatMap(({ name }) => (name === undefined ? [] : [name])),
-  } satisfies Read | null;
+  };
 };
 
 type MessagesEvent =
@@ -301,19 +301,22 @@ interface Said {
   usage: Usage;
 }
 
-const toolUse = (id: string, name: "Bash" | "Read", input: Record<string, string>) =>
-  [
-    {
-      content_block: { id, input: {}, name, type: "tool_use" },
-      index: 0,
-      type: "content_block_start",
-    },
-    {
-      delta: { partial_json: JSON.stringify(input), type: "input_json_delta" },
-      index: 0,
-      type: "content_block_delta",
-    },
-  ] satisfies MessagesEvent[];
+const toolUse = (
+  id: string,
+  name: "Bash" | "Read",
+  input: Record<string, string>,
+): MessagesEvent[] => [
+  {
+    content_block: { id, input: {}, name, type: "tool_use" },
+    index: 0,
+    type: "content_block_start",
+  },
+  {
+    delta: { partial_json: JSON.stringify(input), type: "input_json_delta" },
+    index: 0,
+    type: "content_block_delta",
+  },
+];
 
 const messagesAnswer = ({ id, move, serial, usage }: Said) => {
   let block: MessagesEvent[];
@@ -439,20 +442,20 @@ const responsesAnswer = ({ id, move, serial, usage }: Said) => {
   ]);
 };
 
-const protocolOf = (method: string, pathname: string) => {
+const protocolOf = (method: string, pathname: string): Protocol => {
   if (method === "POST" && pathname === "/v1/messages") {
-    return "messages" satisfies Protocol;
+    return "messages";
   }
 
   if (method === "POST" && pathname === "/v1/messages/count_tokens") {
-    return "count_tokens" satisfies Protocol;
+    return "count_tokens";
   }
 
   if (method === "POST" && pathname === "/v1/responses") {
-    return "responses" satisfies Protocol;
+    return "responses";
   }
 
-  return "other" satisfies Protocol;
+  return "other";
 };
 
 const DEFAULT_USAGE: Usage = { input: 1, output: 1 };
@@ -463,7 +466,9 @@ const Listening = z.object({ port: z.number() });
  * Starts the stand-in on a free loopback port; each answer reports `usage` unless a script says
  * otherwise.
  */
-export const startStandInModel = async ({ usage = DEFAULT_USAGE }: { usage?: Usage } = {}) => {
+export const startStandInModel = async ({
+  usage = DEFAULT_USAGE,
+}: { usage?: Usage } = {}): Promise<StandInModel> => {
   const requests: ModelRequest[] = [];
   const unexpected: string[] = [];
   const leaks: Leak[] = [];
@@ -695,5 +700,5 @@ export const startStandInModel = async ({ usage = DEFAULT_USAGE }: { usage?: Usa
       [...outputs.values()].flatMap((call) => (call.marker === marker ? [call.output] : [])),
     unexpected,
     url: `http://127.0.0.1:${port}`,
-  } satisfies StandInModel;
+  };
 };

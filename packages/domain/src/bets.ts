@@ -118,14 +118,13 @@ export const betProgress = (bet: Bet) => {
 export const betMoney = (bet: Bet) => `${formatUsd(bet.spentUsd)} of ${formatUsd(bet.budgetUsd)}`;
 
 /** The ledger as anyone reads it: live bets first, then verdicts newest first, at most `verdicts` of them. */
-export const ledgerOrder = (bets: readonly Bet[], verdicts = Infinity) =>
-  [
-    ...bets.filter((b) => !isClosed(b)),
-    ...bets
-      .filter(isClosed)
-      .toSorted((a, b) => b.state.closedAt - a.state.closedAt)
-      .slice(0, verdicts),
-  ] satisfies Bet[];
+export const ledgerOrder = (bets: readonly Bet[], verdicts = Infinity): Bet[] => [
+  ...bets.filter((b) => !isClosed(b)),
+  ...bets
+    .filter(isClosed)
+    .toSorted((a, b) => b.state.closedAt - a.state.closedAt)
+    .slice(0, verdicts),
+];
 
 /** How long the pulse must have asked without a break before a source that sent nothing counts as dead: at boot or on waking, nothing has asked it yet. */
 export const KILL_GRACE_MS = 20 * 60_000;
@@ -139,7 +138,7 @@ const sourceOf = (claim: BetClaim) => (claim.metric === "revenue" ? "Stripe" : "
  * `pulsingSince` is when the pulse began asking without a break, null while it
  * is not asking.
  */
-export const judge = (bet: Bet, now: number, pulsingSince: number | null) => {
+export const judge = (bet: Bet, now: number, pulsingSince: number | null): BetState => {
   const { state, reading: moved } = bet;
 
   if (state.kind === "won" || state.kind === "killed") {
@@ -147,7 +146,7 @@ export const judge = (bet: Bet, now: number, pulsingSince: number | null) => {
   }
 
   if (moved !== null && moved >= bet.target) {
-    return { closedAt: now, kind: "won", moved } satisfies BetState;
+    return { closedAt: now, kind: "won", moved };
   }
 
   if (state.kind === "open" || now < state.until) {
@@ -160,7 +159,7 @@ export const judge = (bet: Bet, now: number, pulsingSince: number | null) => {
       kind: "killed",
       moved,
       reason: `it brought ${betProgress(bet)} ${bet.claim.metric}`,
-    } satisfies BetState;
+    };
   }
 
   const waited = now >= windowEnd(bet, state.until);
@@ -180,7 +179,7 @@ export const judge = (bet: Bet, now: number, pulsingSince: number | null) => {
       moved === null
         ? `${source} never reported its ${bet.claim.metric}`
         : `${source} sent no reading in the ${bet.windowHours}h after its window closed`,
-  } satisfies BetState;
+  };
 };
 
 type MeasuredBet = ClosedBet & { state: { moved: number } };
@@ -253,7 +252,7 @@ const productScore = (productId: string, closed: readonly MeasuredBet[], explore
 const CROWDING = 0.5;
 
 /** Where the next idle hour goes. Pure, so a candidate policy can be replayed against history. */
-export const allocate = (ledger: Ledger, params: PolicyParams) => {
+export const allocate = (ledger: Ledger, params: PolicyParams): Allocation => {
   const closed = ledger.bets
     .filter(isMeasured)
     .toSorted((a, b) => a.state.closedAt - b.state.closedAt);
@@ -274,17 +273,17 @@ export const allocate = (ledger: Ledger, params: PolicyParams) => {
     .toSorted((a, b) => rank(b) - rank(a));
 
   if (best) {
-    return { betId: best.id, kind: "work" } satisfies Allocation;
+    return { betId: best.id, kind: "work" };
   }
 
   const spentOut = open.find((b) => isSpentOut(b) && busyOn(b) === 0);
 
   if (spentOut) {
-    return { betId: spentOut.id, kind: "settle" } satisfies Allocation;
+    return { betId: spentOut.id, kind: "settle" };
   }
 
   if (ledger.proposalPending || ledger.proposalIdle) {
-    return { kind: "wait" } satisfies Allocation;
+    return { kind: "wait" };
   }
 
   const recent = closed.slice(-PLATEAU);
@@ -297,7 +296,7 @@ export const allocate = (ledger: Ledger, params: PolicyParams) => {
   const newProduct = portfolioHasRoom(ledger.products.length);
 
   if (proven === undefined && !newProduct) {
-    return { kind: "wait" } satisfies Allocation;
+    return { kind: "wait" };
   }
 
   return {
@@ -305,7 +304,7 @@ export const allocate = (ledger: Ledger, params: PolicyParams) => {
     newProduct,
     productId: proven ?? null,
     widen: widen || proven === undefined,
-  } satisfies Allocation;
+  };
 };
 
 const MIN_BETS_TO_DREAM = 8;
@@ -327,7 +326,7 @@ const replayScore = (params: PolicyParams, bets: readonly MeasuredBet[]) => {
       {
         bets: [
           ...known,
-          ...available.map((b) => ({ ...b, spentUsd: 0, state: { kind: "open" } }) satisfies Bet),
+          ...available.map((b): Bet => ({ ...b, spentUsd: 0, state: { kind: "open" } })),
         ],
         busy: new Map(),
         products,

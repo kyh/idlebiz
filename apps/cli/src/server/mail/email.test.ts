@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -17,6 +17,8 @@ import {
   textOfHtml,
 } from "./email.ts";
 import { RefusalError } from "../refusal.ts";
+import { sentMailFile } from "../paths.ts";
+import { faultReported } from "../test-support/reports.ts";
 import { answerFetch, interceptNetwork } from "../test-support/network.ts";
 import { foundAcme, freshSave } from "../test-support/save.ts";
 
@@ -175,6 +177,61 @@ describe("sending as the company", () => {
   });
 });
 
+describe("sending a mail again", () => {
+  const MAIL = { subject: "Hi", text: "Hi", to: ["a@b.co"] };
+
+  it("says a mail Resend never answered may have gone, and repeats it under the same key", async () => {
+    const credential = setUp();
+    const keys: (string | null)[] = [];
+    let answered = false;
+    answerFetch((_url, init) => {
+      keys.push(new Headers(init.headers).get("idempotency-key"));
+
+      return answered ? Response.json({ id: `sent-${keys.length}` }) : Response.error();
+    });
+
+    await assert.rejects(sendEmail(credential, MAIL, "priya"), /may not have been sent/u);
+    answered = true;
+    await sendEmail(credential, MAIL, "priya");
+    await sendEmail(credential, { ...MAIL, text: "Hi again" }, "priya");
+
+    assert.equal(keys.length, 3);
+    assert.equal(keys[0], keys[1]);
+    assert.notEqual(keys[1], keys[2]);
+  });
+});
+
+describe("a mail already sent", () => {
+  it("is refused rather than counted as sent again", async () => {
+    const credential = setUp();
+    const mail = { subject: "Hi", text: "Hi", to: ["a@b.co"] };
+    answerFetch(() => Response.json({ id: "sent-4" }));
+    await sendEmail(credential, mail, "priya");
+
+    await assert.rejects(sendEmail(credential, mail, "priya"), /already went out/u);
+    assert.equal(sentSince(0, 50), 1);
+  });
+});
+
+describe("a sent mail whose line cannot be kept", () => {
+  it("still counts as sent, and says so in main's log", async (t) => {
+    const credential = setUp();
+    answerFetch(() => Response.json({ id: "sent-5" }));
+    const logged = t.mock.method(console, "error", () => null);
+    mkdirSync(sentMailFile(), { recursive: true });
+
+    try {
+      assert.equal(
+        await sendEmail(credential, { subject: "S", text: "T", to: ["a@b.co"] }, "mae"),
+        "sent-5",
+      );
+      assert.ok(faultReported(logged, "sent mail log"));
+    } finally {
+      rmSync(sentMailFile(), { recursive: true });
+    }
+  });
+});
+
 describe("reading the inbox", () => {
   it("keeps each mail since setup once, as text, and wakes the lead with it as the sender's words", async () => {
     foundAcme();
@@ -200,6 +257,68 @@ describe("reading the inbox", () => {
     assert.partialDeepStrictEqual(listContacts(null, 5), [
       { email: "dana@example.com", name: "Dana", touches: { wrote: 1 } },
     ]);
+  });
+
+  it("reads back page by page to mail from before setup, oldest first", async () => {
+    foundAcme();
+    setUp(Date.parse("2026-06-01T00:00:00.000Z"));
+
+    const days = ["2026-06-04", "2026-06-03", "2026-06-02", "2026-05-31", "2026-05-30"];
+    const asked: string[] = [];
+    const read: string[] = [];
+    answerFetch((url) => {
+      const { pathname, searchParams } = new URL(url);
+
+      if (pathname !== "/emails/receiving") {
+        const id = pathname.split("/").at(-1) ?? "";
+        read.push(id);
+
+        return Response.json({ ...MAILS["m-new"], created_at: `${id.slice(2)}T00:00:00Z`, id });
+      }
+
+      const after = searchParams.get("after");
+      asked.push(after ?? "newest");
+      const from = after === null ? 0 : days.indexOf(after.slice(2)) + 1;
+
+      return Response.json({
+        data: days
+          .slice(from, from + 2)
+          .map((day) => ({ created_at: `${day}T00:00:00Z`, id: `m-${day}` })),
+        has_more: from + 2 < days.length,
+      });
+    });
+
+    await readInbox();
+    assert.deepEqual(asked, ["newest", "m-2026-06-03"]);
+    assert.deepEqual(read, ["m-2026-06-02", "m-2026-06-03", "m-2026-06-04"]);
+
+    await readInbox();
+    assert.deepEqual(asked.slice(2), ["newest"]);
+    assert.equal(read.length, 3);
+  });
+
+  it("stops at a mail Resend refuses for now, so the next read takes it up again", async () => {
+    foundAcme();
+    setUp(Date.parse("2026-06-01T00:00:00.000Z"));
+    let status = 408;
+    const list = ["m-second", "m-first"].map((id) => ({ created_at: "2026-06-02T00:00:00Z", id }));
+    answerFetch((url) => {
+      const id = new URL(url).pathname.split("/").at(-1) ?? "";
+
+      if (id === "receiving") {
+        return Response.json({ data: list });
+      }
+
+      return id === "m-first" && status !== 200
+        ? Response.json({ message: "not now" }, { status })
+        : Response.json({ ...MAILS["m-new"], id });
+    });
+
+    await assert.rejects(readInbox());
+    assert.deepEqual(inboxMail(5), []);
+    status = 200;
+    await readInbox();
+    assert.equal(inboxMail(5).length, 2);
   });
 
   it("reads nothing without a company or a key", async () => {

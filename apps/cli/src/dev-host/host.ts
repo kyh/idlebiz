@@ -91,7 +91,7 @@ const NODE_LOADERS = ["NODE_", "OPENSSL_"] as const;
  * refuses. Main is told it is not packaged, so the packaged app's account and PATH resets are not
  * the dev host's to make.
  */
-export const mainEnv = (options: DevHostOptions) => {
+export const mainEnv = (options: DevHostOptions): NodeJS.ProcessEnv => {
   const { inherit = () => true } = options;
   const env: NodeJS.ProcessEnv = {};
 
@@ -105,7 +105,7 @@ export const mainEnv = (options: DevHostOptions) => {
     env.IDLEBIZ_ROOT_DIR = options.root;
   }
 
-  return { ...env, ...options.env } satisfies NodeJS.ProcessEnv;
+  return { ...env, ...options.env };
 };
 
 const exitOf = (child: MainChild) =>
@@ -116,7 +116,7 @@ const isRunning = (child: MainChild) => child.exitCode === null && child.signalC
 const linesOf = (stream: Readable) =>
   createInterface({ crlfDelay: Number.POSITIVE_INFINITY, input: stream });
 
-export const startDevHost = async (options: DevHostOptions) => {
+export const startDevHost = async (options: DevHostOptions): Promise<DevHost> => {
   const { log } = options;
   const copied: string[] = [];
   const asks = new EventTarget();
@@ -310,5 +310,5 @@ export const startDevHost = async (options: DevHostOptions) => {
 
   main = await startMain();
 
-  return { copied, handoff, restartMain, stop } satisfies DevHost;
+  return { copied, handoff, restartMain, stop };
 };

@@ -227,10 +227,14 @@ const OnboardingActions = ({
   </div>
 );
 
-const promptFor = (step: Step, draft: Draft, edit: (edit: Partial<Draft>) => void) => {
+const promptFor = (
+  step: Step,
+  draft: Draft,
+  edit: (edit: Partial<Draft>) => void,
+): Prompt | null => {
   switch (step) {
     case "auth": {
-      return { kind: "auth" } satisfies Prompt | null;
+      return { kind: "auth" };
     }
 
     case "founder": {
@@ -239,7 +243,7 @@ const promptFor = (step: Step, draft: Draft, edit: (edit: Partial<Draft>) => voi
         onChange: (founderName) => edit({ founderName }),
         placeholder: "Ada",
         value: draft.founderName,
-      } satisfies Prompt | null;
+      };
     }
 
     case "company": {
@@ -248,7 +252,7 @@ const promptFor = (step: Step, draft: Draft, edit: (edit: Partial<Draft>) => voi
         onChange: (companyName) => edit({ companyName }),
         placeholder: "Acme AI",
         value: draft.companyName,
-      } satisfies Prompt | null;
+      };
     }
 
     case "pitch": {
@@ -257,7 +261,7 @@ const promptFor = (step: Step, draft: Draft, edit: (edit: Partial<Draft>) => voi
         onChange: (pitch) => edit({ pitch }),
         placeholder: businessTypeById(draft.biz ?? "custom").pitchPlaceholder,
         value: draft.pitch,
-      } satisfies Prompt | null;
+      };
     }
 
     case "title":
@@ -423,7 +427,7 @@ export const Onboarding = ({ onFounded }: { onFounded: () => void }) => {
   const nextLook = () => dispatch({ by: 1, kind: "looked" });
   const prevLook = () => dispatch({ by: -1, kind: "looked" });
 
-  const menuFor = () => {
+  const menuFor = (): Menu | null => {
     switch (flow.step) {
       case "look": {
         return {
@@ -431,7 +435,7 @@ export const Onboarding = ({ onFounded }: { onFounded: () => void }) => {
           items: LOOK_ITEMS,
           pick: (i) => (i === 0 ? forward() : nextLook()),
           setCursor,
-        } satisfies Menu | null;
+        };
       }
 
       case "biztype": {
@@ -447,7 +451,7 @@ export const Onboarding = ({ onFounded }: { onFounded: () => void }) => {
             }
           },
           setCursor,
-        } satisfies Menu | null;
+        };
       }
 
       case "team": {
@@ -457,7 +461,7 @@ export const Onboarding = ({ onFounded }: { onFounded: () => void }) => {
             items: CAST_ITEMS,
             pick: (i) => (i === 0 ? forward() : dispatch({ kind: "recast" })),
             setCursor,
-          } satisfies Menu | null;
+          };
         }
 
         if (flow.team.kind === "failed") {
@@ -466,7 +470,7 @@ export const Onboarding = ({ onFounded }: { onFounded: () => void }) => {
             items: FAILED_ITEMS,
             pick: (i) => dispatch({ kind: i === 0 ? "recast" : "rewrite" }),
             setCursor,
-          } satisfies Menu | null;
+          };
         }
 
         return null;
@@ -481,7 +485,7 @@ export const Onboarding = ({ onFounded }: { onFounded: () => void }) => {
             forward();
           },
           setCursor: (capIndex) => edit({ capIndex }),
-        } satisfies Menu | null;
+        };
       }
 
       case "finalize": {
@@ -494,7 +498,7 @@ export const Onboarding = ({ onFounded }: { onFounded: () => void }) => {
           items: OPEN_FAILED_ITEMS,
           pick: () => opening.submit(),
           setCursor,
-        } satisfies Menu | null;
+        };
       }
 
       case "title":

@@ -44,16 +44,15 @@ afterEach(async () => {
   }
 });
 
-const ended = (costUsd: number) =>
-  ({
-    createdAt: 1,
-    employeeId: "lead",
-    id: 7,
-    kind: "run.end",
-    payload: { costUsd, outcome: { kind: "done" }, settled: "done", summary: "" },
-    runId: "r1",
-    taskId: "t1",
-  }) satisfies ActivityEvent;
+const ended = (costUsd: number): ActivityEvent => ({
+  createdAt: 1,
+  employeeId: "lead",
+  id: 7,
+  kind: "run.end",
+  payload: { costUsd, outcome: { kind: "done" }, settled: "done", summary: "" },
+  runId: "r1",
+  taskId: "t1",
+});
 
 describe("main's events", () => {
   it("reach a page subscribed over the contract, each under its name", async () => {

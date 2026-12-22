@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import { BadRequestError } from "@repo/domain/errors";
 import type { DeployRequest } from "../vercel/deploy.ts";
 import type { AttachResult } from "../vercel/domains.ts";
-import type { DatabaseResult } from "../company/neon.ts";
+import type { DatabaseResult } from "../neon/neon.ts";
 import type { EnvRequest, EnvResult } from "../vercel/env.ts";
 import type { RunContext } from "./define.ts";
 import {

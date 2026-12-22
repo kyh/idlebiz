@@ -39,6 +39,7 @@ export default defineConfig({
         },
       },
     ],
+    "landmines-types/no-explicit-return-types": "off",
     "no-await-in-loop": "off",
     "typescript/consistent-return": "off",
     "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],

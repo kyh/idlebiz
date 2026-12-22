@@ -11,8 +11,13 @@ import {
 } from "./company-events.ts";
 import type { CompanyEvent, EventFeed } from "./company-events.ts";
 
-const sale = (id: string, at = 0) =>
-  ({ at, id, kind: "sale", productId: "gizmo", text: `Sold ${id}` }) satisfies CompanyEvent;
+const sale = (id: string, at = 0): CompanyEvent => ({
+  at,
+  id,
+  kind: "sale",
+  productId: "gizmo",
+  text: `Sold ${id}`,
+});
 
 describe("noteEvent", () => {
   it("keeps a new event waiting, and an event heard of before only once", () => {

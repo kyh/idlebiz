@@ -36,7 +36,7 @@ interface OgCard {
 }
 
 /** A share card: the site's window, a heading and a line beside the office's desk and cooler. */
-export const ogCard = async ({ bar, heading, line }: OgCard) => {
+export const ogCard = async ({ bar, heading, line }: OgCard): Promise<ImageResponse> => {
   const [desk, cooler] = await Promise.all([pngDataUrl("desk.png"), pngDataUrl("cooler.png")]);
 
   return new ImageResponse(
@@ -98,7 +98,7 @@ export const ogCard = async ({ bar, heading, line }: OgCard) => {
       </div>
     </div>,
     OG_SIZE,
-  ) satisfies ImageResponse;
+  );
 };
 
 export const siteCardAlt = `${siteConfig.name} — ${siteConfig.description}`;

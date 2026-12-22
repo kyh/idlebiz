@@ -11,7 +11,7 @@ interface Approval {
 
 /** The founder's answer to one held command, wherever its card is shown: the task resumes
  *  either way. */
-export const useApproval = (taskId: string) => {
+export const useApproval = (taskId: string): Approval => {
   const { submission, submit } = useSubmission(async (approved: boolean) => {
     await api.tasks.resolveApproval({ approved, taskId });
   });
@@ -20,7 +20,7 @@ export const useApproval = (taskId: string) => {
     decide: submit,
     decided: submission.kind === "sending" || submission.kind === "sent",
     submission,
-  } satisfies Approval;
+  };
 };
 
 export const ApprovalButtons = ({ decided, decide }: Omit<Approval, "submission">) => (

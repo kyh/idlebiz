@@ -21,7 +21,7 @@ type Facing = "front" | "back";
 
 const STANDING = { back: WALK_START.up, front: WALK_START.down } satisfies Record<Facing, number>;
 
-const frameBackground = (url: string, frame: number) => {
+const frameBackground = (url: string, frame: number): CSSProperties => {
   const column = frame % SHEET_COLUMNS;
   const row = Math.floor(frame / SHEET_COLUMNS);
 
@@ -29,7 +29,7 @@ const frameBackground = (url: string, frame: number) => {
     backgroundImage: `url(${url})`,
     backgroundPosition: `calc(var(--ob-frame-w) * ${-column} * var(--s)) calc(var(--ob-frame-h) * ${-row} * var(--s))`,
     backgroundSize: `calc(var(--ob-frame-w) * ${SHEET_COLUMNS} * var(--s)) auto`,
-  } satisfies CSSProperties;
+  };
 };
 
 export const FounderSprite = ({ seed, facing }: { seed: string; facing: Facing }) => (
@@ -65,16 +65,16 @@ const METER_FULL_USD = 50;
 
 type Tone = "tight" | "mid" | "open" | "infinite";
 
-const toneOf = (capUsd: number | null) => {
+const toneOf = (capUsd: number | null): Tone => {
   if (capUsd === null) {
-    return "infinite" satisfies Tone;
+    return "infinite";
   }
 
   if (capUsd <= 5) {
-    return "tight" satisfies Tone;
+    return "tight";
   }
 
-  return (capUsd <= 20 ? "mid" : "open") satisfies Tone;
+  return capUsd <= 20 ? "mid" : "open";
 };
 
 export const BudgetMeter = ({ capUsd }: { capUsd: number | null }) => {

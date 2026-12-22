@@ -6,7 +6,7 @@ import {
   woken,
 } from "@repo/domain/company-events";
 import type { CompanyEvent } from "@repo/domain/company-events";
-import { postToRoom } from "./actions.ts";
+import { postToRoom } from "./room.ts";
 import { readJsonFile, writeJsonFile } from "../lib/fs.ts";
 import { report } from "../lib/report.ts";
 import { eventFeedFile } from "../paths.ts";

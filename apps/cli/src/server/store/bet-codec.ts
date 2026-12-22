@@ -65,18 +65,18 @@ const statusFields = (st: BetState) => {
   }
 };
 
-const betState = (m: z.output<typeof BetStatusSchema>) => {
+const betState = (m: z.output<typeof BetStatusSchema>): BetState => {
   switch (m.status) {
     case "open": {
-      return { kind: "open" } satisfies BetState;
+      return { kind: "open" };
     }
 
     case "measuring": {
-      return { kind: "measuring", until: m.until } satisfies BetState;
+      return { kind: "measuring", until: m.until };
     }
 
     case "won": {
-      return { closedAt: m.closedAt, kind: "won", moved: m.moved } satisfies BetState;
+      return { closedAt: m.closedAt, kind: "won", moved: m.moved };
     }
 
     case "killed": {
@@ -85,7 +85,7 @@ const betState = (m: z.output<typeof BetStatusSchema>) => {
         kind: "killed",
         moved: m.moved ?? null,
         reason: m.reason,
-      } satisfies BetState;
+      };
     }
 
     default: {
@@ -94,25 +94,24 @@ const betState = (m: z.output<typeof BetStatusSchema>) => {
   }
 };
 
-export const betToDoc = (b: Bet) =>
-  ({
-    body: `${b.hypothesis}\n`,
-    fields: { kind: "bet", name: b.title, schema: PACKAGE_SCHEMA, slug: b.id },
-    metadata: {
-      budgetUsd: b.budgetUsd,
-      createdAt: b.createdAt,
-      productId: b.productId,
-      readAt: b.readAt ?? undefined,
-      reading: b.reading ?? undefined,
-      spentUsd: b.spentUsd,
-      target: b.target,
-      windowHours: b.windowHours,
-      ...b.claim,
-      ...statusFields(b.state),
-    },
-  }) satisfies z.input<typeof BetDocSchema>;
+export const betToDoc = (b: Bet): z.input<typeof BetDocSchema> => ({
+  body: `${b.hypothesis}\n`,
+  fields: { kind: "bet", name: b.title, schema: PACKAGE_SCHEMA, slug: b.id },
+  metadata: {
+    budgetUsd: b.budgetUsd,
+    createdAt: b.createdAt,
+    productId: b.productId,
+    readAt: b.readAt ?? undefined,
+    reading: b.reading ?? undefined,
+    spentUsd: b.spentUsd,
+    target: b.target,
+    windowHours: b.windowHours,
+    ...b.claim,
+    ...statusFields(b.state),
+  },
+});
 
-export const docToBet = (doc: FrontmatterDoc) => {
+export const docToBet = (doc: FrontmatterDoc): Bet => {
   const { body, fields, metadata: m } = decodeDoc(BetDocSchema, doc);
 
   return {
@@ -132,5 +131,5 @@ export const docToBet = (doc: FrontmatterDoc) => {
     target: m.target,
     title: fields.name,
     windowHours: m.windowHours,
-  } satisfies Bet;
+  };
 };

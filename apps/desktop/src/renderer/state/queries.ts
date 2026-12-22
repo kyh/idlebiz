@@ -58,6 +58,10 @@ const productsQuery = orpc.products.list.queryOptions();
 const betsQuery = orpc.bets.list.queryOptions();
 const roomQuery = orpc.team.messages.queryOptions({ input: { limit: FEED_LINES } });
 export const stripeKeyQuery = orpc.stripe.keyStatus.queryOptions();
+export const printfulTokenQuery = orpc.printful.tokenStatus.queryOptions();
+export const emailStatusQuery = orpc.email.status.queryOptions();
+export const neonKeyQuery = orpc.neon.keyStatus.queryOptions();
+export const vercelTokenQuery = orpc.vercel.tokenStatus.queryOptions();
 
 /** IdleBiz's own update status, which main's `update` event moves (Settings' Updates row). */
 export const updateQuery = orpc.app.update.queryOptions();
@@ -92,7 +96,7 @@ export interface Answers {
 }
 
 /** The cache's answers outside React, read and written over `queryClient`. */
-export const answersOf = (queryClient: QueryClient) => {
+export const answersOf = (queryClient: QueryClient): Answers => {
   const held = <T, E>(options: Keyed<T, E>) => queryClient.getQueryData(options.queryKey);
 
   const read: <T, E>(options: Keyed<T, E>) => Promise<T> = async (options) => {
@@ -146,7 +150,7 @@ export const answersOf = (queryClient: QueryClient) => {
     );
   };
 
-  return { held, patchAnswer, queryClient, read, setAnswer, warm, watch } satisfies Answers;
+  return { held, patchAnswer, queryClient, read, setAnswer, warm, watch };
 };
 
 /** The window's one cache, which its React tree and the office scene share. */
@@ -214,14 +218,14 @@ interface Room {
 }
 
 /** The room as main keeps it, its newest lines last. */
-export const useRoom = () => {
+export const useRoom = (): Room => {
   const enabled = useHasCompany();
   const { data, error } = useQuery({ ...roomQuery, enabled });
 
   return {
     failure: data === undefined && error !== null ? errorMessage(error) : null,
     messages: data ?? NOTHING,
-  } satisfies Room;
+  };
 };
 
 export const useResting = () => useQuery(restingQuery).data ?? NO_REST;

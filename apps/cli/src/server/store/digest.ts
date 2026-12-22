@@ -22,14 +22,14 @@ export const emptyDigest = (since: number) => {
 
 /** The digest with one more event in it, or null when the event is not one it counts. */
 // oxlint-disable-next-line complexity -- a case a kind, so a new kind fails to compile here rather than go uncounted
-export const foldDigest = (d: Digest, e: PersistedActivity) => {
+export const foldDigest = (d: Digest, e: PersistedActivity): Digest | null => {
   switch (e.kind) {
     case "ship": {
       return {
         ...d,
         shipped: d.shipped + 1,
         ships: [...d.ships, e.message].slice(-DIGEST_SHIPS_SHOWN),
-      } satisfies Digest | null;
+      };
     }
 
     case "run.end": {
@@ -37,29 +37,27 @@ export const foldDigest = (d: Digest, e: PersistedActivity) => {
         ...d,
         runs: d.runs + 1,
         spentUsd: d.spentUsd + e.payload.costUsd,
-      } satisfies Digest | null;
+      };
     }
 
     case "run.ask": {
-      return (
-        e.payload.ask.type === "action" ? { ...d, actions: d.actions + 1 } : null
-      ) satisfies Digest | null;
+      return e.payload.ask.type === "action" ? { ...d, actions: d.actions + 1 } : null;
     }
 
     case "order.card": {
-      return (e.payload.open ? { ...d, actions: d.actions + 1 } : null) satisfies Digest | null;
+      return e.payload.open ? { ...d, actions: d.actions + 1 } : null;
     }
 
     case "task.dead": {
-      return { ...d, dead: d.dead + 1 } satisfies Digest | null;
+      return { ...d, dead: d.dead + 1 };
     }
 
     case "org.hired": {
-      return { ...d, hired: [...d.hired, e.payload.name] } satisfies Digest | null;
+      return { ...d, hired: [...d.hired, e.payload.name] };
     }
 
     case "org.released": {
-      return { ...d, released: [...d.released, e.payload.name] } satisfies Digest | null;
+      return { ...d, released: [...d.released, e.payload.name] };
     }
 
     case "tool_call":

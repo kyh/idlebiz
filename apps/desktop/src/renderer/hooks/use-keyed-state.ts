@@ -6,8 +6,8 @@ interface Keyed<T> {
 }
 
 /** What a render under `key` holds: the stored value if it was stored under that key, else `initial`. */
-export const keyedAt = <T>(stored: Keyed<T>, key: string, initial: T) =>
-  (stored.key === key ? stored : { key, value: initial }) satisfies Keyed<T>;
+export const keyedAt = <T>(stored: Keyed<T>, key: string, initial: T): Keyed<T> =>
+  stored.key === key ? stored : { key, value: initial };
 
 /**
  * State that starts over whenever `key` changes, without an effect: the value
@@ -16,7 +16,7 @@ export const keyedAt = <T>(stored: Keyed<T>, key: string, initial: T) =>
  * reads as `initial` on its very first render. Setting the value it already
  * has is a no-op.
  */
-export const useKeyedState = <T>(key: string, initial: T) => {
+export const useKeyedState = <T>(key: string, initial: T): [T, (v: T) => void] => {
   const [stored, setStored] = useState<Keyed<T>>({ key, value: initial });
 
   const set = useCallback(
@@ -33,5 +33,5 @@ export const useKeyedState = <T>(key: string, initial: T) => {
     setStored(current);
   }
 
-  return [current.value, set] satisfies [T, (v: T) => void];
+  return [current.value, set];
 };

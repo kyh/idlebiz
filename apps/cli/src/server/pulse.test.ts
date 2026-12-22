@@ -2,15 +2,15 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
-import * as store from "../store/store.ts";
-import { PULSE_MS } from "./metrics.ts";
-import { companyFile } from "../paths.ts";
-import { metricsPulse } from "./metrics-pulse.ts";
-import { refuseWritesTo } from "../test-support/refused-writes.ts";
-import { foundAcme, freshSave, hire } from "../test-support/save.ts";
-import { answerFetch, interceptNetwork } from "../test-support/network.ts";
+import * as store from "./store/store.ts";
+import { companyFile } from "./paths.ts";
+import { INBOX_READ_MS } from "./mail/email.ts";
+import { PULSE_MS, pulse } from "./pulse.ts";
+import { refuseWritesTo } from "./test-support/refused-writes.ts";
+import { foundAcme, freshSave, hire } from "./test-support/save.ts";
+import { answerFetch, interceptNetwork } from "./test-support/network.ts";
 import { waitFor } from "@repo/test-support/wait-for";
-import { faultReported } from "../test-support/reports.ts";
+import { faultReported } from "./test-support/reports.ts";
 
 interceptNetwork();
 
@@ -24,36 +24,36 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  metricsPulse.stop();
+  pulse.stop();
   mock.timers.reset();
 });
 
-describe("metricsPulse.pulsingSince", () => {
+describe("pulse.pulsingSince", () => {
   it("is null until the pulse starts and once it stops", () => {
-    assert.equal(metricsPulse.pulsingSince(Date.now()), null);
-    metricsPulse.start();
-    assert.equal(metricsPulse.pulsingSince(Date.now()), BOOT);
-    metricsPulse.stop();
-    assert.equal(metricsPulse.pulsingSince(Date.now()), null);
+    assert.equal(pulse.pulsingSince(Date.now()), null);
+    pulse.start();
+    assert.equal(pulse.pulsingSince(Date.now()), BOOT);
+    pulse.stop();
+    assert.equal(pulse.pulsingSince(Date.now()), null);
   });
 
   it("holds while the pulse keeps beating", () => {
-    metricsPulse.start();
+    pulse.start();
     // WARNING: one beat a tick, since node's tick sets Date to its end before any timer fires.
 
     for (let beat = 0; beat < 10; beat += 1) {
       mock.timers.tick(PULSE_MS);
     }
 
-    assert.equal(metricsPulse.pulsingSince(Date.now()), BOOT);
+    assert.equal(pulse.pulsingSince(Date.now()), BOOT);
   });
 
   it("is null on waking before the pulse beats again, then counts from that beat", () => {
-    metricsPulse.start();
+    pulse.start();
     mock.timers.setTime(BOOT + HOUR);
-    assert.equal(metricsPulse.pulsingSince(Date.now()), null);
+    assert.equal(pulse.pulsingSince(Date.now()), null);
     mock.timers.tick(PULSE_MS);
-    assert.equal(metricsPulse.pulsingSince(Date.now()), BOOT + HOUR + PULSE_MS);
+    assert.equal(pulse.pulsingSince(Date.now()), BOOT + HOUR + PULSE_MS);
   });
 });
 
@@ -94,7 +94,7 @@ describe("a pulse", () => {
     const undo = refuseWritesTo(companyFile());
 
     try {
-      metricsPulse.now();
+      pulse.now();
       await waitFor(() => assert.equal(store.getBet(bet.id)?.reading, 7));
       assert.ok(faultReported(logged, "company metrics"));
     } finally {
@@ -104,5 +104,31 @@ describe("a pulse", () => {
 
     assert.equal(store.getProduct(productId)?.revenueUsd, 7);
     assert.equal(store.getCompany()?.revenueUsd, null);
+  });
+
+  it("does its other duties, and beats again, when one fails", async (t) => {
+    writeFileSync(path.join(root, "vault.json"), JSON.stringify({ RESEND_API_KEY: "re_pulse" }));
+    writeFileSync(
+      path.join(root, "email.json"),
+      JSON.stringify({ from: "Acme <a@acme.dev>", inbox: "s@acme.dev", since: 0 }),
+    );
+    foundAcme([hire("Priya")]);
+    let asked = 0;
+    answerFetch(() => {
+      asked += 1;
+
+      return Response.json({ message: "down" }, { status: 500 });
+    });
+    const logged = t.mock.method(console, "error", () => null);
+
+    pulse.start();
+    await waitFor(() => assert.ok(faultReported(logged, "inbox")));
+    const first = asked;
+
+    for (let at = 0; at < INBOX_READ_MS; at += PULSE_MS) {
+      mock.timers.tick(PULSE_MS);
+    }
+
+    await waitFor(() => assert.ok(asked > first));
   });
 });

@@ -7,7 +7,7 @@ import { sharedDir } from "../paths.ts";
 import { PACKAGE_SCHEMA, decodeDoc, packageFields } from "./frontmatter.ts";
 import type { FrontmatterDoc } from "./frontmatter.ts";
 
-/** What this build writes, and the only stamp it reads: CLAUDE.md's "No users yet" says why. */
+/** What this build writes, and the only stamp it reads: AGENTS.md's "No users yet" says why. */
 export const SAVE_FORMAT = 18;
 
 /**
@@ -61,15 +61,13 @@ const CompanyDocSchema = z.object({
   ),
 });
 
-const budgetFields = (budget: Budget) =>
-  (budget.mode === "capped"
+const budgetFields = (budget: Budget): z.input<typeof BudgetFieldsSchema> =>
+  budget.mode === "capped"
     ? { budgetCapUsd: budget.capUsd, budgetMode: "capped" }
-    : { budgetMode: "infinite" }) satisfies z.input<typeof BudgetFieldsSchema>;
+    : { budgetMode: "infinite" };
 
-const budgetOf = (m: z.output<typeof BudgetFieldsSchema>) =>
-  (m.budgetMode === "capped"
-    ? { capUsd: m.budgetCapUsd, mode: "capped" }
-    : { mode: "infinite" }) satisfies Budget;
+const budgetOf = (m: z.output<typeof BudgetFieldsSchema>): Budget =>
+  m.budgetMode === "capped" ? { capUsd: m.budgetCapUsd, mode: "capped" } : { mode: "infinite" };
 
 const standingOf = (m: {
   signsOffDeploy: boolean;
@@ -85,7 +83,7 @@ const standingOf = (m: {
   return HOLD_RULE_IDS.filter((rule) => signs[rule]);
 };
 
-export const companyToDoc = (co: Company) => {
+export const companyToDoc = (co: Company): z.input<typeof CompanyDocSchema> => {
   const mission = co.mission === "" ? null : co.mission;
 
   return {
@@ -115,7 +113,7 @@ export const companyToDoc = (co: Company) => {
       users: co.users ?? undefined,
       ...budgetFields(co.budget),
     },
-  } satisfies z.input<typeof CompanyDocSchema>;
+  };
 };
 
 const formatOf = (doc: FrontmatterDoc) => {
@@ -124,7 +122,7 @@ const formatOf = (doc: FrontmatterDoc) => {
   return stamp.success ? stamp.data : null;
 };
 
-export const docToCompany = (doc: FrontmatterDoc) => {
+export const docToCompany = (doc: FrontmatterDoc): Company => {
   const format = formatOf(doc);
 
   if (format !== SAVE_FORMAT) {
@@ -151,5 +149,5 @@ export const docToCompany = (doc: FrontmatterDoc) => {
     standingSignOffs: standingOf(m),
     users: m.users ?? null,
     workspaceDir: sharedDir(),
-  } satisfies Company;
+  };
 };

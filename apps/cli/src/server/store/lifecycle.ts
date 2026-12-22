@@ -79,7 +79,7 @@ import type { ActiveCompany } from "./state.ts";
 import { firstProduct } from "./products.ts";
 import { dropEndedGrants, readGrants, routineRecord } from "./company.ts";
 import { STOP_REASON, stopOf } from "./bets.ts";
-import { failed } from "./tasks.ts";
+import { verdictOnFailure } from "./tasks.ts";
 import { RecentShipsSchema } from "./team.ts";
 
 /** Publish a complete company with one directory rename; boot ignores staging directories. */
@@ -201,7 +201,7 @@ const readCompany = () => {
   }
 };
 
-const recoverInterrupted = (task: Task, now: number) => {
+const recoverInterrupted = (task: Task, now: number): Task => {
   const stop = stopOf(task);
   const carriesAnswer = task.answers !== null && stop === "measuring";
 
@@ -209,10 +209,10 @@ const recoverInterrupted = (task: Task, now: number) => {
     return {
       ...task,
       ...entering({ kind: "dropped", reason: STOP_REASON[stop] }, now),
-    } satisfies Task;
+    };
   }
 
-  return failed(task, "Interrupted by app restart").task;
+  return verdictOnFailure(task, "Interrupted by app restart").task;
 };
 
 const shelveLoadedHistory = (active: ActiveCompany, tasks: Task[]) => {
@@ -228,17 +228,17 @@ const shelveLoadedHistory = (active: ActiveCompany, tasks: Task[]) => {
   return tasks.filter((task) => !isHistory(task));
 };
 
-const relockLost = (doc: FrontmatterDoc) =>
-  (doc.metadata.status === "running" && doc.metadata.runId === undefined
+const relockLost = (doc: FrontmatterDoc): FrontmatterDoc =>
+  doc.metadata.status === "running" && doc.metadata.runId === undefined
     ? { ...doc, metadata: { ...doc.metadata, lastError: "run lock lost", status: "queued" } }
-    : doc) satisfies FrontmatterDoc;
+    : doc;
 
 const isUnowned = (task: Task) =>
   task.assigneeId === null && (task.state.kind === "queued" || task.state.kind === "running");
 
-const recoveredAtBoot = (task: Task, now: number) => {
+const recoveredAtBoot = (task: Task, now: number): Task | null => {
   if (isUnowned(task)) {
-    return { ...task, state: { kind: "todo" } } satisfies Task | null;
+    return { ...task, state: { kind: "todo" } };
   }
 
   return task.state.kind === "running" ? recoverInterrupted(task, now) : null;

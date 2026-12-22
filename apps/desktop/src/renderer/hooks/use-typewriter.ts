@@ -17,7 +17,7 @@ interface Typewriter {
  * zero revealed on the very first render — resetting it from an effect would
  * flash one frame of the new line at the old line's length.
  */
-export const useTypewriter = (text: string) => {
+export const useTypewriter = (text: string): Typewriter => {
   const [progress, setProgress] = useState({ shown: 0, text });
   const reduced = useReducedMotion();
   const timerRef = useRef<number | null>(null);
@@ -58,5 +58,5 @@ export const useTypewriter = (text: string) => {
     setProgress({ shown: text.length, text });
   }, [text]);
 
-  return { done: shown >= text.length, shown: text.slice(0, shown), skip } satisfies Typewriter;
+  return { done: shown >= text.length, shown: text.slice(0, shown), skip };
 };

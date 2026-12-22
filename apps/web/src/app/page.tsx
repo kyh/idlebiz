@@ -36,7 +36,7 @@ const MacLogoIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
-const getLatestRelease = async () => {
+const getLatestRelease = async (): Promise<Download> => {
   "use cache";
   cacheLife("hours");
 
@@ -61,7 +61,7 @@ const getLatestRelease = async () => {
     return {
       url: dmg?.browser_download_url ?? RELEASES_PAGE.url,
       version: release.data.tag_name ?? null,
-    } satisfies Download;
+    };
   } catch {
     return RELEASES_PAGE;
   }

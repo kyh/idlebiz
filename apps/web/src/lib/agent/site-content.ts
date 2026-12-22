@@ -79,30 +79,29 @@ export const headingAnchors = (blocks: readonly ProseBlock[]) => {
   return anchors;
 };
 
-const p = (...runs: Run[]) => ({ kind: "paragraph", runs }) satisfies ProseBlock;
-const h2 = (text: string) => ({ kind: "heading", text }) satisfies ProseBlock;
-const h3 = (text: string) => ({ kind: "subheading", text }) satisfies ProseBlock;
-const ul = (...items: Run[][]) => ({ items, kind: "bullets" }) satisfies ProseBlock;
+const p = (...runs: Run[]): ProseBlock => ({ kind: "paragraph", runs });
+const h2 = (text: string): ProseBlock => ({ kind: "heading", text });
+const h3 = (text: string): ProseBlock => ({ kind: "subheading", text });
+const ul = (...items: Run[][]): ProseBlock => ({ items, kind: "bullets" });
 const li = (...runs: Run[]) => runs;
-const strong = (text: string) => ({ kind: "strong", text }) satisfies Run;
-const link = (text: string, href: string) => ({ href, kind: "link", text }) satisfies Run;
+const strong = (text: string): Run => ({ kind: "strong", text });
+const link = (text: string, href: string): Run => ({ href, kind: "link", text });
 
-const table = (columns: string[], rows: string[][]) =>
-  ({
-    columns,
-    kind: "table",
-    rows,
-  }) satisfies ProseBlock;
+const table = (columns: string[], rows: string[][]): ProseBlock => ({
+  columns,
+  kind: "table",
+  rows,
+});
 
 const rule: ProseBlock = { kind: "rule" };
-const anchor = (heading: string) => `#${headingSlug(heading)}` satisfies `#${string}`;
+const anchor = (heading: string): `#${string}` => `#${headingSlug(heading)}`;
 
 interface Section {
   blocks: ProseBlock[];
   title: string;
 }
 
-const section = (title: string, ...blocks: ProseBlock[]) => ({ blocks, title }) satisfies Section;
+const section = (title: string, ...blocks: ProseBlock[]): Section => ({ blocks, title });
 
 const sectionBlocks = (sections: Section[]) =>
   sections.flatMap((part) => [h2(part.title), ...part.blocks]);

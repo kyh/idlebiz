@@ -10,28 +10,27 @@ import { firstProduct, launch, recruit } from "../test-support/store.ts";
 
 freshSave();
 
-const listingOf = (productId: string, id: string) =>
-  ({
-    betId: null,
-    costCents: 1820,
-    createdAt: 1,
-    id,
-    livemode: false,
-    name: "Launch tee",
-    paymentLink: { id: "plink_1", state: { kind: "selling" }, url: "https://buy.stripe.com/tee" },
-    placements: [
-      {
-        fileUrl: "https://acme.vercel.app/tee.png",
-        placement: "front",
-        sha256: "a".repeat(64),
-        technique: "dtg",
-      },
-    ],
-    priceCents: 2800,
-    productId,
-    shippingCents: 799,
-    variants: [{ id: 4012, label: "Black / S" }],
-  }) satisfies Listing;
+const listingOf = (productId: string, id: string): Listing => ({
+  betId: null,
+  costCents: 1820,
+  createdAt: 1,
+  id,
+  livemode: false,
+  name: "Launch tee",
+  paymentLink: { id: "plink_1", state: { kind: "selling" }, url: "https://buy.stripe.com/tee" },
+  placements: [
+    {
+      fileUrl: "https://acme.vercel.app/tee.png",
+      placement: "front",
+      sha256: "a".repeat(64),
+      technique: "dtg",
+    },
+  ],
+  priceCents: 2800,
+  productId,
+  shippingCents: 799,
+  variants: [{ id: 4012, label: "Black / S" }],
+});
 
 describe("listings", () => {
   it("gives a namesake on any product the next id, and loads each back", () => {

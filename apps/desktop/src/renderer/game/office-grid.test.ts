@@ -9,21 +9,23 @@ const SEALED = ["1111111111", "1000011001", "1000011001", "1000011001", "1000011
 const spawn = { x: 24, y: 24 };
 const eastSpot = { x: 120, y: 24 };
 
-const office = (collision: readonly string[], extra: Partial<OfficeLayoutData> = {}) =>
-  ({
-    cell: 16,
-    collision: [...collision],
-    cols: 10,
-    door: spawn,
-    height: 96,
-    objects: [],
-    pois: [],
-    rows: 6,
-    seats: [],
-    spawn,
-    width: 160,
-    ...extra,
-  }) satisfies OfficeLayoutData;
+const office = (
+  collision: readonly string[],
+  extra: Partial<OfficeLayoutData> = {},
+): OfficeLayoutData => ({
+  cell: 16,
+  collision: [...collision],
+  cols: 10,
+  door: spawn,
+  height: 96,
+  objects: [],
+  pois: [],
+  rows: 6,
+  seats: [],
+  spawn,
+  width: 160,
+  ...extra,
+});
 
 const eastSeat: Partial<OfficeLayoutData> = {
   seats: [{ facing: "down", role: "work", ...eastSpot }],

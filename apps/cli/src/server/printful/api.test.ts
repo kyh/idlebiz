@@ -51,10 +51,8 @@ type Costs = (
   retail: string | null,
 ) => { total: string; shipping: string } | null;
 
-const flatCosts = (_variant: number, state: string) =>
-  (state === "CA"
-    ? { shipping: "4.75", total: "16.40" }
-    : { shipping: "7.99", total: "18.20" }) satisfies ReturnType<Costs>;
+const flatCosts = (_variant: number, state: string): ReturnType<Costs> =>
+  state === "CA" ? { shipping: "4.75", total: "16.40" } : { shipping: "7.99", total: "18.20" };
 
 const printful = ({
   costs = flatCosts,

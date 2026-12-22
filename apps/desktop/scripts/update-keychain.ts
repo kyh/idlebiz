@@ -106,7 +106,7 @@ export const refuseKilledSmokesKeychain = () => {
  * pack would wait on a prompt to read, and so a key found there as the smoke ends is one a launch
  * wrote, entering none.
  */
-export const openScratchKeychain = (dir: string, apps: readonly string[]) => {
+export const openScratchKeychain = (dir: string, apps: readonly string[]): ScratchKeychain => {
   const found = searchList();
   const userHoldsKey = () => found.length > 0 && holdsVaultItem(found);
   const held = `the user's Keychain holds IdleBiz's keys ("${KEYCHAIN_SERVICE}"): a founder's, which the smoke neither sits beside nor deletes, so smoke on a Mac without them`;
@@ -192,7 +192,7 @@ export const openScratchKeychain = (dir: string, apps: readonly string[]) => {
       throw new Error(held);
     }
 
-    return { file, found, restore } satisfies ScratchKeychain;
+    return { file, found, restore };
   } catch (error) {
     const failures = restore();
 

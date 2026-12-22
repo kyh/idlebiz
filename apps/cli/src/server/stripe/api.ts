@@ -43,7 +43,10 @@ export const stripePost = async (
   path: string,
   form: Readonly<Record<string, string>>,
   idempotencyKey?: string,
-) => {
+): Promise<{
+  body: JsonValue;
+  headers: Headers;
+}> => {
   const res = await fetchOk(`${STRIPE_API}${path}`, {
     body: new URLSearchParams(form),
     headers: headersOf(key, idempotencyKey),
@@ -51,10 +54,7 @@ export const stripePost = async (
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 
-  return { body: jsonValueSchema.parse(await res.json()), headers: res.headers } satisfies {
-    body: JsonValue;
-    headers: Headers;
-  };
+  return { body: jsonValueSchema.parse(await res.json()), headers: res.headers };
 };
 
 const Refusal = z.object({ error: z.object({ message: z.string() }) });

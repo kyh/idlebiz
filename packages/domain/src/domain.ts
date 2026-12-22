@@ -205,14 +205,12 @@ type FailureVerdict =
   | { kind: "retry"; attempts: number; retryAt: number }
   | { kind: "dead"; attempts: number };
 
-export const afterFailure = (attemptsSoFar: number, now: number) => {
+export const afterFailure = (attemptsSoFar: number, now: number): FailureVerdict => {
   const attempts = attemptsSoFar + 1;
 
-  return (
-    attempts >= MAX_TASK_ATTEMPTS
-      ? { attempts, kind: "dead" }
-      : { attempts, kind: "retry", retryAt: now + retryDelayMs(attempts) }
-  ) satisfies FailureVerdict;
+  return attempts >= MAX_TASK_ATTEMPTS
+    ? { attempts, kind: "dead" }
+    : { attempts, kind: "retry", retryAt: now + retryDelayMs(attempts) };
 };
 
 export const BUSINESS_TYPE_IDS = ["software", "game-studio", "vc", "ecommerce", "custom"] as const;
@@ -443,15 +441,18 @@ export type TaskState = EveryStatus<
 >;
 
 /** Entering a state, stamped with the moment it settled, if it did. Every change of state goes through here, so the stamp cannot disagree with it. */
-export const entering = (state: TaskState, now: number) =>
-  (state.kind === "done" ||
+export const entering = (
+  state: TaskState,
+  now: number,
+): Pick<Task, "state"> & Partial<Pick<Task, "completedAt">> =>
+  state.kind === "done" ||
   state.kind === "superseded" ||
   state.kind === "settled" ||
   state.kind === "dropped" ||
   state.kind === "blocked" ||
   state.kind === "dead"
     ? { completedAt: now, state }
-    : { state }) satisfies Pick<Task, "state"> & Partial<Pick<Task, "completedAt">>;
+    : { state };
 
 /** A task known to be in one state, so its fields need no second check. */
 export type TaskIn<K extends TaskStatus> = Task & { state: Extract<TaskState, { kind: K }> };

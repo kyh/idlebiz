@@ -36,22 +36,18 @@ export type PaymentLinker = (req: PaymentLinkRequest) => Promise<LinkResult>;
 const Created = z.object({ id: z.string() });
 const LinkWithId = z.object({ id: StripeLinkIdSchema, url: z.url() });
 
-const linkOf = async (created: VendorAnswer<JsonValue>, what: string) => {
+const linkOf = async (created: VendorAnswer<JsonValue>, what: string): Promise<LinkResult> => {
   if (created.kind !== "ok") {
-    return (
-      created.kind === "refused"
-        ? { kind: "refused", reason: created.reason }
-        : { kind: "failed", reason: created.reason }
-    ) satisfies LinkResult;
+    return created.kind === "refused"
+      ? { kind: "refused", reason: created.reason }
+      : { kind: "failed", reason: created.reason };
   }
 
   const link = await answeringStripe(what, () => LinkWithId.parse(created.value));
 
-  return (
-    link.kind === "ok"
-      ? { id: link.value.id, kind: "made", url: link.value.url }
-      : { kind: "unrecorded" }
-  ) satisfies LinkResult;
+  return link.kind === "ok"
+    ? { id: link.value.id, kind: "made", url: link.value.url }
+    : { kind: "unrecorded" };
 };
 
 /** The query parameter a buyer lands back on the product with, naming their checkout session. */
@@ -64,13 +60,13 @@ const withCheckoutSession = (page: string) => {
   return `${url.origin}${url.pathname}${query}${CHECKOUT_SESSION_PARAM}={CHECKOUT_SESSION_ID}${url.hash}`;
 };
 
-const afterCompletion = (page: string | null) =>
-  (page === null
+const afterCompletion = (page: string | null): Record<string, string> =>
+  page === null
     ? {}
     : {
         "after_completion[redirect][url]": withCheckoutSession(page),
         "after_completion[type]": "redirect",
-      }) satisfies Record<string, string>;
+      };
 
 const underKey = (prefix: string, tags: Readonly<Record<string, string>>) =>
   Object.fromEntries(Object.entries(tags).map(([key, value]) => [`${prefix}[${key}]`, value]));
@@ -188,8 +184,8 @@ export type ShippedLinker = (req: ShippedLinkRequest) => Promise<LinkResult>;
 /** The custom field a buyer picks the variant in; fulfilment reads the choice back by it. */
 export const VARIANT_FIELD = "variant";
 
-const variantChoice = (variants: readonly ListingVariant[]) =>
-  (variants.length < 2
+const variantChoice = (variants: readonly ListingVariant[]): Record<string, string> =>
+  variants.length < 2
     ? {}
     : {
         "custom_fields[0][key]": VARIANT_FIELD,
@@ -202,7 +198,7 @@ const variantChoice = (variants: readonly ListingVariant[]) =>
             [`custom_fields[0][dropdown][options][${i}][value]`, String(id)],
           ]),
         ),
-      }) satisfies Record<string, string>;
+      };
 
 /** Whether Stripe lets a key make the reads asked, which a restricted key needs granted each on its own. */
 export type StripeAccess =
@@ -210,7 +206,7 @@ export type StripeAccess =
   | { kind: "refused"; reason: string }
   | { kind: "unreachable"; reason: string };
 
-const accessTo = async (key: string, reads: readonly string[]) => {
+const accessTo = async (key: string, reads: readonly string[]): Promise<StripeAccess> => {
   const asked = await answeringStripe("access", async () => {
     for (const read of reads) {
       await stripeGet(key, read);
@@ -218,14 +214,12 @@ const accessTo = async (key: string, reads: readonly string[]) => {
   });
 
   if (asked.kind === "ok") {
-    return { kind: "granted" } satisfies StripeAccess;
+    return { kind: "granted" };
   }
 
-  return (
-    asked.kind === "refused"
-      ? { kind: "refused", reason: asked.reason }
-      : { kind: "unreachable", reason: asked.reason }
-  ) satisfies StripeAccess;
+  return asked.kind === "refused"
+    ? { kind: "refused", reason: asked.reason }
+    : { kind: "unreachable", reason: asked.reason };
 };
 
 const CHECKOUTS = "/v1/checkout/sessions?limit=1";
@@ -308,7 +302,7 @@ type SwitchOffResult =
   | { kind: "unanswered"; reason: string };
 
 /** Its URL then shows the buyer the link is deactivated. Asking again of a link already off answers the same. */
-export const switchOffPaymentLink = async (key: string, id: string) => {
+export const switchOffPaymentLink = async (key: string, id: string): Promise<SwitchOffResult> => {
   const answer = await answeringStripe("payment link switch-off", async () => {
     const { body } = await stripePost(key, `/v1/payment_links/${encodeURIComponent(id)}`, {
       active: "false",
@@ -319,21 +313,19 @@ export const switchOffPaymentLink = async (key: string, id: string) => {
 
   switch (answer.kind) {
     case "ok": {
-      return (
-        answer.value.active
-          ? { kind: "refused", reason: "Stripe still lists it as active" }
-          : { kind: "off" }
-      ) satisfies SwitchOffResult;
+      return answer.value.active
+        ? { kind: "refused", reason: "Stripe still lists it as active" }
+        : { kind: "off" };
     }
 
     case "down": {
-      return { kind: "unanswered", reason: answer.reason } satisfies SwitchOffResult;
+      return { kind: "unanswered", reason: answer.reason };
     }
 
     case "refused":
     case "missing":
     case "rejected": {
-      return { kind: "refused", reason: answer.reason } satisfies SwitchOffResult;
+      return { kind: "refused", reason: answer.reason };
     }
 
     default: {

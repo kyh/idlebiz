@@ -58,7 +58,7 @@ export interface SigningKeychain {
  * identities: codesign signs with one by its SHA-1 and `--keychain`, and since macOS trusts none
  * of them, no pack they sign opens on another Mac and none passes for a release.
  */
-export const openSigningKeychain = (dir: string) => {
+export const openSigningKeychain = (dir: string): SigningKeychain => {
   const named = path.join(dir, "update-smoke-signing.keychain");
   const password = randomBytes(24).toString("hex");
 
@@ -180,7 +180,7 @@ export const openSigningKeychain = (dir: string) => {
       }
     });
 
-  return { close, file, identity } satisfies SigningKeychain;
+  return { close, file, identity };
 };
 
 /** Signs `app` whole as the throwaway `identity` in `keychain`. */

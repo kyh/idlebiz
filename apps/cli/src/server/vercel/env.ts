@@ -5,7 +5,7 @@ import { MIN_SECRET_LENGTH, hasSecret, secretsUnder, setSecret } from "../vault/
 import type { EnvSecretName } from "../vault/names.ts";
 import { VercelSaid, vercelCall, vercelRefusalOf, vercelSays } from "./api.ts";
 import type { Product, VercelBinding } from "@repo/domain/domain";
-import { isPublicEnvName } from "../company/env-name.ts";
+import { isPublicEnvName } from "./env-name.ts";
 import { errorMessage } from "@repo/domain/errors";
 
 /** One variable for a product's bound project, set with the founder's token. */
@@ -36,8 +36,8 @@ export interface KeptEnvValue {
 
 type ProductRef = Pick<Product, "id">;
 
-const keptKey = ({ id }: ProductRef, projectId: string, name: string) =>
-  `${ENV_PREFIX}${id}/${encodeURIComponent(projectId)}/${name}` satisfies EnvSecretName;
+const keptKey = ({ id }: ProductRef, projectId: string, name: string): EnvSecretName =>
+  `${ENV_PREFIX}${id}/${encodeURIComponent(projectId)}/${name}`;
 
 /** Whether set_env set `name` on the product's project before, even a value this launch cannot open. */
 export const teamSetEnv = (product: ProductRef, projectId: string, name: string) =>

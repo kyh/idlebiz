@@ -56,11 +56,12 @@ const COPY = ["/usr/bin/pbcopy", "-pboard", "find"];
 const pasteboardAnswers =
   onMac && spawnSync(PASTE[0] ?? "", PASTE.slice(1), { timeout: 20_000 }).status === 0;
 
-const under = (profile: string) =>
-  ((argv, env) =>
+const under =
+  (profile: string): SandboxProbe =>
+  (argv, env) =>
     Promise.resolve(
       spawnSync(argv[0] ?? "", [argv[1] ?? "", profile, ...argv.slice(3)], { env }).status,
-    )) satisfies SandboxProbe;
+    );
 
 const Outcomes = z.record(z.string(), z.string());
 

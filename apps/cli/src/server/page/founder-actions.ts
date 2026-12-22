@@ -1,5 +1,7 @@
 import * as store from "../store/store.ts";
-import { postToRoom, refuseHeldKey, settleOrderCard } from "../company/actions.ts";
+import { postToRoom } from "../company/room.ts";
+import { settleOrderCard } from "../orders/card.ts";
+import { refuseHeldKey } from "../vault/refuse-held-key.ts";
 import { stripeInTestMode } from "../company/metrics.ts";
 import {
   actionAnswer,
@@ -77,19 +79,26 @@ export const founderActions = (queue: Queue) => {
     wakeEmployee(employeeId, founderPing(instruction));
   };
 
-  const resumeBlocked = (taskId: string, answer: string, whenNotBlocked: string) => {
+  const resumeBlocked = (taskId: string, answer: string) => {
     refuseHeldKey(answer);
     const continuation = store.resolveBlockedWithAnswer(taskId, answer);
 
     if (!continuation || !continuation.assigneeId) {
-      throw new RefusalError(whenNotBlocked);
+      throw new RefusalError("could not resume the task");
     }
 
     return assign(continuation.id, continuation.assigneeId);
   };
 
-  const answerQuestion = (taskId: string, answer: string) =>
-    resumeBlocked(taskId, answer, "task is not awaiting an answer");
+  const answerQuestion = (taskId: string, answer: string) => {
+    const task = store.getTask(taskId);
+
+    if (!task || task.state.kind !== "blocked" || task.state.ask.type !== "question") {
+      throw new RefusalError("task is not awaiting an answer");
+    }
+
+    return resumeBlocked(taskId, answer);
+  };
 
   const resolveAction = (taskId: string, reply: ActionReply) => {
     const task = store.getTask(taskId);
@@ -102,7 +111,7 @@ export const founderActions = (queue: Queue) => {
       return settleOrderCard(taskId, reply);
     }
 
-    return resumeBlocked(taskId, actionAnswer(reply), "could not resume the task");
+    return resumeBlocked(taskId, actionAnswer(reply));
   };
 
   const resolveApproval = (taskId: string, approved: boolean) => {

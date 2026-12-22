@@ -8,12 +8,12 @@ export interface ConnectAskCopy {
   resumes: string;
 }
 
-const stripeAskCopy = (stripeKey: StripeKeyStatus) => {
+const stripeAskCopy = (stripeKey: StripeKeyStatus): ConnectAskCopy => {
   if (stripeKey.state === "unset") {
     return {
       button: "Add Stripe key",
       resumes: "Their task resumes automatically once the key is saved.",
-    } satisfies ConnectAskCopy;
+    };
   }
 
   if (!stripeKey.livemode) {
@@ -21,7 +21,7 @@ const stripeAskCopy = (stripeKey: StripeKeyStatus) => {
       button: "Replace Stripe key",
       resumes:
         "Stripe is in test mode, where no charge counts: their task resumes once a live key replaces the test one.",
-    } satisfies ConnectAskCopy;
+    };
   }
 
   return {
@@ -30,23 +30,24 @@ const stripeAskCopy = (stripeKey: StripeKeyStatus) => {
       stripeKey.state === "refused"
         ? "Stripe turned the saved key away: their task resumes once a key it takes is saved."
         : "Their task resumes automatically once a key with what it needs is saved.",
-  } satisfies ConnectAskCopy;
+  };
 };
 
-export const connectAskCopy = (integration: IntegrationKind, stripeKey: StripeKeyStatus) => {
+export const connectAskCopy = (
+  integration: IntegrationKind,
+  stripeKey: StripeKeyStatus,
+): ConnectAskCopy => {
   if (integration === "stripe") {
     return stripeAskCopy(stripeKey);
   }
 
-  return (
-    integration === "email"
-      ? {
-          button: "Set up email",
-          resumes: "Their task resumes automatically once the company has an address.",
-        }
-      : {
-          button: `Connect ${INTEGRATION_LABELS[integration]}`,
-          resumes: "Their task resumes automatically once connected.",
-        }
-  ) satisfies ConnectAskCopy;
+  return integration === "email"
+    ? {
+        button: "Set up email",
+        resumes: "Their task resumes automatically once the company has an address.",
+      }
+    : {
+        button: `Connect ${INTEGRATION_LABELS[integration]}`,
+        resumes: "Their task resumes automatically once connected.",
+      };
 };

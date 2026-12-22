@@ -12,7 +12,8 @@ import { ordersDir } from "../paths.ts";
 import { orderIdOf } from "./order.ts";
 import { CHECKOUTS_READ_MS } from "./intake.ts";
 import { pumpOrders } from "./pump.ts";
-import { retireProduct, settleOrderCard } from "../company/actions.ts";
+import { retireProduct } from "../company/actions.ts";
+import { settleOrderCard } from "./card.ts";
 import { refuseWritesUnder } from "../test-support/refused-writes.ts";
 import { foundAcme, freshSave, hire } from "../test-support/save.ts";
 import { answerFetch, interceptNetwork } from "../test-support/network.ts";
@@ -29,35 +30,34 @@ const FILE_URL = "https://acme-site.vercel.app/print/tee-1.png";
 const DESIGN = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 7]);
 const DESIGN_SHA = createHash("sha256").update(DESIGN).digest("hex");
 
-const checkout = (id: string, over: Partial<CheckoutSession> = {}) =>
-  ({
-    amount_total: 3599,
-    collected_information: {
-      shipping_details: {
-        address: {
-          city: "Springfield",
-          country: "US",
-          line1: "1 Main St",
-          line2: null,
-          postal_code: "62701",
-          state: "IL",
-        },
-        name: "Ada Buyer",
+const checkout = (id: string, over: Partial<CheckoutSession> = {}): CheckoutSession => ({
+  amount_total: 3599,
+  collected_information: {
+    shipping_details: {
+      address: {
+        city: "Springfield",
+        country: "US",
+        line1: "1 Main St",
+        line2: null,
+        postal_code: "62701",
+        state: "IL",
       },
+      name: "Ada Buyer",
     },
-    created: NOW_S - 3600,
-    currency: "usd",
-    custom_fields: [{ dropdown: { value: "4013" }, key: "variant" }],
-    customer_details: { email: "ada@example.com", phone: null },
-    id,
-    line_items: { data: [{ quantity: 1 }] },
-    livemode: true,
-    payment_intent: `pi_${id}`,
-    payment_link: LINK,
-    payment_status: "paid",
-    status: "complete",
-    ...over,
-  }) satisfies CheckoutSession;
+  },
+  created: NOW_S - 3600,
+  currency: "usd",
+  custom_fields: [{ dropdown: { value: "4013" }, key: "variant" }],
+  customer_details: { email: "ada@example.com", phone: null },
+  id,
+  line_items: { data: [{ quantity: 1 }] },
+  livemode: true,
+  payment_intent: `pi_${id}`,
+  payment_link: LINK,
+  payment_status: "paid",
+  status: "complete",
+  ...over,
+});
 
 interface PrintfulOrder {
   id: number;
@@ -200,7 +200,7 @@ const fakeWorld = ({
     return Response.json(answer);
   };
 
-  const printful = (pathname: string, init: RequestInit | undefined) => {
+  const printful = (pathname: string, init: RequestInit | undefined): Response => {
     const ext = /^\/v2\/orders\/@(?<ext>.+)$/u.exec(pathname)?.groups?.ext;
 
     if (ext !== undefined) {
@@ -224,9 +224,7 @@ const fakeWorld = ({
     if (init?.method === "DELETE") {
       world.discards += 1;
 
-      return (
-        orders.delete(id) ? new Response(null, { status: 204 }) : notFound()
-      ) satisfies Response;
+      return orders.delete(id) ? new Response(null, { status: 204 }) : notFound();
     }
 
     return read(orders.get(id));

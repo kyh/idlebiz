@@ -86,7 +86,7 @@ interface Contents {
   mode: number;
 }
 
-const contentsOf = async (at: string) => {
+const contentsOf = async (at: string): Promise<Contents | null> => {
   const stat = await lstat(at);
 
   if (stat.isSymbolicLink()) {
@@ -94,7 +94,7 @@ const contentsOf = async (at: string) => {
       data: await readlink(at, { encoding: "buffer" }),
       kind: "link",
       mode: stat.mode,
-    } satisfies Contents | null;
+    };
   }
 
   if (!stat.isFile()) {
@@ -106,9 +106,9 @@ const contentsOf = async (at: string) => {
   try {
     const opened = await handle.stat();
 
-    return (
-      opened.isFile() ? { data: await handle.readFile(), kind: "file", mode: opened.mode } : null
-    ) satisfies Contents | null;
+    return opened.isFile()
+      ? { data: await handle.readFile(), kind: "file", mode: opened.mode }
+      : null;
   } finally {
     await handle.close();
   }
@@ -143,12 +143,15 @@ interface Leak {
   held: Unshippable;
 }
 
-const entriesOf = async (root: string, unshippable: readonly Unshippable[]) => {
+const entriesOf = async (
+  root: string,
+  unshippable: readonly Unshippable[],
+): Promise<{ kind: "entries"; entries: Entry[] } | Leak> => {
   const rules = await ignoreRulesOf(root);
   const guarded = unshippable.filter((held) => held.value.length >= MIN_SECRET_LENGTH);
   const entries: Entry[] = [];
 
-  const visit: (dir: string) => Promise<Leak | null> = async (dir) => {
+  const visit: (dir: string) => Promise<Leak | null> = async (dir): Promise<Leak | null> => {
     for (const item of await readdir(path.join(root, dir), { withFileTypes: true })) {
       const file = path.posix.join(dir, item.name);
 
@@ -166,7 +169,7 @@ const entriesOf = async (root: string, unshippable: readonly Unshippable[]) => {
           const held = guarded.find(({ value }) => data.includes(value));
 
           if (held !== undefined) {
-            return { file, held, kind: "leak" } satisfies Leak | null;
+            return { file, held, kind: "leak" };
           }
 
           entries.push({ file, mode, sha: sha1(data), size: data.length });
@@ -177,10 +180,12 @@ const entriesOf = async (root: string, unshippable: readonly Unshippable[]) => {
     return null;
   };
 
-  return ((await visit("")) ?? {
-    entries: entries.toSorted((a, b) => (a.file < b.file ? -1 : 1)),
-    kind: "entries",
-  }) satisfies { kind: "entries"; entries: Entry[] } | Leak;
+  return (
+    (await visit("")) ?? {
+      entries: entries.toSorted((a, b) => (a.file < b.file ? -1 : 1)),
+      kind: "entries",
+    }
+  );
 };
 
 const leakReason = ({ file, held }: Leak) =>
@@ -363,22 +368,21 @@ const isLive = (d: Deployment) =>
   d.readyState === "READY" &&
   (Boolean(d.aliasAssigned) || d.readySubstate === "STAGED" || d.readySubstate === "ROLLING");
 
-const projectOf = (target: DeployTarget, d: Deployment) =>
-  (target.kind === "bound"
+const projectOf = (target: DeployTarget, d: Deployment): VercelBinding =>
+  target.kind === "bound"
     ? target.binding
     : {
         projectId: d.projectId,
         projectName: target.name,
         teamId: d.ownerId?.startsWith("team_") ? d.ownerId : null,
-      }) satisfies VercelBinding;
+      };
 
-const deployed = (target: DeployTarget, d: Deployment) =>
-  ({
-    alias: d.aliasAssigned && d.alias?.[0] !== undefined ? `https://${d.alias[0]}` : null,
-    kind: "deployed",
-    project: projectOf(target, d),
-    url: `https://${d.url}`,
-  }) satisfies DeployResult;
+const deployed = (target: DeployTarget, d: Deployment): DeployResult => ({
+  alias: d.aliasAssigned && d.alias?.[0] !== undefined ? `https://${d.alias[0]}` : null,
+  kind: "deployed",
+  project: projectOf(target, d),
+  url: `https://${d.url}`,
+});
 
 const refusalReason = (error: HttpError) => {
   const why = vercelRefusalOf(error)?.message;

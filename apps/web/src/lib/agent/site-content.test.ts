@@ -42,8 +42,8 @@ const runsOf = (block: ProseBlock) => {
   }
 
   if (block.kind === "list") {
-    return block.items.flatMap(
-      ({ href, label }) => (href ? [{ href, kind: "link", text: label }] : []) satisfies Run[],
+    return block.items.flatMap(({ href, label }): Run[] =>
+      href ? [{ href, kind: "link", text: label }] : [],
     );
   }
 

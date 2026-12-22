@@ -35,30 +35,28 @@ type GridSource = Pick<
   "cell" | "cols" | "rows" | "width" | "height" | "collision" | "seats" | "spawn"
 >;
 
-const rawGrid = (layout: GridSource) =>
-  ({
-    cell: layout.cell,
-    cols: layout.cols,
-    height: layout.height,
-    pathCols: Math.ceil(layout.width / PATH_STEP),
-    pathRows: Math.ceil(layout.height / PATH_STEP),
-    rows: layout.rows,
-    solid: layout.collision.map((row) => Array.from(row, (ch) => ch === "1")),
-    width: layout.width,
-  }) satisfies WalkGrid;
+const rawGrid = (layout: GridSource): WalkGrid => ({
+  cell: layout.cell,
+  cols: layout.cols,
+  height: layout.height,
+  pathCols: Math.ceil(layout.width / PATH_STEP),
+  pathRows: Math.ceil(layout.height / PATH_STEP),
+  rows: layout.rows,
+  solid: layout.collision.map((row) => Array.from(row, (ch) => ch === "1")),
+  width: layout.width,
+});
 
 interface GridCell {
   readonly r: number;
   readonly c: number;
 }
 
-const cellOf = (grid: WalkGrid, p: PixelPoint) =>
-  ({
-    c: Math.floor(p.x / grid.cell),
-    r: Math.floor(p.y / grid.cell),
-  }) satisfies GridCell;
+const cellOf = (grid: WalkGrid, p: PixelPoint): GridCell => ({
+  c: Math.floor(p.x / grid.cell),
+  r: Math.floor(p.y / grid.cell),
+});
 
-const withSolid = (grid: WalkGrid, cells: Iterable<GridCell>) => {
+const withSolid = (grid: WalkGrid, cells: Iterable<GridCell>): WalkGrid => {
   const solid = grid.solid.map((row) => [...row]);
 
   for (const { r, c } of cells) {
@@ -69,7 +67,7 @@ const withSolid = (grid: WalkGrid, cells: Iterable<GridCell>) => {
     }
   }
 
-  return { ...grid, solid } satisfies WalkGrid;
+  return { ...grid, solid };
 };
 
 const solidAt = (grid: WalkGrid, x: number, y: number) => {
@@ -95,18 +93,16 @@ export const bodyBlockedAt = (grid: WalkGrid, x: number, y: number) =>
   BODY_CORNERS.some(([dx, dy]) => solidAt(grid, x + dx, y + dy));
 
 /** Pixel centre of a path node. */
-export const nodeCenter = (tile: PathTile) =>
-  ({
-    x: tile.tx * PATH_STEP + PATH_STEP / 2,
-    y: tile.ty * PATH_STEP + PATH_STEP / 2,
-  }) satisfies PixelPoint;
+export const nodeCenter = (tile: PathTile): PixelPoint => ({
+  x: tile.tx * PATH_STEP + PATH_STEP / 2,
+  y: tile.ty * PATH_STEP + PATH_STEP / 2,
+});
 
 /** The path node a pixel falls in. */
-export const tileOf = (x: number, y: number) =>
-  ({
-    tx: Math.floor(x / PATH_STEP),
-    ty: Math.floor(y / PATH_STEP),
-  }) satisfies PathTile;
+export const tileOf = (x: number, y: number): PathTile => ({
+  tx: Math.floor(x / PATH_STEP),
+  ty: Math.floor(y / PATH_STEP),
+});
 
 export const walkableNode = (grid: WalkGrid, tile: PathTile) => {
   if (tile.tx < 0 || tile.ty < 0 || tile.tx >= grid.pathCols || tile.ty >= grid.pathRows) {
@@ -151,10 +147,10 @@ export const nearestFloor = (grid: WalkGrid, x: number, y: number) => {
 
 const tileKey = (tile: PathTile) => `${tile.tx},${tile.ty}`;
 
-const parseTileKey = (key: string) => {
+const parseTileKey = (key: string): PathTile => {
   const comma = key.indexOf(",");
 
-  return { tx: Number(key.slice(0, comma)), ty: Number(key.slice(comma + 1)) } satisfies PathTile;
+  return { tx: Number(key.slice(0, comma)), ty: Number(key.slice(comma + 1)) };
 };
 
 const samePoint = (a: PixelPoint, b: PixelPoint) => Math.hypot(a.x - b.x, a.y - b.y) < 1;

@@ -151,7 +151,7 @@ export const Inbox = ({
     onOpen(
       ask.integration === "vercel"
         ? { kind: "vercel", productId: ask.productId }
-        : { kind: "budget" },
+        : { kind: "setup" },
     );
   };
 

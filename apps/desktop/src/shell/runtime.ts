@@ -22,12 +22,12 @@ export const resolveRuntime = (where: {
   appPath: string;
   execPath: string;
   resourcesPath: string;
-}) => {
+}): Runtime => {
   if (!where.packaged) {
     return {
       cliDir: path.resolve(where.appPath, "..", "cli"),
       node: "node",
-    } satisfies Runtime;
+    };
   }
 
   const runtime: Runtime = {
@@ -88,7 +88,7 @@ export interface Packaged {
 export const accountOf = (
   user: { username: string; homedir: string; shell: string | null },
   temp: string | null,
-) => {
+): Account => {
   if (!path.isAbsolute(user.homedir)) {
     throw new Error(`macOS gives your account no home folder: it says "${user.homedir}"`);
   }
@@ -102,7 +102,7 @@ export const accountOf = (
     name: user.username,
     shell: user.shell,
     temp: temp !== null && path.isAbsolute(temp) ? temp : null,
-  } satisfies Account;
+  };
 };
 
 /**

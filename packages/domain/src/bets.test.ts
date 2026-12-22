@@ -16,28 +16,27 @@ import type { Bet, BetState } from "./bets.ts";
 
 const HOUR = 3_600_000;
 
-const bet = (patch: Partial<Bet> = {}) =>
-  ({
-    budgetUsd: 5,
-    claim: { landingPath: "/b/bet", metric: "users" },
-    createdAt: 0,
-    hypothesis: "a launch post brings visitors",
-    id: "bet",
-    productId: "app",
-    readAt: null,
-    reading: null,
-    spentUsd: 0,
-    state: { kind: "open" },
-    target: 50,
-    title: "Launch post",
-    windowHours: 24,
-    ...patch,
-  }) satisfies Bet;
+const bet = (patch: Partial<Bet> = {}): Bet => ({
+  budgetUsd: 5,
+  claim: { landingPath: "/b/bet", metric: "users" },
+  createdAt: 0,
+  hypothesis: "a launch post brings visitors",
+  id: "bet",
+  productId: "app",
+  readAt: null,
+  reading: null,
+  spentUsd: 0,
+  state: { kind: "open" },
+  target: 50,
+  title: "Launch post",
+  windowHours: 24,
+  ...patch,
+});
 
-const verdict = (moved: number, closedAt: number) =>
-  (moved >= 50
+const verdict = (moved: number, closedAt: number): BetState =>
+  moved >= 50
     ? { closedAt, kind: "won", moved }
-    : { closedAt, kind: "killed", moved, reason: "short" }) satisfies BetState;
+    : { closedAt, kind: "killed", moved, reason: "short" };
 
 const closed = (id: string, productId: string, at: number, moved: number, spentUsd = 1) =>
   bet({ createdAt: at, id, productId, spentUsd, state: verdict(moved, at + HOUR) });

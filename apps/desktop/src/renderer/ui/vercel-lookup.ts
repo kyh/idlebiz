@@ -15,7 +15,7 @@ type Lookup =
       token?: string | undefined;
     };
 
-const lookupOf = (listing: VercelListing, token?: string) => {
+const lookupOf = (listing: VercelListing, token?: string): Lookup => {
   switch (listing.kind) {
     case "loaded": {
       return {
@@ -23,25 +23,23 @@ const lookupOf = (listing: VercelListing, token?: string) => {
         projects: listing.projects,
         state: "loaded",
         token,
-      } satisfies Lookup;
+      };
     }
 
     case "refused": {
-      return (
-        token === undefined
-          ? { state: "idle" }
-          : {
-              message: "That token was rejected — create one at vercel.com/account/tokens.",
-              state: "error",
-            }
-      ) satisfies Lookup;
+      return token === undefined
+        ? { state: "idle" }
+        : {
+            message: "That token was rejected — create one at vercel.com/account/tokens.",
+            state: "error",
+          };
     }
 
     case "unreachable": {
       return {
         message: `Couldn't reach Vercel — check your connection and try again. (${listing.reason})`,
         state: "error",
-      } satisfies Lookup;
+      };
     }
 
     default: {
@@ -57,16 +55,16 @@ export type Listing = Pick<UseQueryResult<VercelListing>, "data" | "error" | "is
  * How the picker shows the listing read for `token`, the one pasted — absent when
  * the saved one was tried. A listing being read again is no answer yet.
  */
-export const lookupFor = (listing: Listing, token?: string) => {
+export const lookupFor = (listing: Listing, token?: string): Lookup => {
   if (listing.isFetching) {
-    return { state: "loading" } satisfies Lookup;
+    return { state: "loading" };
   }
 
   if (listing.error) {
-    return { message: errorMessage(listing.error), state: "error" } satisfies Lookup;
+    return { message: errorMessage(listing.error), state: "error" };
   }
 
-  return (listing.data ? lookupOf(listing.data, token) : { state: "loading" }) satisfies Lookup;
+  return listing.data ? lookupOf(listing.data, token) : { state: "loading" };
 };
 
 export const problemOf = (lookup: Lookup) => (lookup.state === "error" ? lookup.message : null);

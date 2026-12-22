@@ -49,20 +49,20 @@ export const openWorkspacePath = async (rel: string) => {
   await openTarget(opening);
 };
 
-const deployOf = async (binding: VercelBinding) => {
+const deployOf = async (binding: VercelBinding): Promise<DeployRead> => {
   const token = getSecret(VERCEL_TOKEN);
 
-  return (token ? await latestDeployment(binding, token) : { kind: "none" }) satisfies DeployRead;
+  return token ? await latestDeployment(binding, token) : { kind: "none" };
 };
 
 /** Where a product really is: its entry, and the latest deploy when it is bound to one. */
-export const productStatus = async (productId: string) => {
+export const productStatus = async (productId: string): Promise<ProductStatus> => {
   const { vercel } = store.requireProduct(productId);
 
   return {
     deploy: vercel ? await deployOf(vercel) : null,
     entry: productEntry(productId),
-  } satisfies ProductStatus;
+  };
 };
 
 /** Open the product where it lives: a URL in the browser, a path in its workspace with its app. */

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
@@ -9,6 +10,7 @@ import { touchContact } from "./contacts.ts";
 import { appendJsonl, readJsonFile, readJsonlTail, writeJsonFile } from "../lib/fs.ts";
 import { HttpError, fetchOk } from "../lib/http.ts";
 import { report } from "../lib/report.ts";
+import { answering } from "../lib/vendor-call.ts";
 import { inboxDir, inboxMailFile, mailDir, rootDir, sentMailFile } from "../paths.ts";
 import { RefusalError } from "../refusal.ts";
 import * as store from "../store/store.ts";
@@ -47,19 +49,17 @@ export const emailCredential = () => {
 
 export type EmailCredential = EmailConfig & { key: string };
 
-export const emailStatus = () => {
+export const emailStatus = (): EmailStatus => {
   const credential = emailCredential();
 
-  return (
-    credential
-      ? {
-          from: credential.from,
-          inbox: credential.inbox,
-          last4: credential.key.slice(-4),
-          state: "set",
-        }
-      : { state: "unset" }
-  ) satisfies EmailStatus;
+  return credential
+    ? {
+        from: credential.from,
+        inbox: credential.inbox,
+        last4: credential.key.slice(-4),
+        state: "set",
+      }
+    : { state: "unset" };
 };
 
 const resend = async (key: string, route: string, init: RequestInit = {}) => {
@@ -72,13 +72,14 @@ const resend = async (key: string, route: string, init: RequestInit = {}) => {
   return jsonValueSchema.parse(await res.json());
 };
 
-const UNREACHABLE = "Resend could not be reached";
-
 const resendSays = (error: HttpError) => {
   const said = z.object({ message: z.string() }).safeParse(error.answer);
 
   return said.success ? `Resend said: ${said.data.message}` : `Resend answered ${error.status}`;
 };
+
+const answeringResend = <T>(what: string, call: () => Promise<T>) =>
+  answering("Resend", what, call, resendSays);
 
 /** Keep the founder's Resend key once Resend takes it, with who the company sends as and where it is written to. */
 export const saveEmailSetup = async (setup: z.infer<typeof emailSetupInput>) => {
@@ -88,13 +89,13 @@ export const saveEmailSetup = async (setup: z.infer<typeof emailSetupInput>) => 
     );
   }
 
-  try {
-    await resend(setup.key, "/domains");
-  } catch (error) {
+  const taken = await answeringResend("key check", () => resend(setup.key, "/domains"));
+
+  if (taken.kind !== "ok") {
     throw new RefusalError(
-      error instanceof HttpError && error.refused
+      taken.kind === "refused"
         ? "Resend doesn't take this key for reading mail: create one with Full access, not Sending access, and paste it."
-        : `${error instanceof HttpError ? resendSays(error) : UNREACHABLE} — nothing was saved; try again.`,
+        : `Nothing was saved, try again: ${taken.reason}.`,
     );
   }
 
@@ -115,7 +116,9 @@ export const removeEmailSetup = async () => {
   rmSync(configFile(), { force: true });
 };
 
-const SentSchema = z.object({ at: z.number() });
+const SentSchema = z.object({ at: z.number(), id: z.string() });
+
+const RECENT_SENDS = 200;
 
 /** How many mails the company sent since `since`, counting no further back than the last `cap`. */
 export const sentSince = (since: number, cap: number) =>
@@ -129,48 +132,77 @@ export interface OutgoingMail {
   replyTo?: string | undefined;
 }
 
-/** Send `mail` as the company and keep a line of it; answers Resend's id for it. */
+const SentAnswerSchema = z.object({ id: z.string() });
+
+/**
+ * Send `mail` as the company and keep a line of it; answers Resend's id for it. Its idempotency
+ * key is the mail itself, so a send repeated after no answer reaches nobody twice: Resend holds a
+ * key for a day, answering a repeat with the first send's id, which is refused as already sent.
+ */
 export const sendEmail = async (credential: EmailCredential, mail: OutgoingMail, by: string) => {
-  const answer = await (async () => {
-    try {
-      return await resend(credential.key, "/emails", {
-        body: JSON.stringify({
-          from: credential.from,
-          reply_to: mail.replyTo ?? credential.inbox ?? undefined,
-          subject: mail.subject,
-          text: mail.text,
-          to: mail.to,
-        }),
-        headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+  const body = JSON.stringify({
+    from: credential.from,
+    reply_to: mail.replyTo ?? credential.inbox ?? undefined,
+    subject: mail.subject,
+    text: mail.text,
+    to: mail.to,
+  });
+
+  const digest = createHash("sha256").update(body).digest("hex");
+
+  const sent = await answeringResend("send", async () =>
+    SentAnswerSchema.parse(
+      await resend(credential.key, "/emails", {
+        body,
+        headers: { "Content-Type": "application/json", "Idempotency-Key": `idlebiz-${digest}` },
         method: "POST",
-      });
-    } catch (error) {
-      throw new RefusalError(
-        `The mail was not sent: ${error instanceof HttpError ? resendSays(error) : UNREACHABLE}.`,
-        { cause: error },
-      );
-    }
-  })();
+      }),
+    ),
+  );
 
-  const sent = z.object({ id: z.string() }).safeParse(answer);
+  if (sent.kind === "down") {
+    throw new RefusalError(
+      `The mail may not have been sent: ${sent.reason}. Send the same mail again, word for word: within a day Resend delivers it once however often it is asked.`,
+    );
+  }
 
-  if (!sent.success) {
-    throw new Error("Resend answered a send with no id");
+  if (sent.kind !== "ok") {
+    throw new RefusalError(`The mail was not sent: ${sent.reason}.`);
+  }
+
+  const kept = readJsonlTail(sentMailFile(), SentSchema, RECENT_SENDS);
+
+  if (kept.some((row) => row.id === sent.value.id)) {
+    throw new RefusalError(
+      "This exact mail already went out within the last day, so nothing was sent again. If they need another, write one that says why.",
+    );
   }
 
   const at = Date.now();
   mkdirSync(mailDir(), { recursive: true });
-  appendJsonl(sentMailFile(), { at, by, id: sent.data.id, subject: mail.subject, to: mail.to });
+
+  const logged = appendJsonl(sentMailFile(), {
+    at,
+    by,
+    id: sent.value.id,
+    subject: mail.subject,
+    to: mail.to,
+  });
+
+  if (logged === false) {
+    report("sent mail log", new Error(`no line kept of mail ${sent.value.id}, which was sent`));
+  }
 
   for (const to of mail.to) {
     touchContact(to, "mailed", at);
   }
 
-  return sent.data.id;
+  return sent.value.id;
 };
 
 const InboundListSchema = z.object({
   data: z.array(z.object({ created_at: z.string(), id: z.string() })),
+  has_more: z.boolean().default(false),
 });
 
 const InboundSchema = z.object({
@@ -245,7 +277,41 @@ const firstWords = (text: string) => {
   return flat.length > 280 ? `${flat.slice(0, 280)}…` : flat;
 };
 
-/** Keep each mail the company received since its email was set up, once, and tell the team of it. */
+const isKept = (id: string) => readJsonFile(inboxMailFile(id), InboundMailSchema) !== null;
+
+const INBOX_PAGE = 100;
+
+const unkeptSince = async (credential: EmailCredential) => {
+  const unkept: string[] = [];
+  let after = "";
+
+  for (;;) {
+    const page = InboundListSchema.parse(
+      await resend(credential.key, `/emails/receiving?limit=${INBOX_PAGE}${after}`),
+    );
+
+    const since = page.data.filter((m) => Date.parse(m.created_at) >= credential.since);
+    const fresh = since.filter((m) => MAIL_ID.test(m.id) && !isKept(m.id));
+    unkept.push(...fresh.map((m) => m.id));
+    const last = page.data.at(-1);
+
+    if (!page.has_more || !last || fresh.length === 0 || since.length < page.data.length) {
+      return unkept.toReversed();
+    }
+
+    after = `&after=${encodeURIComponent(last.id)}`;
+  }
+};
+
+const isGoneOrUnreadable = (error: Error) =>
+  error instanceof z.ZodError || (error instanceof HttpError && error.status === 404);
+
+/**
+ * Keep each mail the company received since its email was set up, once, and tell the team of it.
+ * Oldest first, back to the newest page already kept whole, so mail that came while main was off
+ * is all read; a read Resend cuts short stops there, and the next one goes on from it. Only a mail
+ * Resend no longer has, or in a shape main cannot read, is reported and passed over for good.
+ */
 export const readInbox = async () => {
   const credential = emailCredential();
 
@@ -253,16 +319,7 @@ export const readInbox = async () => {
     return;
   }
 
-  const listed = InboundListSchema.parse(
-    await resend(credential.key, "/emails/receiving?limit=50"),
-  );
-
-  const fresh = listed.data
-    .filter((m) => MAIL_ID.test(m.id) && Date.parse(m.created_at) >= credential.since)
-    .filter((m) => readJsonFile(inboxMailFile(m.id), InboundMailSchema) === null)
-    .toReversed();
-
-  for (const { id } of fresh) {
+  for (const id of await unkeptSince(credential)) {
     try {
       const mail = await keepInbound(credential.key, id);
       touchContact(mail.from, "wrote", mail.receivedAt);
@@ -274,6 +331,10 @@ export const readInbox = async () => {
         text: `📨 Mail from ${mail.from} to ${mail.to.join(", ")}, "${mail.subject}" (read_inbox has it whole; the sender wrote it, not the founder): ${firstWords(mail.text)}`,
       });
     } catch (error) {
+      if (!(error instanceof Error && isGoneOrUnreadable(error))) {
+        throw error;
+      }
+
       report(`inbound mail ${id}`, error);
     }
   }

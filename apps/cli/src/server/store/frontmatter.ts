@@ -34,60 +34,60 @@ const jsonString = (t: string) => {
   }
 };
 
-const readValue = (t: string) => {
+type ValueRead = { value: Scalar } | { refused: string };
+
+const readValue = (t: string): ValueRead => {
   if (t === "" || t === "null" || t === "~") {
-    return { value: null } satisfies { value: Scalar } | { refused: string };
+    return { value: null };
   }
 
   if (t === "true") {
-    return { value: true } satisfies { value: Scalar } | { refused: string };
+    return { value: true };
   }
 
   if (t === "false") {
-    return { value: false } satisfies { value: Scalar } | { refused: string };
+    return { value: false };
   }
 
   if (t.startsWith('"')) {
     const text = jsonString(t);
 
-    return (
-      text === null
-        ? {
-            refused:
-              'is not one JSON string: escape each " or \\ inside its quotes with a \\, and put nothing after the closing one',
-          }
-        : { value: text }
-    ) satisfies { value: Scalar } | { refused: string };
+    return text === null
+      ? {
+          refused:
+            'is not one JSON string: escape each " or \\ inside its quotes with a \\, and put nothing after the closing one',
+        }
+      : { value: text };
   }
 
   if (COMMENT.test(t)) {
-    return { refused: "has a comment after it: put the comment on a line of its own" } satisfies
-      | { value: Scalar }
-      | { refused: string };
+    return {
+      refused: "has a comment after it: put the comment on a line of its own",
+    };
   }
 
   if (t.startsWith("'")) {
     return {
       refused: "is in single quotes: write it in double quotes, as JSON, or in none",
-    } satisfies { value: Scalar } | { refused: string };
+    };
   }
 
   if (NOT_TEXT.test(t)) {
     return {
       refused: `starts with ${JSON.stringify(t.charAt(0))}, which YAML does not read as text: write it on its one line in double quotes, as JSON`,
-    } satisfies { value: Scalar } | { refused: string };
+    };
   }
 
   if (ANOTHER_KEY.test(t)) {
     return {
       refused:
         "holds a colon YAML reads as the start of another key: put it in double quotes, as JSON",
-    } satisfies { value: Scalar } | { refused: string };
+    };
   }
 
   const n = Number(t);
 
-  return { value: Number.isFinite(n) ? n : t } satisfies { value: Scalar } | { refused: string };
+  return { value: Number.isFinite(n) ? n : t };
 };
 
 const jsonValue = (v: Scalar) =>
@@ -157,15 +157,15 @@ const readLine = (head: Head, line: string, at: string) => {
   return null;
 };
 
-export const parseDoc = (text: string) => {
+export const parseDoc = (text: string): FrontmatterDoc => {
   if (!text.startsWith("---\n")) {
-    return { body: text, fields: {}, metadata: {} } satisfies FrontmatterDoc;
+    return { body: text, fields: {}, metadata: {} };
   }
 
   const end = text.indexOf("\n---", 4);
 
   if (end === -1) {
-    return { body: text, fields: {}, metadata: {} } satisfies FrontmatterDoc;
+    return { body: text, fields: {}, metadata: {} };
   }
 
   let body = text.slice(end + 4);
@@ -195,7 +195,7 @@ export const parseDoc = (text: string) => {
     throw new Error(refusal);
   }
 
-  return { body, fields, metadata } satisfies FrontmatterDoc;
+  return { body, fields, metadata };
 };
 
 /** The top-level fields of every package kind but a routine, whose files name no kind. */

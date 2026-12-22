@@ -18,12 +18,11 @@ afterEach(() => {
   rmSync(cwd, { force: true, recursive: true });
 });
 
-const used = (tokens: number) =>
-  ({
-    sessionUpdate: "usage_update",
-    size: 400_000,
-    used: tokens,
-  }) satisfies Extract<SessionUpdate, { sessionUpdate: "usage_update" }>;
+const used = (tokens: number): Extract<SessionUpdate, { sessionUpdate: "usage_update" }> => ({
+  sessionUpdate: "usage_update",
+  size: 400_000,
+  used: tokens,
+});
 
 const meteredTurn = (perRequest: boolean) => {
   const meter = usageMeter(perRequest);

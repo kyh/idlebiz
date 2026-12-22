@@ -8,7 +8,7 @@ export interface KeepAwake {
  * lid still sleeps the Mac, and a run in flight then waits for it to wake. Holding the display awake
  * would keep a screen lit that nobody is watching.
  */
-export const keepAwake = (tell: (on: boolean) => void) => {
+export const keepAwake = (tell: (on: boolean) => void): KeepAwake => {
   let held = false;
 
   return {
@@ -18,5 +18,5 @@ export const keepAwake = (tell: (on: boolean) => void) => {
         tell(live);
       }
     },
-  } satisfies KeepAwake;
+  };
 };

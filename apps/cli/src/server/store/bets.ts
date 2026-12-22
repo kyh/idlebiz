@@ -31,7 +31,7 @@ import type { ActiveCompany } from "./state.ts";
 import { isRetiredProduct, noSuchProduct } from "./products.ts";
 import { addSpend } from "./company.ts";
 
-export const listBets = () => [...current().bets] satisfies Bet[];
+export const listBets = (): Bet[] => [...current().bets];
 
 export const getBet = (id: string) => maybeCurrent()?.bets.find((bet) => bet.id === id) ?? null;
 
@@ -194,16 +194,14 @@ export const STOP_REASON = {
   retired: "product retired",
 } satisfies Record<Stop, string>;
 
-export const stopOf = (t: Task) => {
+export const stopOf = (t: Task): Stop | null => {
   const bet = t.betId === null ? null : getBet(t.betId);
 
   if (bet && bet.state.kind !== "open") {
-    return (bet.state.kind === "measuring" ? "measuring" : "closed") satisfies Stop | null;
+    return bet.state.kind === "measuring" ? "measuring" : "closed";
   }
 
-  return (
-    t.productId !== null && isRetiredProduct(t.productId) ? "retired" : null
-  ) satisfies Stop | null;
+  return t.productId !== null && isRetiredProduct(t.productId) ? "retired" : null;
 };
 
 export const retune = (active: ActiveCompany) => {

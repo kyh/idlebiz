@@ -1,7 +1,7 @@
 import { unreachable } from "@repo/domain/errors";
 import { createHash } from "node:crypto";
 import * as store from "../store/store.ts";
-import { postToRoom, raiseOrderCard } from "../company/actions.ts";
+import { postToRoom } from "../company/room.ts";
 import { noteCompanyEvent } from "../company/events.ts";
 import { touchContact } from "../mail/contacts.ts";
 import { report } from "../lib/report.ts";
@@ -16,7 +16,7 @@ import { formatCents } from "@repo/domain/format";
 import type { LinkState, Listing } from "../stripe/link-record.ts";
 import { orderIdOf } from "./order.ts";
 import type { Order, Recipient } from "./order.ts";
-import { REFUND, describe } from "./card.ts";
+import { REFUND, describeOrder, raiseOrderCard } from "./card.ts";
 
 /** How often Stripe's checkouts are read for new paid orders. */
 export const CHECKOUTS_READ_MS = 30 * 60_000;
@@ -24,7 +24,7 @@ export const CHECKOUTS_READ_MS = 30 * 60_000;
 const OVERLAP_S = 10 * 60;
 const UNPAID_WAIT_MS = 7 * 24 * 3_600_000;
 
-const recipientOf = (session: CheckoutSession) => {
+const recipientOf = (session: CheckoutSession): Recipient | null => {
   const shipping = session.collected_information?.shipping_details;
   const address = shipping?.address;
   const { city, country, line1, postal_code: zip, state } = address ?? {};
@@ -42,19 +42,21 @@ const recipientOf = (session: CheckoutSession) => {
     phone: session.customer_details?.phone ?? null,
     stateCode: state,
     zip,
-  } satisfies Recipient | null;
+  };
 };
 
 type Variant = Listing["variants"][number];
 
-const saleOf = (session: CheckoutSession, listing: Listing) => {
+type SaleRead =
+  | { kind: "sale"; recipient: Recipient; variant: Variant; quantity: number }
+  | { kind: "unreadable"; why: string };
+
+const saleOf = (session: CheckoutSession, listing: Listing): SaleRead => {
   if (session.currency !== "usd" || session.amount_total === null) {
     return {
       kind: "unreadable",
       why: `Stripe collected it in ${session.currency ?? "no currency"}, not USD`,
-    } satisfies
-      | { kind: "sale"; recipient: Recipient; variant: Variant; quantity: number }
-      | { kind: "unreadable"; why: string };
+    };
   }
 
   const recipient = recipientOf(session);
@@ -63,9 +65,7 @@ const saleOf = (session: CheckoutSession, listing: Listing) => {
     return {
       kind: "unreadable",
       why: "Stripe's checkout carries no whole US shipping address",
-    } satisfies
-      | { kind: "sale"; recipient: Recipient; variant: Variant; quantity: number }
-      | { kind: "unreadable"; why: string };
+    };
   }
 
   const chosen = session.custom_fields?.find((field) => field.key === VARIANT_FIELD)?.dropdown
@@ -80,9 +80,7 @@ const saleOf = (session: CheckoutSession, listing: Listing) => {
     return {
       kind: "unreadable",
       why: "the buyer's option names none of the listing's variants",
-    } satisfies
-      | { kind: "sale"; recipient: Recipient; variant: Variant; quantity: number }
-      | { kind: "unreadable"; why: string };
+    };
   }
 
   return {
@@ -90,9 +88,7 @@ const saleOf = (session: CheckoutSession, listing: Listing) => {
     quantity: session.line_items?.data[0]?.quantity ?? 1,
     recipient,
     variant,
-  } satisfies
-    | { kind: "sale"; recipient: Recipient; variant: Variant; quantity: number }
-    | { kind: "unreadable"; why: string };
+  };
 };
 
 const paidOn = (session: CheckoutSession, productId: string) => ({
@@ -118,7 +114,7 @@ const keepUnreadable = (
     raiseOrderCard(
       { kind: "order", orderId: order.id, trouble: "IdleBiz cannot send it" },
       {
-        action: `Settle ${describe(order)}`,
+        action: `Settle ${describeOrder(order)}`,
         draft: null,
         instructions: `A buyer paid, but ${why}, so IdleBiz sent nothing to Printful. Place it by hand in Printful's dashboard if you can. ${REFUND}`,
       },
@@ -193,7 +189,7 @@ const takeLinkSale = (session: CheckoutSession, productId: string) => {
       {
         action: `Send ${order.email ?? "the buyer"} what ${JSON.stringify(order.name)} promised`,
         draft: null,
-        instructions: `${describe(order)}. The team says to send: ${order.delivery} Press Done once it is sent. If you can't deliver it, refund the buyer in Stripe.`,
+        instructions: `${describeOrder(order)}. The team says to send: ${order.delivery} Press Done once it is sent. If you can't deliver it, refund the buyer in Stripe.`,
       },
     );
   }
@@ -218,11 +214,11 @@ type SoldOn =
   | { kind: "lost"; productId: string; listingId: string }
   | { kind: "link"; productId: string };
 
-const soldOn = (session: CheckoutSession, onLink: ReadonlyMap<string, Listing>) => {
+const soldOn = (session: CheckoutSession, onLink: ReadonlyMap<string, Listing>): SoldOn | null => {
   const listing = onLink.get(session.payment_link ?? "");
 
   if (listing !== undefined) {
-    return { kind: "listing", listing } satisfies SoldOn | null;
+    return { kind: "listing", listing };
   }
 
   const tags = session.metadata;
@@ -232,11 +228,9 @@ const soldOn = (session: CheckoutSession, onLink: ReadonlyMap<string, Listing>) 
     return null;
   }
 
-  return (
-    tags.listing === undefined
-      ? { kind: "link", productId }
-      : { kind: "lost", listingId: tags.listing, productId }
-  ) satisfies SoldOn | null;
+  return tags.listing === undefined
+    ? { kind: "link", productId }
+    : { kind: "lost", listingId: tags.listing, productId };
 };
 
 const keep = (session: CheckoutSession, sold: SoldOn) => {
@@ -310,9 +304,9 @@ const cardUnlessLive = (key: string | null) => {
   raiseOrderCard(
     { kind: "pump", reason: "no-live-key" },
     {
-      action: "Save a live Stripe key in the Budget panel",
+      action: "Save a live Stripe key in the Setup window",
       draft: null,
-      instructions: `IdleBiz reads paid orders with the Stripe key in the Budget panel, and ${why}, while the company's live payment links still take real money. Nobody's paid print reaches Printful and no card tells you what a buyer is owed until a live key whose restricted permissions include Read on Checkout Sessions, or your secret key, is saved. Press Done once it is saved: the orders paid meanwhile are read then.`,
+      instructions: `IdleBiz reads paid orders with the Stripe key in the Setup window (⚙ Settings), and ${why}, while the company's live payment links still take real money. Nobody's paid print reaches Printful and no card tells you what a buyer is owed until a live key whose restricted permissions include Read on Checkout Sessions, or your secret key, is saved. Press Done once it is saved: the orders paid meanwhile are read then.`,
     },
   );
 };
@@ -358,7 +352,7 @@ export const takePaidCheckouts = async (now: number) => {
       {
         action: "Let IdleBiz's Stripe key read checkouts",
         draft: null,
-        instructions: `Stripe turned IdleBiz's key away when it read checkout sessions (${read.reason}), so no paid print reaches Printful and no card tells you what a buyer is owed. In the Budget panel, paste over it a key whose restricted permissions include Read on Checkout Sessions, or your secret key. Press Done once it is saved: the waiting orders go out on their own.`,
+        instructions: `Stripe turned IdleBiz's key away when it read checkout sessions (${read.reason}), so no paid print reaches Printful and no card tells you what a buyer is owed. In the Setup window (⚙ Settings), paste over it a key whose restricted permissions include Read on Checkout Sessions, or your secret key. Press Done once it is saved: the waiting orders go out on their own.`,
       },
     );
 
