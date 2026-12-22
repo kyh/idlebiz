@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -17,6 +17,8 @@ import {
   textOfHtml,
 } from "./email.ts";
 import { RefusalError } from "../refusal.ts";
+import { sentMailFile } from "../paths.ts";
+import { faultReported } from "../test-support/reports.ts";
 import { answerFetch, interceptNetwork } from "../test-support/network.ts";
 import { foundAcme, freshSave } from "../test-support/save.ts";
 
@@ -208,6 +210,25 @@ describe("a mail already sent", () => {
 
     await assert.rejects(sendEmail(credential, mail, "priya"), /already went out/u);
     assert.equal(sentSince(0, 50), 1);
+  });
+});
+
+describe("a sent mail whose line cannot be kept", () => {
+  it("still counts as sent, and says so in main's log", async (t) => {
+    const credential = setUp();
+    answerFetch(() => Response.json({ id: "sent-5" }));
+    const logged = t.mock.method(console, "error", () => null);
+    mkdirSync(sentMailFile(), { recursive: true });
+
+    try {
+      assert.equal(
+        await sendEmail(credential, { subject: "S", text: "T", to: ["a@b.co"] }, "mae"),
+        "sent-5",
+      );
+      assert.ok(faultReported(logged, "sent mail log"));
+    } finally {
+      rmSync(sentMailFile(), { recursive: true });
+    }
   });
 });
 

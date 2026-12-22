@@ -7,7 +7,7 @@ import { sharedDir } from "../paths.ts";
 import { PACKAGE_SCHEMA, decodeDoc, packageFields } from "./frontmatter.ts";
 import type { FrontmatterDoc } from "./frontmatter.ts";
 
-/** What this build writes, and the only stamp it reads: CLAUDE.md's "No users yet" says why. */
+/** What this build writes, and the only stamp it reads: AGENTS.md's "No users yet" says why. */
 export const SAVE_FORMAT = 18;
 
 /**

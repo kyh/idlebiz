@@ -182,7 +182,18 @@ export const sendEmail = async (credential: EmailCredential, mail: OutgoingMail,
 
   const at = Date.now();
   mkdirSync(mailDir(), { recursive: true });
-  appendJsonl(sentMailFile(), { at, by, id: sent.value.id, subject: mail.subject, to: mail.to });
+
+  const logged = appendJsonl(sentMailFile(), {
+    at,
+    by,
+    id: sent.value.id,
+    subject: mail.subject,
+    to: mail.to,
+  });
+
+  if (logged === false) {
+    report("sent mail log", new Error(`no line kept of mail ${sent.value.id}, which was sent`));
+  }
 
   for (const to of mail.to) {
     touchContact(to, "mailed", at);
