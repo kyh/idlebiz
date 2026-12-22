@@ -160,8 +160,8 @@ packages/       domain (shared vocabulary), contract (page API), agent-driver (A
 ```
 
 `apps/cli/src/server/` groups main by concern: `store/`, `agents/`, `prompts/`, `tools/`,
-`company/`, `page/`, `app/`, `mail/`, `orders/`, `stripe/`, `vercel/`, `printful/`, `vault/`,
-`relay/`, `lib/`. File by file: [docs/map.md](docs/map.md).
+`company/`, `page/`, `app/`, `mail/`, `orders/`, `stripe/`, `vercel/`, `neon/`, `printful/`,
+`vault/`, `relay/`, `lib/`. File by file: [docs/map.md](docs/map.md).
 
 ## How it works
 

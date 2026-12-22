@@ -122,7 +122,7 @@ which only that run's sandbox reaches, and what it does is the run's.
 - **With the window closed.** The menu-bar icon carries what waits on the founder: its title
   counts it, and its menu lists the first five waiting items (`server/app/tray.ts`). A click on one
   tells main `inbox` as the shell shows the window, and the page asks `app.takeOpening` and opens
-  its Inbox (`server/mail/inbox-opening.ts`): on boot, each time the window comes back (as it asks for
+  its Inbox (`server/app/inbox-opening.ts`): on boot, each time the window comes back (as it asks for
   the digest), and on the `opening` event main sends then, since a window already in front gets
   no focus. What needs the founder is a notification: `alertOf`
   (`server/app/founder-alerts.ts`) names every activity kind, so a kind added fails to compile until

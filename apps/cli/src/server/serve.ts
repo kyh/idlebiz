@@ -17,9 +17,9 @@ import { controlPlane } from "./control-plane.ts";
 import { deployToVercel } from "./vercel/deploy.ts";
 import { attachDomain, domainOffer } from "./vercel/domains.ts";
 import { sendEmail } from "./mail/email.ts";
-import { createDatabase } from "./company/neon.ts";
+import { createDatabase } from "./neon/neon.ts";
 import { founderActions } from "./page/founder-actions.ts";
-import { askForInbox } from "./mail/inbox-opening.ts";
+import { askForInbox } from "./app/inbox-opening.ts";
 import { host, hostOver, launchSchema, setHost, trayClickSchema, windowSchema } from "./host.ts";
 import type { Handoff, Launch, WindowChange } from "./host.ts";
 import { keepAwake } from "./app/keep-awake.ts";
@@ -30,7 +30,7 @@ import { initLog } from "./lib/log.ts";
 import { guarded, report } from "./lib/report.ts";
 import { adoptShellPath } from "./lib/shell-path.ts";
 import { openedAtLogin } from "./app/login-item.ts";
-import { metricsPulse } from "./company/metrics-pulse.ts";
+import { pulse } from "./pulse.ts";
 import { createPageRouter } from "./page/router.ts";
 import { devPageOrigin, startPageServer } from "./page/server.ts";
 import { closeFounderDoor, openFounderDoor } from "./page/founder-door.ts";
@@ -88,7 +88,7 @@ const stopAgents = async () => {
 };
 
 const resetGame = async () => {
-  metricsPulse.stop();
+  pulse.stop();
   suspendWrites();
 
   try {
@@ -159,7 +159,7 @@ let quitting: Promise<void> | null = null;
 const quit = async () => {
   quitting ??= (async () => {
     await bootSettled();
-    metricsPulse.stop();
+    pulse.stop();
 
     try {
       await stopAgents();
@@ -262,7 +262,7 @@ const boot = async (launch: Launch) => {
   scheduler.start();
   guarded("standing sign-off", () => founder.answerStanding());
 
-  metricsPulse.start();
+  pulse.start();
 
   appTray.start();
 

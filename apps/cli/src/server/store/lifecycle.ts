@@ -79,7 +79,7 @@ import type { ActiveCompany } from "./state.ts";
 import { firstProduct } from "./products.ts";
 import { dropEndedGrants, readGrants, routineRecord } from "./company.ts";
 import { STOP_REASON, stopOf } from "./bets.ts";
-import { failed } from "./tasks.ts";
+import { verdictOnFailure } from "./tasks.ts";
 import { RecentShipsSchema } from "./team.ts";
 
 /** Publish a complete company with one directory rename; boot ignores staging directories. */
@@ -212,7 +212,7 @@ const recoverInterrupted = (task: Task, now: number) => {
     } satisfies Task;
   }
 
-  return failed(task, "Interrupted by app restart").task;
+  return verdictOnFailure(task, "Interrupted by app restart").task;
 };
 
 const shelveLoadedHistory = (active: ActiveCompany, tasks: Task[]) => {

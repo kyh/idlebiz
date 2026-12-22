@@ -34,17 +34,19 @@ const jsonString = (t: string) => {
   }
 };
 
+type ValueRead = { value: Scalar } | { refused: string };
+
 const readValue = (t: string) => {
   if (t === "" || t === "null" || t === "~") {
-    return { value: null } satisfies { value: Scalar } | { refused: string };
+    return { value: null } satisfies ValueRead;
   }
 
   if (t === "true") {
-    return { value: true } satisfies { value: Scalar } | { refused: string };
+    return { value: true } satisfies ValueRead;
   }
 
   if (t === "false") {
-    return { value: false } satisfies { value: Scalar } | { refused: string };
+    return { value: false } satisfies ValueRead;
   }
 
   if (t.startsWith('"')) {
@@ -57,37 +59,37 @@ const readValue = (t: string) => {
               'is not one JSON string: escape each " or \\ inside its quotes with a \\, and put nothing after the closing one',
           }
         : { value: text }
-    ) satisfies { value: Scalar } | { refused: string };
+    ) satisfies ValueRead;
   }
 
   if (COMMENT.test(t)) {
-    return { refused: "has a comment after it: put the comment on a line of its own" } satisfies
-      | { value: Scalar }
-      | { refused: string };
+    return {
+      refused: "has a comment after it: put the comment on a line of its own",
+    } satisfies ValueRead;
   }
 
   if (t.startsWith("'")) {
     return {
       refused: "is in single quotes: write it in double quotes, as JSON, or in none",
-    } satisfies { value: Scalar } | { refused: string };
+    } satisfies ValueRead;
   }
 
   if (NOT_TEXT.test(t)) {
     return {
       refused: `starts with ${JSON.stringify(t.charAt(0))}, which YAML does not read as text: write it on its one line in double quotes, as JSON`,
-    } satisfies { value: Scalar } | { refused: string };
+    } satisfies ValueRead;
   }
 
   if (ANOTHER_KEY.test(t)) {
     return {
       refused:
         "holds a colon YAML reads as the start of another key: put it in double quotes, as JSON",
-    } satisfies { value: Scalar } | { refused: string };
+    } satisfies ValueRead;
   }
 
   const n = Number(t);
 
-  return { value: Number.isFinite(n) ? n : t } satisfies { value: Scalar } | { refused: string };
+  return { value: Number.isFinite(n) ? n : t } satisfies ValueRead;
 };
 
 const jsonValue = (v: Scalar) =>

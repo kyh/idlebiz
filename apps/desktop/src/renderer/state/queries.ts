@@ -58,6 +58,10 @@ const productsQuery = orpc.products.list.queryOptions();
 const betsQuery = orpc.bets.list.queryOptions();
 const roomQuery = orpc.team.messages.queryOptions({ input: { limit: FEED_LINES } });
 export const stripeKeyQuery = orpc.stripe.keyStatus.queryOptions();
+export const printfulTokenQuery = orpc.printful.tokenStatus.queryOptions();
+export const emailStatusQuery = orpc.email.status.queryOptions();
+export const neonKeyQuery = orpc.neon.keyStatus.queryOptions();
+export const vercelTokenQuery = orpc.vercel.tokenStatus.queryOptions();
 
 /** IdleBiz's own update status, which main's `update` event moves (Settings' Updates row). */
 export const updateQuery = orpc.app.update.queryOptions();

@@ -1,22 +1,25 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api, orpc } from "#/renderer/api.ts";
+import { api } from "#/renderer/api.ts";
 import { useSubmission } from "#/renderer/hooks/use-submission.ts";
-import { queryClient } from "#/renderer/state/queries.ts";
+import { emailStatusQuery, queryClient } from "#/renderer/state/queries.ts";
 import { Failure } from "#/renderer/ui/failure.tsx";
-import { errorMessage } from "@repo/domain/errors";
-
-const emailStatus = orpc.email.status.queryOptions();
+import { Held, UnreadStatus } from "#/renderer/ui/key-entry.tsx";
 
 const emailMoved = async () => {
-  await queryClient.invalidateQueries({ queryKey: emailStatus.queryKey });
+  await queryClient.invalidateQueries({ queryKey: emailStatusQuery.queryKey });
+};
+
+const removeEmail = async () => {
+  await api.email.remove();
+  await emailMoved();
 };
 
 const EMPTY_DRAFT = { from: "", inbox: "", key: "" };
 
 /** The company's own address: the Resend key it sends and reads mail with, who it sends as, and where customers write. */
 export const EmailSetup = () => {
-  const { data: status, error } = useQuery(emailStatus);
+  const { data: status, error } = useQuery(emailStatusQuery);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
 
   const saving = useSubmission(async () => {
@@ -30,26 +33,22 @@ export const EmailSetup = () => {
     await emailMoved();
   });
 
-  const removing = useSubmission(async () => {
-    await api.email.remove();
-    await emailMoved();
-  });
-
   if (status === undefined) {
-    return error === null ? null : (
-      <div role="alert" className="text-xs text-danger">
-        Could not read the email setup: {errorMessage(error)}
-      </div>
-    );
+    return <UnreadStatus error={error} what="email setup" />;
   }
 
   const sending = saving.submission.kind === "sending";
-  const set = status.state === "set";
   const ready = draft.from.trim() !== "" && draft.key.trim() !== "";
-  const saveLabel = set ? "Replace" : "Save";
+  const saveLabel = status.state === "set" ? "Replace" : "Save";
 
-  const entry = (
+  return (
     <div className="space-y-2">
+      {status.state === "set" ? (
+        <Held remove={removeEmail} what="email setup">
+          ✓ {status.from}
+          {status.inbox === null ? "" : ` · inbox ${status.inbox}`} · key …{status.last4}
+        </Held>
+      ) : null}
       <input
         value={draft.from}
         onChange={(e) => setDraft({ ...draft, from: e.target.value })}
@@ -83,31 +82,6 @@ export const EmailSetup = () => {
         </button>
       </div>
       <Failure submission={saving.submission} doing="save the email setup" />
-    </div>
-  );
-
-  if (!set) {
-    return entry;
-  }
-
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm text-fg">
-          ✓ {status.from}
-          {status.inbox === null ? "" : ` · inbox ${status.inbox}`} · key …{status.last4}
-        </span>
-        <button
-          type="button"
-          onClick={() => removing.submit()}
-          disabled={removing.submission.kind === "sending"}
-          className="px-btn"
-        >
-          Remove
-        </button>
-      </div>
-      <Failure submission={removing.submission} doing="remove the email setup" />
-      {entry}
     </div>
   );
 };

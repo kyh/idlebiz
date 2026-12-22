@@ -152,8 +152,8 @@ answers is shaped once (`ToolAnswerSchema`) for both ends.
   that main could not take (a body that does not parse), exits 1 with why on stderr. Outside a run
   there is nothing to call, and it says so.
 - A change everyone should hear about (a bet, a product, autopilot) goes through
-  `server/company/actions.ts`, whoever made it: a tool, the scheduler or the founder's page. Its
-  `postToRoom` is the team room's only writer, and names the speaker (founder, office or
+  `server/company/actions.ts`, whoever made it: a tool, the scheduler or the founder's page.
+  `postToRoom` (`server/company/room.ts`) is the team room's only writer, and names the speaker (founder, office or
   employee).
 - What the founder hands the team (a room message, a direct request, an answer, a sign-off, an
   assignment, a connection resuming the asks it answers) is `server/page/founder-actions.ts`, which

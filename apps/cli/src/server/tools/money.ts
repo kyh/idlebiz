@@ -1,7 +1,7 @@
 import { unreachable } from "@repo/domain/errors";
 import type { Product } from "@repo/domain/domain";
 import { formatCents } from "@repo/domain/format";
-import { switchOffRetiredLinks } from "../company/actions.ts";
+import { switchOffRetiredLinks } from "../stripe/retired-links.ts";
 import { makingPaymentLink } from "../stripe/reset-links.ts";
 import type { LinkCore, LinkState } from "../stripe/link-record.ts";
 import type { Order } from "../orders/order.ts";

@@ -5,7 +5,7 @@ import { MIN_SECRET_LENGTH, hasSecret, secretsUnder, setSecret } from "../vault/
 import type { EnvSecretName } from "../vault/names.ts";
 import { VercelSaid, vercelCall, vercelRefusalOf, vercelSays } from "./api.ts";
 import type { Product, VercelBinding } from "@repo/domain/domain";
-import { isPublicEnvName } from "../company/env-name.ts";
+import { isPublicEnvName } from "./env-name.ts";
 import { errorMessage } from "@repo/domain/errors";
 
 /** One variable for a product's bound project, set with the founder's token. */

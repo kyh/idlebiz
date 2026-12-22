@@ -8,8 +8,6 @@ import type { Product } from "@repo/domain/domain";
 import type { JsonValue } from "@repo/domain/json";
 import { webAnalyticsVisitors } from "../vercel/projects.ts";
 
-export const PULSE_MS = 30_000;
-
 interface RealSnapshot {
   users: number | null;
   revenue: number | null;

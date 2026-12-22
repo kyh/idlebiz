@@ -26,14 +26,14 @@ const UserSchema = z.object({
   user: z.object({ name: z.string().nullish(), username: z.string().optional() }),
 });
 
+type TokenCheck = { kind: "refused" } | { kind: "valid"; account: string | undefined };
+
 /** Whether Vercel takes `token`; throws when Vercel cannot be asked. */
 export const validateToken = async (token: string) => {
   const answer = await getUnlessRefused("/v2/user", { teamId: null, token });
 
   if (answer === null) {
-    return { kind: "refused" } satisfies
-      | { kind: "refused" }
-      | { kind: "valid"; account: string | undefined };
+    return { kind: "refused" } satisfies TokenCheck;
   }
 
   const parsed = UserSchema.safeParse(answer);
@@ -41,7 +41,7 @@ export const validateToken = async (token: string) => {
   return {
     account: parsed.success ? (parsed.data.user.name ?? parsed.data.user.username) : undefined,
     kind: "valid",
-  } satisfies { kind: "refused" } | { kind: "valid"; account: string | undefined };
+  } satisfies TokenCheck;
 };
 
 const DomainsSchema = z.object({

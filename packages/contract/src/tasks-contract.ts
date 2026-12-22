@@ -10,7 +10,9 @@ const listInput = z.object({
 
 export const tasksContract = {
   /** Answers an employee's question. */
-  answer: oc.input(z.object({ answer: z.string(), taskId: z.string() })).output(type<Task>()),
+  answer: oc
+    .input(z.object({ answer: z.string().trim().min(1), taskId: z.string() }))
+    .output(type<Task>()),
   assign: oc.input(z.object({ employeeId: z.string(), taskId: z.string() })).output(type<Task>()),
   list: oc.input(listInput).output(type<Task[]>()),
   /** The founder's Done or Can't on an action card. */

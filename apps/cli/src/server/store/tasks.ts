@@ -341,7 +341,7 @@ export const settleTask = (taskId: string, runId: string, state: SettledByRun) =
   return state;
 };
 
-export const failed = (t: Task, lastError: string) => {
+export const verdictOnFailure = (t: Task, lastError: string) => {
   const now = Date.now();
   const verdict = afterFailure(t.attempts, now);
 
@@ -365,7 +365,7 @@ export const failTask = (taskId: string, runId: string, error: string) => {
     return null;
   }
 
-  const next = failed(t, error);
+  const next = verdictOnFailure(t, error);
   const dropped = droppedWhenStopped(t, next.verdict.attempts);
 
   if (dropped) {

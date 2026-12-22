@@ -7,12 +7,9 @@ import type { ChargeLink, Listing } from "./link-record.ts";
 import type { Sale } from "../orders/order.ts";
 import * as store from "../store/store.ts";
 import { taskFile } from "../paths.ts";
-import {
-  raiseOrderCard,
-  retireProduct,
-  settleOrderCard,
-  switchOffRetiredLinks,
-} from "../company/actions.ts";
+import { retireProduct } from "../company/actions.ts";
+import { raiseOrderCard, settleOrderCard } from "../orders/card.ts";
+import { switchOffRetiredLinks } from "./retired-links.ts";
 import { switchOffBeforeReset } from "./reset-links.ts";
 import { foundAcme, freshSave } from "../test-support/save.ts";
 import { fileVault, keychainVault } from "../test-support/vault.ts";

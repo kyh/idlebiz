@@ -1,198 +1,26 @@
-import { useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { api, orpc } from "#/renderer/api.ts";
+import { useRef } from "react";
 import { useKeyedState } from "#/renderer/hooks/use-keyed-state.ts";
 import { useSubmission } from "#/renderer/hooks/use-submission.ts";
 import { useTransientNote } from "#/renderer/hooks/use-transient-note.ts";
 import { EmailSetup } from "#/renderer/ui/email-setup.tsx";
 import { Failure } from "#/renderer/ui/failure.tsx";
-import { queryClient, stripeKeyQuery, useCompany, useStripeKey } from "#/renderer/state/queries.ts";
+import { useCompany } from "#/renderer/state/queries.ts";
 import { setBudget, resetSpend } from "#/renderer/state/store.ts";
 import { Modal } from "#/renderer/ui/modal.tsx";
-import { NeonKey } from "#/renderer/ui/neon-key.tsx";
+import { NeonKey, PrintfulToken, StripeKey } from "#/renderer/ui/keys.tsx";
 import { Picker } from "#/renderer/ui/picker.tsx";
 import type { PickerOption } from "#/renderer/ui/picker.tsx";
 import { isOutOfBudget } from "@repo/domain/domain";
 import type { Budget } from "@repo/domain/domain";
 import { formatUsd } from "@repo/domain/format";
-import { errorMessage } from "@repo/domain/errors";
-import type { StripeKeyStatus } from "@repo/domain/integrations";
-import { cn } from "cn";
 
 const BUDGET_MODES: readonly PickerOption<Budget["mode"]>[] = [
   { label: "∞ Infinite", value: "infinite" },
   { label: "$ Capped", value: "capped" },
 ];
 
-const REFUSED_KEY =
-  "Stripe won't let this key read charges, so no revenue is counted — grant it Read on Charges, or paste a key over it.";
-
-const stripeKeyMoved = async () => {
-  await queryClient.invalidateQueries({ queryKey: stripeKeyQuery.queryKey });
-};
-
-export const ChargingKey = ({ stripeKey }: { stripeKey: StripeKeyStatus }) => {
-  const [draft, setDraft] = useState("");
-
-  const saving = useSubmission(async (key: string) => {
-    await api.stripe.saveKey({ key });
-    await stripeKeyMoved();
-    setDraft("");
-  });
-
-  const removing = useSubmission(async () => {
-    await api.stripe.removeKey();
-    await stripeKeyMoved();
-  });
-
-  const key = draft.trim();
-  const sending = saving.submission.kind === "sending";
-  const set = stripeKey.state !== "unset";
-  const saveLabel = set ? "Replace key" : "Save";
-
-  const entry = (
-    <div>
-      <div className="flex gap-2">
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="sk_… or rk_…"
-          type="password"
-          aria-label={set ? "New Stripe secret key" : "Stripe secret key"}
-          className="px-field flex-1"
-        />
-        <button
-          type="button"
-          onClick={() => saving.submit(key)}
-          disabled={sending || key.length === 0}
-          className="px-btn-accent px-btn"
-        >
-          {sending ? "Checking…" : saveLabel}
-        </button>
-      </div>
-      <Failure submission={saving.submission} doing="save the key" />
-    </div>
-  );
-
-  if (stripeKey.state === "unset") {
-    return entry;
-  }
-
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm text-fg">
-          {stripeKey.state === "refused" ? "✗" : "✓"} key …{stripeKey.last4}
-          <span className={cn("px-badge ml-2", stripeKey.livemode ? "text-ok" : "text-warn")}>
-            {stripeKey.livemode ? "live" : "test"}
-          </span>
-        </span>
-        <button
-          type="button"
-          onClick={() => removing.submit()}
-          disabled={removing.submission.kind === "sending"}
-          className="px-btn"
-        >
-          Remove
-        </button>
-      </div>
-      {stripeKey.state === "refused" ? (
-        <div role="alert" className="text-xs text-danger">
-          {REFUSED_KEY}
-        </div>
-      ) : null}
-      <Failure submission={removing.submission} doing="remove the key" />
-      {entry}
-    </div>
-  );
-};
-
-const printfulToken = orpc.printful.tokenStatus.queryOptions();
-
-const printfulTokenMoved = async () => {
-  await queryClient.invalidateQueries({ queryKey: printfulToken.queryKey });
-};
-
-export const PrintfulToken = () => {
-  const { data: status, error } = useQuery(printfulToken);
-  const [draft, setDraft] = useState("");
-
-  const saving = useSubmission(async (token: string) => {
-    await api.printful.saveToken({ token });
-    setDraft("");
-    await printfulTokenMoved();
-  });
-
-  const removing = useSubmission(async () => {
-    await api.printful.removeToken();
-    await printfulTokenMoved();
-  });
-
-  if (status === undefined) {
-    return error === null ? null : (
-      <div role="alert" className="text-xs text-danger">
-        Could not read the Printful token: {errorMessage(error)}
-      </div>
-    );
-  }
-
-  const token = draft.trim();
-  const sending = saving.submission.kind === "sending";
-  const set = status.state === "set";
-  const saveLabel = set ? "Replace token" : "Save token";
-
-  const entry = (
-    <div>
-      <div className="flex gap-2">
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder={set ? "New private token" : "Private token"}
-          type="password"
-          aria-label={set ? "New Printful private token" : "Printful private token"}
-          className="px-field flex-1"
-        />
-        <button
-          type="button"
-          onClick={() => saving.submit(token)}
-          disabled={sending || token.length === 0}
-          className="px-btn-accent px-btn"
-        >
-          {sending ? "Checking…" : saveLabel}
-        </button>
-      </div>
-      <Failure submission={saving.submission} doing="save the token" />
-    </div>
-  );
-
-  if (!set) {
-    return entry;
-  }
-
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm text-fg">
-          ✓ token …{status.last4} · {status.store}
-        </span>
-        <button
-          type="button"
-          onClick={() => removing.submit()}
-          disabled={removing.submission.kind === "sending"}
-          className="px-btn"
-        >
-          Remove token
-        </button>
-      </div>
-      <Failure submission={removing.submission} doing="remove the token" />
-      {entry}
-    </div>
-  );
-};
-
 export const BudgetModal = ({ onClose }: { onClose: () => void }) => {
   const company = useCompany();
-  const stripeKey = useStripeKey();
   const savedCap = company?.budget.mode === "capped" ? String(company.budget.capUsd) : "";
   const [capInput, setCapInput] = useKeyedState(savedCap, savedCap);
   const liveMetrics = company !== null && company.revenueUsd !== null;
@@ -303,7 +131,7 @@ export const BudgetModal = ({ onClose }: { onClose: () => void }) => {
               so a link that names a delivery needs it, and selling prints needs it with Write on
               Shipping Rates.
             </div>
-            <ChargingKey stripeKey={stripeKey} />
+            <StripeKey />
           </div>
         </div>
 

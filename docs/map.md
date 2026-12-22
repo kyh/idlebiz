@@ -48,7 +48,8 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   `paths.ts` (the on-disk save format, documented at the top), `scheduler.ts` (the idle loop,
   which alone keeps the Mac awake, through `app/keep-awake.ts`), `page/founder-actions.ts` (what the
   founder hands the team, filed and queued through the scheduler), `company/actions.ts` (a change
-  everyone hears about), `agents/` (runs: `runner-pool.ts` the `RunnerPool`, its runners, their
+  everyone hears about), `company/room.ts` (the team room's only writer), `pulse.ts` (main's one
+  clock on the outside world: each duty and how often it is due), `agents/` (runs: `runner-pool.ts` the `RunnerPool`, its runners, their
   rests and each task's turn, `session.ts` an ACP session under its sandbox and every permission ask
   it raises, `run-workspace.ts` the folders and env main readies a run, `ask-box.ts` its one ask
   of the founder), `control-plane.ts` (HTTP on a unix socket per run, which the agents' `idlebiz`
@@ -61,30 +62,32 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   `agents/bundled-skills.ts` (where IdleBiz's skills ship), `agents/claude-user-settings.ts`
   (what of the founder's claude settings a run still carries: its sign-in and model),
   `company/activity.ts` (the one publisher), `company/events.ts` (the event feed: what happened that wakes the lead, and the failed-deploy watch), `company/library.ts` (the company library: what main reads of it, safely, and the founder's notes), `prompts/` (what employees are told), `lib/fs.ts`
-  (every write, atomic and behind the reset gate), `lib/vendor-call.ts` (how a Stripe or
-  Printful call failed, sorted once), `vercel/connect.ts` (the Vercel token the
+  (every write, atomic and behind the reset gate), `lib/vendor-call.ts` (how a call to
+  Stripe, Printful, Neon or Resend failed, sorted once), `vercel/connect.ts` (the Vercel token the
   founder pastes and each product's project binding), `vercel/api.ts` (what every Vercel call
   shares), `stripe/api.ts` (every call to Stripe, its address, version and timeout kept there), `stripe/key.ts` (the Stripe key the
   founder enters, which charges and reads revenue),
   `vercel/deploy.ts` (the Vercel API calls the `deploy` tool makes), `vercel/domains.ts` (Vercel's registrar
   read `find_domain` makes, and the call `attach_domain` makes),
   `vercel/env.ts` (the Vercel call `set_env` makes, and the values a deploy may not ship),
-  `company/env-name.ts` (what set_env may name),
+  `vercel/env-name.ts` (what set_env may name),
   `stripe/links.ts` (the Stripe calls `create_payment_link` and `sell_print` make, and the
-  switch-off of a retired product's links), `stripe/reset-links.ts` (every live link switched off before
+  switch-off of one), `stripe/retired-links.ts` (a retired product's links switched off, tried again
+  until they are), `stripe/reset-links.ts` (every live link switched off before
   a reset deletes the save), `stripe/link-record.ts` (a payment link as the save keeps
   it: a `create_payment_link` link on its own, a listing's inside the listing),
   `printful/api.ts` (Printful's API: its catalog, and pricing a print),
   `printful/orders.ts` (Printful's order calls), `stripe/checkouts.ts` (the read of Stripe's
   checkout sessions and a payment's charges), `orders/intake.ts` (each paid checkout on the
   company's links kept as an order, and each link sale's delivery carded), `orders/pump.ts` (each
-  kept print order to Printful), `orders/card.ts` (how the founder's order cards name an order),
+  kept print order to Printful), `orders/card.ts` (the founder's order cards: raised, worded and settled),
   `printful/token.ts` (the Printful token the founder enters and the one store it sells
-  through, kept as one credential), `company/neon.ts` (the Neon key and the project
+  through, kept as one credential), `neon/neon.ts` (the Neon key and the project
   `create_database` makes), `mail/contacts.ts` (the contact book main keeps from
   mail and orders), `mail/email.ts` (the company's Resend setup, `send_email`'s send
   and the inbox read on the pulse), `printful/listing.ts` (what `sell_print` checks before it
-  lists), `vault/` (IdleBiz's keys: the Keychain's through the shell, or a development launch's file), `company/metrics.ts`, `app/tray.ts`, `app/login-item.ts` (open at login), `app/updates.ts`
+  lists), `vault/` (IdleBiz's keys: the Keychain's through the shell, or a development launch's file;
+  `vault/refuse-held-key.ts` refuses words that hold one), `company/metrics.ts`, `app/tray.ts`, `app/login-item.ts` (open at login), `app/updates.ts`
   (when the founder hears of an update, and its install asked of the shell).
 - `apps/cli/resources` — what main reads beside its bundle: IdleBiz's skills (`skills/`).
 - `apps/web` — the landing page, its trust pages and their Markdown for agents; it holds no
@@ -100,7 +103,7 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   company, its people, products and tasks), `runners.ts` (the runners' ids and the names the
   founder knows them by), `bets.ts` (the bets, their judge and the allocator),
   `activity.ts` (the event grammar), `digest.ts`, `hire.ts`, `integrations.ts`, `company-events.ts` (the event feed's rules), `library.ts` (the library's paths, its notes and the plan's progress), `hold-rules.ts`
-  (every rule that holds a call, what its card says and whether signing leases it; data only,
+  (every rule that holds a call, and what its card says; data only,
   for the page), `format.ts` (money's formatting), `errors.ts`, `json.ts`, `character-frame.ts`
   (a sheet's frames: the box, the walk and sit strips, the origin and soles) and
   `character-seed.ts` (which sheet a sprite seed wears, which the save keeps, and the founder's

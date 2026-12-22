@@ -8,7 +8,7 @@ import { askBox } from "./agents/ask-box.ts";
 import type { RunResult, RunTools, RunnerPool } from "./agents/runner-pool.ts";
 import { announceBet, haltForBudget, ship } from "./company/actions.ts";
 import { stripeInTestMode } from "./company/metrics.ts";
-import { metricsPulse } from "./company/metrics-pulse.ts";
+import { pulse } from "./pulse.ts";
 import type { KeepAwake } from "./app/keep-awake.ts";
 import { callTool } from "./tools/index.ts";
 import type { Integrations, RunContext } from "./tools/define.ts";
@@ -365,7 +365,7 @@ class Scheduler {
 
     const now = Date.now();
 
-    for (const bet of store.judgeBets(now, metricsPulse.pulsingSince(now))) {
+    for (const bet of store.judgeBets(now, pulse.pulsingSince(now))) {
       announceBet(bet);
     }
   }

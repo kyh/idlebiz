@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { ContactSchema } from "@repo/domain/contacts";
 import type { Contact } from "@repo/domain/contacts";
-import { readJsonFile, writeJsonFile } from "../lib/fs.ts";
+import { readJsonFile, readJsonFileForUpdate, writeJsonFile } from "../lib/fs.ts";
+import { guarded } from "../lib/report.ts";
 import { contactsFile } from "../paths.ts";
 import * as store from "../store/store.ts";
 
@@ -46,14 +47,17 @@ const blank = (email: string, at: number) =>
   }) satisfies Contact;
 
 const upsert = (email: string, at: number, change: (contact: Contact) => Contact) => {
-  const contacts = book();
+  const contacts = readJsonFileForUpdate(contactsFile(), BookSchema)?.contacts ?? [];
   const found = contacts.find((c) => c.email === email) ?? blank(email, at);
   const others = contacts.filter((c) => c.email !== email);
 
   keep([...others, change({ ...found, lastSeen: Math.max(found.lastSeen, at) })]);
 };
 
-/** Count one dealing with whoever `header` names, keeping the name it gives and the product it was for. */
+/**
+ * Count one dealing with whoever `header` names, keeping the name it gives and the product it was
+ * for. The dealing already happened, so a book that cannot be read or written is logged, not thrown.
+ */
 export const touchContact = (
   header: string,
   kind: TouchKind,
@@ -66,12 +70,14 @@ export const touchContact = (
     return;
   }
 
-  upsert(email, at, (contact) => ({
-    ...contact,
-    name: contact.name ?? nameOf(header),
-    product: product ?? contact.product,
-    touches: { ...contact.touches, [kind]: contact.touches[kind] + 1 },
-  }));
+  guarded("contact book", () =>
+    upsert(email, at, (contact) => ({
+      ...contact,
+      name: contact.name ?? nameOf(header),
+      product: product ?? contact.product,
+      touches: { ...contact.touches, [kind]: contact.touches[kind] + 1 },
+    })),
+  );
 };
 
 /** Keep a teammate's note on a person, and the name they give them. */

@@ -127,7 +127,8 @@ area. Change a mechanic in `docs/`, a decision here. READMEs link into them, nev
 - **A refusal is a sentence**: `RefusalError` worded for the agent; anything else is a fault.
 - **A codec skips, never defaults**: a package its schema refuses is named in the load report.
 - **A company tool is described once**, in `server/tool-specs.ts`.
-- **News goes through `server/company/actions.ts`**, whose `postToRoom` is the room's only writer.
+- **News goes through `server/company/actions.ts`**; `postToRoom` (`server/company/room.ts`) is the
+  room's only writer.
 - **Two doors**: the page reaches main over its contract (session cookie, on a port the sandbox
   closes to runs), runs over the control plane.
 - **The founder's commands are another view of main**: each verb calls the page's contract with a

@@ -1,6 +1,6 @@
 import { unreachable } from "@repo/domain/errors";
 import * as store from "../store/store.ts";
-import { postToRoom, raiseOrderCard } from "../company/actions.ts";
+import { postToRoom } from "../company/room.ts";
 import { report } from "../lib/report.ts";
 import { STRIPE_FEE_LABEL, netOfStripeCents, readPrintFile } from "../printful/listing.ts";
 import { printfulCredential } from "../printful/token.ts";
@@ -14,7 +14,7 @@ import type { PaymentStanding } from "../stripe/checkouts.ts";
 import { formatCents } from "@repo/domain/format";
 import type { Listing } from "../stripe/link-record.ts";
 import type { Sale } from "./order.ts";
-import { REFUND, describe } from "./card.ts";
+import { REFUND, describeOrder, raiseOrderCard } from "./card.ts";
 import { takePaidCheckouts } from "./intake.ts";
 
 /** How often waiting orders are sent and sent ones' statuses read: Printful takes days to ship. */
@@ -46,7 +46,7 @@ const hold = (sale: Sale, printfulId: number | null, trouble: string, why: strin
   raiseOrderCard(
     { kind: "order", orderId: sale.id, trouble },
     {
-      action: `Settle ${describe(sale)}`,
+      action: `Settle ${describeOrder(sale)}`,
       draft: null,
       instructions: `${why}${where} ${REFUND}`,
     },
@@ -72,7 +72,7 @@ const noteStatus = (sale: Sale, printfulId: number, status: string, stage: Sale[
     raiseOrderCard(
       { kind: "order", orderId: sale.id, trouble: `Printful marked it ${status}` },
       {
-        action: `Check ${describe(sale)}`,
+        action: `Check ${describeOrder(sale)}`,
         draft: null,
         instructions: `Printful marked order ${printfulId} ${status}. Printful says why only on its dashboard: check it there, and fix what it asks: after a failed charge, fix your billing, then confirm the order again in Printful's dashboard. ${REFUND}`,
       },
@@ -147,29 +147,28 @@ const failedTry = async (
   }
 };
 
+type DesignCheck =
+  | { kind: "same" }
+  | { kind: "changed"; url: string }
+  | { kind: "unread"; reason: string };
+
 const designCheck = async (listing: Listing) => {
   for (const { fileUrl, sha256 } of listing.placements) {
     const file = await readPrintFile(fileUrl);
 
     if (file.kind === "unfit") {
-      return { kind: "unread", reason: `${fileUrl} did not load: ${file.reason}` } satisfies
-        | { kind: "same" }
-        | { kind: "changed"; url: string }
-        | { kind: "unread"; reason: string };
+      return {
+        kind: "unread",
+        reason: `${fileUrl} did not load: ${file.reason}`,
+      } satisfies DesignCheck;
     }
 
     if (file.sha256 !== sha256) {
-      return { kind: "changed", url: fileUrl } satisfies
-        | { kind: "same" }
-        | { kind: "changed"; url: string }
-        | { kind: "unread"; reason: string };
+      return { kind: "changed", url: fileUrl } satisfies DesignCheck;
     }
   }
 
-  return { kind: "same" } satisfies
-    | { kind: "same" }
-    | { kind: "changed"; url: string }
-    | { kind: "unread"; reason: string };
+  return { kind: "same" } satisfies DesignCheck;
 };
 
 const send = async (sale: Sale, tries: number, credential: PrintfulCredential) => {
@@ -571,21 +570,22 @@ const track = async (sale: Sale, printfulId: number, credential: PrintfulCredent
   );
 };
 
+type Step = (credential: PrintfulCredential) => Promise<void>;
+
 const stepOf = (sale: Sale, beat: OrderBeat) => {
   const readNow = beat !== "price";
   const { stage } = sale;
 
   switch (stage.kind) {
     case "pricing": {
-      return ((credential) => price(sale, stage.printfulId, stage.checks, credential)) satisfies
-        | ((credential: PrintfulCredential) => Promise<void>)
-        | null;
+      return ((credential) =>
+        price(sale, stage.printfulId, stage.checks, credential)) satisfies Step | null;
     }
 
     case "received": {
-      return (readNow ? (credential) => send(sale, stage.tries, credential) : null) satisfies
-        | ((credential: PrintfulCredential) => Promise<void>)
-        | null;
+      return (
+        readNow ? (credential) => send(sale, stage.tries, credential) : null
+      ) satisfies Step | null;
     }
 
     case "confirmed":
@@ -596,7 +596,7 @@ const stepOf = (sale: Sale, beat: OrderBeat) => {
         readNow && printfulId !== null && !SETTLED.has(sale.printfulStatus ?? "")
           ? (credential) => track(sale, printfulId, credential)
           : null
-      ) satisfies ((credential: PrintfulCredential) => Promise<void>) | null;
+      ) satisfies Step | null;
     }
 
     case "test": {
