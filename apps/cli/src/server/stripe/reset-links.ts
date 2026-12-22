@@ -1,11 +1,12 @@
 import { formatUsd } from "@repo/domain/format";
 import { linkVendor } from "./link-record.ts";
-import type { CompanyLink, LinkVendor } from "./link-record.ts";
+import type { LinkVendor } from "./link-record.ts";
 import { renews } from "../orders/order.ts";
 import type { Order } from "../orders/order.ts";
+import { soldSubscriptions } from "../orders/subscribers.ts";
 import { RefusalError } from "../refusal.ts";
 import * as store from "../store/store.ts";
-import { stopRenewing, subscriptionsOn, switchOffLink } from "./switch-off.ts";
+import { stopRenewing, switchOffLink } from "./switch-off.ts";
 
 let resetting = false;
 const linksInMaking = new Set<Promise<void>>();
@@ -31,35 +32,25 @@ export const makingPaymentLink = (): (() => void) => {
   };
 };
 
-const stillRenewing = async (held: CompanyLink) => {
-  const { link } = held;
-  const named = `${JSON.stringify(link.name)} (${link.id})`;
-  const sold = await subscriptionsOn(held);
+type LeftAt = Readonly<Record<LinkVendor, string[]>>;
 
-  if (sold === null) {
-    return [];
+const stillRenewing = async (): Promise<LeftAt> => {
+  const left: LeftAt = { Stripe: [], Whop: [] };
+  const sold = await soldSubscriptions(({ livemode }) => livemode);
+
+  for (const { vendor, what, why } of sold.unread) {
+    left[vendor].push(`${what}: ${why}`);
   }
 
-  if (sold.kind !== "ok") {
-    return [`every subscription to ${named}: ${sold.reason}`];
-  }
+  for (const { name, standing, vendor } of sold.read) {
+    if (!renews(standing)) {
+      continue;
+    }
 
-  const listed = new Set(sold.value.map(({ id }) => id));
-
-  const moved = store
-    .listOrders()
-    .flatMap((o) =>
-      o.kind === "link" && o.subscription?.linkId === held.link.id ? [o.subscription] : [],
-    )
-    .filter(({ id }) => !listed.has(id));
-
-  const left: string[] = [];
-
-  for (const { id } of [...sold.value, ...moved].filter(renews)) {
-    const stopped = await stopRenewing(linkVendor(held), id);
+    const stopped = await stopRenewing(vendor, standing.id);
 
     if (stopped.kind !== "ok") {
-      left.push(`${id} to ${named}: ${stopped.reason}`);
+      left[vendor].push(`${standing.id} to ${name}: ${stopped.reason}`);
     }
   }
 
@@ -79,8 +70,6 @@ const BY_HAND = {
 } satisfies Record<LinkVendor, { links: string; subscriptions: string }>;
 
 const VENDORS = ["Stripe", "Whop"] as const satisfies readonly LinkVendor[];
-
-type LeftAt = Readonly<Record<LinkVendor, string[]>>;
 
 const told = (left: LeftAt, what: string, byHand: "links" | "subscriptions") =>
   VENDORS.flatMap((vendor) =>
@@ -107,7 +96,6 @@ export const switchOffBeforeReset = async () => {
   }
 
   const leftOn: LeftAt = { Stripe: [], Whop: [] };
-  const renewing: LeftAt = { Stripe: [], Whop: [] };
 
   for (const held of store.paymentLinks()) {
     const { link } = held;
@@ -125,12 +113,7 @@ export const switchOffBeforeReset = async () => {
     }
   }
 
-  for (const held of store.paymentLinks()) {
-    if (held.link.livemode) {
-      renewing[linkVendor(held)].push(...(await stillRenewing(held)));
-    }
-  }
-
+  const renewing = await stillRenewing();
   const paid = store.listOrders().filter((o) => o.livemode);
 
   const openCards = store

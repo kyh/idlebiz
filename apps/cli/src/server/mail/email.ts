@@ -135,7 +135,6 @@ export interface OutgoingMail {
 
 const SentAnswerSchema = z.object({ id: z.string() });
 
-/** What became of a mail: out now, out already within the last day, maybe not out (`down`: asking again is safe), or refused by Resend. */
 type SendResult =
   | { kind: "sent"; id: string }
   | { kind: "repeat" }
@@ -145,7 +144,8 @@ type SendResult =
 /**
  * Send `mail` as the company and keep a line of it. Its idempotency key is the mail itself, so a
  * send repeated after no answer reaches nobody twice: Resend holds a key for a day, answering a
- * repeat with the first send's id.
+ * repeat with the first send's id. Answers what became of it: `sent` now, a `repeat` of one out
+ * within the last day, `down` when it may not be out and asking again is safe, or `refused`.
  */
 export const deliverEmail = async (
   credential: EmailCredential,

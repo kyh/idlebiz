@@ -27,69 +27,122 @@ const subscribers = (): Subscriber[] =>
         (order.kind === "link" || order.kind === "whop") && order.subscription !== undefined,
     );
 
-const reads = ({ kind, link }: CompanyLink) => {
-  if (kind === "whop") {
-    return whopCredential() !== null && link.livemode !== inWhopSandbox();
-  }
-
-  const key = getSecret(STRIPE_SECRET_KEY);
-
-  return key !== null && link.livemode !== isTestKey(key);
-};
-
-const subscriberOf = (id: string) =>
+const subscriberOf = (id: string): Subscriber | undefined =>
   subscribers().find(({ subscription }) => subscription.id === id);
-
-/** How many subscribers a product still owes, or `unread`, `why` in words the lead can act on. */
-export type OwedSubscribers = { kind: "read"; count: number } | { kind: "unread"; why: string };
 
 const sellsSubscription = (held: CompanyLink) =>
   (held.kind === "charge" && held.link.subscription !== undefined) ||
   (held.kind === "whop" && held.link.every !== null);
 
+interface SoldAt {
+  livemode: boolean;
+  productId: string;
+  vendor: LinkVendor;
+}
+
+const readable = ({ livemode, vendor }: Pick<SoldAt, "livemode" | "vendor">) => {
+  if (vendor === "Whop") {
+    return whopCredential() !== null && livemode !== inWhopSandbox();
+  }
+
+  const key = getSecret(STRIPE_SECRET_KEY);
+
+  return key !== null && livemode !== isTestKey(key);
+};
+
+const unreadable = (vendor: LinkVendor) =>
+  ({ kind: "refused", reason: `IdleBiz has no ${vendor} key it can use` }) as const;
+
+const movedOne = async (id: string) => {
+  const key = getSecret(STRIPE_SECRET_KEY);
+
+  return key === null ? unreadable("Stripe") : await readSubscription(key, id);
+};
+
+interface SoldSubscriptions {
+  read: { name: string; standing: SubscriptionStanding; vendor: LinkVendor }[];
+  unread: { vendor: LinkVendor; what: string; why: string }[];
+}
+
 /**
- * Count the live subscribers `productId` still owes at `now`, those who cancelled with paid time
- * left included. Asks Stripe and Whop themselves, since one who bought in the last half hour is on
- * no order yet.
+ * Every subscription the company sold that `asked` picks, as Stripe or Whop has it now, never as an
+ * order last kept it: each link's are listed, which finds one no order holds yet, and one the
+ * founder moved to another price at Stripe is read by its id. `unread` names what neither answered
+ * for, a key of the other mode included.
  */
-export const owedSubscribers = async (productId: string, now: number): Promise<OwedSubscribers> => {
-  const standings = new Map<string, Pick<OrderSubscription, "endsAt" | "status">>(
-    subscribers()
-      .filter((order) => order.productId === productId && order.livemode)
-      .map(({ subscription }) => [subscription.id, subscription]),
-  );
+export const soldSubscriptions = async (
+  asked: (from: SoldAt) => boolean,
+): Promise<SoldSubscriptions> => {
+  const sold: SoldSubscriptions = { read: [], unread: [] };
+  const answered = new Set<string>();
+  const unreadLinks = new Set<string>();
 
   for (const held of store.paymentLinks()) {
-    if (held.link.productId !== productId || !held.link.livemode || !sellsSubscription(held)) {
+    const { link } = held;
+    const { livemode, productId } = link;
+    const vendor = linkVendor(held);
+
+    if (!sellsSubscription(held) || !asked({ livemode, productId, vendor })) {
       continue;
     }
 
-    if (!reads(held)) {
-      return {
-        kind: "unread",
-        why: `IdleBiz has no live ${linkVendor(held)} key to ask with`,
-      };
-    }
+    const name = `${JSON.stringify(link.name)} (${link.id})`;
 
-    const read = await subscriptionsOn(held);
+    const read = readable({ livemode, vendor }) ? await subscriptionsOn(held) : unreadable(vendor);
 
     if (read === null) {
       continue;
     }
 
     if (read.kind !== "ok") {
-      return { kind: "unread", why: read.reason };
+      sold.unread.push({ vendor, what: `every subscription to ${name}`, why: read.reason });
+      unreadLinks.add(link.id);
+      continue;
     }
 
     for (const standing of read.value) {
-      standings.set(standing.id, standing);
+      answered.add(standing.id);
+      sold.read.push({ name, standing, vendor });
     }
   }
 
-  return {
-    count: [...standings.values()].filter((standing) => runsAt(standing, now)).length,
-    kind: "read",
-  };
+  for (const { kind, livemode, name: item, productId, subscription } of subscribers()) {
+    const { id, linkId } = subscription;
+    const vendor = "Stripe";
+
+    if (
+      kind !== "link" ||
+      answered.has(id) ||
+      unreadLinks.has(linkId) ||
+      !asked({ livemode, productId, vendor })
+    ) {
+      continue;
+    }
+
+    const name = `${JSON.stringify(item)} (${linkId})`;
+    const read = readable({ livemode, vendor }) ? await movedOne(id) : unreadable(vendor);
+
+    if (read.kind === "ok") {
+      sold.read.push({ name, standing: read.value, vendor });
+    } else {
+      sold.unread.push({ vendor, what: `${id} to ${name}`, why: read.reason });
+    }
+  }
+
+  return sold;
+};
+
+/** How many subscribers a product still owes, or `unread`, `why` in words the lead can act on. */
+export type OwedSubscribers = { kind: "read"; count: number } | { kind: "unread"; why: string };
+
+/** Count the live subscribers `productId` still owes at `now`, those who cancelled with paid time left included. */
+export const owedSubscribers = async (productId: string, now: number): Promise<OwedSubscribers> => {
+  const sold = await soldSubscriptions((from) => from.livemode && from.productId === productId);
+  const [unread] = sold.unread;
+
+  return unread === undefined
+    ? { count: sold.read.filter(({ standing }) => runsAt(standing, now)).length, kind: "read" }
+    : { kind: "unread", why: unread.why };
 };
 
 const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
@@ -191,68 +244,25 @@ const readSubscriber = async (standing: SubscriptionStanding) => {
   }
 };
 
-const readMoved = async (key: string, id: string) => {
-  const read = await readSubscription(key, id);
-
-  if (read.kind === "ok") {
-    await readSubscriber(read.value);
-  } else {
-    report("subscriptions", new Error(`${id} could not be read: ${read.reason}`));
-  }
-};
-
 /**
  * Read where each subscription the company sold stands, and hand the founder what they owe each
  * buyer whose subscription renewed. A subscription the product serves by itself, or Whop does,
  * needs nothing here. Stripe's invoices are read only once it has a new one, from its first, so no
- * renewal is missed however long the app was closed. One the founder moved to another price at
- * Stripe is listed under none of ours, so it is read by its id. Reads nothing while the company has
- * sold none.
+ * renewal is missed however long the app was closed. Reads nothing while the company has sold none.
  */
 export const readSubscribers = async () => {
   if (subscribers().length === 0) {
     return;
   }
 
-  const listed = new Set<string>();
-  const unreadLinks = new Set<string>();
+  const sold = await soldSubscriptions(readable);
 
-  for (const held of store.paymentLinks()) {
-    const read = reads(held) ? await subscriptionsOn(held) : null;
-
-    if (read === null) {
-      continue;
-    }
-
-    if (read.kind !== "ok") {
-      report("subscriptions", new Error(`${held.link.id} could not be read: ${read.reason}`));
-      unreadLinks.add(held.link.id);
-      continue;
-    }
-
-    for (const standing of read.value) {
-      listed.add(standing.id);
-      await readSubscriber(standing);
-    }
+  for (const { what, why } of sold.unread) {
+    report("subscriptions", new Error(`${what} could not be read: ${why}`));
   }
 
-  const key = getSecret(STRIPE_SECRET_KEY);
-
-  if (key === null) {
-    return;
-  }
-
-  const live = !isTestKey(key);
-
-  for (const { kind, livemode, subscription } of subscribers()) {
-    if (
-      kind === "link" &&
-      livemode === live &&
-      !listed.has(subscription.id) &&
-      !unreadLinks.has(subscription.linkId)
-    ) {
-      await readMoved(key, subscription.id);
-    }
+  for (const { standing } of sold.read) {
+    await readSubscriber(standing);
   }
 };
 

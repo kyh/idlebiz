@@ -494,9 +494,23 @@ describe("a subscription", () => {
     renew("in_second");
     await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
     assert.deepEqual(keptSessions(), ["cs_ada", "in_second"]);
+  });
 
-    assert.equal(await switchOffBeforeReset().then((left) => left?.includes("sub_cs_ada")), false);
+  it("stops one moved to another price before a reset, though its order says it was ending", async () => {
+    openShop({ subscription: SUBSCRIPTION });
+    const world = fakeWorld([subscribed("cs_ada")]);
+    const ada = { cancel_at: NOW_S, id: "sub_cs_ada", moved: false, status: "active" };
+    world.subscriptions.push(ada);
+    await pumpOrders(NOW, "read");
+    assert.equal(onlyOrder().subscription?.endsAt, NOW);
+
+    world.subscriptions = [{ ...ada, cancel_at: null, moved: true }];
+    assert.equal(await switchOffBeforeReset(), null);
     assert.deepEqual(world.cancelled, ["sub_cs_ada"]);
+
+    world.subscriptions = [];
+    const left = (await switchOffBeforeReset()) ?? "";
+    assert.ok(left.includes('sub_cs_ada to "Pro plan"'));
   });
 
   it("reads its invoices again after a renewal could not be kept", async () => {
