@@ -1,6 +1,6 @@
 # Keys and what spends them
 
-Paths are short, as in [AGENTS.md](../AGENTS.md), and `CLAUDE.md` holds the decisions.
+Paths are short, as in [AGENTS.md](../AGENTS.md), which holds the decisions.
 
 **The vault.** IdleBiz's keys are its own: main reads each where it uses it (`getSecret` in
 `server/vault/vault.ts`) and exports none into any env, so no employee holds `STRIPE_SECRET_KEY` or

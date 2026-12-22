@@ -1,6 +1,6 @@
 # The app
 
-Paths are short, as in [AGENTS.md](../AGENTS.md), and `CLAUDE.md` holds the decisions.
+Paths are short, as in [AGENTS.md](../AGENTS.md), which holds the decisions.
 
 ## The page, the shell and main
 
@@ -166,7 +166,7 @@ which only that run's sandbox reaches, and what it does is the run's.
 ## What the siblings share
 
 The shell is copied between this repo and two siblings, never shared, and a fix in one is ported
-to the others by hand (`CLAUDE.md` holds why):
+to the others by hand ([The repo](../AGENTS.md#the-repo) says why):
 
 - **kyh/inteligir** and **kyh/init** share the origin pin (`src/main/navigation.ts` and
   `window.ts` there, `shell/navigation.ts` and `shell/window.ts` here) and the Electron toolchain

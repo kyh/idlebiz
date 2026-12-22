@@ -1,6 +1,6 @@
 # Map
 
-Paths are short, as in [AGENTS.md](../AGENTS.md), and `CLAUDE.md` holds the decisions. The tree
+Paths are short, as in [AGENTS.md](../AGENTS.md), which holds the decisions. The tree
 is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
 
 - `apps/desktop/src/shell` — the shell, Electron's main process: main started, booted and stopped

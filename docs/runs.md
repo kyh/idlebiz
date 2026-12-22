@@ -1,6 +1,6 @@
 # Runs
 
-Paths are short, as in [AGENTS.md](../AGENTS.md), and `CLAUDE.md` holds the decisions.
+Paths are short, as in [AGENTS.md](../AGENTS.md), which holds the decisions.
 
 ## A run's env, login and notes
 
