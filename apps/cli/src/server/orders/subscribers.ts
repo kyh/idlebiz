@@ -3,29 +3,67 @@ import { formatCents } from "@repo/domain/format";
 import { postToRoom } from "../company/room.ts";
 import { report } from "../lib/report.ts";
 import * as store from "../store/store.ts";
-import { answeringStripe, isTestKey } from "../stripe/api.ts";
+import { answeringStripe, isTestKey, readerOf } from "../stripe/api.ts";
 import { cancelAtPeriodEnd, paidInvoices, readSubscriptions } from "../stripe/subscriptions.ts";
 import type { PaidInvoice, SubscriptionStanding } from "../stripe/subscriptions.ts";
 import { STRIPE_SECRET_KEY } from "../vault/names.ts";
 import { getSecret } from "../vault/vault.ts";
 import { raiseDelivery, raiseOrderCard } from "./card.ts";
-import { orderIdOf, renews } from "./order.ts";
+import { orderIdOf, renews, runsAt } from "./order.ts";
 import type { LinkOrder, OrderSubscription } from "./order.ts";
 
-const RENEWALS_BACK_MS = 60 * 24 * 3_600_000;
+const LATE_PAYMENT_MS = 60 * 24 * 3_600_000;
 
 type Subscriber = LinkOrder & { subscription: OrderSubscription };
 
-const subscribers = () =>
+const subscribers = (): Subscriber[] =>
   store
     .listOrders()
     .filter(
       (order): order is Subscriber => order.kind === "link" && order.subscription !== undefined,
     );
 
-/** The subscribers of `productId` whom Stripe will charge again. */
-export const renewingSubscribers = (productId: string) =>
-  subscribers().filter((o) => o.productId === productId && o.livemode && renews(o.subscription));
+/** How many subscribers a product still owes, or `unread`, `why` in words the lead can act on. */
+export type OwedSubscribers = { kind: "read"; count: number } | { kind: "unread"; why: string };
+
+/**
+ * Count the live subscribers `productId` still owes at `now`, those who cancelled with paid time
+ * left included. Asks Stripe itself, since one who bought in the last half hour is on no order yet.
+ */
+export const owedSubscribers = async (productId: string, now: number): Promise<OwedSubscribers> => {
+  const standings = new Map<string, Pick<OrderSubscription, "endsAt" | "status">>(
+    subscribers()
+      .filter((order) => order.productId === productId && order.livemode)
+      .map(({ subscription }) => [subscription.id, subscription]),
+  );
+
+  const key = getSecret(STRIPE_SECRET_KEY);
+
+  for (const link of store.listChargeLinks()) {
+    if (link.productId !== productId || !link.livemode || link.subscription === undefined) {
+      continue;
+    }
+
+    if (key === null || isTestKey(key)) {
+      return { kind: "unread", why: "IdleBiz has no live Stripe key to ask with" };
+    }
+
+    const read = await readSubscriptions(key, link.subscription.priceId);
+
+    if (read.kind !== "ok") {
+      return { kind: "unread", why: read.reason };
+    }
+
+    for (const standing of read.value) {
+      standings.set(standing.id, standing);
+    }
+  }
+
+  return {
+    count: [...standings.values()].filter((standing) => runsAt(standing, now)).length,
+    kind: "read",
+  };
+};
 
 const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
 
@@ -95,7 +133,24 @@ const takeRenewal = (invoice: PaidInvoice, first: Subscriber, delivery: string) 
   );
 };
 
-const takeRenewals = async (key: string, now: number) => {
+const renewalsFrom = (readTo: number | undefined, owed: readonly LinkOrder[]) =>
+  readTo === undefined
+    ? Math.min(...owed.map((order) => order.createdAt))
+    : readTo * 1000 - LATE_PAYMENT_MS;
+
+const noteRenewalsRead = (reader: string) => {
+  const cursor = store.ordersCursor();
+  const checkoutsReadTo = cursor?.byKey[reader];
+
+  if (cursor && checkoutsReadTo !== undefined) {
+    store.setOrdersCursor({
+      ...cursor,
+      renewalsByKey: { ...cursor.renewalsByKey, [reader]: checkoutsReadTo },
+    });
+  }
+};
+
+const takeRenewals = async (key: string) => {
   const owed = new Map(
     subscribers().flatMap((order) =>
       order.livemode && order.delivery !== null
@@ -108,7 +163,14 @@ const takeRenewals = async (key: string, now: number) => {
     return;
   }
 
-  const read = await answeringStripe("renewals", () => paidInvoices(key, now - RENEWALS_BACK_MS));
+  const reader = readerOf(key);
+
+  const since = renewalsFrom(
+    store.ordersCursor()?.renewalsByKey?.[reader],
+    [...owed.values()].map(({ first }) => first),
+  );
+
+  const read = await answeringStripe("renewals", () => paidInvoices(key, since));
 
   if (read.kind !== "ok") {
     report("renewals", new Error(`Stripe's paid invoices could not be read: ${read.reason}`));
@@ -117,6 +179,7 @@ const takeRenewals = async (key: string, now: number) => {
   }
 
   const kept = new Set(store.listOrders().map((o) => o.sessionId));
+  let allKept = true;
 
   for (const invoice of read.value) {
     const owes = owed.get(invoice.parent?.subscription_details?.subscription ?? "");
@@ -133,7 +196,12 @@ const takeRenewals = async (key: string, now: number) => {
       takeRenewal(invoice, owes.first, owes.delivery);
     } catch (error) {
       report(`renewal ${invoice.id}`, error);
+      allKept = false;
     }
+  }
+
+  if (allKept) {
+    noteRenewalsRead(reader);
   }
 };
 
@@ -142,7 +210,7 @@ const takeRenewals = async (key: string, now: number) => {
  * buyer whose subscription renewed. A subscription the product serves by itself needs nothing
  * here: its server asks Stripe. Reads nothing while the company has sold none.
  */
-export const readSubscribers = async (now: number) => {
+export const readSubscribers = async () => {
   const key = getSecret(STRIPE_SECRET_KEY);
 
   if (key === null || subscribers().length === 0) {
@@ -150,18 +218,10 @@ export const readSubscribers = async (now: number) => {
   }
 
   await readStandings(key);
-  await takeRenewals(key, now);
+  await takeRenewals(key);
 };
 
-const handOver = (order: Subscriber, why: string) => {
-  store.updateLinkOrder(order.id, {
-    subscription: { ...order.subscription, handedOver: true },
-  });
-
-  if (!order.livemode) {
-    return;
-  }
-
+const cardToStop = (order: Subscriber, why: string) => {
   raiseOrderCard(
     { kind: "order", orderId: order.id, trouble: "stop its subscription" },
     {
@@ -170,6 +230,16 @@ const handOver = (order: Subscriber, why: string) => {
       instructions: `${order.productId} is retired, but Stripe would not stop subscription ${order.subscription.id} for IdleBiz: ${why}. Until it is cancelled, Stripe goes on charging them for a product nobody runs. In Stripe's dashboard, open Subscriptions, find ${order.subscription.id} and cancel it at the end of the period they paid for. Press Done once it is cancelled.`,
     },
   );
+};
+
+const handOver = (order: Subscriber, why: string) => {
+  if (order.livemode) {
+    cardToStop(order, why);
+  }
+
+  store.updateLinkOrder(order.id, {
+    subscription: { ...order.subscription, handedOver: true },
+  });
 };
 
 /**

@@ -49,6 +49,55 @@ describe("openUnlockPage", () => {
     assert.deepEqual(await openUnlockPage(PAGE, true), { kind: "broken", why: "it answers 402" });
   });
 
+  it("follows no redirect off its own host, or off https, and still reads what one says", async () => {
+    const asked: string[] = [];
+
+    const sendTo = (location: string) => {
+      answerFetch((url: string) => {
+        asked.push(url);
+
+        return new Response(null, { headers: { Location: location }, status: 307 });
+      });
+    };
+
+    for (const elsewhere of [
+      "http://127.0.0.1:5100/",
+      "https://localhost/",
+      "http://acme.example/",
+      "https://acme.example:8443/",
+      "https://app.other.example/",
+    ]) {
+      sendTo(elsewhere);
+      assert.deepEqual(await openUnlockPage(PAGE, true), { kind: "opens" });
+    }
+
+    sendTo("https://app.other.example/?unlock=retry");
+    const opened = await openUnlockPage(PAGE, false);
+    assert.equal(opened.kind, "broken");
+    assert.deepEqual(new Set(asked), new Set([PAGE]));
+  });
+
+  it("follows its own host with and without www, to a page that is missing", async () => {
+    answerFetch((url: string) =>
+      url === PAGE
+        ? new Response(null, {
+            headers: { Location: "https://www.acme.example/gone" },
+            status: 308,
+          })
+        : new Response(null, { status: 404 }),
+    );
+    assert.deepEqual(await openUnlockPage(PAGE, false), {
+      kind: "broken",
+      why: "it answers 404",
+    });
+  });
+
+  it("is broken when it redirects without end", async () => {
+    answerFetch(() => new Response(null, { headers: { Location: PAGE }, status: 307 }));
+    const opened = await openUnlockPage(PAGE, false);
+    assert.ok(opened.kind === "broken" && opened.why.includes("redirects more than 10 times"));
+  });
+
   it("is broken when nothing answers", async () => {
     failFetch();
     const opened = await openUnlockPage(PAGE, false);

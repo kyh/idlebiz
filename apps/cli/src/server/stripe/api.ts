@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { jsonValueSchema } from "@repo/domain/json";
 import type { JsonValue } from "@repo/domain/json";
@@ -69,6 +70,10 @@ export const answeringStripe = <T>(what: string, call: () => Promise<T> | T) =>
   answering("Stripe", what, call, stripeSays);
 
 export const isTestKey = (key: string) => /^[rs]k_test_/u.test(key);
+
+/** The name a key's saved places in Stripe's lists are kept under: its mode and its hash, never the key. */
+export const readerOf = (key: string) =>
+  `${isTestKey(key) ? "test" : "live"}:${createHash("sha256").update(key).digest("hex").slice(0, 16)}`;
 
 /**
  * Whether `text` carries a Stripe secret key, which does anything in the account it belongs to:

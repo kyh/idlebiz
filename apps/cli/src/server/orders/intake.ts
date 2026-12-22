@@ -1,5 +1,4 @@
 import { unreachable } from "@repo/domain/errors";
-import { createHash } from "node:crypto";
 import * as store from "../store/store.ts";
 import { postToRoom } from "../company/room.ts";
 import { noteCompanyEvent } from "../company/events.ts";
@@ -8,7 +7,7 @@ import { report } from "../lib/report.ts";
 import { VARIANT_FIELD, withCheckoutSession } from "../stripe/links.ts";
 import { STRIPE_SECRET_KEY } from "../vault/names.ts";
 import { getSecret } from "../vault/vault.ts";
-import { isTestKey } from "../stripe/api.ts";
+import { isTestKey, readerOf } from "../stripe/api.ts";
 import { CHECKOUT_READ_LIMIT, readCheckouts } from "../stripe/checkouts.ts";
 import type { CheckoutSession } from "../stripe/checkouts.ts";
 import type { OrdersCursor } from "../store/store.ts";
@@ -294,9 +293,6 @@ const keep = (session: CheckoutSession, sold: SoldOn) => {
     }
   }
 };
-
-const readerOf = (key: string) =>
-  `${isTestKey(key) ? "test" : "live"}:${createHash("sha256").update(key).digest("hex").slice(0, 16)}`;
 
 const startOf = (cursor: OrdersCursor, reader: string, foundedAt: number) => {
   const own = cursor.byKey[reader];

@@ -14,6 +14,8 @@ import { switchOffRetiredLinks } from "../stripe/retired-links.ts";
 import { MAX_MAIL_TRIES } from "./buyer-mail.ts";
 import { CHECKOUTS_READ_MS } from "./intake.ts";
 import { pumpOrders } from "./pump.ts";
+import { tasksDir } from "../paths.ts";
+import { refuseWritesUnder } from "../test-support/refused-writes.ts";
 import { foundAcme, freshSave } from "../test-support/save.ts";
 import { answerFetch, interceptNetwork } from "../test-support/network.ts";
 
@@ -39,6 +41,7 @@ interface Invoice {
   id: string;
   subscription: string;
   reason: string;
+  created?: number;
 }
 
 const MailSchema = z.object({ subject: z.string(), text: z.string(), to: z.array(z.string()) });
@@ -92,11 +95,17 @@ const fakeWorld = (sessions: CheckoutSession[]) => {
     }
 
     if (pathname === "/v1/invoices") {
+      const from = Number(params.get("created[gte]"));
+
+      const listed = world.invoices
+        .map((invoice) => ({ created: NOW_S, ...invoice }))
+        .filter(({ created }) => created >= from);
+
       return Response.json({
-        data: world.invoices.map(({ id: invoice, reason, subscription }) => ({
+        data: listed.map(({ created, id: invoice, reason, subscription }) => ({
           amount_paid: 900,
           billing_reason: reason,
-          created: NOW_S,
+          created,
           currency: "usd",
           customer_email: "ada@example.com",
           id: invoice,
@@ -332,6 +341,21 @@ describe("mailing a buyer", () => {
     assert.deepEqual(cardTitles(), ["its buyer was not mailed"]);
   });
 
+  it("gives a mail up only once the founder holds its card", async () => {
+    openShop();
+    const world = fakeWorld([paid("cs_ada")]);
+    world.mailAnswer = 403;
+    rmSync(tasksDir(), { force: true, recursive: true });
+    const undo = refuseWritesUnder(tasksDir());
+    await pumpOrders(NOW, "read");
+    assert.equal(onlyOrder().mail?.kind, "due");
+
+    undo();
+    await pumpOrders(NOW, "track");
+    assert.equal(onlyOrder().mail?.kind, "failed");
+    assert.deepEqual(cardTitles(), ["its buyer was not mailed"]);
+  });
+
   it("mails nobody for a test-mode sale", async () => {
     openShop({ livemode: false });
     const world = fakeWorld([paid("cs_test", { livemode: false })]);
@@ -398,6 +422,68 @@ describe("a subscription", () => {
     assert.equal(world.mails.length, 1);
   });
 
+  it("still cards a renewal paid while IdleBiz was closed for months, its buyer's first order too", async () => {
+    openShop({ delivery: "Email the new issue", subscription: SUBSCRIPTION });
+    const tags = { metadata: { delivery: "Email the new issue", product: "acme" } };
+    const world = fakeWorld([subscribed("cs_ada", tags)]);
+    await pumpOrders(NOW, "read");
+
+    world.sessions.push(subscribed("cs_bo", { ...tags, created: NOW_S + DAY_S }));
+    world.invoices.push(
+      {
+        created: NOW_S + 30 * DAY_S,
+        id: "in_ada",
+        reason: "subscription_cycle",
+        subscription: "sub_cs_ada",
+      },
+      {
+        created: NOW_S + 31 * DAY_S,
+        id: "in_bo",
+        reason: "subscription_cycle",
+        subscription: "sub_cs_bo",
+      },
+    );
+    await pumpOrders(NOW + 200 * DAY_S * 1000, "read");
+
+    assert.deepEqual(
+      store
+        .listOrders()
+        .map((o) => o.sessionId)
+        .toSorted(),
+      ["cs_ada", "cs_bo", "in_ada", "in_bo"],
+    );
+  });
+
+  it("reads renewals again from where it was while one could not be kept", async () => {
+    openShop({ delivery: "Email the new issue", subscription: SUBSCRIPTION });
+
+    const world = fakeWorld([
+      subscribed("cs_ada", { metadata: { delivery: "Email the new issue", product: "acme" } }),
+    ]);
+    await pumpOrders(NOW, "read");
+    const readTo = store.ordersCursor()?.renewalsByKey;
+    assert.ok(readTo !== undefined);
+
+    world.invoices.push({
+      created: NOW_S + 30 * DAY_S,
+      id: "in_ada",
+      reason: "subscription_cycle",
+      subscription: "sub_cs_ada",
+    });
+    rmSync(tasksDir(), { force: true, recursive: true });
+    const undo = refuseWritesUnder(tasksDir());
+    await pumpOrders(NOW + 200 * DAY_S * 1000, "read");
+    assert.deepEqual(store.ordersCursor()?.renewalsByKey, readTo);
+
+    undo();
+    await pumpOrders(NOW + 201 * DAY_S * 1000, "read");
+    assert.deepEqual(
+      store.listOrders().map((o) => o.sessionId),
+      ["cs_ada", "in_ada"],
+    );
+    assert.notDeepEqual(store.ordersCursor()?.renewalsByKey, readTo);
+  });
+
   it("stops at the end of its period once its product retires", async () => {
     openShop({ subscription: SUBSCRIPTION });
     store.createProduct({ description: "the next idea", name: "Next" });
@@ -422,6 +508,22 @@ describe("a subscription", () => {
 
     assert.deepEqual(cardTitles(), ["stop its subscription"]);
     assert.equal(onlyOrder().subscription?.handedOver, true);
+  });
+
+  it("is handed over only once the founder holds its card", async () => {
+    openShop({ subscription: SUBSCRIPTION });
+    store.createProduct({ description: "the next idea", name: "Next" });
+    const world = fakeWorld([subscribed("cs_ada")]);
+    world.cancelAnswer = 403;
+    await pumpOrders(NOW, "read");
+    rmSync(tasksDir(), { force: true, recursive: true });
+    const undo = refuseWritesUnder(tasksDir());
+    await retireProduct("acme", "dud", null);
+    assert.equal(onlyOrder().subscription?.handedOver, false);
+
+    undo();
+    await switchOffRetiredLinks();
+    assert.deepEqual(cardTitles(), ["stop its subscription"]);
   });
 
   it("is asked for again while Stripe does not answer", async () => {

@@ -407,7 +407,11 @@ const orderEntry = (order: Order) => {
 const needsOf = (period: BillingPeriod | null): readonly StripeNeed[] =>
   period === null ? ["link", "checkout"] : ["link", "checkout", "subscription"];
 
-const productToCharge = (ctx: RunContext, named: string | undefined, bet: string | undefined) => {
+const productToCharge = (
+  ctx: RunContext,
+  named: string | undefined,
+  bet: string | undefined,
+): Product => {
   const productId = productFor(ctx, named);
 
   if (productId === null) {

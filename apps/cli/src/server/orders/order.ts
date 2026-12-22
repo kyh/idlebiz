@@ -62,9 +62,14 @@ const OrderSubscriptionSchema = z.object({
  */
 export type OrderSubscription = z.infer<typeof OrderSubscriptionSchema>;
 
+type Standing = Pick<OrderSubscription, "endsAt" | "status">;
+
 /** Whether a subscription will charge its buyer again: it was not cancelled, and has not ended. */
-export const renews = ({ endsAt, status }: Pick<OrderSubscription, "endsAt" | "status">) =>
-  endsAt === null && !ENDED.has(status);
+export const renews = ({ endsAt, status }: Standing) => endsAt === null && !ENDED.has(status);
+
+/** Whether a subscription's buyer is still owed the product at `now`: it renews, or was cancelled with paid time left. */
+export const runsAt = ({ endsAt, status }: Standing, now: number) =>
+  !ENDED.has(status) && (endsAt === null || endsAt > now);
 
 const BuyerMailSchema = z.discriminatedUnion("kind", [
   z.object({

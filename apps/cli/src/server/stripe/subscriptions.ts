@@ -171,7 +171,7 @@ const InvoicePageSchema = z.object({ data: z.array(InvoiceSchema), has_more: z.b
 const INVOICE_PAGES = 100;
 
 /** Every invoice paid on the account, created since `since` when it is named. Throws as `stripeGet` does. */
-export const paidInvoices = (key: string, since: number | null) =>
+export const paidInvoices = (key: string, since: number | null): Promise<PaidInvoice[]> =>
   everyPage(
     key,
     `/v1/invoices?status=paid&expand[]=data.payments${since === null ? "" : `&created[gte]=${Math.floor(since / 1000)}`}`,

@@ -14,7 +14,7 @@ import { TOOL_SPECS } from "../tool-specs.ts";
 import type { ToolName } from "../tool-specs.ts";
 import { define, productFor } from "./define.ts";
 import type { Tool } from "./define.ts";
-import { renewingSubscribers } from "../orders/subscribers.ts";
+import { owedSubscribers } from "../orders/subscribers.ts";
 import { linkEntry } from "./money.ts";
 
 export const PORTFOLIO_TOOLS = {
@@ -36,11 +36,17 @@ export const PORTFOLIO_TOOLS = {
     return `${product.id} is now "${product.name}": ${product.description}`;
   }),
   kill_product: define(TOOL_SPECS.kill_product, async (ctx, { slug, reason }) => {
-    const subscribed = renewingSubscribers(slug).length;
+    const owed = await owedSubscribers(slug, Date.now());
 
-    if (subscribed > 0) {
+    if (owed.kind === "unread") {
       throw new RefusalError(
-        `${subscribed} paying ${subscribed === 1 ? "subscriber still renews" : "subscribers still renew"} on ${slug}, so only the founder can retire it, with its retire button: make the case to them with ask_boss. Until then keep it running.`,
+        `Nothing was retired: ${slug} sells a subscription, and Stripe did not say who still pays for it: ${owed.why}. Try again later, or make the case to the founder with ask_boss: they can retire it with its retire button.`,
+      );
+    }
+
+    if (owed.count > 0) {
+      throw new RefusalError(
+        `${owed.count} ${owed.count === 1 ? "subscriber has" : "subscribers have"} paid for time on ${slug} that has not run out, so only the founder can retire it, with its retire button: make the case to them with ask_boss. Until then keep it running.`,
       );
     }
 

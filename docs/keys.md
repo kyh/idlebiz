@@ -284,8 +284,11 @@ Stripe, the product's site and Printful at `fetch` (`server/orders/pump.test.ts`
 - Once a subscription is sold, the 30-minute read also lists each subscription link's subscriptions
   by price (`readSubscribers` in `server/orders/subscribers.ts`), keeping on the order where it
   stands and telling the room when one is cancelled, and, where a live one owes a `delivery`, the
-  invoices paid in the last 60 days: each renewal becomes a `link` order of its own, by the
-  invoice's id, carded like the first. A renewal wakes no lead and mails nobody.
+  invoices paid since the last such read, less 60 days, since a declined charge can be paid long
+  after its invoice was made, so a renewal paid while the app was closed for months is still owed. That place moves on only once every
+  renewal is kept, and never past the checkouts already kept (`renewalsByKey` in
+  `orders-cursor.json`). Each renewal becomes a `link` order of its own, by the invoice's id,
+  carded like the first. A renewal wakes no lead and mails nobody.
 - What the pump cannot settle (a draft dearer than the payment less the fee, a refunded or
   disputed payment, a changed design, a refusal, a status of failed, canceled or onhold the first
   time any call reads it, a refused key once anything is sold) is an order card in the Inbox: a
@@ -323,7 +326,8 @@ the switch and paid after is kept like any other.
 - The sweep then stops each subscription a retired product still renews, at the end of the period
   its buyer paid for (`cancel_at_period_end`), so nobody goes on paying for what nobody runs. One
   Stripe refuses is handed to the founder on one card; while Stripe does not answer, the next
-  sweep asks again. `kill_product` refuses a product with paying subscribers: the founder retires it.
+  sweep asks again. `kill_product` asks Stripe who still pays and refuses while anyone does, or
+  has cancelled with paid time left, or Stripe does not say: the founder retires it.
 
 **A reset** waits for each signed link Stripe is still making to be recorded and refuses a new one
 (`makingPaymentLink`), then switches off every live link not yet off before it deletes the save

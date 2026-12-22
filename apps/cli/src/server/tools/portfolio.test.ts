@@ -367,9 +367,45 @@ describe("kill_product", () => {
     const answer = await answerText(ctx, "kill_product", { reason: "dud", slug: side.id });
     assert.ok(
       answer.startsWith(
-        `1 paying subscriber still renews on ${side.id}, so only the founder can retire it`,
+        `1 subscriber has paid for time on ${side.id} that has not run out, so only the founder can retire it`,
       ),
     );
+    assert.notEqual(store.getProduct(side.id), null);
+  });
+
+  it("asks Stripe who still pays, counting a new buyer and one who cancelled with time left", async () => {
+    writeFileSync(
+      path.join(root, "vault.json"),
+      JSON.stringify({ STRIPE_SECRET_KEY: "sk_live_founder" }),
+    );
+    const { ctx } = runAs("mae");
+    const side = store.createProduct({ description: "a side bet", name: "Side" });
+    store.recordChargeLink({
+      ...PRO_LINK,
+      productId: side.id,
+      subscription: {
+        every: "month",
+        manageUrl: "https://billing.stripe.com/p/login/acme",
+        priceId: "price_pro",
+      },
+    });
+    const soon = Math.floor(Date.now() / 1000) + 86_400;
+    answerFetch(() =>
+      Response.json({
+        data: [
+          { cancel_at: null, id: "sub_new", status: "active" },
+          { cancel_at: soon, id: "sub_leaving", status: "active" },
+          { cancel_at: null, ended_at: 1, id: "sub_over", status: "canceled" },
+        ],
+        has_more: false,
+      }),
+    );
+    const answer = await answerText(ctx, "kill_product", { reason: "dud", slug: side.id });
+    assert.ok(answer.startsWith(`2 subscribers have paid for time on ${side.id}`));
+
+    answerFetch(() => Response.json({}, { status: 500 }));
+    const unread = await answerText(ctx, "kill_product", { reason: "dud", slug: side.id });
+    assert.ok(unread.startsWith("Nothing was retired: "));
     assert.notEqual(store.getProduct(side.id), null);
   });
 

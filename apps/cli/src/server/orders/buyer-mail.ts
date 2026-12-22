@@ -73,7 +73,6 @@ const mailOf = (order: LinkOrder, inbox: string | null): OutgoingMail => {
 };
 
 const giveUp = (order: LinkOrder, why: string) => {
-  store.updateLinkOrder(order.id, { mail: { kind: "failed", why } });
   raiseOrderCard(
     { kind: "order", orderId: order.id, trouble: "its buyer was not mailed" },
     {
@@ -82,6 +81,7 @@ const giveUp = (order: LinkOrder, why: string) => {
       instructions: `${describeOrder(order)}. IdleBiz could not mail them: ${why}. Send them the text above yourself, or refund them in Stripe. Press Done once it is settled.`,
     },
   );
+  store.updateLinkOrder(order.id, { mail: { kind: "failed", why } });
 };
 
 const tellLead = (order: LinkOrder, why: string) => {
@@ -96,9 +96,9 @@ const tellLead = (order: LinkOrder, why: string) => {
   });
 };
 
-const opensFor = async (order: LinkOrder, tries: number) => {
+const opensFor = async (order: LinkOrder, tries: number): Promise<UnlockAnswer> => {
   if (order.access === undefined) {
-    return { kind: "opens" } satisfies UnlockAnswer;
+    return { kind: "opens" };
   }
 
   const page = await openUnlockPage(order.access, true);
