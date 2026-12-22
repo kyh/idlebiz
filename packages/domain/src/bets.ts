@@ -256,7 +256,7 @@ export interface Ledger {
   /** Runs already in flight per bet, so idle hands spread out. */
   busy: ReadonlyMap<string, number>;
   waits: readonly FounderWait[];
-  /** When the latest run to end done on a bet beside a waiting ask did: with no ask since, it found nothing left to do without the founder. */
+  /** When the latest-briefed run to end done on a bet beside a waiting ask was briefed: with no ask since, it knew of every one and found nothing left to do without the founder. */
   quietSince: ReadonlyMap<string, number>;
   /** What one more run is expected to cost, so runs in flight count against a budget before they bill. */
   runCostUsd: number;

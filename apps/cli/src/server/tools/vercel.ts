@@ -145,10 +145,10 @@ const offerLine = (offer: Exclude<DomainOffer, { kind: "refused" }>) => {
   }
 };
 
-const uncounted = (product: Product, project: string, visitors: VisitorCount) => {
+const visitorNote = (product: Product, project: string, visitors: VisitorCount) => {
   switch (visitors.kind) {
-    case "counted": {
-      return "";
+    case "script-found": {
+      return `\nWeb Analytics is on and a file here names its script, which is no proof that a page loads it: check that every page of ${product.name} does, or its visits go uncounted.`;
     }
 
     case "next-deploy": {
@@ -156,7 +156,7 @@ const uncounted = (product: Product, project: string, visitors: VisitorCount) =>
     }
 
     case "no-script": {
-      return `\nNo visitor is counted: no file here loads Vercel's analytics script, so a users bet on ${product.name} would read 0. Add it to every page, then deploy again.`;
+      return `\nVisitors may go uncounted: no file here names Vercel's analytics script, so a users bet on ${product.name} would read 0. Unless its pages load the script from the project's own path, add it to every page, then deploy again.`;
     }
 
     case "off": {
@@ -240,7 +240,7 @@ export const VERCEL_TOOLS = {
         ? deployed.url
         : `${deployed.alias} (this deployment: ${deployed.url})`;
 
-    const countNote = uncounted(product, deployed.project.projectName, deployed.visitors);
+    const countNote = visitorNote(product, deployed.project.projectName, deployed.visitors);
 
     return `Deployed ${product.name} to production: ${live}${bindNote}${countNote}`;
   }),

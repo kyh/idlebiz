@@ -1522,6 +1522,29 @@ describe("an action only the founder can take", () => {
     assert.deepEqual(workOn(bet.id), []);
   });
 
+  it("still gives its bet a run when one briefed before the ask ends done after it", async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+    found();
+    const bet = openBet(5);
+    const { driver, running } = scripted();
+    const drain = createScheduler(driver, asleep, unaskedIntegrations);
+    const work = { betId: bet.id, origin: "work", productId: bet.productId } as const;
+
+    for (const assigneeId of ["mae", "priya"]) {
+      drain.enqueue(store.createTask({ ...work, assigneeId, title: "Launch" }).id, assigneeId);
+    }
+
+    t.mock.timers.tick(1);
+    running.get("mae")?.({ ...done(), outcome: { ask: POST, kind: "blocked" } });
+    await waitFor(() => assert.equal(store.getEmployee("mae")?.status, "idle"));
+    running.get("priya")?.(done());
+    await waitFor(() => assert.deepEqual(workOn(bet.id), []));
+
+    drain.start();
+    drain.stop();
+    assert.equal(workOn(bet.id).length, 1);
+  });
+
   it("gives its bet no hands while a question waits", async () => {
     const { bet } = await blockedOn({ question: "Monthly or yearly?", type: "question" });
     assert.deepEqual(workOn(bet.id), []);

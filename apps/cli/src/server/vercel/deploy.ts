@@ -36,11 +36,12 @@ export interface DeployRequest {
 }
 
 /**
- * Whether the deploy's visitors reach the count a users bet is judged on, which takes Web
- * Analytics on in the project, a page that loads its script, and a deploy made after both.
+ * What the deploy knows of its visitors reaching the count a users bet is judged on, which takes
+ * Web Analytics on in the project, a page that loads its script, and a deploy made after both. The
+ * script is only looked for in the files, so finding it is no proof that a page loads it.
  */
 export type VisitorCount =
-  | { kind: "counted" }
+  | { kind: "script-found" }
   | { kind: "next-deploy" }
   | { kind: "no-script" }
   | { kind: "off"; reason: string };
@@ -162,14 +163,14 @@ interface Leak {
 interface Folder {
   kind: "entries";
   entries: Entry[];
-  loadsAnalytics: boolean;
+  namesAnalytics: boolean;
 }
 
-const NAMES_WITHOUT_LOADING = /\.(?:json|lock|lockb|md|txt|ya?ml)$/iu;
+const NEVER_A_PAGE = /\.(?:json|lock|lockb|md|txt|ya?ml)$/iu;
 const ANALYTICS_SCRIPTS = ["@vercel/analytics", "/_vercel/insights/"];
 
-const loadsAnalyticsScript = (file: string, data: Buffer) =>
-  !NAMES_WITHOUT_LOADING.test(file) && ANALYTICS_SCRIPTS.some((name) => data.includes(name));
+const namesAnalyticsScript = (file: string, data: Buffer) =>
+  !NEVER_A_PAGE.test(file) && ANALYTICS_SCRIPTS.some((name) => data.includes(name));
 
 const entriesOf = async (
   root: string,
@@ -178,7 +179,7 @@ const entriesOf = async (
   const rules = await ignoreRulesOf(root);
   const guarded = unshippable.filter((held) => held.value.length >= MIN_SECRET_LENGTH);
   const entries: Entry[] = [];
-  let loadsAnalytics = false;
+  let namesAnalytics = false;
 
   const visit: (dir: string) => Promise<Leak | null> = async (dir): Promise<Leak | null> => {
     for (const item of await readdir(path.join(root, dir), { withFileTypes: true })) {
@@ -201,7 +202,7 @@ const entriesOf = async (
             return { file, held, kind: "leak" };
           }
 
-          loadsAnalytics ||= loadsAnalyticsScript(file, data);
+          namesAnalytics ||= namesAnalyticsScript(file, data);
           entries.push({ file, mode, sha: sha1(data), size: data.length });
         }
       }
@@ -214,7 +215,7 @@ const entriesOf = async (
     (await visit("")) ?? {
       entries: entries.toSorted((a, b) => (a.file < b.file ? -1 : 1)),
       kind: "entries",
-      loadsAnalytics,
+      namesAnalytics,
     }
   );
 };
@@ -470,13 +471,18 @@ const ship = async (
 
 const ToggledSchema = z.object({ value: z.literal(true) });
 
+const ANALYTICS_TIMEOUT_MS = 15_000;
+
 const countVisitors = async (
-  call: VercelCall,
+  scope: VercelScope,
+  deadline: AbortSignal,
   projectId: string,
-  loadsAnalytics: boolean,
+  namesAnalytics: boolean,
 ): Promise<VisitorCount> => {
+  const own = AbortSignal.any([deadline, AbortSignal.timeout(ANALYTICS_TIMEOUT_MS)]);
+
   try {
-    const res = await call(
+    const res = await callerFor(scope, own)(
       "/web/insights/toggle",
       {
         body: JSON.stringify({ value: true }),
@@ -488,7 +494,7 @@ const countVisitors = async (
 
     ToggledSchema.parse(await res.json());
 
-    return { kind: loadsAnalytics ? "counted" : "no-script" };
+    return { kind: namesAnalytics ? "script-found" : "no-script" };
   } catch (error) {
     const said = error instanceof HttpError ? vercelRefusalOf(error) : null;
 
@@ -500,7 +506,7 @@ const countVisitors = async (
  * A production deploy through Vercel's API, run here in main so an employee's process
  * never holds the token. Main reads the folder and Vercel builds it on its own machines:
  * nothing in the folder runs here, where the token is, whatever the files say. It turns the
- * project's Web Analytics on, and deploys a new project a second time when its pages load the
+ * project's Web Analytics on, and deploys a new project a second time when its files name the
  * script, which Vercel serves only from a deploy made with analytics already on.
  */
 export const deployToVercel: Deployer = async ({ cwd, target, token, unshippable }) => {
@@ -514,12 +520,12 @@ export const deployToVercel: Deployer = async ({ cwd, target, token, unshippable
       return { kind: "failed", project: null, reason: leakReason(read) };
     }
 
-    const { entries, loadsAnalytics } = read;
+    const { entries, namesAnalytics } = read;
 
     if (target.kind === "bound") {
       const { projectId, teamId } = target.binding;
       const call = callIn(teamId);
-      const visitors = await countVisitors(call, projectId, loadsAnalytics);
+      const visitors = await countVisitors({ teamId, token }, deadline, projectId, namesAnalytics);
       const shipped = await ship(call, cwd, entries, target, deadline);
 
       return shipped.kind === "failed" ? shipped : deployed(target, shipped.deployment, visitors);
@@ -538,15 +544,15 @@ export const deployToVercel: Deployer = async ({ cwd, target, token, unshippable
     }
 
     const binding = projectOf(target, first.deployment);
-    const callTeam = callIn(binding.teamId);
-    const visitors = await countVisitors(callTeam, binding.projectId, loadsAnalytics);
+    const { projectId, teamId } = binding;
+    const visitors = await countVisitors({ teamId, token }, deadline, projectId, namesAnalytics);
 
-    if (visitors.kind !== "counted") {
+    if (visitors.kind !== "script-found") {
       return deployed(target, first.deployment, visitors);
     }
 
     const made: DeployTarget = { binding, kind: "bound" };
-    const second = await ship(callTeam, cwd, entries, made, deadline);
+    const second = await ship(callIn(teamId), cwd, entries, made, deadline);
 
     return second.kind === "failed"
       ? deployed(target, first.deployment, { kind: "next-deploy" })

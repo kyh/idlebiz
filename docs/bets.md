@@ -65,8 +65,8 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
 - **Waiting on the founder** is modelled in `allocate` once. A question, an approval or a connection
   holds its bet: no hands until it is answered. An action (a post to make, an account to open) is a
   step only the founder can take, and leaves work around it, so its bet still gets hands, one run at
-  a time, until a run ends having asked for nothing new (`quietSince`, noted in
-  `state/quiet-bets.json` as the run ends) or three steps wait (`MAX_STEPS_WAITING`); the brief
+  a time, until a run briefed after the last ask ends having asked for nothing new (`quietSince`,
+  noted in `state/quiet-bets.json` as the run ends) or three steps wait (`MAX_STEPS_WAITING`); the brief
   lists the steps waiting, so no run asks again. Nothing settles a bet while anything of it waits. A
   lead whose last proposal is blocked is not asked again. Nor is one whose last proposal ended done with no news on the
   ledger since it was briefed (`proposalIdle`: no bet opened or closed, no product started), the

@@ -155,14 +155,14 @@ export const lastProposalDone = (employeeId: string) => {
 };
 
 /** Every ask of a bet's work still waiting on the founder. */
-export const founderWaits = () =>
-  current().tasks.flatMap(({ betId, completedAt, createdAt, state }): FounderWait[] =>
+export const founderWaits = (): FounderWait[] =>
+  current().tasks.flatMap(({ betId, completedAt, createdAt, state }) =>
     betId !== null && state.kind === "blocked"
       ? [{ askedAt: completedAt ?? createdAt, betId, step: state.ask.type === "action" }]
       : [],
   );
 
-/** When the latest run to end done on a bet beside a waiting ask did, by bet. */
+/** When the latest-briefed run to end done on a bet beside a waiting ask was briefed, by bet. */
 export const betsQuietSince = () => current().quietBets;
 
 const TASK_PRIORITY_ORDER = { high: 0, low: 2, medium: 1 } satisfies Record<TaskPriority, number>;
@@ -224,7 +224,7 @@ const noteProposalDone = (t: Task, endedAt: number) => {
   }
 };
 
-const noteBetQuiet = ({ betId }: Task, endedAt: number) => {
+const noteBetQuiet = ({ betId, createdAt: briefedAt }: Task) => {
   const active = current();
   const waiting = new Set(founderWaits().map((w) => w.betId));
 
@@ -233,7 +233,8 @@ const noteBetQuiet = ({ betId }: Task, endedAt: number) => {
   }
 
   const stillWaiting = [...active.quietBets].filter(([id]) => waiting.has(id));
-  active.quietBets = new Map([...stillWaiting, [betId, endedAt]]);
+  const quietSince = Math.max(briefedAt, active.quietBets.get(betId) ?? 0);
+  active.quietBets = new Map([...stillWaiting, [betId, quietSince]]);
 
   try {
     writeJsonFile(quietBetsFile(), Object.fromEntries(active.quietBets));
@@ -251,7 +252,7 @@ const close = (
 
   if (state.kind === "done") {
     noteProposalDone(t, now);
-    noteBetQuiet(t, now);
+    noteBetQuiet(t);
   }
 
   if (isHistory(t) && shelveClosed(t)) {

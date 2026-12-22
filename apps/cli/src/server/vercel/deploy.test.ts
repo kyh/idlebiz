@@ -61,7 +61,7 @@ interface FakeVercel {
   states?: State[];
   refuse?: { status: number; error: { code: string; message: string } };
   beforeAskingForFiles?: () => void;
-  refuseAnalytics?: boolean;
+  analytics?: "on" | "refused" | "silent";
 }
 
 const LIVE: State = {
@@ -84,7 +84,7 @@ const fakeVercel = ({
   states = [LIVE],
   refuse,
   beforeAskingForFiles,
-  refuseAnalytics = false,
+  analytics = "on",
 }: FakeVercel = {}) => {
   const stored = new Map<string, Buffer>();
   const calls: { route: string; query: Record<string, string>; auth: string | null }[] = [];
@@ -100,9 +100,13 @@ const fakeVercel = ({
       route,
     });
 
+    if (route === ENABLE && analytics === "silent") {
+      return Promise.withResolvers<never>().promise;
+    }
+
     if (route === ENABLE) {
       return Promise.resolve(
-        refuseAnalytics
+        analytics === "refused"
           ? Response.json(
               { error: { code: "forbidden", message: "Not authorized" } },
               { status: 403 },
@@ -398,11 +402,11 @@ describe("deploying through Vercel's API", () => {
     ["app/layout.tsx", 'import { Analytics } from "@vercel/analytics/next";'],
     ["index.html", '<script defer src="/_vercel/insights/script.js"></script>'],
   ] as const) {
-    it(`turns Web Analytics on before it deploys, and counts visitors on a page like ${file}`, async () => {
+    it(`turns Web Analytics on before it deploys, and finds its script in a file like ${file}`, async () => {
       put(file, text);
       const vercel = fakeVercel();
 
-      assert.partialDeepStrictEqual(await deployBound(), { visitors: { kind: "counted" } });
+      assert.partialDeepStrictEqual(await deployBound(), { visitors: { kind: "script-found" } });
       assert.partialDeepStrictEqual(vercel.calls[0], {
         query: { projectId: "prj_1", teamId: "team_1" },
         route: ENABLE,
@@ -411,7 +415,7 @@ describe("deploying through Vercel's API", () => {
     });
   }
 
-  it("counts nobody on the word of a manifest or a note that only names the script", async () => {
+  it("finds no script on the word of a manifest or a note that only names the script", async () => {
     put("index.html", "hi");
     put("package.json", '{"dependencies":{"@vercel/analytics":"1"}}');
     put("AGENTS.md", "Add @vercel/analytics to the layout.");
@@ -422,12 +426,27 @@ describe("deploying through Vercel's API", () => {
 
   it("still deploys when Vercel keeps Web Analytics off, and says why nobody is counted", async () => {
     put("index.html", '<script defer src="/_vercel/insights/script.js"></script>');
-    fakeVercel({ refuseAnalytics: true });
+    fakeVercel({ analytics: "refused" });
 
     assert.partialDeepStrictEqual(await deployBound(), {
       kind: "deployed",
       visitors: { kind: "off", reason: "Not authorized" },
     });
+  });
+
+  it("still deploys when Vercel never answers about Web Analytics, on a wait of its own", async (t) => {
+    put("index.html", "hi");
+    const vercel = fakeVercel({ analytics: "silent" });
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    t.mock.method(AbortSignal, "timeout", (ms: number) =>
+      timeout(ms === DEPLOY_TIMEOUT_MS ? ms : 1),
+    );
+
+    assert.partialDeepStrictEqual(await deployBound(), {
+      kind: "deployed",
+      visitors: { kind: "off" },
+    });
+    assert.equal(vercel.created.length, 1);
   });
 
   it("deploys a new project again once its analytics is on, since the first deploy serves no script", async () => {
@@ -437,7 +456,7 @@ describe("deploying through Vercel's API", () => {
     assert.partialDeepStrictEqual(await deployNew(), {
       kind: "deployed",
       project: { projectId: "prj_new", projectName: "acme", teamId: "team_kai" },
-      visitors: { kind: "counted" },
+      visitors: { kind: "script-found" },
     });
     assert.deepEqual(
       vercel.created.map((d) => d.project),
