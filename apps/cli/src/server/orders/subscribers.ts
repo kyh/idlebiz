@@ -20,6 +20,7 @@ import type { LinkOrder, OrderSubscription, WhopOrder } from "./order.ts";
 const DAY_MS = 24 * 3_600_000;
 const LATE_PAYMENT_MS = 60 * DAY_MS;
 const RENEWALS_SPAN_MS = 30 * DAY_MS;
+const MAX_SPANS_A_BEAT = 4;
 
 type Subscriber = (LinkOrder | WhopOrder) & { subscription: OrderSubscription };
 
@@ -230,7 +231,7 @@ const takeRenewals = async (key: string, now: number) => {
     [...owed.values()].map(({ first }) => first),
   );
 
-  while (from < now) {
+  for (let spans = 0; spans < MAX_SPANS_A_BEAT && from < now; spans += 1) {
     const to = from + RENEWALS_SPAN_MS;
     const span = { from, to: to < now ? to : null };
     const read = await answeringStripe("renewals", () => paidInvoices(key, span));
