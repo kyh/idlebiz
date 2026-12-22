@@ -262,6 +262,29 @@ export const sellOnWhop: WhopOfferer = async ({
 };
 
 const StockSchema = z.object({ stock: z.number().nullish(), unlimited_stock: z.boolean() });
+const StandingSchema = StockSchema.extend({ visibility: z.string() });
+
+/**
+ * How a price nobody noted as opened stands at Whop: `made`, as `sellOnWhop` left it; `open`, when
+ * only the answer to opening it was lost; or `changed` there since, which is the founder's doing.
+ */
+export const pendingOffer = (
+  key: string,
+  variantId: string,
+): Promise<VendorAnswer<"made" | "open" | "changed">> =>
+  answeringWhop("offer check", async () => {
+    const {
+      stock,
+      unlimited_stock: unlimited,
+      visibility,
+    } = StandingSchema.parse(await whopGet(key, `/variants/${encodeURIComponent(variantId)}`));
+
+    if (visibility === "visible" && unlimited) {
+      return "open";
+    }
+
+    return visibility === "hidden" && !unlimited && stock === 0 ? "made" : "changed";
+  });
 
 const setVariant = async (key: string, variantId: string, body: JsonValue) =>
   StockSchema.parse(await whopPatch(key, `/variants/${encodeURIComponent(variantId)}`, body));

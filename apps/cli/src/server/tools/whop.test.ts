@@ -69,11 +69,19 @@ const sellingRun = (result: OfferResult = MADE) => {
   return { ...run, ctx, guide, offers };
 };
 
-const fakeStock = (refuse: (open: boolean) => boolean = () => false) => {
+const AS_MADE = { stock: 0, unlimited_stock: false, visibility: "hidden" };
+
+const fakeStock = (refuse: (open: boolean) => boolean = () => false, stands = AS_MADE) => {
   const asked: string[] = [];
 
   answerFetch((url, init) => {
     assert.ok(url.endsWith("/variants/plan_1"));
+
+    if (init.method !== "PATCH") {
+      asked.push("read");
+
+      return Response.json(stands);
+    }
 
     const open = z.string().parse(init.body).includes('"unlimited_stock":true');
     asked.push(open ? "open" : "close");
@@ -212,8 +220,34 @@ describe("sell_on_whop", () => {
 
     const answer = await answerText(ctx, "sell_on_whop", SALE);
     assert.ok(answer.includes(`already sells "The guide" at $19.00 on Whop: ${WHOP_URL}`));
-    assert.deepEqual(stock, ["open"]);
+    assert.deepEqual(stock, ["read", "open"]);
     assert.deepEqual(offers, []);
+    assert.equal(store.listWhopOffers()[0]?.opened, true);
+  });
+
+  it("leaves one the founder archived before it opened, and one already open, as they are", async () => {
+    connectWhop(root);
+    const { ctx } = sellingRun();
+    store.recordWhopOffer({ ...GUIDE_OFFER, opened: false });
+
+    const archived = fakeStock(() => false, {
+      stock: 0,
+      unlimited_stock: false,
+      visibility: "archived",
+    });
+
+    const answer = await answerText(ctx, "sell_on_whop", SALE);
+    assert.ok(answer.includes("ask the founder whether it should sell"));
+    assert.deepEqual(archived, ["read"]);
+
+    const open = fakeStock(() => false, {
+      stock: 0,
+      unlimited_stock: true,
+      visibility: "visible",
+    });
+
+    await answerText(ctx, "sell_on_whop", SALE);
+    assert.deepEqual(open, ["read"]);
     assert.equal(store.listWhopOffers()[0]?.opened, true);
   });
 

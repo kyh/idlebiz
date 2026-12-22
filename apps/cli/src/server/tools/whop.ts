@@ -15,7 +15,7 @@ import { whopCredential } from "../whop/key.ts";
 import { MAX_PAGE_BYTES, readLessonFile, refuseUnshippable } from "../whop/lesson-files.ts";
 import type { LessonFile } from "../whop/lesson-files.ts";
 import type { WhopOffer } from "../whop/offer-record.ts";
-import { closeWhopOffer, openWhopOffer } from "../whop/offers.ts";
+import { closeWhopOffer, openWhopOffer, pendingOffer } from "../whop/offers.ts";
 import type { Lesson } from "../whop/offers.ts";
 import { define, needIntegration, post, requireSignOff } from "./define.ts";
 import type { RunContext, Tool } from "./define.ts";
@@ -185,7 +185,25 @@ const finishOpening = async (offer: WhopOffer) => {
   const kept = makingPaymentLink();
 
   try {
-    await openOffer(credential.key, offer);
+    const pending = await pendingOffer(credential.key, offer.id);
+
+    if (pending.kind !== "ok") {
+      throw new RefusalError(
+        `${JSON.stringify(offer.name)} is already kept at ${offer.url}, but Whop did not say whether it is on sale (${pending.reason}): try again before you share it.`,
+      );
+    }
+
+    if (pending.value === "changed") {
+      throw new RefusalError(
+        `${JSON.stringify(offer.name)} is already on Whop at ${offer.url}, never opened by IdleBiz and changed there since: ask the founder whether it should sell.`,
+      );
+    }
+
+    if (pending.value === "made") {
+      await openOffer(credential.key, offer);
+    } else {
+      store.noteWhopOpened(offer.id);
+    }
   } finally {
     kept();
   }
