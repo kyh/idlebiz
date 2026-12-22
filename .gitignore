@@ -7,6 +7,9 @@ node_modules
 coverage
 test-results/
 
+# what pnpm prove saw
+.evidence/
+
 # build output
 .output/
 dist/
