@@ -8,6 +8,7 @@ import * as store from "../store/store.ts";
 import { retireProduct } from "../company/actions.ts";
 import { whopOfferFile } from "../paths.ts";
 import { refuseWritesTo } from "../test-support/refused-writes.ts";
+import { switchOffRetiredLinks } from "../stripe/retired-links.ts";
 import { answerFetch, interceptNetwork } from "../test-support/network.ts";
 import { freshSave } from "../test-support/save.ts";
 import { answerText, revenueBet, runAs } from "../test-support/tools.ts";
@@ -71,20 +72,27 @@ const sellingRun = (result: OfferResult = MADE) => {
 
 const AS_MADE = { stock: 0, unlimited_stock: false, visibility: "hidden" };
 
-const fakeStock = (refuse: (open: boolean) => boolean = () => false, stands = AS_MADE) => {
+const fakeStock = (
+  refuse: (open: boolean) => boolean = () => false,
+  stands = AS_MADE,
+  meanwhile: (step: string) => Promise<void> = () => Promise.resolve(),
+) => {
   const asked: string[] = [];
 
-  answerFetch((url, init) => {
+  answerFetch(async (url, init) => {
     assert.ok(url.endsWith("/variants/plan_1"));
 
     if (init.method !== "PATCH") {
       asked.push("read");
+      await meanwhile("read");
 
       return Response.json(stands);
     }
 
     const open = z.string().parse(init.body).includes('"unlimited_stock":true');
-    asked.push(open ? "open" : "close");
+    const step = open ? "open" : "close";
+    asked.push(step);
+    await meanwhile(step);
 
     return refuse(open)
       ? Response.json({ error: { message: "Whop says no" } }, { status: 422 })
@@ -225,6 +233,34 @@ describe("sell_on_whop", () => {
     assert.equal(store.listWhopOffers()[0]?.opened, true);
   });
 
+  for (const [during, asked] of [
+    ["read", ["read", "close"]],
+    ["open", ["read", "open", "close", "close"]],
+  ] as const) {
+    it(`leaves off sale one whose product retires during its ${during}`, async () => {
+      connectWhop(root);
+      const { ctx } = sellingRun();
+      store.createProduct({ description: "the next idea", name: "Next" });
+      store.recordWhopOffer({ ...GUIDE_OFFER, opened: false });
+
+      const stock = fakeStock(
+        () => false,
+        AS_MADE,
+        async (step) => {
+          if (step === during) {
+            await retireProduct("acme", "dud", null);
+            await switchOffRetiredLinks();
+          }
+        },
+      );
+
+      const answer = await answerText(ctx, "sell_on_whop", SALE);
+      assert.ok(answer.includes("switched off at Whop"));
+      assert.deepEqual(stock, asked);
+      assert.equal(store.listWhopOffers()[0]?.state.kind, "switched-off");
+    });
+  }
+
   it("leaves one the founder archived before it opened, and one already open, as they are", async () => {
     connectWhop(root);
     const { ctx } = sellingRun();
@@ -301,7 +337,7 @@ describe("sell_on_whop", () => {
 
     assert.ok(answer.includes("switched off at Whop"));
     assert.equal(store.listWhopOffers()[0]?.state.kind, "switched-off");
-    assert.deepEqual(stock, ["open", "close"]);
+    assert.deepEqual(stock, ["close"]);
   });
 
   it("opens nothing its save does not hold", async () => {

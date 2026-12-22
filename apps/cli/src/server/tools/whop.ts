@@ -147,11 +147,28 @@ const keepOffer = (offer: WhopOffer) => {
   }
 };
 
-const openOffer = async (key: string, offer: WhopOffer) => {
+const closeAgainIfRetired = (product: Product, offer: WhopOffer) => {
+  if (store.isRetiredProduct(product.id)) {
+    store.setLinkState({ kind: "whop", link: offer }, { kind: "selling" });
+  }
+};
+
+const refuseRetired = async (product: Product, offer: WhopOffer) => {
+  const retired = await madeWhileRetiring(product, offer.id);
+
+  if (retired !== null) {
+    throw new RefusalError(retired);
+  }
+};
+
+const openOffer = async (key: string, product: Product, offer: WhopOffer) => {
+  await refuseRetired(product, offer);
   const opened = await openWhopOffer(key, offer.id);
 
   if (opened.kind === "ok" && opened.value) {
     store.noteWhopOpened(offer.id);
+    closeAgainIfRetired(product, offer);
+    await refuseRetired(product, offer);
 
     return;
   }
@@ -160,6 +177,8 @@ const openOffer = async (key: string, offer: WhopOffer) => {
   const closed = await closeWhopOffer(key, offer.id);
 
   if (closed.kind !== "ok" || !closed.value) {
+    closeAgainIfRetired(product, offer);
+
     throw new RefusalError(
       `Whop did not say whether ${JSON.stringify(offer.name)} went on sale (${why}). IdleBiz kept it and counts what it sells: open ${offer.url} to see whether it can be bought before you share it.`,
     );
@@ -175,7 +194,7 @@ const openOffer = async (key: string, offer: WhopOffer) => {
   );
 };
 
-const finishOpening = async (offer: WhopOffer) => {
+const finishOpening = async (product: Product, offer: WhopOffer) => {
   const credential = whopCredential();
 
   if (credential === null || offer.opened) {
@@ -200,7 +219,7 @@ const finishOpening = async (offer: WhopOffer) => {
     }
 
     if (pending.value === "made") {
-      await openOffer(credential.key, offer);
+      await openOffer(credential.key, product, offer);
     } else {
       store.noteWhopOpened(offer.id);
     }
@@ -222,7 +241,7 @@ export const WHOP_TOOLS = {
     const sold = alreadySold(product, name, cents, every);
 
     if (sold !== undefined) {
-      await finishOpening(sold);
+      await finishOpening(product, sold);
 
       throw new RefusalError(
         `${product.name} already sells ${JSON.stringify(name)} at ${price} on Whop: ${sold.url}. Share that link, or give a new version a name of its own.`,
@@ -295,17 +314,7 @@ export const WHOP_TOOLS = {
       };
 
       keepOffer(offer);
-      await openOffer(credential.key, offer);
-
-      if (store.isRetiredProduct(product.id)) {
-        store.setLinkState({ kind: "whop", link: offer }, { kind: "selling" });
-      }
-
-      const retired = await madeWhileRetiring(product, made.variantId);
-
-      if (retired !== null) {
-        throw new RefusalError(retired);
-      }
+      await openOffer(credential.key, product, offer);
 
       post(ctx, `🛍️ listed "${name}" at ${price} on Whop for ${product.name}`);
 
