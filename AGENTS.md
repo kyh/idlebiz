@@ -74,7 +74,7 @@ node never runs JSX. CLAUDE.md's Code section has the rules set otherwise and wh
 instead of a prose comment, an annotated return or a test double. A disable, when a rule is truly
 wrong for a line: `// oxlint-disable-next-line rule -- why`.
 
-**Follow the upstream guide.** The `practices-*` skills (tooling, nextjs, orpc, testing) say how
+**Follow the upstream guide.** The `practices-*` skills (development, tooling, nextjs, orpc, testing) say how
 this repo does each thing and link the page it follows; read the link before building. A changed
 convention changes its row in the same commit. No row without a link.
 
