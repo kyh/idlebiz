@@ -6,6 +6,7 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { RunnerId } from "@repo/domain/runners";
+import { commandPath, inheritedEnv, sshAgentSocket } from "./env.ts";
 import { inside } from "./profile.ts";
 import type { Reach, RunnerHome, Sandbox } from "./profile.ts";
 
@@ -518,18 +519,18 @@ export interface HostSandbox {
  * leads from the next run on.
  */
 export const machineSandbox = async (host: HostSandbox) => {
-  const agent = process.env.SSH_AUTH_SOCK;
+  const sshAgent = sshAgentSocket();
   const cache = await darwinUserCacheDir();
   const temps = [tmpdir(), path.join(path.dirname(cache), "T")];
 
   return await sandboxFor({
     ...host,
     closedPorts: [...DEBUGGER_PORTS, ...host.closedPorts],
-    env: process.env,
+    env: inheritedEnv(),
     home: homedir(),
-    pathDirs: (process.env.PATH ?? "").split(path.delimiter),
+    pathDirs: commandPath().split(path.delimiter),
     scratch: [...temps, cache, "/private/tmp"],
     shims: temps.flatMap((temp) => TERMINAL_SHIMS.map((name) => path.join(temp, name))),
-    sshAgent: agent === undefined || agent === "" ? null : agent,
+    sshAgent,
   });
 };

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { countsTestMoney } from "../../env.ts";
 import { HttpError } from "../lib/http.ts";
 import { STRIPE_SECRET_KEY, VERCEL_TOKEN } from "../vault/names.ts";
 import { getSecret } from "../vault/vault.ts";
@@ -160,8 +161,6 @@ interface StripeSnapshot {
  * account is the one a bet's tagged money lands on.
  */
 export const stripeCredential = () => getSecret(STRIPE_SECRET_KEY);
-
-const countsTestMoney = () => process.env.IDLEBIZ_COUNT_TEST_MONEY === "1";
 
 const countsNoMoney = (key: string) => !countsTestMoney() && isTestKey(key);
 

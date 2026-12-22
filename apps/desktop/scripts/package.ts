@@ -8,6 +8,15 @@ import path from "node:path";
 import { Arch, Platform, build } from "electron-builder";
 import type { Configuration } from "electron-builder";
 import { z } from "zod";
+import {
+  dropVariables,
+  inheritedEnv,
+  isRelease,
+  nameNotaryKey,
+  refuseFoundIdentities,
+  signingIdentity,
+  updateTestSpec,
+} from "./env.ts";
 import { systemTempDir } from "./packaged-app.ts";
 import { signResources } from "./sign-resources.ts";
 import { stageServer } from "./stage-server.ts";
@@ -105,7 +114,7 @@ const listedIdentities = () =>
   spawnSync("security", ["find-identity", "-v", "-p", "codesigning"], { encoding: "utf-8" }).stdout;
 
 const developerId = () =>
-  process.env.APPLE_SIGNING_IDENTITY ??
+  signingIdentity() ??
   /"(?<identity>Developer ID Application: [^"]+)"/u.exec(listedIdentities())?.groups?.identity ??
   null;
 
@@ -141,12 +150,10 @@ if (process.platform !== "darwin") {
   throw new Error("the Mac app packs on a Mac: codesign, hdiutil and notarytool are macOS's");
 }
 
-for (const name of NOTARY_VARIABLES) {
-  Reflect.deleteProperty(process.env, name);
-}
+dropVariables(NOTARY_VARIABLES);
 
-const release = process.env.IDLEBIZ_RELEASE === "1";
-const specFile = process.env.IDLEBIZ_PACK_UPDATE_TEST;
+const release = isRelease();
+const specFile = updateTestSpec();
 
 const spec =
   specFile === undefined
@@ -199,7 +206,7 @@ run("pnpm", ["run", "build"], { cwd: packageRoot });
 
 run("pnpm", ["run", "build:shell"], {
   cwd: packageRoot,
-  env: spec === null ? process.env : { ...process.env, IDLEBIZ_TEST_PACK_ROOT: spec.root },
+  env: spec === null ? inheritedEnv() : { ...inheritedEnv(), IDLEBIZ_TEST_PACK_ROOT: spec.root },
 });
 
 run("pnpm", ["--filter", "idlebiz", "run", "build"], { cwd: packageRoot });
@@ -278,12 +285,10 @@ const config = {
 } satisfies Configuration;
 
 if (notary !== null) {
-  process.env.APPLE_API_KEY = notary.keyPath;
-  process.env.APPLE_API_KEY_ID = notary.keyId;
-  process.env.APPLE_API_ISSUER = notary.issuer;
+  nameNotaryKey(notary);
 }
 
-process.env.CSC_IDENTITY_AUTO_DISCOVERY = "false";
+refuseFoundIdentities();
 
 await rm(builtDir, { force: true, recursive: true });
 

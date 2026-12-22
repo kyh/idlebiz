@@ -1,3 +1,5 @@
+import { isDevelopment } from "#/lib/env.ts";
+
 const githubRepo = "kyh/idlebiz";
 
 export const siteConfig = {
@@ -9,7 +11,7 @@ export const siteConfig = {
   name: "IdleBiz",
   repository: `https://github.com/${githubRepo}`,
   twitter: "@kaiyuhsu",
-  url: process.env.NODE_ENV === "development" ? "http://localhost:3000" : "https://idlebiz.com",
+  url: isDevelopment ? "http://localhost:3000" : "https://idlebiz.com",
   /** The office clip `scripts/og-video.ts` records, and the frame it keeps as its poster. */
   video: {
     durationSeconds: 8,

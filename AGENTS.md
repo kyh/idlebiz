@@ -15,6 +15,22 @@ Paths are short: `server/…` and `commands/…` are under `apps/cli/src/`, `ren
 > The `AGENTS.md` files under `~/.idlebiz/company/agents/<slug>/` are game data (an employee's
 > instructions), and a product workspace's `AGENTS.md` is its team's notes. Unrelated to this one.
 
+## How we work
+
+The same text in every kyh repo: change it in `kyh/init` first, then copy it out. A stricter rule
+elsewhere in this repo wins.
+
+- **Test what you changed, once, as you go.** Run the full `pnpm verify` once, before you push, not
+  before each commit. Re-run a passing check only when a later change could affect it. Don't
+  benchmark or compare old and new unless asked.
+- **Go deeper where a mistake is costly**: a schema change or migration, auth, payments, a release,
+  or a bug that is hard to reproduce. Check those as much as they need.
+- **Do what was asked.** List other problems you notice at the end, and leave them alone.
+- **When a request is unclear, pick a sensible default, say which, and keep going.** Ask first only
+  when a wrong guess would be hard to undo.
+- **Visual work gets a fresh reviewer.** Before you call it done, have a subagent that hasn't seen
+  the work critique screenshots of it. Fix what it finds, in two rounds at most.
+
 ## Quickstart
 
 ```sh
@@ -74,9 +90,9 @@ node never runs JSX. CLAUDE.md's Code section has the rules set otherwise and wh
 instead of a prose comment, an annotated return or a test double. A disable, when a rule is truly
 wrong for a line: `// oxlint-disable-next-line rule -- why`.
 
-**Follow the upstream guide.** The `practices-*` skills (development, tooling, nextjs, orpc, testing) say how
-this repo does each thing and link the page it follows; read the link before building. A changed
-convention changes its row in the same commit. No row without a link.
+**Follow the upstream guide.** The `practices-*` skills (development, tooling, nextjs, orpc,
+testing) say how this repo does each thing and link the page it follows; read the link before
+building. A changed convention changes its row in the same commit. No row without a link.
 
 **Drive what the player sees.** The page runs in a browser, driven with
 [agent-browser](https://github.com/vercel-labs/agent-browser). Parallel agents pass their own
@@ -102,12 +118,18 @@ agent-browser eval 'window.__game.scene.start("office")'
 agent-browser eval 'window.__game.loop.step(performance.now())'
 ```
 
-| Surface                                | How to reach it                                | CLI needed? |
-| -------------------------------------- | ---------------------------------------------- | ----------- |
-| `apps/web` landing                     | `pnpm dev:web`                                 | no          |
-| Onboarding (first screens)             | `pnpm dev:browser` on an empty root            | no          |
-| Office, HUD, dialogue, teams, products | finish onboarding                              | **yes**     |
-| The same, on the stand-in model        | `IDLEBIZ_STAND_IN=1 pnpm dev:browser` on a Mac | no          |
+**Keep evidence.** `pnpm prove <flow>` drives a screen in Chromium and writes `.evidence/<flow>/`
+(`before.png`, `after.png`, `a11y.txt`, `result.json`), which the PR cites; `--list` is the map,
+`--all` runs each. It needs `pnpm dev:web` (`PORT` moves both) or `pnpm dev:browser` on an empty
+root already up, and `PROVE_CHROMIUM` where Playwright's own is missing. It is no gate: CI skips it.
+Changed a screen with no flow? Add one to `scripts/prove/flows.ts`.
+
+| Surface                                | How to reach it                                              | CLI needed? |
+| -------------------------------------- | ------------------------------------------------------------ | ----------- |
+| `apps/web` landing                     | `pnpm dev:web`, `pnpm prove landing-…`                       | no          |
+| Onboarding (first screens)             | `pnpm dev:browser` on an empty root, `pnpm prove founding-…` | no          |
+| Office, HUD, dialogue, teams, products | finish onboarding                                            | **yes**     |
+| The same, on the stand-in model        | `IDLEBIZ_STAND_IN=1 pnpm dev:browser` on a Mac               | no          |
 
 Founding is a real run (`server/agents/onboarding.ts`) and founds nothing with no hires back, so
 the third row is a hard gate. There is no seeded save.
@@ -156,6 +178,7 @@ apps/cli/       idlebiz: main (src/server/), company verbs (src/commands/), dev 
 apps/web/       landing page (Next.js on Vercel)
 packages/       domain (shared vocabulary), contract (page API), agent-driver (ACP runtime),
                 sandbox (Seatbelt), px-kit (pixel UI kit)
+scripts/        prove (evidence of what a player sees)
 .agents/skills/ practices-* (the upstream practice behind each convention)
 ```
 

@@ -106,6 +106,9 @@ area. Change a mechanic in `docs/`, a decision here. READMEs link into them, nev
   extensionless import; landmines keeps raised timeouts for the gate, stand-in and Mac sandbox
   suites and three fixed waits in `machine.mac.test.ts`; `no-test-doubles` is off for the
   renderer's `report-fault` and `state/store` suites, whose fetch is main's real router.
+- **`process.env` is read only in an `env.ts`**, one per runtime (`node/no-process-env`), so what a
+  process takes from its environment is a list to review. `inheritedEnv` is that environment whole:
+  the callers that spawn a child still filter it.
 - **Aliases are `#/` subpath imports**, never tsconfig `paths`: one map Node, tsc, Turbopack and
   Vite all read.
 - **No prose comments, no annotated return types**: a comment is a directive, a one-line
@@ -113,7 +116,7 @@ area. Change a mechanic in `docs/`, a decision here. READMEs link into them, nev
   contract with `satisfies`. A switch naming every case ends in `default: return unreachable(x)`.
 - **Tests are node tests of substantial logic only** (`node --test`, `node:assert/strict`): no
   component tests, no e2e suite, no vitest. Screen logic lives in a `.ts` beside it.
-  `practices-testing` says how.
+  `practices-testing` says how. `pnpm prove` keeps screenshots of a change, never gates one.
 - **Tests run the real thing**: requests go through strict MSW (`test-support/network.ts`), spies
   only observe, waits are on signals, each `.test.ts` sits beside its subject. Packages export
   entrypoints by name, never `./*`. Suites pass as root in a container: a refused write is a path

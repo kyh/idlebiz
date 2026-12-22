@@ -5,6 +5,7 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { z } from "zod";
+import { inheritedEnv } from "./env.ts";
 import { MainLateError, startMain } from "./main-process.ts";
 import type { MainHost } from "./main-process.ts";
 
@@ -94,7 +95,7 @@ const started = () => {
     {
       args: [],
       entry,
-      env: { PATH: process.env.PATH ?? "" },
+      env: { PATH: inheritedEnv().PATH ?? "" },
       exitGraceMs: GRACE_MS,
       log: (line) => logged.push(line),
       node: process.execPath,

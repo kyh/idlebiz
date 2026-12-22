@@ -11,6 +11,7 @@ import { promisify } from "node:util";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
 import type { RunnerId } from "@repo/domain/runners";
+import { commandPath, inheritedEnv } from "../../env.ts";
 import { SYSTEM_PATH, namedWith, proxiesOf, unsandboxedEnv } from "../lib/founder-env.ts";
 import { teamNotesPrompt } from "../prompts/team-notes.ts";
 import { RefusalError } from "../refusal.ts";
@@ -26,7 +27,7 @@ import { TEAM_NOTES_MAX_BYTES, readTeamNotes } from "./team-notes.ts";
 const fromPackage = createRequire(import.meta.url);
 
 /** What of main's env a runner's CLI gets, for a run or a probe of its login alike. */
-export const runnerEnv = (runner: RunnerId) => runEnv(process.env, RUNNERS[runner].providerEnv);
+export const runnerEnv = (runner: RunnerId) => runEnv(inheritedEnv(), RUNNERS[runner].providerEnv);
 
 /**
  * What of main's env a runner's CLI gets to sign in: the account's names, main's PATH and the
@@ -35,11 +36,11 @@ export const runnerEnv = (runner: RunnerId) => runEnv(process.env, RUNNERS[runne
  * reads to run something on the way there (BROWSER) reaches it.
  */
 export const signInEnv = (runner: RunnerId) => ({
-  ...unsandboxedEnv(process.env, {
-    PATH: process.env.PATH ?? SYSTEM_PATH,
-    ...proxiesOf(process.env),
+  ...unsandboxedEnv(inheritedEnv(), {
+    PATH: commandPath() ?? SYSTEM_PATH,
+    ...proxiesOf(inheritedEnv()),
   }),
-  ...namedWith(process.env, RUNNERS[runner].providerEnv),
+  ...namedWith(inheritedEnv(), RUNNERS[runner].providerEnv),
 });
 
 const browserEnv = (sandbox: Sandbox, runner: RunnerId) => ({

@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { after, afterEach, before, describe, it } from "node:test";
 import { realPathOf, sandboxFor } from "@repo/sandbox/machine";
 import { inside, sandboxedCommand } from "@repo/sandbox/profile";
+import { inheritedEnv } from "../../env.ts";
 import { sandboxOf } from "../agents/sandbox.ts";
 import { runnerEnv } from "../agents/session.ts";
 import { tempSave } from "./save.ts";
@@ -24,7 +25,7 @@ afterEach(restoreEnv);
 tempSave();
 
 const asMainWith = (env: Readonly<Record<string, string>>, home: string) => {
-  for (const name of Object.keys(process.env)) {
+  for (const name of Object.keys(inheritedEnv())) {
     if (isProviderEnv(name) && !(name in env)) {
       stubEnv(name, undefined);
     }

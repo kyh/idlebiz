@@ -5,6 +5,7 @@ import { text } from "node:stream/consumers";
 import { parseJson } from "@repo/domain/json";
 import type { JsonValue } from "@repo/domain/json";
 import { defineCommand } from "citty";
+import { inheritedEnv } from "../env.ts";
 import {
   EXIT_CODES_DOC,
   TOOL_NAMES,
@@ -64,7 +65,7 @@ interface CallIo {
   stdin: () => Promise<string>;
 }
 
-const PROCESS_IO: CallIo = { env: process.env, stdin: () => text(process.stdin) };
+const PROCESS_IO: CallIo = { env: inheritedEnv(), stdin: () => text(process.stdin) };
 
 const requestOf = async (verb: string, argument: string | undefined, io: CallIo) => {
   if (argument === undefined) {
