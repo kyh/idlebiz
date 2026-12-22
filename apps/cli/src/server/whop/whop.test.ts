@@ -311,8 +311,8 @@ describe("whopMemberships", () => {
     assert.deepEqual(await whopMemberships(CREDENTIAL, "prod_1"), {
       kind: "ok",
       value: [
-        { endsAt: null, id: "mem_on", status: "active" },
-        { endsAt: Date.parse(until), id: "mem_off", status: "active" },
+        { endsAt: null, id: "mem_on", latestInvoice: null, status: "active" },
+        { endsAt: Date.parse(until), id: "mem_off", latestInvoice: null, status: "active" },
       ],
     });
   });

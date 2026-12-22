@@ -49,6 +49,7 @@ const OrderSubscriptionSchema = z.object({
   endsAt: z.number().nullable(),
   handedOver: z.boolean(),
   id: z.string().min(1),
+  invoicesReadTo: z.string().optional(),
   linkId: z.string(),
   status: z.string().min(1),
 });
@@ -57,9 +58,10 @@ const OrderSubscriptionSchema = z.object({
  * The subscription an order began, at Stripe or, for a `whop` order, a membership at Whop.
  * `status` is their own word (active, past_due, canceled…);
  * `endsAt` is when it stops, or stopped, once someone cancelled it, null while it goes on renewing;
- * `linkId` is the payment link it was bought through, which keeps its price and period; and
- * `handedOver` says its product retired and a card asks the founder to stop it, since they
- * would not for IdleBiz.
+ * `linkId` is the payment link it was bought through, which keeps its price and period;
+ * `invoicesReadTo` is its newest Stripe invoice once every one up to it is settled and its renewals
+ * are kept, absent until then; and `handedOver` says its product retired and a card asks the
+ * founder to stop it, since they would not for IdleBiz.
  */
 export type OrderSubscription = z.infer<typeof OrderSubscriptionSchema>;
 
@@ -111,14 +113,11 @@ export const OrderSchema = z.discriminatedUnion("kind", [
   }),
   z.object({
     ...Paid,
-    /** Where the buyer opens what they bought, their own checkout session in it; absent when the link lands nowhere. */
     access: z.url().optional(),
     delivery: z.string().nullable(),
     kind: z.literal("link"),
-    /** Absent when no mail is owed: a test-mode sale, a renewal, or a buyer who gave no email. */
     mail: BuyerMailSchema.optional(),
     name: z.string(),
-    /** Absent when it was paid once, and on a renewal, whose first order carries it. */
     subscription: OrderSubscriptionSchema.optional(),
   }),
   z.object({
@@ -135,6 +134,12 @@ export type Order = z.infer<typeof OrderSchema>;
 
 export type Sale = Extract<Order, { kind: "sale" }>;
 
+/**
+ * An order paid through a create_payment_link link. `access` is where the buyer opens what they
+ * bought, their own checkout session in it, absent when the link lands nowhere; `mail` is absent
+ * when none is owed (a test-mode sale, a renewal, a buyer who gave no email); and `subscription`
+ * when it was paid once, or is a renewal, whose first order carries it.
+ */
 export type LinkOrder = Extract<Order, { kind: "link" }>;
 
 /** A sale on Whop, which let the buyer in and mails them itself: `sessionId` is Whop's payment. */

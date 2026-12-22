@@ -24,8 +24,8 @@ import { takeWhopSales } from "./whop-intake.ts";
 export const ORDER_TRACK_MS = 10 * 60_000;
 
 /**
- * What a pulse does for orders: `read` takes new sales from Stripe and Whop and where each
- * subscription stands, then does what `track` does; `track` mails buyers what they are owed, sends
+ * What a pulse does for orders: `read` takes new sales from Stripe and Whop, does what `track`
+ * does, then reads where each subscription stands, last so a long catch-up holds up no order; `track` mails buyers what they are owed, sends
  * what waits and reads sent orders' statuses; every beat prices and confirms drafts.
  */
 export type OrderBeat = "read" | "track" | "price";
@@ -616,7 +616,6 @@ export const pumpOrders = async (now: number, beat: OrderBeat) => {
   if (beat === "read") {
     await takePaidCheckouts(now);
     await takeWhopSales();
-    await readSubscribers(now);
   }
 
   if (beat !== "price") {
@@ -646,5 +645,9 @@ export const pumpOrders = async (now: number, beat: OrderBeat) => {
     } catch (error) {
       report(`order ${order.id}`, error);
     }
+  }
+
+  if (beat === "read") {
+    await readSubscribers();
   }
 };

@@ -253,9 +253,7 @@ const stripeSnapshot = async (
     return kept;
   }
 
-  const tagged = subscribed
-    ? paidInvoices(key, null).then(subscriptionTags)
-    : Promise.resolve(NO_TAGS);
+  const tagged = subscribed ? paidInvoices(key).then(subscriptionTags) : Promise.resolve(NO_TAGS);
 
   const reads = await Promise.allSettled([
     stripeCharges(key, null, countTest, tagged),

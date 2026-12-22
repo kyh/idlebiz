@@ -41,7 +41,7 @@ interface Invoice {
   id: string;
   subscription: string;
   reason: string;
-  created?: number;
+  status: string;
 }
 
 const MailSchema = z.object({ subject: z.string(), text: z.string(), to: z.array(z.string()) });
@@ -51,9 +51,10 @@ type Mail = z.infer<typeof MailSchema>;
 const fakeWorld = (sessions: CheckoutSession[]) => {
   const world = {
     cancelAnswer: 200,
+    checkoutsAnswer: 200,
     cancelled: new Array<string>(),
     invoices: new Array<Invoice>(),
-    invoicesDownAt: -1,
+    invoiceReads: 0,
     mailAnswer: 200,
     mails: new Array<Mail>(),
     opened: new Array<string>(),
@@ -83,6 +84,10 @@ const fakeWorld = (sessions: CheckoutSession[]) => {
     }
 
     if (pathname === "/v1/checkout/sessions") {
+      if (world.checkoutsAnswer !== 200) {
+        return Response.json({}, { status: world.checkoutsAnswer });
+      }
+
       const after = Number(params.get("created[gt]"));
 
       return Response.json({
@@ -92,33 +97,34 @@ const fakeWorld = (sessions: CheckoutSession[]) => {
     }
 
     if (pathname === "/v1/subscriptions" && params.get("price") === PRICE) {
-      return Response.json({ data: world.subscriptions, has_more: false });
+      return Response.json({
+        data: world.subscriptions.map((subscription) => ({
+          ...subscription,
+          latest_invoice: world.invoices.findLast((i) => i.subscription === subscription.id)?.id,
+        })),
+        has_more: false,
+      });
     }
 
     if (pathname === "/v1/invoices") {
-      const from = Number(params.get("created[gte]"));
-      const to = Number(params.get("created[lt]") ?? Infinity);
-
-      if (from <= world.invoicesDownAt && world.invoicesDownAt < to) {
-        return Response.json({}, { status: 500 });
-      }
-
-      const listed = world.invoices
-        .map((invoice) => ({ created: NOW_S, ...invoice }))
-        .filter(({ created }) => created >= from && created < to);
+      world.invoiceReads += 1;
+      const asked = params.get("subscription");
 
       return Response.json({
-        data: listed.map(({ created, id: invoice, reason, subscription }) => ({
-          amount_paid: 900,
-          billing_reason: reason,
-          created,
-          currency: "usd",
-          customer_email: "ada@example.com",
-          id: invoice,
-          livemode: true,
-          parent: { subscription_details: { metadata: { product: "acme" }, subscription } },
-          payments: { data: [{ payment: { payment_intent: `pi_${invoice}` } }] },
-        })),
+        data: world.invoices
+          .filter(({ subscription }) => subscription === asked)
+          .map(({ id: invoice, reason, status, subscription }) => ({
+            amount_paid: 900,
+            billing_reason: reason,
+            created: NOW_S,
+            currency: "usd",
+            customer_email: "ada@example.com",
+            id: invoice,
+            livemode: true,
+            parent: { subscription_details: { metadata: { product: "acme" }, subscription } },
+            payments: { data: [{ payment: { payment_intent: `pi_${invoice}` } }] },
+            status,
+          })),
         has_more: false,
       });
     }
@@ -229,9 +235,29 @@ const onlyOrder = () => {
   return order;
 };
 
-const keptSessions = () => store.listOrders().map((o) => o.sessionId);
+const owedEachMonth = () => {
+  openShop({ delivery: "Email the new issue", subscription: SUBSCRIPTION });
 
-const renewalsReadTo = () => Math.max(...Object.values(store.ordersCursor()?.renewalsByKey ?? {}));
+  const world = fakeWorld([
+    subscribed("cs_ada", { metadata: { delivery: "Email the new issue", product: "acme" } }),
+  ]);
+
+  world.subscriptions.push({ cancel_at: null, id: "sub_cs_ada", status: "active" });
+  world.invoices.push({
+    id: "in_first",
+    reason: "subscription_create",
+    status: "paid",
+    subscription: "sub_cs_ada",
+  });
+
+  const renew = (id: string, status = "paid") => {
+    world.invoices.push({ id, reason: "subscription_cycle", status, subscription: "sub_cs_ada" });
+  };
+
+  return { renew, world };
+};
+
+const keptSessions = () => store.listOrders().map((o) => o.sessionId);
 
 const cards = () =>
   store
@@ -408,125 +434,58 @@ describe("a subscription", () => {
   });
 
   it("cards the founder for each renewal they owe a delivery, once, and for no first payment", async () => {
-    openShop({ delivery: "Email the new issue", subscription: SUBSCRIPTION });
-
-    const world = fakeWorld([
-      subscribed("cs_ada", {
-        metadata: { delivery: "Email the new issue", product: "acme" },
-      }),
-    ]);
-
-    world.invoices.push(
-      { id: "in_first", reason: "subscription_create", subscription: "sub_cs_ada" },
-      { id: "in_second", reason: "subscription_cycle", subscription: "sub_cs_ada" },
-      { id: "in_foreign", reason: "subscription_cycle", subscription: "sub_other" },
-    );
+    const { renew, world } = owedEachMonth();
+    renew("in_second");
+    renew("in_third");
     await pumpOrders(NOW, "read");
     await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
 
-    assert.deepEqual(
-      store.listOrders().map((o) => o.sessionId),
-      ["cs_ada", "in_second"],
-    );
-    assert.deepEqual(cardTitles(), ["deliver it", "deliver it"]);
+    assert.deepEqual(keptSessions(), ["cs_ada", "in_second", "in_third"]);
+    assert.deepEqual(cardTitles(), ["deliver it", "deliver it", "deliver it"]);
     assert.equal(world.mails.length, 1);
   });
 
-  it("still cards a renewal paid while IdleBiz was closed for months, its buyer's first order too", async () => {
-    openShop({ delivery: "Email the new issue", subscription: SUBSCRIPTION });
-    const tags = { metadata: { delivery: "Email the new issue", product: "acme" } };
-    const world = fakeWorld([subscribed("cs_ada", tags)]);
+  it("reads its invoices again only once there is a new one, checkouts unread or not", async () => {
+    const { renew, world } = owedEachMonth();
     await pumpOrders(NOW, "read");
+    await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
+    assert.equal(world.invoiceReads, 1);
 
-    world.sessions.push(subscribed("cs_bo", { ...tags, created: NOW_S + DAY_S }));
-    world.invoices.push(
-      {
-        created: NOW_S + 30 * DAY_S,
-        id: "in_ada",
-        reason: "subscription_cycle",
-        subscription: "sub_cs_ada",
-      },
-      {
-        created: NOW_S + 31 * DAY_S,
-        id: "in_bo",
-        reason: "subscription_cycle",
-        subscription: "sub_cs_bo",
-      },
-    );
+    renew("in_second");
+    world.checkoutsAnswer = 500;
     await pumpOrders(NOW + 200 * DAY_S * 1000, "read");
-
-    assert.deepEqual(
-      store
-        .listOrders()
-        .map((o) => o.sessionId)
-        .toSorted(),
-      ["cs_ada", "cs_bo", "in_ada", "in_bo"],
-    );
+    assert.deepEqual(keptSessions(), ["cs_ada", "in_second"]);
+    assert.equal(world.invoiceReads, 2);
   });
 
-  it("reads renewals again from where it was while one could not be kept", async () => {
-    openShop({ delivery: "Email the new issue", subscription: SUBSCRIPTION });
+  it("keeps reading while an invoice may still be paid, though a later one was", async () => {
+    const { renew, world } = owedEachMonth();
+    renew("in_declined", "open");
+    renew("in_third");
+    await pumpOrders(NOW, "read");
+    assert.deepEqual(keptSessions(), ["cs_ada", "in_third"]);
 
-    const world = fakeWorld([
-      subscribed("cs_ada", { metadata: { delivery: "Email the new issue", product: "acme" } }),
-    ]);
+    for (const invoice of world.invoices) {
+      invoice.status = "paid";
+    }
 
+    await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
+    assert.deepEqual(keptSessions(), ["cs_ada", "in_third", "in_declined"]);
+  });
+
+  it("reads its invoices again after a renewal could not be kept", async () => {
+    const { renew } = owedEachMonth();
     await pumpOrders(NOW, "read");
 
-    world.invoices.push({
-      created: NOW_S + 30 * DAY_S,
-      id: "in_ada",
-      reason: "subscription_cycle",
-      subscription: "sub_cs_ada",
-    });
+    renew("in_second");
     rmSync(tasksDir(), { force: true, recursive: true });
     const undo = refuseWritesUnder(tasksDir());
-    await pumpOrders(NOW + 200 * DAY_S * 1000, "read");
-    assert.ok(renewalsReadTo() <= NOW_S + 30 * DAY_S);
+    await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
+    assert.deepEqual(keptSessions(), ["cs_ada"]);
 
     undo();
-    await pumpOrders(NOW + 201 * DAY_S * 1000, "read");
-    assert.deepEqual(
-      store.listOrders().map((o) => o.sessionId),
-      ["cs_ada", "in_ada"],
-    );
-    assert.ok(renewalsReadTo() > NOW_S + 30 * DAY_S);
-  });
-
-  it("catches up a few stretches a beat, keeping what it read before one Stripe fails on", async () => {
-    openShop({ delivery: "Email the new issue", subscription: SUBSCRIPTION });
-
-    const world = fakeWorld([
-      subscribed("cs_ada", { metadata: { delivery: "Email the new issue", product: "acme" } }),
-    ]);
-
-    await pumpOrders(NOW, "read");
-
-    for (const day of [10, 150]) {
-      world.invoices.push({
-        created: NOW_S + day * DAY_S,
-        id: `in_${day}`,
-        reason: "subscription_cycle",
-        subscription: "sub_cs_ada",
-      });
-    }
-
-    const reopened = NOW + 200 * DAY_S * 1000;
-    world.invoicesDownAt = NOW_S + 45 * DAY_S;
-    await pumpOrders(reopened, "read");
-    assert.deepEqual(keptSessions(), ["cs_ada", "in_10"]);
-    assert.ok(renewalsReadTo() > NOW_S + 20 * DAY_S && renewalsReadTo() <= world.invoicesDownAt);
-
-    world.invoicesDownAt = -1;
-    await pumpOrders(reopened + CHECKOUTS_READ_MS, "read");
-    assert.deepEqual(keptSessions(), ["cs_ada", "in_10"]);
-
-    for (const beat of [2, 3, 4]) {
-      await pumpOrders(reopened + beat * CHECKOUTS_READ_MS, "read");
-    }
-
-    assert.deepEqual(keptSessions(), ["cs_ada", "in_10", "in_150"]);
-    assert.ok(renewalsReadTo() > NOW_S + 199 * DAY_S);
+    await pumpOrders(NOW + 2 * CHECKOUTS_READ_MS, "read");
+    assert.deepEqual(keptSessions(), ["cs_ada", "in_second"]);
   });
 
   it("stops at the end of its period once its product retires", async () => {

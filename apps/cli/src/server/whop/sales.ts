@@ -80,7 +80,12 @@ const standingOf = (row: z.infer<typeof MembershipSchema>): SubscriptionStanding
       ? (row.current_period_end ?? row.canceled_at ?? null)
       : null;
 
-  return { endsAt: ends === null ? null : Date.parse(ends), id: row.id, status: row.status };
+  return {
+    endsAt: ends === null ? null : Date.parse(ends),
+    id: row.id,
+    latestInvoice: null,
+    status: row.status,
+  };
 };
 
 /** Where each buyer's access to `whopProductId` stands, ended ones included; a checkout nobody paid is left out. */
