@@ -19,9 +19,9 @@ const SURFACES = {
   },
 } satisfies Record<Surface, { start: string; url: string }>;
 
-const USAGE = `pnpm prove --list             the feature map: every flow, its surface, route and files
-pnpm prove <flow> [flow...]   drive those flows in Chromium
-pnpm prove --all              drive every flow
+const USAGE = `pnpm e2e --list             the feature map: every flow, its surface, route and files
+pnpm e2e <flow> [flow...]   drive those flows in Chromium
+pnpm e2e --all              drive every flow
 
 Evidence lands in .evidence/<flow>/: before.png, after.png, a11y.txt, result.json.
 Landing flows need \`${SURFACES.landing.start}\` (on PORT, when set).
@@ -49,13 +49,13 @@ const openChromium = async () => {
     return await chromium.launch(executablePath === undefined ? {} : { executablePath });
   } catch (error) {
     throw new Error(
-      `could not launch Chromium: run \`pnpm exec playwright install chromium\`, or point PROVE_CHROMIUM at a Chromium binary`,
+      `could not launch Chromium: run \`pnpm exec playwright install chromium\`, or point E2E_CHROMIUM at a Chromium binary`,
       { cause: error },
     );
   }
 };
 
-const prove = async (browser: Browser, name: FlowName) => {
+const runFlow = async (browser: Browser, name: FlowName) => {
   const flow: Flow = FLOWS[name];
   const { start, url } = SURFACES[flow.surface];
   const dir = path.join(EVIDENCE_DIR, name);
@@ -115,13 +115,13 @@ const prove = async (browser: Browser, name: FlowName) => {
   return result;
 };
 
-const proveEach = async (names: readonly FlowName[]) => {
+const runEach = async (names: readonly FlowName[]) => {
   const browser = await openChromium();
   let allPassed = true;
 
   try {
     for (const name of names) {
-      const { consoleErrors, durationMs, error, passed } = await prove(browser, name);
+      const { consoleErrors, durationMs, error, passed } = await runFlow(browser, name);
 
       allPassed &&= passed;
       process.stdout.write(
@@ -172,7 +172,7 @@ const main = async () => {
     return 2;
   }
 
-  return (await proveEach(names.filter(isFlowName))) ? 0 : 1;
+  return (await runEach(names.filter(isFlowName))) ? 0 : 1;
 };
 
 process.exitCode = await main();

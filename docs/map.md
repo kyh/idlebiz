@@ -26,8 +26,8 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   menu-bar item, `tray-ax.ts`, signed by throwaway identities, `test-identity.ts`, on a keychain of
   its own, `update-keychain.ts`; both on `packaged-app.ts`, which launches the .app and reads its
   processes), the dev supervisor (`dev.ts`) and `devkill.sh`.
-- `scripts/prove` — `pnpm prove`: the flows (`flows.ts`) and what drives them in Chromium and
-  writes `.evidence/` (`prove.ts`).
+- `scripts/e2e` — `pnpm e2e`: the flows (`flows.ts`) and what drives them in Chromium and
+  writes `.evidence/` (`run.ts`).
 - `env.ts` in `apps/cli/src`, `apps/desktop/src/shell`, `apps/desktop/scripts`, `apps/web/src/lib`,
   `apps/web/scripts`, `packages/agent-driver/src`, `packages/sandbox/src` and `scripts` — the only
   readers of `process.env`, one per runtime; `packages/test-support/src/env.ts` stubs it for tests.

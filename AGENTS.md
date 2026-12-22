@@ -143,8 +143,8 @@ elsewhere in this repo wins.
 - **A function that owes a named shape or a union says so in its return type**; any other is
   inferred. `satisfies` pins a value whose narrow type is read later. A switch naming every case ends in `default: return unreachable(x)`.
 - **Tests are node tests of substantial logic only** (`node --test`, `node:assert/strict`): no
-  component tests, no e2e suite, no vitest. Screen logic lives in a `.ts` beside it.
-  `practices-testing` says how. `pnpm prove` keeps screenshots of a change, never gates one.
+  component tests, no vitest. Screen logic lives in a `.ts` beside it.
+  `practices-testing` says how. `pnpm e2e` is the end-to-end tests, run by hand, never in CI.
 - **Tests run the real thing**: requests go through strict MSW (`test-support/network.ts`), spies
   only observe, waits are on signals, each `.test.ts` sits beside its subject. Packages export
   entrypoints by name, never `./*`. Suites pass as root in a container: a refused write is a path
@@ -295,18 +295,18 @@ agent-browser eval 'window.__game.scene.start("office")'
 agent-browser eval 'window.__game.loop.step(performance.now())'
 ```
 
-**Keep evidence.** `pnpm prove <flow>` drives a screen in Chromium and writes `.evidence/<flow>/`
+**Test it end to end.** `pnpm e2e <flow>` drives a screen in Chromium and writes `.evidence/<flow>/`
 (`before.png`, `after.png`, `a11y.txt`, `result.json`), which the PR cites; `--list` is the map,
 `--all` runs each. It needs `pnpm dev:web` (`PORT` moves both) or `pnpm dev:browser` on an empty
-root already up, and `PROVE_CHROMIUM` where Playwright's own is missing. It is no gate: CI skips it.
-Changed a screen with no flow? Add one to `scripts/prove/flows.ts`.
+root already up, and `E2E_CHROMIUM` where Playwright's own is missing. It runs locally, not in CI.
+Changed a screen with no flow? Add one to `scripts/e2e/flows.ts`.
 
-| Surface                                | How to reach it                                              | CLI needed? |
-| -------------------------------------- | ------------------------------------------------------------ | ----------- |
-| `apps/web` landing                     | `pnpm dev:web`, `pnpm prove landing-…`                       | no          |
-| Onboarding (first screens)             | `pnpm dev:browser` on an empty root, `pnpm prove founding-…` | no          |
-| Office, HUD, dialogue, teams, products | finish onboarding                                            | **yes**     |
-| The same, on the stand-in model        | `IDLEBIZ_STAND_IN=1 pnpm dev:browser` on a Mac               | no          |
+| Surface                                | How to reach it                                            | CLI needed? |
+| -------------------------------------- | ---------------------------------------------------------- | ----------- |
+| `apps/web` landing                     | `pnpm dev:web`, `pnpm e2e landing-…`                       | no          |
+| Onboarding (first screens)             | `pnpm dev:browser` on an empty root, `pnpm e2e founding-…` | no          |
+| Office, HUD, dialogue, teams, products | finish onboarding                                          | **yes**     |
+| The same, on the stand-in model        | `IDLEBIZ_STAND_IN=1 pnpm dev:browser` on a Mac             | no          |
 
 Founding is a real run (`server/agents/onboarding.ts`) and founds nothing with no hires back, so
 the third row is a hard gate. There is no seeded save.
@@ -355,7 +355,7 @@ apps/cli/       idlebiz: main (src/server/), company verbs (src/commands/), dev 
 apps/web/       landing page (Next.js on Vercel)
 packages/       domain (shared vocabulary), contract (page API), agent-driver (ACP runtime),
                 sandbox (Seatbelt), px-kit (pixel UI kit)
-scripts/        prove (evidence of what a player sees)
+scripts/        e2e (end-to-end tests of what a player sees)
 .agents/skills/ practices-* (the upstream practice behind each convention)
 ```
 

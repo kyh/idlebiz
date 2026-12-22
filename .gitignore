@@ -7,7 +7,7 @@ node_modules
 coverage
 test-results/
 
-# what pnpm prove saw
+# what pnpm e2e saw
 .evidence/
 
 # build output

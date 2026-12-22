@@ -16,7 +16,7 @@
     "format": "oxfmt --check",
     "format:fix": "oxfmt --write",
     "knip": "knip",
-    "prove": "node scripts/prove/prove.ts",
+    "e2e": "node scripts/e2e/run.ts",
     "smoke:desktop": "pnpm -F @repo/desktop package && pnpm -F @repo/desktop smoke",
     "smoke:update": "pnpm -F @repo/desktop smoke:update",
     "typecheck": "tsc --noEmit -p scripts && turbo run typecheck",

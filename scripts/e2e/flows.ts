@@ -3,7 +3,7 @@ import type { Locator, Page } from "playwright";
 /** Where a flow runs: the landing page, or the office page in a browser. */
 export type Surface = "landing" | "office";
 
-/** One feature an agent can reach, and the words on screen that prove it worked. */
+/** One feature an agent can reach, and the words on screen that show it worked. */
 export interface Flow {
   readonly summary: string;
   readonly surface: Surface;
@@ -50,7 +50,7 @@ const skipToTheIntrosEnd = async (page: Page) => {
   return await see(page, "Real usage, too.");
 };
 
-/** Every flow `pnpm prove` can drive, by name. `pnpm prove --list` prints this map. */
+/** Every flow `pnpm e2e` can drive, by name. `pnpm e2e --list` prints this map. */
 export const FLOWS = {
   "founding-cli-check": {
     files: [`${ONBOARDING}/auth-step.tsx`, "apps/desktop/src/renderer/hooks/use-auth-flow.ts"],
