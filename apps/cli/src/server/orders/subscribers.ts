@@ -12,7 +12,9 @@ import { raiseDelivery, raiseOrderCard } from "./card.ts";
 import { orderIdOf, renews, runsAt } from "./order.ts";
 import type { LinkOrder, OrderSubscription } from "./order.ts";
 
-const LATE_PAYMENT_MS = 60 * 24 * 3_600_000;
+const DAY_MS = 24 * 3_600_000;
+const LATE_PAYMENT_MS = 60 * DAY_MS;
+const RENEWALS_SPAN_MS = 30 * DAY_MS;
 
 type Subscriber = LinkOrder & { subscription: OrderSubscription };
 
@@ -138,50 +140,30 @@ const renewalsFrom = (readTo: number | undefined, owed: readonly LinkOrder[]) =>
     ? Math.min(...owed.map((order) => order.createdAt))
     : readTo * 1000 - LATE_PAYMENT_MS;
 
-const noteRenewalsRead = (reader: string) => {
+const noteRenewalsRead = (reader: string, readTo: number) => {
   const cursor = store.ordersCursor();
   const checkoutsReadTo = cursor?.byKey[reader];
 
   if (cursor && checkoutsReadTo !== undefined) {
+    const next = Math.min(checkoutsReadTo, Math.floor(readTo / 1000));
+
     store.setOrdersCursor({
       ...cursor,
-      renewalsByKey: { ...cursor.renewalsByKey, [reader]: checkoutsReadTo },
+      renewalsByKey: {
+        ...cursor.renewalsByKey,
+        [reader]: Math.max(cursor.renewalsByKey?.[reader] ?? 0, next),
+      },
     });
   }
 };
 
-const takeRenewals = async (key: string) => {
-  const owed = new Map(
-    subscribers().flatMap((order) =>
-      order.livemode && order.delivery !== null
-        ? [[order.subscription.id, { delivery: order.delivery, first: order }] as const]
-        : [],
-    ),
-  );
+type Owed = ReadonlyMap<string, { delivery: string; first: Subscriber }>;
 
-  if (owed.size === 0 || isTestKey(key)) {
-    return;
-  }
-
-  const reader = readerOf(key);
-
-  const since = renewalsFrom(
-    store.ordersCursor()?.renewalsByKey?.[reader],
-    [...owed.values()].map(({ first }) => first),
-  );
-
-  const read = await answeringStripe("renewals", () => paidInvoices(key, since));
-
-  if (read.kind !== "ok") {
-    report("renewals", new Error(`Stripe's paid invoices could not be read: ${read.reason}`));
-
-    return;
-  }
-
+const keepRenewals = (invoices: readonly PaidInvoice[], owed: Owed) => {
   const kept = new Set(store.listOrders().map((o) => o.sessionId));
   let allKept = true;
 
-  for (const invoice of read.value) {
+  for (const invoice of invoices) {
     const owes = owed.get(invoice.parent?.subscription_details?.subscription ?? "");
 
     if (
@@ -200,8 +182,46 @@ const takeRenewals = async (key: string) => {
     }
   }
 
-  if (allKept) {
-    noteRenewalsRead(reader);
+  return allKept;
+};
+
+const takeRenewals = async (key: string, now: number) => {
+  const owed: Owed = new Map(
+    subscribers().flatMap((order) =>
+      order.livemode && order.delivery !== null
+        ? [[order.subscription.id, { delivery: order.delivery, first: order }] as const]
+        : [],
+    ),
+  );
+
+  if (owed.size === 0 || isTestKey(key)) {
+    return;
+  }
+
+  const reader = readerOf(key);
+
+  let from = renewalsFrom(
+    store.ordersCursor()?.renewalsByKey?.[reader],
+    [...owed.values()].map(({ first }) => first),
+  );
+
+  while (from < now) {
+    const to = from + RENEWALS_SPAN_MS;
+    const span = { from, to: to < now ? to : null };
+    const read = await answeringStripe("renewals", () => paidInvoices(key, span));
+
+    if (read.kind !== "ok") {
+      report("renewals", new Error(`Stripe's paid invoices could not be read: ${read.reason}`));
+
+      return;
+    }
+
+    if (!keepRenewals(read.value, owed)) {
+      return;
+    }
+
+    noteRenewalsRead(reader, Math.min(to, now));
+    from = to;
   }
 };
 
@@ -210,7 +230,7 @@ const takeRenewals = async (key: string) => {
  * buyer whose subscription renewed. A subscription the product serves by itself needs nothing
  * here: its server asks Stripe. Reads nothing while the company has sold none.
  */
-export const readSubscribers = async () => {
+export const readSubscribers = async (now: number) => {
   const key = getSecret(STRIPE_SECRET_KEY);
 
   if (key === null || subscribers().length === 0) {
@@ -218,7 +238,7 @@ export const readSubscribers = async () => {
   }
 
   await readStandings(key);
-  await takeRenewals(key);
+  await takeRenewals(key, now);
 };
 
 const cardToStop = (order: Subscriber, why: string) => {

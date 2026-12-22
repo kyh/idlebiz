@@ -170,11 +170,23 @@ const InvoicePageSchema = z.object({ data: z.array(InvoiceSchema), has_more: z.b
 
 const INVOICE_PAGES = 100;
 
-/** Every invoice paid on the account, created since `since` when it is named. Throws as `stripeGet` does. */
-export const paidInvoices = (key: string, since: number | null): Promise<PaidInvoice[]> =>
+/** When invoices were made, in ms: `from` on, and before `to`, null for no end. */
+export interface InvoiceSpan {
+  from: number;
+  to: number | null;
+}
+
+const createdIn = ({ from, to }: InvoiceSpan) =>
+  `&created[gte]=${Math.floor(from / 1000)}${to === null ? "" : `&created[lt]=${Math.floor(to / 1000)}`}`;
+
+/**
+ * Every paid invoice on the account, or those made in `span` when it is named. Throws as
+ * `stripeGet` does, and when they are more than it reads at once.
+ */
+export const paidInvoices = (key: string, span: InvoiceSpan | null): Promise<PaidInvoice[]> =>
   everyPage(
     key,
-    `/v1/invoices?status=paid&expand[]=data.payments${since === null ? "" : `&created[gte]=${Math.floor(since / 1000)}`}`,
+    `/v1/invoices?status=paid&expand[]=data.payments${span === null ? "" : createdIn(span)}`,
     INVOICE_PAGES,
     InvoicePageSchema,
   );

@@ -614,7 +614,7 @@ export const pumpOrders = async (now: number, beat: OrderBeat) => {
 
   if (beat === "read") {
     await takePaidCheckouts(now);
-    await readSubscribers();
+    await readSubscribers(now);
   }
 
   if (beat !== "price") {

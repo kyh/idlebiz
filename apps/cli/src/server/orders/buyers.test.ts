@@ -53,6 +53,7 @@ const fakeWorld = (sessions: CheckoutSession[]) => {
     cancelAnswer: 200,
     cancelled: new Array<string>(),
     invoices: new Array<Invoice>(),
+    invoicesDownAt: -1,
     mailAnswer: 200,
     mails: new Array<Mail>(),
     opened: new Array<string>(),
@@ -96,10 +97,15 @@ const fakeWorld = (sessions: CheckoutSession[]) => {
 
     if (pathname === "/v1/invoices") {
       const from = Number(params.get("created[gte]"));
+      const to = Number(params.get("created[lt]") ?? Infinity);
+
+      if (from <= world.invoicesDownAt && world.invoicesDownAt < to) {
+        return Response.json({}, { status: 500 });
+      }
 
       const listed = world.invoices
         .map((invoice) => ({ created: NOW_S, ...invoice }))
-        .filter(({ created }) => created >= from);
+        .filter(({ created }) => created >= from && created < to);
 
       return Response.json({
         data: listed.map(({ created, id: invoice, reason, subscription }) => ({
@@ -222,6 +228,10 @@ const onlyOrder = () => {
 
   return order;
 };
+
+const keptSessions = () => store.listOrders().map((o) => o.sessionId);
+
+const renewalsReadTo = () => Math.max(...Object.values(store.ordersCursor()?.renewalsByKey ?? {}));
 
 const cards = () =>
   store
@@ -462,8 +472,6 @@ describe("a subscription", () => {
     ]);
 
     await pumpOrders(NOW, "read");
-    const readTo = store.ordersCursor()?.renewalsByKey;
-    assert.ok(readTo !== undefined);
 
     world.invoices.push({
       created: NOW_S + 30 * DAY_S,
@@ -474,7 +482,7 @@ describe("a subscription", () => {
     rmSync(tasksDir(), { force: true, recursive: true });
     const undo = refuseWritesUnder(tasksDir());
     await pumpOrders(NOW + 200 * DAY_S * 1000, "read");
-    assert.deepEqual(store.ordersCursor()?.renewalsByKey, readTo);
+    assert.ok(renewalsReadTo() <= NOW_S + 30 * DAY_S);
 
     undo();
     await pumpOrders(NOW + 201 * DAY_S * 1000, "read");
@@ -482,7 +490,36 @@ describe("a subscription", () => {
       store.listOrders().map((o) => o.sessionId),
       ["cs_ada", "in_ada"],
     );
-    assert.notDeepEqual(store.ordersCursor()?.renewalsByKey, readTo);
+    assert.ok(renewalsReadTo() > NOW_S + 200 * DAY_S);
+  });
+
+  it("catches up a stretch at a time, keeping what it read before one Stripe fails on", async () => {
+    openShop({ delivery: "Email the new issue", subscription: SUBSCRIPTION });
+
+    const world = fakeWorld([
+      subscribed("cs_ada", { metadata: { delivery: "Email the new issue", product: "acme" } }),
+    ]);
+
+    await pumpOrders(NOW, "read");
+
+    for (const month of [1, 5]) {
+      world.invoices.push({
+        created: NOW_S + month * 30 * DAY_S,
+        id: `in_${month}`,
+        reason: "subscription_cycle",
+        subscription: "sub_cs_ada",
+      });
+    }
+
+    world.invoicesDownAt = NOW_S + 100 * DAY_S;
+    await pumpOrders(NOW + 200 * DAY_S * 1000, "read");
+    assert.deepEqual(keptSessions(), ["cs_ada", "in_1"]);
+    assert.ok(renewalsReadTo() > NOW_S + 60 * DAY_S && renewalsReadTo() <= world.invoicesDownAt);
+
+    world.invoicesDownAt = -1;
+    await pumpOrders(NOW + 201 * DAY_S * 1000, "read");
+    assert.deepEqual(keptSessions(), ["cs_ada", "in_1", "in_5"]);
+    assert.ok(renewalsReadTo() > NOW_S + 200 * DAY_S);
   });
 
   it("stops at the end of its period once its product retires", async () => {

@@ -23,6 +23,7 @@ import {
 import { freshSave } from "../test-support/save.ts";
 import * as store from "../store/store.ts";
 import { callTool } from "./index.ts";
+import { openUnlockPage } from "../orders/unlock-page.ts";
 import { stripeAccess, stripePaymentLink } from "../stripe/links.ts";
 import { answerFetch, interceptNetwork } from "../test-support/network.ts";
 
@@ -93,13 +94,17 @@ const landingRun = () => {
   const hostsAsked: string[] = [];
   const opened: string[] = [];
 
+  const letIn = (url: string) => {
+    opened.push(url);
+
+    return new Response("home");
+  };
+
+  answerFetch((url: string) => (url.startsWith(UNLOCK) ? letIn(url) : undefined));
+
   const ctx: RunContext = {
     ...run.ctx,
-    openUnlockPage: (url) => {
-      opened.push(url);
-
-      return Promise.resolve({ kind: "opens" });
-    },
+    openUnlockPage,
     productionHosts: (_binding, token) => {
       hostsAsked.push(token);
 
@@ -963,25 +968,22 @@ describe("create_payment_link", () => {
 
   it("refuses a landing page that would not let a buyer in, before the founder is asked", async () => {
     const { ctx, asked, stripe } = landingRun();
-    const tried: [string, boolean][] = [];
+    const tried: string[] = [];
 
-    const shut: RunContext = {
-      ...ctx,
-      openUnlockPage: (url, paid) => {
-        tried.push([url, paid]);
+    answerFetch((url: string) => {
+      tried.push(url);
 
-        return Promise.resolve({ kind: "broken", why: "it answers 404" });
-      },
-    };
+      return new Response(null, { status: 404 });
+    });
 
-    const answer = await answerText(shut, "create_payment_link", {
+    const answer = await answerText(ctx, "create_payment_link", {
       ...PAID_PAGE,
       afterPaymentUrl: UNLOCK,
     });
 
     assert.ok(answer.startsWith(`${UNLOCK} would not let a buyer in`));
     assert.ok(answer.includes("it answers 404"));
-    assert.deepEqual(tried, [[`${UNLOCK}?session_id=cs_live_idlebizcheck`, false]]);
+    assert.deepEqual(tried, [`${UNLOCK}?session_id=cs_live_idlebizcheck`]);
     assert.deepEqual(asked, []);
     assert.deepEqual(stripe, []);
   });
