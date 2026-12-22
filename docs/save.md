@@ -72,8 +72,10 @@ The company's knowledge is its library, `shared/library/` in the company workspa
 (`libraryDir` in `server/paths.ts`, read by `server/company/library.ts`): markdown every run reads and
 writes as plain files, up to two folders deep (`LibraryPathSchema`, `@repo/domain/library`). Two
 files are the company's identity and direction: `brand.md` (offer, audience, voice) and `plan.md`
-(milestones as a `- [ ]` checklist), both the lead's to keep. Every run's task opens with the
-library's file list and those two in full, cut at 4 KiB each (`libraryPreamble` in
+(milestones as a `- [ ]` checklist), both the lead's to keep. A third, `founder.md`, is what the
+founder brings (who they can reach, their accounts, what they know), asked at the founding, where
+it may be left blank; a company founded without it gets it from a note titled "Founder". Every
+run's task opens with the library's file list and those three in full, cut at 4 KiB each (`libraryPreamble` in
 `server/prompts/library.ts`), and the standing instructions say how the team uses it. The page's
 Company panel lists the files, shows one, tracks the plan's progress (`planProgress`) and adds the
 founder's notes, which land under a new name, never over a file, marked "From the founder" (a mark

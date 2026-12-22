@@ -62,7 +62,7 @@ Paths are short: `server/…` and `commands/…` are under `apps/cli/src/`, `ren
 - **The policy is data, retuned by replay.** Steering goes in the policy, never into prompts as
   advice; briefs carry the ledger as facts.
 - **Prose a run reads lives in `server/prompts/`.** The store and scheduler author no text.
-- **The library is the company's memory**: `brand.md` and `plan.md` open every task; the rest is
+- **The library is the company's memory**: `founder.md`, `brand.md` and `plan.md` open every task; the rest is
   shared research. Plain files runs write, not a tool, and main reads only plain files there.
 - **What only a human can do is an action card**: agents propose the step rather than stall.
 - **The company mails as itself, from one address the founder owns**: every mail is held whole

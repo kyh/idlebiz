@@ -10,11 +10,12 @@ import {
   listLibrary,
   readLibraryFile,
 } from "./library.ts";
-import { libraryDir, sharedDir } from "../paths.ts";
+import { companyDir, libraryDir, sharedDir } from "../paths.ts";
 import { RefusalError } from "../refusal.ts";
-import { tempSave } from "../test-support/save.ts";
+import { foundAcme, freshSave } from "../test-support/save.ts";
+import { libraryPreamble } from "../prompts/library.ts";
 
-const root = tempSave();
+const root = freshSave();
 
 const write = (rel: string, text: string) => {
   const file = path.join(libraryDir(), rel);
@@ -111,7 +112,23 @@ describe("libraryView and libraryBrief", () => {
     const brief = libraryBrief();
     assert.equal(brief.brand?.text, "We are Acme.");
     assert.equal(brief.plan, null);
+    assert.equal(brief.founder, null);
     assert.deepEqual(brief.entries, ["brand.md", "notes.md"]);
+  });
+});
+
+describe("what the founder brings", () => {
+  it("reaches every run in full once the company is founded with it, and says so when it is not", () => {
+    rmSync(companyDir(), { force: true, recursive: true });
+    foundAcme([], { background: "Runs a woodworking Discord." });
+    const told = libraryPreamble(libraryDir(), libraryBrief());
+    assert.match(
+      told,
+      /<founder\.md>\n# Kai\n\n_From the founder\._\n\nRuns a woodworking Discord\./u,
+    );
+
+    rmSync(libraryDir(), { recursive: true });
+    assert.match(libraryPreamble(libraryDir(), libraryBrief()), /founder\.md: none yet\./u);
   });
 });
 
