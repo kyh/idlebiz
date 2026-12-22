@@ -155,7 +155,7 @@ const ProductCard = ({
           <ConfirmLink
             label="retire"
             confirmLabel="retire it"
-            title="Archive it under retired/, switch off its payment links and free its budget"
+            title="Archive it under retired/, switch off its payment links, stop its subscriptions renewing and free its budget"
             className="ml-auto"
             onConfirm={retire}
           />

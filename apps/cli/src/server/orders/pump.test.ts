@@ -833,10 +833,11 @@ describe("the order pump", () => {
       { kind: "unreadable", listingId: "gone", sessionId: "cs_lost_listing" },
     ]);
     const cards = orderCards();
-    assert.equal(cards.length, 2);
+    assert.equal(cards.length, 3);
     assert.ok(
       new Set(cards.map((t) => t.title)).isSupersetOf(
         new Set([
+          "Buyers wait for the company's email",
           `Order ${orderIdOf("cs_lost_listing").slice(0, 8)}: IdleBiz cannot send it`,
           `Order ${orderIdOf("cs_delivered").slice(0, 8)}: deliver it`,
         ]),
@@ -861,7 +862,7 @@ describe("the order pump", () => {
     world.sessions.push(memo("cs_after", { created: NOW_S + 60 }));
     await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
     assert.partialDeepStrictEqual(store.listOrders().at(-1), { productId, sessionId: "cs_after" });
-    assert.equal(orderCards().length, 3);
+    assert.equal(orderCards().length, 4);
   });
 
   it("keeps each key's place, so a live sale paid while a test key was saved is still taken", async () => {

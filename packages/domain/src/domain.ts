@@ -157,7 +157,13 @@ export const OrderCardSubjectSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("link-left-on"), linkId: z.string().min(1) }),
   z.object({
     kind: z.literal("pump"),
-    reason: z.enum(["no-printful-token", "no-live-key", "unreadable-checkouts", "missed"]),
+    reason: z.enum([
+      "no-printful-token",
+      "no-live-key",
+      "no-email",
+      "unreadable-checkouts",
+      "missed",
+    ]),
   }),
 ]);
 

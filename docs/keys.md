@@ -147,8 +147,8 @@ puts nothing live. A retired product's database stays on the founder's Neon acco
 payment link with the founder's own key (`server/stripe/links.ts`), tagging each payment for its
 product and a named revenue bet on it, open or measuring, and the link alone with the `delivery`
 its buyers are owed, which Stripe copies onto each checkout. It keeps each link it makes under
-`links/`. The action signed is `payment link "<name>" at $<amount> on <product> for bet <slug>
-delivering "<delivery>" then send buyers to <url>`: the delivery is what the founder owes each
+`links/`. The action signed is `payment link "<name>" at $<amount> every <period> on <product> for bet <slug>
+delivering "<delivery>" then send buyers to <url> and email each buyer how to get it`: the delivery is what the founder owes each
 buyer and the URL is where paying buyers land, so a changed one is signed anew.
 
 - Each POST goes under an idempotency key of its fields, like `sell_print`'s, so a retry after a
@@ -161,9 +161,10 @@ buyer and the URL is where paying buyers land, so a changed one is signed anew.
 - Before the sign-off it asks Stripe whether the key still reads payment links
   (`stripeAccess`'s `link`), so a key rolled, revoked or expired since it was saved leaves a Stripe
   card instead of spending a sign-off on a call that would fail; one Stripe turns away while making
-  the link or a listing's (401/403) leaves the same card. A link with a `delivery` is refused
-  before the sign-off while the key cannot read checkout sessions (its `checkout`), since
-  that read is how each buyer reaches the founder.
+  the link or a listing's (401/403) leaves the same card. A link is refused before the sign-off while the
+  key cannot read checkout sessions (its `checkout`), since that read is how each buyer is found,
+  and a subscription while it cannot read subscriptions, invoices and the customer portal (its
+  `subscription`).
 - Its optional `afterPaymentUrl`, where each buyer lands once they have paid, must be https with
   no login or port on one of the product's verified production domains (`productionHosts` in
   `server/vercel/projects.ts`, as `sell_print`'s files), and main adds
@@ -178,7 +179,8 @@ buyer and the URL is where paying buyers land, so a changed one is signed anew.
   founder to switch off by hand.
 - A restricted key needs Write on Payment Links, Prices and Products to charge, Read on Charges
   for the revenue read and for each paid print, whose payment the order pump reads before Printful
-  is paid, Read on Checkout Sessions for the order pump and a link's `delivery`, and Write on
+  is paid, Read on Checkout Sessions for the order pump, Write on Subscriptions and Customer portal and
+  Read on Invoices to sell a subscription, and Write on
   Shipping Rates to sell a print, which `sell_print` checks with a read of all three
   (its `listing`) before it asks for the sign-off.
 - Metrics reads revenue with the same key (`stripeCredential` in `server/company/metrics.ts`), since every
@@ -274,10 +276,16 @@ Stripe, the product's site and Printful at `fetch` (`server/orders/pump.test.ts`
 - A paid session on a `create_payment_link` link (its `product` tag names a product of the
   company, live or retired, and it has no `metadata[listing]`) is kept as a `link` order and
   posted to the room, and a live one whose link names a `delivery` is carded to the founder with
-  the buyer's email and that text: nothing else reaches a buyer. One tagged with a listing this
+  the buyer's email and that text. Its buyer is then mailed how to get it
+  ([What a buyer gets](earning.md#how-a-product-earns)). One tagged with a listing this
   save no longer holds is kept as an unreadable order and carded. A card is raised before its
   order is kept, since cards dedupe by subject and the kept order is what stops the next read
   retrying.
+- Once a subscription is sold, the 30-minute read also lists each subscription link's subscriptions
+  by price (`readSubscribers` in `server/orders/subscribers.ts`), keeping on the order where it
+  stands and telling the room when one is cancelled, and, where a live one owes a `delivery`, the
+  invoices paid in the last 60 days: each renewal becomes a `link` order of its own, by the
+  invoice's id, carded like the first. A renewal wakes no lead and mails nobody.
 - What the pump cannot settle (a draft dearer than the payment less the fee, a refunded or
   disputed payment, a changed design, a refusal, a status of failed, canceled or onhold the first
   time any call reads it, a refused key once anything is sold) is an order card in the Inbox: a
@@ -312,10 +320,16 @@ the switch and paid after is kept like any other.
   link Stripe makes while its product retires is still kept, and switched off at once.
   `read_orders` and `kill_product` say where each of a retired product's links stands.
 
+- The sweep then stops each subscription a retired product still renews, at the end of the period
+  its buyer paid for (`cancel_at_period_end`), so nobody goes on paying for what nobody runs. One
+  Stripe refuses is handed to the founder on one card; while Stripe does not answer, the next
+  sweep asks again. `kill_product` refuses a product with paying subscribers: the founder retires it.
+
 **A reset** waits for each signed link Stripe is still making to be recorded and refuses a new one
 (`makingPaymentLink`), then switches off every live link not yet off before it deletes the save
-(`switchOffBeforeReset` in `server/stripe/reset-links.ts`), since nothing is left after to ship its prints or record a buyer. Its
-warning names each link Stripe left on, each paid print Printful never confirmed (but a held one
+(`switchOffBeforeReset` in `server/stripe/reset-links.ts`), since nothing is left after to ship its prints or record a buyer, and stops every
+subscription at the end of its period, listed from Stripe itself, since one bought in the last half
+hour is on no order yet. Its warning names each link Stripe left on, each subscription it would not stop, each paid print Printful never confirmed (but a held one
 whose card the founder settled), and each paid order whose card still waits on the founder (a
 delivery, one IdleBiz cannot send).
 

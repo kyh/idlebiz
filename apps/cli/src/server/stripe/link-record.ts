@@ -43,13 +43,35 @@ const LinkCoreSchema = z.object({
  */
 export type LinkCore = z.infer<typeof LinkCoreSchema>;
 
+/** How often a subscription charges its buyer again. */
+export const BillingPeriodSchema = z.enum(["month", "year"]);
+
+export type BillingPeriod = z.infer<typeof BillingPeriodSchema>;
+
+const LinkSubscriptionSchema = z.object({
+  every: BillingPeriodSchema,
+  manageUrl: z.url(),
+  priceId: z.string().min(1),
+});
+
+/**
+ * What a link that charges its buyers again each period keeps, beside what any link does:
+ * `priceId` is the recurring price every subscription it sells is on, and `manageUrl` Stripe's
+ * page where a subscriber signs in with their email to change their card or cancel.
+ */
+export type LinkSubscription = z.infer<typeof LinkSubscriptionSchema>;
+
 /** links/<id>.json: a create_payment_link link, by Stripe's id, beside the products like a listing. */
 export const ChargeLinkSchema = LinkCoreSchema.extend({
+  /** The product's page each buyer lands on once they paid; absent when the link names none. */
+  afterPayment: z.url().optional(),
   betId: z.string().nullable(),
   cents: z.number().int().positive(),
   createdAt: z.number(),
   /** What the founder hands each buyer, as the link's metadata carries it. */
   delivery: z.string().nullable(),
+  /** Absent when the link charges once. */
+  subscription: LinkSubscriptionSchema.optional(),
 });
 
 export type ChargeLink = z.infer<typeof ChargeLinkSchema>;

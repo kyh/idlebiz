@@ -56,9 +56,9 @@ evidence it is only contrarian.
       freelancer or a clumsy workaround. No competitors usually means no buyers.
 - [ ] **A way to reach them this week**: people the founder knows, a community that allows it, a
       directory, a mail to someone with a public reason to care. "Social media" is not a channel.
-- [ ] **Sellable with the tools here**: a fixed USD price paid once (create_payment_link), or a print
-      shipped in the US (sell_print). No subscription, no marketplace, no physical stock, nothing
-      that needs a licence the founder does not hold.
+- [ ] **Sellable with the tools here**: a fixed USD price paid once or every month or year
+      (create_payment_link), or a print shipped in the US (sell_print). No marketplace, no physical
+      stock, nothing that needs a licence the founder does not hold.
 - [ ] **Small enough**: a first version one or two bets can build and put in front of buyers.
 
 If two survive, take the one with the closer buyers. If none does, look again rather than soften

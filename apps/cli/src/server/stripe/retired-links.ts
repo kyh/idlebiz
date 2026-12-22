@@ -3,6 +3,7 @@ import type { Speaker } from "@repo/domain/domain";
 import { postToRoom } from "../company/room.ts";
 import { report } from "../lib/report.ts";
 import { raiseOrderCard } from "../orders/card.ts";
+import { stopRetiredSubscriptions } from "../orders/subscribers.ts";
 import * as store from "../store/store.ts";
 import { STRIPE_SECRET_KEY } from "../vault/names.ts";
 import { getSecret, hasSecret } from "../vault/vault.ts";
@@ -111,6 +112,8 @@ const sweepRetiredLinks = async () => {
   for (const held of due) {
     await switchOff(held, key);
   }
+
+  await stopRetiredSubscriptions(key);
 };
 
 const sweepReported = async (after: Promise<void>) => {
@@ -127,7 +130,8 @@ let lastSweep: Promise<void> = Promise.resolve();
 
 /**
  * Switch off, with the founder's key here in main, every payment link a retired product still
- * sells through, so it takes no new money; what it already took still counts and still ships.
+ * sells through, so it takes no new money, and stop its subscriptions renewing; what it already
+ * took still counts and still ships.
  * Retirement asks, and so does every pulse, which finishes what a quit cut short. Each sweep
  * waits for the last, so two never ask Stripe about one link at once. Never rejects.
  */

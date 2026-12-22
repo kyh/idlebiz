@@ -65,8 +65,12 @@ Paths are short: `server/…` and `commands/…` are under `apps/cli/src/`, `ren
 - **The library is the company's memory**: `founder.md`, `brand.md` and `plan.md` open every task; the rest is
   shared research. Plain files runs write, not a tool, and main reads only plain files there.
 - **What only a human can do is an action card**: agents propose the step rather than stall.
-- **The company mails as itself, from one address the founder owns**: every mail is held whole
-  for sign-off, the inbox is polled (nothing reaches main from the internet), and each mail is
+- **Everyone who pays gets what they paid for**: no link sells what nothing delivers, main opens
+  the unlock page before it is sold through and before each buyer is mailed their way back in, and
+  a retired product's subscriptions stop at the end of the period paid for. Only the founder
+  retires a product people subscribe to.
+- **The company mails as itself, from one address the founder owns**: every mail a run writes is
+  held whole for sign-off (main's own note to a buyer goes under the link's), the inbox is polled (nothing reaches main from the internet), and each mail is
   framed as its sender's words.
 - **No tool buys a domain**: it spends the founder's money and names them registrant. The team
   prices one, the founder buys it from a card, and `attach_domain` wires it.

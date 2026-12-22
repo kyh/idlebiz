@@ -13,6 +13,7 @@ import {
   sumCharges,
 } from "./metrics.ts";
 import { tempSave } from "../test-support/save.ts";
+import { PRO_LINK } from "../test-support/tools.ts";
 import { answerFetch, interceptNetwork } from "../test-support/network.ts";
 import { restoreEnv, stubEnv } from "@repo/test-support/env";
 
@@ -34,6 +35,18 @@ const charge = (id: string, amount: number, metadata: Record<string, string> = {
   livemode: true,
   metadata,
   paid: true,
+});
+
+const invoice = (id: string, intent: string) => ({
+  amount_paid: 900,
+  created: 1_700_000_000,
+  currency: "usd",
+  id,
+  livemode: true,
+  parent: {
+    subscription_details: { metadata: { bet: "pricing", product: "app" }, subscription: "s" },
+  },
+  payments: { data: [{ payment: { payment_intent: intent } }] },
 });
 
 const revenueBet = (id: string, createdAt: number): Bet => ({
@@ -310,6 +323,60 @@ describe("fetchRealMetrics reading Stripe", () => {
 
     assert.equal(versions.length, 2);
     assert.deepEqual(new Set(versions), new Set(["2025-03-31.basil"]));
+  });
+
+  it("counts a subscription's charges, which carry no tag, by the tags on its paid invoices", async () => {
+    const asked = stripe((endpoint) => {
+      if (endpoint.startsWith("/v1/invoices")) {
+        return Response.json({
+          data: endpoint.includes("starting_after=in_1")
+            ? [invoice("in_2", "pi_renewed")]
+            : [invoice("in_1", "pi_first")],
+          has_more: !endpoint.includes("starting_after"),
+        });
+      }
+
+      return Response.json({
+        data: [
+          { ...charge("ch_1", 900), payment_intent: "pi_first" },
+          { ...charge("ch_2", 900), payment_intent: "pi_renewed" },
+          { ...charge("ch_3", 500), payment_intent: "pi_other" },
+        ],
+      });
+    });
+
+    const app: Product = {
+      createdAt: 0,
+      description: "the app",
+      id: "app",
+      lastShipAt: null,
+      name: "App",
+      revenueUsd: null,
+      ships: 0,
+      users: null,
+      vercel: null,
+      workspaceDir: "/tmp/app",
+    };
+
+    const bets = [revenueBet("pricing", 0)];
+    const once = await fetchRealMetrics("subscribed", [app], bets, [PRO_LINK]);
+    assert.equal(once.productRevenue.get("app"), 0);
+    assert.ok(!asked.some((endpoint) => endpoint.startsWith("/v1/invoices")));
+
+    const snap = await fetchRealMetrics("subscribed too", [app], bets, [
+      {
+        ...PRO_LINK,
+        subscription: {
+          every: "month",
+          manageUrl: "https://billing.stripe.com/p/login/acme",
+          priceId: "price_1",
+        },
+      },
+    ]);
+
+    assert.equal(snap.revenue, 23);
+    assert.equal(snap.productRevenue.get("app"), 18);
+    assert.equal(snap.betReadings.get("pricing")?.reading, 18);
   });
 
   it("reads no users from Stripe, whose customers are not visitors", async () => {

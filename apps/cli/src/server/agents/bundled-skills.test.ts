@@ -76,7 +76,14 @@ describe("checking-who-paid", () => {
 
   it("says a paid session id unlocks for whoever holds it, and how to tie a purchase to one buyer", () => {
     assert.ok(text.includes("anyone who has one unlocks"));
-    assert.ok(text.includes("nothing may show, log or link it"));
+    assert.ok(text.includes("nothing of the product's may show, log or link it"));
     assert.ok(text.includes("`customer_details.email`"));
+  });
+
+  it("lets a paid session in however often it comes, since IdleBiz mails it, and rechecks a subscription each day", () => {
+    assert.ok(text.includes("never refuses one for having been used"));
+    assert.ok(text.includes("`?unlock=retry`"));
+    assert.ok(text.includes('const OPEN = new Set(["active", "trialing", "past_due"]);'));
+    assert.ok(text.includes("needs Subscriptions: Read beside Checkout Sessions: Read"));
   });
 });

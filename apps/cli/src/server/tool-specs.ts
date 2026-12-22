@@ -3,6 +3,7 @@ import {
   LandingPathSchema,
   MAX_LIVE_BETS_PER_PRODUCT,
   MAX_LIVE_PRODUCTS,
+  MAX_WINDOW_HOURS,
   MIN_BET_TARGET,
 } from "@repo/domain/bets";
 import { INTEGRATION_KINDS, KillReasonSchema, ProductDraftSchema } from "@repo/domain/domain";
@@ -10,7 +11,7 @@ import { DomainNameSchema } from "./vercel/domains.ts";
 import { EnvNameSchema } from "./vercel/env-name.ts";
 import { formatUsd } from "@repo/domain/format";
 import type { JsonValue } from "@repo/domain/json";
-import { CATALOG_PAGE, PrintPlacementSchema } from "./stripe/link-record.ts";
+import { BillingPeriodSchema, CATALOG_PAGE, PrintPlacementSchema } from "./stripe/link-record.ts";
 import { shellQuote } from "./lib/shell-quote.ts";
 
 const EMPTY = z.strictObject({});
@@ -21,7 +22,6 @@ const WAGER = {
   hypothesis: z.string().trim().min(1).max(600),
   product: z.string().min(1).optional(),
   title: z.string().trim().min(1).max(80),
-  windowHours: z.number().min(1).max(336),
 };
 
 /**
@@ -195,10 +195,11 @@ export const TOOL_SPECS = {
       amountUsd: z.number().min(0.5).max(10_000),
       bet: z.string().min(1).optional(),
       delivery: signedText("delivery", 500).optional(),
+      every: BillingPeriodSchema.optional(),
       name: SALE_NAME,
       product: z.string().min(1).optional(),
     }),
-    doc: 'the only way to charge: creates a Stripe payment link that charges `amountUsd` once, in USD, for what `name` says, and answers with its URL. Every payment through it is tagged for your run\'s product (name another with `"product":"<slug>"`) and, with `"bet":"<slug>"`, for that revenue bet on the product while it is open or measuring, so the app counts it for both. It sells one thing once at a fixed price: no tool makes a subscription, a checkout session or a webhook, and nobody on the team holds IdleBiz\'s Stripe key. The buyer ends on Stripe\'s receipt page, unless `afterPaymentUrl` names a page of the product\'s own to send them to: https, on its production domain, deployed first. IdleBiz adds `session_id` to it, filled with the buyer\'s checkout session, and the answer names the link\'s id: the product\'s server reads that session with a key of the product\'s own and unlocks only what it reads as paid on this link (see "Checking who paid"). When a buyer is owed something only the founder can hand over (a file, a key, each issue of a newsletter), `delivery` says what the founder sends each one and where it is (a file in the workspace, a URL). Every paid checkout on the link then reaches the founder as a card with the buyer\'s email and that text, and read_orders lists it. The founder signs off on each link, its delivery and landing page included: the first call is held, and calling again once they answer creates it.',
+    doc: 'the only way to charge: creates a Stripe payment link that charges `amountUsd` in USD for what `name` says, once or, with `"every":"month"` or `"every":"year"`, again each period until the buyer cancels, and answers with its URL. Every payment through it is tagged for your run\'s product (name another with `"product":"<slug>"`) and, with `"bet":"<slug>"`, for that revenue bet on the product while it is open or measuring, so the app counts it for both. No tool makes a checkout session or a webhook, and nobody on the team holds IdleBiz\'s Stripe key. It must say how a buyer gets what they paid for, one of these or both. `afterPaymentUrl` is the page of the product\'s own they land on: https, on its production domain, deployed first. IdleBiz adds `session_id` to it, filled with the buyer\'s checkout session, and the answer names the link\'s id: the product\'s server reads that session with a key of the product\'s own and unlocks only what it reads as paid on this link (see "Checking who paid"). IdleBiz opens that page first and refuses one that would not let a buyer in. When a buyer is owed something only the founder can hand over (a file, a key, each issue of a newsletter), `delivery` says what the founder sends each one and where it is (a file in the workspace, a URL). Every paid checkout on the link, and every renewal, then reaches the founder as a card with the buyer\'s email and that text. Once the company has email, IdleBiz mails each buyer their own way back to `afterPaymentUrl`, or that their delivery is coming, and a subscriber where to cancel; read_orders lists every buyer and what they were sent. The founder signs off on each link, its delivery and landing page included: the first call is held, and calling again once they answer creates it.',
     example: {
       amountUsd: 9,
       bet: "bet-slug",
@@ -254,7 +255,7 @@ export const TOOL_SPECS = {
   }),
   read_orders: tool({
     body: z.strictObject({ product: z.string().min(1).optional() }),
-    doc: "the latest paid orders on your run's product (name another with `\"product\":\"<slug>\"`), through sell_print's listings and create_payment_link's links: each buyer's email, and for a print their name and shipping address, what they bought and paid, and where it stands, so you can answer a buyer; for a retired product, where each of its payment links stands. IdleBiz sends each print to Printful itself, and hands the founder a card for each paid link that names a delivery; refunds, and anything Printful needs a person for, are the founder's, who has a card for each order that needs them.",
+    doc: "the latest paid orders on your run's product (name another with `\"product\":\"<slug>\"`), through sell_print's listings and create_payment_link's links: each buyer's email, and for a print their name and shipping address, what they bought and paid, and where it stands: whether they were mailed how to get it, their own link into what they bought (give it to that buyer alone), and whether a subscription still renews, so you can answer a buyer; for a retired product, where each of its payment links stands. IdleBiz sends each print to Printful itself, and hands the founder a card for each paid link that names a delivery; refunds, and anything Printful needs a person for, are the founder's, who has a card for each order that needs them.",
     example: {},
     leadOnly: null,
   }),
@@ -345,7 +346,7 @@ export const TOOL_SPECS = {
   }),
   kill_product: tool({
     body: SLUG_AND_REASON,
-    doc: "retire a product whose bets keep dying. Its package and workspace are archived whole, its live bets die with it, and the budget goes to the others. IdleBiz switches off its payment links at Stripe, sell_print's and create_payment_link's, so it takes no new money, and hands the founder any Stripe would not switch off to switch off by hand; each order already paid still ships and still counts, and read_orders still reads its orders and says where each link stands, by its slug. The last product cannot be killed: start its successor first.",
+    doc: "retire a product whose bets keep dying. Its package and workspace are archived whole, its live bets die with it, and the budget goes to the others. IdleBiz switches off its payment links at Stripe, sell_print's and create_payment_link's, so it takes no new money, and hands the founder any Stripe would not switch off to switch off by hand; each order already paid still ships and still counts, and read_orders still reads its orders and says where each link stands, by its slug. A product people still subscribe to is refused: only the founder retires it, and IdleBiz then stops each subscription at the end of the period paid for. The last product cannot be killed: start its successor first.",
     example: { reason: "...", slug: "product-slug" },
     leadOnly: "Only the team lead can retire a product — make the case in the team room.",
   }),
@@ -356,14 +357,16 @@ export const TOOL_SPECS = {
         landingPath: LandingPathSchema.optional(),
         metric: z.literal("users"),
         target: z.number().int(USERS_FLOOR).min(MIN_BET_TARGET.users, USERS_FLOOR),
+        windowHours: z.number().min(1).max(MAX_WINDOW_HOURS.users),
       }),
       z.strictObject({
         ...WAGER,
         metric: z.literal("revenue"),
         target: z.number().min(MIN_BET_TARGET.revenue, REVENUE_FLOOR),
+        windowHours: z.number().min(1).max(MAX_WINDOW_HOURS.revenue),
       }),
     ]),
-    doc: `the team only spends against bets, so this is how work gets funded. One falsifiable hypothesis about one product: \`metric\` is \`"users"\` or \`"revenue"\`, \`target\` is how much of it the bet must bring in (at least ${MIN_BET_TARGET.users} users, a whole number, or ${formatUsd(MIN_BET_TARGET.revenue)}), \`budgetUsd\` is the most the bet may burn, \`windowHours\` is how long the number gets to answer once the work stops. A bet counts only what carries its mark (see "Marking a bet's traffic"), so several can run on one product at once, up to ${MAX_LIVE_BETS_PER_PRODUCT} live. A users bet gets a landing path of its own, \`/b/<bet slug>\`; pass \`"landingPath":"/guides"\` instead when the bet IS a set of pages it creates (search pages, a docs section). Name only a new section, since a path that already gets visitors counts them too: the whole site, \`/b\` and any path another bet holds are refused.`,
+    doc: `the team only spends against bets, so this is how work gets funded. One falsifiable hypothesis about one product: \`metric\` is \`"users"\` or \`"revenue"\`, \`target\` is how much of it the bet must bring in (at least ${MIN_BET_TARGET.users} users, a whole number, or ${formatUsd(MIN_BET_TARGET.revenue)}), \`budgetUsd\` is the most the bet may burn, \`windowHours\` is how long the number gets to answer once the work stops: a day or a few for a post or a mail, up to ${MAX_WINDOW_HOURS.users} (four weeks) for visitors and ${MAX_WINDOW_HOURS.revenue} (sixty days) for money where the channel itself is slow, such as search pages or a subscription's first renewals. A long window holds one of the product's live bets the whole time, so keep at most one. A bet counts only what carries its mark (see "Marking a bet's traffic"), so several can run on one product at once, up to ${MAX_LIVE_BETS_PER_PRODUCT} live. A users bet gets a landing path of its own, \`/b/<bet slug>\`; pass \`"landingPath":"/guides"\` instead when the bet IS a set of pages it creates (search pages, a docs section). Name only a new section, since a path that already gets visitors counts them too: the whole site, \`/b\` and any path another bet holds are refused.`,
     example: {
       budgetUsd: 3,
       hypothesis: "...",

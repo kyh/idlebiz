@@ -123,9 +123,9 @@ For a business you can name, with a public reason to care. Send it with send_ema
 - [ ] One page a question, answering it fully, for questions with a buyer behind them ("lease
       template for a furnished room"), not for traffic. A page that only repeats what the first
       results say will not rank.
-- [ ] A new site takes weeks or months to rank, and a bet's window is 14 days at most. So bet on
-      this only where the domain already gets search visitors; otherwise write a page beside
-      another bet, not as the bet.
+- [ ] A new site takes weeks or months to rank, and a bet's window is four weeks at most
+      for visitors. So bet on this with the longest window, one such bet at a time beside a faster
+      channel, and on a brand new domain write a page beside another bet, not as the bet.
 - [ ] Give the section its own `landingPath`, a real title and description, a sitemap, and links
       from the home page. The founder adds the site to Google Search Console, as an action.
 

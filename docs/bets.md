@@ -11,7 +11,7 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
   the close (the pulse reads at boot and re-reads Stripe past its cache for it), since a cached
   read can miss the money that decides it. A measuring bet's reading stops at its close — visits
   up to `until`, charges made by it — so however late that read comes, nothing after the window
-  counts. Without one, the verdict holds for a second window (`windowHours` past the close), then
+  counts. Without one, the verdict holds as long again (`windowHours` past the close, two weeks at most), then
   the bet dies on its last reading with a reason naming the source that sent nothing — but only
   once the pulse has asked for `KILL_GRACE_MS` without a break (`pulsingSince`), so a window that
   closed while the app was quit or asleep waits on a read, not the wall clock. The founder or the
@@ -23,7 +23,9 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
   counts, and the product's Vercel project). A spent-out bet gets the lead a "settle" run:
   measure or kill. One that ends done with neither closes the bet unmeasured
   (`closeUnsettledBet`): no window ran, and briefing the lead again would bill the bet a run
-  every tick.
+  every tick. A window is at most 28 days for visitors, since Vercel's free plan reports only the last
+  month of them, and 60 days for money (`MAX_WINDOW_HOURS`), long enough for search pages and a
+  subscription's first renewal; `open_bet` tells the lead to keep one that long at a time.
 - **The mark** (`Bet.claim`). A users bet owns a landing path (`/b/<slug>` unless it names one)
   and reads visitors under it since it opened; a revenue bet reads captured live-mode USD charges
   tagged `metadata[bet]=<slug>`, the tag `create_payment_link` and `sell_print` set on every
@@ -36,7 +38,9 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
   in OData; path filters are free, utm ones are a paid add-on — which is why the mark is a path.
 - **Revenue.** Per-product revenue reads the same charges over the account's whole history, tagged
   `metadata[product]`, while bets read only charges since the oldest live revenue bet opened;
-  untagged money counts for the company only. Test-mode money counts nowhere unless a development
+  untagged money counts for the company only. A subscription's charges carry no tag, so once the
+  company sells one its paid invoices are read too, and lend each charge their subscription's
+  (`subscriptionTags` in `server/company/metrics.ts`). Test-mode money counts nowhere unless a development
   launch sets `IDLEBIZ_COUNT_TEST_MONEY=1` ([Configuration](../AGENTS.md#configuration); the
   packaged app drops it, [Main's env](app.md#the-page-the-shell-and-main)); without it a test-mode
   key gives a bet no reading, not a zero, so a bet only it could read closes unmeasured, never as a

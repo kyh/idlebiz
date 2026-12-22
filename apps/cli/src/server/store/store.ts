@@ -55,6 +55,7 @@ export {
   setLinkState,
   listOrders,
   recordOrder,
+  updateLinkOrder,
   updateSale,
   ordersCursor,
   setOrdersCursor,

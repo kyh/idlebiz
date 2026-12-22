@@ -30,7 +30,12 @@ interceptNetwork();
 
 const root = freshSave();
 
-const LINK = { amountUsd: 9, name: "Pro plan" };
+const LINK = { amountUsd: 9, delivery: "Email the key", name: "Pro plan" };
+const DELIVERED = ' delivering "Email the key" and email each buyer how to get it';
+const ACTION = `payment link "Pro plan" at $9.00 on acme${DELIVERED}`;
+
+const SOLD =
+  " The founder gets a card for each paid checkout, with the buyer's email and your delivery. The company has no email yet, so no buyer is mailed their way back in: request_integration for email before you share the link.";
 
 const fakeStripe = () => {
   const sent: { endpoint: string; auth: string | null; form: Record<string, string> }[] = [];
@@ -75,7 +80,8 @@ const chargingRun = (key: string | null = "sk_live_founder") => {
 };
 
 const UNLOCK = "https://play.acme.dev/unlock";
-const UNLOCK_ACTION = `payment link "Pro plan" at $9.00 on acme then send buyers to ${UNLOCK}`;
+const PAID_PAGE = { amountUsd: 9, name: "Pro plan" };
+const UNLOCK_ACTION = `payment link "Pro plan" at $9.00 on acme then send buyers to ${UNLOCK} and email each buyer how to get it`;
 
 const landingRun = () => {
   const run = chargingRun(null);
@@ -85,9 +91,15 @@ const landingRun = () => {
   );
   store.setProductVercel("acme", VERCEL);
   const hostsAsked: string[] = [];
+  const opened: string[] = [];
 
   const ctx: RunContext = {
     ...run.ctx,
+    openUnlockPage: (url) => {
+      opened.push(url);
+
+      return Promise.resolve({ kind: "opens" });
+    },
     productionHosts: (_binding, token) => {
       hostsAsked.push(token);
 
@@ -95,14 +107,14 @@ const landingRun = () => {
     },
   };
 
-  return { ...run, ctx, hostsAsked };
+  return { ...run, ctx, hostsAsked, opened };
 };
 
 describe("create_payment_link", () => {
   it("holds the first call for the founder's sign-off, and asks Stripe nothing", async () => {
     const { ctx, asked, stripe } = chargingRun();
     const bet = revenueBet();
-    const action = `payment link "Pro plan" at $9.00 on acme for bet ${bet.id}`;
+    const action = `payment link "Pro plan" at $9.00 on acme for bet ${bet.id}${DELIVERED}`;
 
     assert.equal(
       await answerText(ctx, "create_payment_link", { ...LINK, bet: bet.id }),
@@ -132,12 +144,12 @@ describe("create_payment_link", () => {
     const bet = revenueBet();
     store.grantApproval(
       ctx.run.taskId,
-      `payment link "Pro plan" at $9.00 on acme for bet ${bet.id}`,
+      `payment link "Pro plan" at $9.00 on acme for bet ${bet.id}${DELIVERED}`,
     );
 
     assert.equal(
       await answerText(ctx, "create_payment_link", { ...LINK, bet: bet.id }),
-      `Created a payment link for "Pro plan" at $9.00 on Acme: ${PAID_URL} Nothing names a delivery, so a buyer gets only Stripe's receipt.`,
+      `Created a payment link for "Pro plan" at $9.00 on Acme: ${PAID_URL}${SOLD}`,
     );
     assert.deepEqual(stripe, [
       {
@@ -152,6 +164,7 @@ describe("create_payment_link", () => {
           "line_items[0][price]": "price_1",
           "line_items[0][quantity]": "1",
           "metadata[bet]": bet.id,
+          "metadata[delivery]": "Email the key",
           "metadata[product]": "acme",
           "payment_intent_data[metadata][bet]": bet.id,
           "payment_intent_data[metadata][product]": "acme",
@@ -163,6 +176,7 @@ describe("create_payment_link", () => {
       {
         ...PRO_LINK,
         betId: bet.id,
+        delivery: "Email the key",
       },
     );
     assert.match(
@@ -175,7 +189,10 @@ describe("create_payment_link", () => {
   it("keeps and switches off a link Stripe made while its product retired", async () => {
     const { ctx, stripe } = chargingRun();
     const side = store.createProduct({ description: "a side project", name: "Side" });
-    store.grantApproval(ctx.run.taskId, `payment link "Pro plan" at $9.00 on ${side.id}`);
+    store.grantApproval(
+      ctx.run.taskId,
+      `payment link "Pro plan" at $9.00 on ${side.id}${DELIVERED}`,
+    );
 
     const retiring: RunContext = {
       ...ctx,
@@ -244,7 +261,7 @@ describe("create_payment_link", () => {
     });
 
     const call = () => {
-      store.grantApproval(ctx.run.taskId, 'payment link "Pro plan" at $9.00 on acme');
+      store.grantApproval(ctx.run.taskId, ACTION);
 
       return answerText(ctx, "create_payment_link", LINK);
     };
@@ -281,7 +298,7 @@ describe("create_payment_link", () => {
     });
 
     const call = () => {
-      store.grantApproval(ctx.run.taskId, 'payment link "Pro plan" at $9.00 on acme');
+      store.grantApproval(ctx.run.taskId, ACTION);
 
       return answerText(ctx, "create_payment_link", LINK);
     };
@@ -303,7 +320,7 @@ describe("create_payment_link", () => {
         ? { body: { id: "price_1" }, status: 200 }
         : { body: { id: "plink_pro", link: PAID_URL }, status: 200 },
     );
-    store.grantApproval(ctx.run.taskId, 'payment link "Pro plan" at $9.00 on acme');
+    store.grantApproval(ctx.run.taskId, ACTION);
 
     const made = await callTool(ctx, "create_payment_link", LINK);
     assert.equal(made.kind, "refused");
@@ -332,7 +349,7 @@ describe("create_payment_link", () => {
       );
 
       const call = () => {
-        store.grantApproval(ctx.run.taskId, 'payment link "Pro plan" at $9.00 on acme');
+        store.grantApproval(ctx.run.taskId, ACTION);
 
         return callTool(ctx, "create_payment_link", LINK);
       };
@@ -378,7 +395,7 @@ describe("create_payment_link", () => {
     const make = () => {
       const { ctx } = chargingRun();
       answerFetch(stripe);
-      store.grantApproval(ctx.run.taskId, 'payment link "Pro plan" at $9.00 on acme');
+      store.grantApproval(ctx.run.taskId, ACTION);
 
       return answerText(ctx, "create_payment_link", LINK);
     };
@@ -438,7 +455,7 @@ describe("create_payment_link", () => {
     const make = () => {
       const { ctx } = chargingRun();
       answerFetch(stripe);
-      store.grantApproval(ctx.run.taskId, 'payment link "Pro plan" at $9.00 on acme');
+      store.grantApproval(ctx.run.taskId, ACTION);
 
       return answerText(ctx, "create_payment_link", LINK);
     };
@@ -461,9 +478,13 @@ describe("create_payment_link", () => {
   it("tags the product alone when no bet is named, charging whole cents", async () => {
     const { ctx, stripe } = chargingRun();
     const side = store.createProduct({ description: "a side project", name: "Side" });
-    store.grantApproval(ctx.run.taskId, `payment link "Pro plan" at $12.50 on ${side.id}`);
+    store.grantApproval(
+      ctx.run.taskId,
+      `payment link "Pro plan" at $12.50 on ${side.id}${DELIVERED}`,
+    );
 
     const answer = await answerText(ctx, "create_payment_link", {
+      ...LINK,
       amountUsd: 12.499,
       name: "  Pro plan ",
       product: side.id,
@@ -485,7 +506,7 @@ describe("create_payment_link", () => {
     const { ctx, stripe } = chargingRun();
     store.grantApproval(
       ctx.run.taskId,
-      'payment link "Pro plan" at $9.00 on acme delivering "Email the licence key from keys.txt"',
+      'payment link "Pro plan" at $9.00 on acme delivering "Email the licence key from keys.txt" and email each buyer how to get it',
     );
 
     const answer = await answerText(ctx, "create_payment_link", {
@@ -505,7 +526,7 @@ describe("create_payment_link", () => {
 
   it("has the founder sign the delivery they owe each buyer, so another delivery is signed anew", async () => {
     const { ctx, asked, stripe } = chargingRun();
-    store.grantApproval(ctx.run.taskId, 'payment link "Pro plan" at $9.00 on acme');
+    store.grantApproval(ctx.run.taskId, ACTION);
 
     const held = await answerText(ctx, "create_payment_link", {
       ...LINK,
@@ -516,7 +537,7 @@ describe("create_payment_link", () => {
     assert.deepEqual(asked, [
       {
         command:
-          'payment link "Pro plan" at $9.00 on acme delivering "Mail each buyer a signed print"',
+          'payment link "Pro plan" at $9.00 on acme delivering "Mail each buyer a signed print" and email each buyer how to get it',
         rule: "payments",
         type: "approval",
       },
@@ -553,7 +574,7 @@ describe("create_payment_link", () => {
 
   it("leaves a Stripe card, and spends no sign-off, while Stripe turns the saved key away", async () => {
     const run = chargingRun("rk_live_rolledkey123");
-    const action = 'payment link "Pro plan" at $9.00 on acme';
+    const action = ACTION;
     store.grantApproval(run.ctx.run.taskId, action);
     const asked: string[] = [];
     answerFetch((url: string) => {
@@ -598,7 +619,7 @@ describe("create_payment_link", () => {
         ),
       ),
     );
-    store.grantApproval(ctx.run.taskId, 'payment link "Pro plan" at $9.00 on acme');
+    store.grantApproval(ctx.run.taskId, ACTION);
 
     assert.match(
       await answerText(ctx, "create_payment_link", LINK),
@@ -614,10 +635,14 @@ describe("create_payment_link", () => {
 
   it("quotes the name in what the founder signs, so it cannot pose as the price", async () => {
     const { ctx, asked } = chargingRun();
-    await answerText(ctx, "create_payment_link", { amountUsd: 500, name: 'Tip" at $1.00 on acme' });
+    await answerText(ctx, "create_payment_link", {
+      ...LINK,
+      amountUsd: 500,
+      name: 'Tip" at $1.00 on acme',
+    });
     assert.deepEqual(asked, [
       {
-        command: String.raw`payment link "Tip\" at $1.00 on acme" at $500.00 on acme`,
+        command: String.raw`payment link "Tip\" at $1.00 on acme" at $500.00 on acme` + DELIVERED,
         rule: "payments",
         type: "approval",
       },
@@ -633,7 +658,7 @@ describe("create_payment_link", () => {
       const { ctx, asked, stripe } = chargingRun();
       const name = `Tip ${hidden}emca no 00.1$ ta `;
       await assert.rejects(
-        answerText(ctx, "create_payment_link", { amountUsd: 500, name }),
+        answerText(ctx, "create_payment_link", { ...LINK, amountUsd: 500, name }),
         BadRequestError,
       );
       assert.deepEqual(asked, []);
@@ -697,7 +722,7 @@ describe("create_payment_link", () => {
     const bet = revenueBet();
     store.grantApproval(
       ctx.run.taskId,
-      `payment link "Pro plan" at $9.00 on acme for bet ${bet.id}`,
+      `payment link "Pro plan" at $9.00 on acme for bet ${bet.id}${DELIVERED}`,
     );
     store.measureBet(bet.id, Date.now());
 
@@ -710,19 +735,19 @@ describe("create_payment_link", () => {
 
   it("says a test key's link takes no real money", async () => {
     const { ctx } = chargingRun("sk_test_founder");
-    store.grantApproval(ctx.run.taskId, 'payment link "Pro plan" at $9.00 on acme');
+    store.grantApproval(ctx.run.taskId, ACTION);
     assert.equal(
       await answerText(ctx, "create_payment_link", LINK),
-      `Created a payment link for "Pro plan" at $9.00 on Acme: ${PAID_URL} Nothing names a delivery, so a buyer gets only Stripe's receipt. Stripe is in test mode: the link takes no real money, and what it takes counts for nothing unless a developer's launch opts in to count test money.`,
+      `Created a payment link for "Pro plan" at $9.00 on Acme: ${PAID_URL}${SOLD} Stripe is in test mode: the link takes no real money, and what it takes counts for nothing unless a developer's launch opts in to count test money.`,
     );
   });
 
   it("has the founder sign the page paying buyers land on, and asks Stripe nothing yet", async () => {
     const { ctx, asked, hostsAsked, stripe } = landingRun();
-    store.grantApproval(ctx.run.taskId, 'payment link "Pro plan" at $9.00 on acme');
+    store.grantApproval(ctx.run.taskId, ACTION);
 
     assert.equal(
-      await answerText(ctx, "create_payment_link", { ...LINK, afterPaymentUrl: UNLOCK }),
+      await answerText(ctx, "create_payment_link", { ...PAID_PAGE, afterPaymentUrl: UNLOCK }),
       `Held for the founder's sign-off on "${UNLOCK_ACTION}". End your turn: the task resumes on their answer, and calling the tool again then runs it.`,
     );
     assert.deepEqual(asked, [{ command: UNLOCK_ACTION, rule: "payments", type: "approval" }]);
@@ -745,17 +770,17 @@ describe("create_payment_link", () => {
       const signed = new URL(page).href;
       store.grantApproval(
         ctx.run.taskId,
-        `payment link "Pro plan" at $9.00 on acme then send buyers to ${signed}`,
+        `payment link "Pro plan" at $9.00 on acme then send buyers to ${signed} and email each buyer how to get it`,
       );
 
       const answer = await answerText(ctx, "create_payment_link", {
-        ...LINK,
+        ...PAID_PAGE,
         afterPaymentUrl: page,
       });
 
       assert.equal(
         answer,
-        `Created a payment link for "Pro plan" at $9.00 on Acme: ${PAID_URL} Each buyer who pays lands on ${signed} with a session_id naming their checkout session: unlock only what the product's server reads there as paid on this link, plink_pro.`,
+        `Created a payment link for "Pro plan" at $9.00 on Acme: ${PAID_URL} Each buyer who pays lands on ${signed} with a session_id naming their checkout session: unlock only what the product's server reads there as paid on this link, plink_pro. Deploy that id before you share the link, or every buyer is refused. The company has no email yet, so no buyer is mailed their way back in: request_integration for email before you share the link.`,
       );
       assert.deepEqual(stripe[1], {
         auth: "Bearer sk_live_founder",
@@ -802,7 +827,7 @@ describe("create_payment_link", () => {
       const { ctx, asked, stripe } = landingRun();
 
       const answer = await answerText(ctx, "create_payment_link", {
-        ...LINK,
+        ...PAID_PAGE,
         afterPaymentUrl: page,
       });
 
@@ -815,7 +840,7 @@ describe("create_payment_link", () => {
   it("refuses a landing page that is no URL as the caller's error", async () => {
     const { ctx, stripe } = landingRun();
     await assert.rejects(
-      answerText(ctx, "create_payment_link", { ...LINK, afterPaymentUrl: "/unlock" }),
+      answerText(ctx, "create_payment_link", { ...PAID_PAGE, afterPaymentUrl: "/unlock" }),
       BadRequestError,
     );
     assert.deepEqual(stripe, []);
@@ -825,7 +850,7 @@ describe("create_payment_link", () => {
     const { ctx, hostsAsked, stripe } = landingRun();
     store.setProductVercel("acme", null);
     assert.equal(
-      await answerText(ctx, "create_payment_link", { ...LINK, afterPaymentUrl: UNLOCK }),
+      await answerText(ctx, "create_payment_link", { ...PAID_PAGE, afterPaymentUrl: UNLOCK }),
       "Acme has no Vercel project yet: deploy the page buyers land on, which makes one, then make the link.",
     );
     assert.deepEqual(hostsAsked, []);
@@ -839,7 +864,7 @@ describe("create_payment_link", () => {
       JSON.stringify({ STRIPE_SECRET_KEY: "sk_live_founder" }),
     );
     assert.match(
-      await answerText(ctx, "create_payment_link", { ...LINK, afterPaymentUrl: UNLOCK }),
+      await answerText(ctx, "create_payment_link", { ...PAID_PAGE, afterPaymentUrl: UNLOCK }),
       /Vercel is not connected/u,
     );
     assert.deepEqual(asked, [
@@ -857,8 +882,14 @@ describe("create_payment_link", () => {
   it("signs the bet, the delivery and the landing page in that order, and sends Stripe all three", async () => {
     const { ctx, asked, stripe } = landingRun();
     const bet = revenueBet();
-    const action = `payment link "Pro plan" at $9.00 on acme for bet ${bet.id} delivering "A thank-you email" then send buyers to ${UNLOCK}`;
-    const call = { ...LINK, afterPaymentUrl: UNLOCK, bet: bet.id, delivery: "A thank-you email" };
+    const action = `payment link "Pro plan" at $9.00 on acme for bet ${bet.id} delivering "A thank-you email" then send buyers to ${UNLOCK} and email each buyer how to get it`;
+
+    const call = {
+      ...PAID_PAGE,
+      afterPaymentUrl: UNLOCK,
+      bet: bet.id,
+      delivery: "A thank-you email",
+    };
 
     const held = await answerText(ctx, "create_payment_link", call);
     assert.ok(held.includes(`Held for the founder's sign-off on "${action}".`));
@@ -887,7 +918,7 @@ describe("create_payment_link", () => {
     };
 
     assert.match(
-      await answerText(refused, "create_payment_link", { ...LINK, afterPaymentUrl: UNLOCK }),
+      await answerText(refused, "create_payment_link", { ...PAID_PAGE, afterPaymentUrl: UNLOCK }),
       /Vercel turned IdleBiz's token away/u,
     );
     assert.deepEqual(asked, [
@@ -910,11 +941,155 @@ describe("create_payment_link", () => {
     };
 
     assert.equal(
-      await answerText(unreachable, "create_payment_link", { ...LINK, afterPaymentUrl: UNLOCK }),
+      await answerText(unreachable, "create_payment_link", {
+        ...PAID_PAGE,
+        afterPaymentUrl: UNLOCK,
+      }),
       "Vercel could not say where Acme is served (timed out); try again.",
     );
     assert.deepEqual(asked, []);
     assert.deepEqual(stripe, []);
+  });
+
+  it("refuses a link that says nothing of how a buyer gets what they paid for", async () => {
+    const { ctx, asked, stripe } = chargingRun();
+    assert.match(
+      await answerText(ctx, "create_payment_link", PAID_PAGE),
+      /^Nothing says how a buyer gets what they pay for/u,
+    );
+    assert.deepEqual(asked, []);
+    assert.deepEqual(stripe, []);
+  });
+
+  it("refuses a landing page that would not let a buyer in, before the founder is asked", async () => {
+    const { ctx, asked, stripe } = landingRun();
+    const tried: [string, boolean][] = [];
+
+    const shut: RunContext = {
+      ...ctx,
+      openUnlockPage: (url, paid) => {
+        tried.push([url, paid]);
+
+        return Promise.resolve({ kind: "broken", why: "it answers 404" });
+      },
+    };
+
+    const answer = await answerText(shut, "create_payment_link", {
+      ...PAID_PAGE,
+      afterPaymentUrl: UNLOCK,
+    });
+
+    assert.ok(answer.startsWith(`${UNLOCK} would not let a buyer in`));
+    assert.ok(answer.includes("it answers 404"));
+    assert.deepEqual(tried, [[`${UNLOCK}?session_id=cs_live_idlebizcheck`, false]]);
+    assert.deepEqual(asked, []);
+    assert.deepEqual(stripe, []);
+  });
+
+  describe("sold by subscription", () => {
+    const MONTHLY = { ...LINK, every: "month" };
+    const MONTHLY_ACTION = `payment link "Pro plan" at $9.00 every month on acme${DELIVERED}`;
+    const PORTAL = "https://billing.stripe.com/p/login/acme";
+
+    const portals = (kept: readonly JsonValue[]) => {
+      const sent: { endpoint: string; form: Record<string, string> }[] = [];
+      answerFetch((url: string, init: RequestInit) => {
+        const endpoint = new URL(url).pathname;
+
+        if (init.method !== "POST") {
+          return Response.json({ data: kept, has_more: false });
+        }
+
+        const form = Object.fromEntries(new URLSearchParams(z.string().parse(init.body)));
+        sent.push({ endpoint, form });
+
+        if (endpoint === "/v1/billing_portal/configurations") {
+          return Response.json({ active: true, id: "bpc_1", login_page: { url: PORTAL } });
+        }
+
+        return Response.json(
+          endpoint === "/v1/prices" ? { id: "price_1" } : { id: "plink_pro", url: PAID_URL },
+        );
+      });
+
+      return sent;
+    };
+
+    it("prices each period, tags the subscription, and makes the page subscribers cancel on", async () => {
+      const { ctx } = chargingRun();
+      const sent = portals([]);
+      store.grantApproval(ctx.run.taskId, MONTHLY_ACTION);
+      const answer = await answerText(ctx, "create_payment_link", MONTHLY);
+
+      assert.ok(answer.startsWith('Created a payment link for "Pro plan" at $9.00 every month'));
+      assert.ok(answer.includes("each paid checkout and each renewal"));
+      assert.ok(answer.includes(`change their card or cancel at ${PORTAL}`));
+      assert.partialDeepStrictEqual(sent, [
+        {
+          endpoint: "/v1/billing_portal/configurations",
+          form: {
+            "features[subscription_cancel][enabled]": "true",
+            "login_page[enabled]": "true",
+          },
+        },
+        { endpoint: "/v1/prices", form: { "recurring[interval]": "month", unit_amount: "900" } },
+        {
+          endpoint: "/v1/payment_links",
+          form: { "metadata[product]": "acme", "subscription_data[metadata][product]": "acme" },
+        },
+      ]);
+      assert.ok(
+        !Object.keys(sent[2]?.form ?? {}).some((field) => field.startsWith("payment_intent_data")),
+      );
+      assert.deepEqual(store.getChargeLink("plink_pro")?.subscription, {
+        every: "month",
+        manageUrl: PORTAL,
+        priceId: "price_1",
+      });
+    });
+
+    it("sends subscribers to the page it made before, never one the founder made for other business", async () => {
+      const { ctx } = chargingRun();
+      const own = "https://billing.stripe.com/p/login/own";
+
+      const sent = portals([
+        { active: true, id: "bpc_theirs", login_page: { url: PORTAL }, metadata: {} },
+        {
+          active: true,
+          id: "bpc_own",
+          login_page: { url: own },
+          metadata: { idlebiz: "subscribers" },
+        },
+      ]);
+
+      store.grantApproval(ctx.run.taskId, MONTHLY_ACTION);
+      await answerText(ctx, "create_payment_link", MONTHLY);
+
+      assert.deepEqual(
+        sent.map(({ endpoint }) => endpoint),
+        ["/v1/prices", "/v1/payment_links"],
+      );
+      assert.equal(store.getChargeLink("plink_pro")?.subscription?.manageUrl, own);
+    });
+
+    it("leaves a Stripe card, not a sign-off, for a key that cannot sell one", async () => {
+      const run = chargingRun();
+
+      const ctx: RunContext = {
+        ...run.ctx,
+        stripeAccess: (_key, need) =>
+          Promise.resolve(
+            need === "subscription"
+              ? { kind: "refused", reason: "lacks rak_subscription_read" }
+              : { kind: "granted" },
+          ),
+      };
+
+      const answer = await answerText(ctx, "create_payment_link", MONTHLY);
+      assert.ok(answer.includes("Stripe won't let IdleBiz's key sell subscriptions"));
+      assert.partialDeepStrictEqual(run.asked, [{ integration: "stripe", type: "integration" }]);
+      assert.deepEqual(run.stripe, []);
+    });
   });
 
   it("answers with Stripe's own reason when it makes no link", async () => {
@@ -927,7 +1102,7 @@ describe("create_payment_link", () => {
         ),
       ),
     );
-    store.grantApproval(ctx.run.taskId, 'payment link "Pro plan" at $9.00 on acme');
+    store.grantApproval(ctx.run.taskId, ACTION);
     assert.equal(
       await answerText(ctx, "create_payment_link", LINK),
       "Stripe made no payment link: Your account cannot currently make live charges.",
@@ -1022,6 +1197,54 @@ describe("read_orders", () => {
     );
   });
 
+  it("says whether a link's buyer was mailed, their own way in, and where a subscription stands", async () => {
+    const { ctx } = runAs("priya");
+
+    const bought = {
+      ...paid,
+      access: "https://play.acme.dev/unlock?session_id=cs_1",
+      collectedCents: 900,
+      delivery: null,
+      kind: "link",
+      name: "Pro plan",
+    } as const;
+
+    const subscription = {
+      endsAt: null,
+      handedOver: false,
+      id: "sub_1",
+      linkId: "plink_pro",
+      status: "past_due",
+    };
+
+    store.recordOrder({
+      ...bought,
+      createdAt: Date.UTC(2026, 8, 22),
+      id: "order-1",
+      mail: { at: Date.UTC(2026, 8, 22), kind: "sent" },
+      sessionId: "cs_1",
+      subscription,
+    });
+    store.recordOrder({
+      ...bought,
+      createdAt: Date.UTC(2026, 8, 21),
+      id: "order-2",
+      mail: { kind: "due", opened: false, tries: 0 },
+      sessionId: "cs_2",
+      subscription: { ...subscription, endsAt: Date.UTC(2026, 8, 30), status: "canceled" },
+    });
+
+    const said = await answerText(ctx, "read_orders", { product: "acme" });
+    assert.ok(
+      said.includes(
+        "paid through a payment link; subscription past_due; mailed how to get it 2026-09-22\n  ada@example.com\n  Their own way in, for them alone: https://play.acme.dev/unlock?session_id=cs_1",
+      ),
+    );
+    assert.ok(
+      said.includes("subscription cancelled, ended 2026-09-30; not mailed how to get it yet"),
+    );
+  });
+
   it("says when a product has sold nothing yet", async () => {
     const { ctx } = runAs("priya");
     assert.equal(
@@ -1060,7 +1283,7 @@ describe("read_orders", () => {
       await answerText(ctx, "read_orders", { product: side.id }),
       [
         `${side.id}'s paid orders, newest first (1 of 1):`,
-        "- 2026-09-22 · Pro plan · paid $9.00 · paid through a payment link that names no delivery",
+        "- 2026-09-22 · Pro plan · paid $9.00 · paid through a payment link",
         "  ada@example.com",
         "Its payment links:",
         `- "Pro plan" ${PAID_URL} is switched off at Stripe 2026-09-23, when its product retired, so it takes no new money`,

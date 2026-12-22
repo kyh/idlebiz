@@ -75,14 +75,14 @@ export const SetupModal = ({ onClose }: { onClose: () => void }) => {
         <Step
           done={progress.steps.stripe}
           title="Stripe · revenue"
-          why="Payment links the team makes, and the real revenue that judges its bets. A live key; a restricted one needs Write on Payment Links and Read on Charges and Checkout Sessions, and Write on Shipping Rates to sell prints."
+          why="Payment links the team makes, and the real revenue that judges its bets. A live key; a restricted one needs Write on Payment Links and Read on Charges and Checkout Sessions, Write on Shipping Rates to sell prints, and Write on Subscriptions and Customer portal with Read on Invoices to sell subscriptions."
         >
           <StripeKey />
         </Step>
         <Step
           done={progress.steps.email}
           title="Email · Resend"
-          why="An address the company mails customers from and reads replies at, which wake the lead. Verify your domain and turn on receiving at resend.com/domains, then make a Full access key at resend.com/api-keys."
+          why="An address the company mails customers from and reads replies at, which wake the lead. Each buyer is also mailed the way back to what they paid for, so connect it before you sell. Verify your domain and turn on receiving at resend.com/domains, then make a Full access key at resend.com/api-keys."
         >
           <EmailSetup />
         </Step>

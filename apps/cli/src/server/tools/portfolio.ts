@@ -14,6 +14,7 @@ import { TOOL_SPECS } from "../tool-specs.ts";
 import type { ToolName } from "../tool-specs.ts";
 import { define, productFor } from "./define.ts";
 import type { Tool } from "./define.ts";
+import { renewingSubscribers } from "../orders/subscribers.ts";
 import { linkEntry } from "./money.ts";
 
 export const PORTFOLIO_TOOLS = {
@@ -35,6 +36,14 @@ export const PORTFOLIO_TOOLS = {
     return `${product.id} is now "${product.name}": ${product.description}`;
   }),
   kill_product: define(TOOL_SPECS.kill_product, async (ctx, { slug, reason }) => {
+    const subscribed = renewingSubscribers(slug).length;
+
+    if (subscribed > 0) {
+      throw new RefusalError(
+        `${subscribed} paying ${subscribed === 1 ? "subscriber still renews" : "subscribers still renew"} on ${slug}, so only the founder can retire it, with its retire button: make the case to them with ask_boss. Until then keep it running.`,
+      );
+    }
+
     const retired = await retireProduct(slug, reason, ctx.employee.id);
 
     const links = store

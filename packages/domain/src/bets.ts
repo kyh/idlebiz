@@ -95,6 +95,20 @@ export const hasRoomFor = (bet: Bet, inFlight: number, runCostUsd: number) =>
 export const isSpentOut = (bet: Bet) => bet.state.kind === "open" && bet.spentUsd >= bet.budgetUsd;
 
 const HOUR_MS = 3_600_000;
+const DAY_HOURS = 24;
+
+/**
+ * The longest window a bet may ask for, in hours. Visitors stop at four weeks, since Vercel's free
+ * plan reports only the last month of them; money is read from Stripe however long ago it came.
+ */
+export const MAX_WINDOW_HOURS: Readonly<Record<BetClaim["metric"], number>> = {
+  revenue: 60 * DAY_HOURS,
+  users: 28 * DAY_HOURS,
+};
+
+const MAX_WAIT_HOURS = 14 * DAY_HOURS;
+
+const readingWaitHours = (bet: Bet) => Math.min(bet.windowHours, MAX_WAIT_HOURS);
 
 /** When a window started now would close. */
 export const windowEnd = (bet: Bet, now: number) => now + bet.windowHours * HOUR_MS;
@@ -162,7 +176,7 @@ export const judge = (bet: Bet, now: number, pulsingSince: number | null): BetSt
     };
   }
 
-  const waited = now >= windowEnd(bet, state.until);
+  const waited = now >= state.until + readingWaitHours(bet) * HOUR_MS;
   const asked = pulsingSince !== null && now >= pulsingSince + KILL_GRACE_MS;
 
   if (!waited || !asked) {
@@ -178,7 +192,7 @@ export const judge = (bet: Bet, now: number, pulsingSince: number | null): BetSt
     reason:
       moved === null
         ? `${source} never reported its ${bet.claim.metric}`
-        : `${source} sent no reading in the ${bet.windowHours}h after its window closed`,
+        : `${source} sent no reading in the ${readingWaitHours(bet)}h after its window closed`,
   };
 };
 

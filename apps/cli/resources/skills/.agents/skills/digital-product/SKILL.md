@@ -16,7 +16,8 @@ differs from them: every tool named here is described there.
 
 - Any business type selling something digital once: a guide or ebook, a template or
   checklist, a course, a deal memo or teardown pack, a paid unlock of a web page or game.
-- Not for physical goods (sell_print) or anything that needs a subscription: no tool makes one.
+- Not for physical goods (sell_print) or a file bought once and never added to, which nobody should
+  pay for every month. A guide or library that keeps growing can be: `every` on the link.
 
 ## Ground rules
 

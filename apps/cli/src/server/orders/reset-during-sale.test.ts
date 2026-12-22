@@ -63,19 +63,27 @@ describe("a reset while Stripe makes a signed payment link", () => {
       runners: { pickRunner: () => "claude", restingRunner: () => null, signedIn: () => true },
     };
 
-    const link = { amountUsd: 9, name: "Pro plan" };
-    store.grantApproval("task", 'payment link "Pro plan" at $9.00 on acme');
+    const action =
+      'payment link "Pro plan" at $9.00 on acme delivering "Email the key" and email each buyer how to get it';
+
+    const link = { amountUsd: 9, delivery: "Email the key", name: "Pro plan" };
+    store.grantApproval("task", action);
 
     const making = callTool(ctx, "create_payment_link", link);
     await waitFor(() => assert.equal(links, 1));
     const reset = switchOffBeforeReset();
-    stripe.resolve({ id: "plink_late", kind: "made", url: "https://buy.stripe.com/late" });
+    stripe.resolve({
+      id: "plink_late",
+      kind: "made",
+      subscription: null,
+      url: "https://buy.stripe.com/late",
+    });
     await making;
 
     assert.equal(await reset, null);
     assert.deepEqual(switchedOff, ["plink_late"]);
 
-    store.grantApproval("task", 'payment link "Pro plan" at $9.00 on acme');
+    store.grantApproval("task", action);
     const refused = await callTool(ctx, "create_payment_link", link);
     assert.equal(refused?.kind, "refused");
     assert.ok(refused?.text.includes("resetting"));

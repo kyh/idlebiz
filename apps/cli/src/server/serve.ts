@@ -46,6 +46,7 @@ import { clearVault, openVault } from "./vault/vault.ts";
 import * as store from "./store/store.ts";
 import { stripeAccess, stripePaymentLink, stripeShippedLink } from "./stripe/links.ts";
 import type { Integrations } from "./tools/define.ts";
+import { openUnlockPage } from "./orders/unlock-page.ts";
 import { appTray } from "./app/tray.ts";
 import { installFromMenu, startUpdateChecks, updateStatus } from "./app/updates.ts";
 import { productionHosts, validateToken } from "./vercel/projects.ts";
@@ -63,6 +64,7 @@ const integrations: Integrations = {
   createPrintLink: stripeShippedLink,
   deploy: deployToVercel,
   domainOffer,
+  openUnlockPage,
   printCatalog: printfulCatalog,
   productionHosts,
   quotePrint: printfulQuote,

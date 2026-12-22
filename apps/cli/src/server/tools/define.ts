@@ -18,6 +18,7 @@ import type { DomainAttacher, DomainOfferReader } from "../vercel/domains.ts";
 import type { DatabaseMaker } from "../neon/neon.ts";
 import type { sendEmail } from "../mail/email.ts";
 import { report } from "../lib/report.ts";
+import type { openUnlockPage } from "../orders/unlock-page.ts";
 import type { PrintFileRead } from "../printful/listing.ts";
 import type { CatalogReader, PrintQuoter } from "../printful/api.ts";
 import { RefusalError } from "../refusal.ts";
@@ -42,6 +43,8 @@ export interface Integrations {
   setEnv: EnvSetter;
   /** Ask Vercel whether it still takes the token, before a sign-off is spent on a deploy. */
   checkVercelToken: typeof validateToken;
+  /** Open the page a payment link sends its buyers to, as one of them would. */
+  openUnlockPage: typeof openUnlockPage;
   /** Read a print file as Printful will, hashing what the product serves at its URL now. */
   readPrintFile: (url: string) => Promise<PrintFileRead>;
   /** Read Printful's catalog. */

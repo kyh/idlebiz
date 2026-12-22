@@ -125,6 +125,17 @@ describe("judge", () => {
     );
   });
 
+  it("waits two weeks at most on a source that went quiet, however long the window was", () => {
+    const TWO_WEEKS = 14 * 24 * HOUR;
+    const long = bet({ readAt: 9, reading: 20, state: measuring, windowHours: 60 * 24 });
+    const { until } = measuring;
+    assert.equal(judge(long, until + TWO_WEEKS - 1, ASKING_ALL_ALONG), measuring);
+    assert.partialDeepStrictEqual(judge(long, until + TWO_WEEKS, ASKING_ALL_ALONG), {
+      kind: "killed",
+      reason: "Vercel sent no reading in the 336h after its window closed",
+    });
+  });
+
   it("calls a source dead only once the pulse has asked it through the grace", () => {
     const stale = bet({ readAt: 9, reading: 20, state: measuring });
     const wokeAt = CLOSES_AGAIN + 5 * HOUR;

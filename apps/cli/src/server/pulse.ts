@@ -29,7 +29,7 @@ const readMetrics = async () => {
   }
 
   const bets = store.listBets().filter((b) => !isClosed(b));
-  const snap = await fetchRealMetrics(key, products, bets);
+  const snap = await fetchRealMetrics(key, products, bets, store.listChargeLinks());
   guarded("company metrics", () => store.setRealMetrics(snap));
 
   for (const product of products) {

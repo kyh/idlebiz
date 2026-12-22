@@ -43,6 +43,45 @@ const Paid = {
   sessionId: z.string().min(1),
 };
 
+const ENDED = new Set(["canceled", "incomplete_expired"]);
+
+const OrderSubscriptionSchema = z.object({
+  endsAt: z.number().nullable(),
+  handedOver: z.boolean(),
+  id: z.string().min(1),
+  linkId: z.string(),
+  status: z.string().min(1),
+});
+
+/**
+ * The subscription an order began. `status` is Stripe's own word (active, past_due, canceled…);
+ * `endsAt` is when it stops, or stopped, once someone cancelled it, null while it goes on renewing;
+ * `linkId` is the payment link it was bought through, which keeps its price and period; and
+ * `handedOver` says its product retired and a card asks the founder to stop it, since Stripe would
+ * not for IdleBiz.
+ */
+export type OrderSubscription = z.infer<typeof OrderSubscriptionSchema>;
+
+/** Whether a subscription will charge its buyer again: it was not cancelled, and has not ended. */
+export const renews = ({ endsAt, status }: Pick<OrderSubscription, "endsAt" | "status">) =>
+  endsAt === null && !ENDED.has(status);
+
+const BuyerMailSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("due"),
+    opened: z.boolean(),
+    tries: z.number().int().nonnegative(),
+  }),
+  z.object({ at: z.number(), kind: z.literal("sent") }),
+  z.object({ kind: z.literal("failed"), why: z.string() }),
+]);
+
+/**
+ * The mail that tells a buyer how they get what they paid for: `due` until it is out, `tries`
+ * tracking beats so far and `opened` once the page their link opens let them in, and `failed` once IdleBiz gave up and handed it to the founder.
+ */
+export type BuyerMail = z.infer<typeof BuyerMailSchema>;
+
 /** orders/<id>.json, beside the products rather than in one: a retired product's orders still ship. */
 export const OrderSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -66,12 +105,20 @@ export const OrderSchema = z.discriminatedUnion("kind", [
   }),
   z.object({
     ...Paid,
+    /** Where the buyer opens what they bought, their own checkout session in it; absent when the link lands nowhere. */
+    access: z.url().optional(),
     delivery: z.string().nullable(),
     kind: z.literal("link"),
+    /** Absent when no mail is owed: a test-mode sale, a renewal, or a buyer who gave no email. */
+    mail: BuyerMailSchema.optional(),
     name: z.string(),
+    /** Absent when it was paid once, and on a renewal, whose first order carries it. */
+    subscription: OrderSubscriptionSchema.optional(),
   }),
 ]);
 
 export type Order = z.infer<typeof OrderSchema>;
 
 export type Sale = Extract<Order, { kind: "sale" }>;
+
+export type LinkOrder = Extract<Order, { kind: "link" }>;

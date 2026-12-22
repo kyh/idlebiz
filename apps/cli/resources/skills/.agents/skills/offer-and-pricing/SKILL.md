@@ -21,9 +21,13 @@ Write it before the page, in one line each, and keep it in `brand.md`:
 - **Risk**: what happens if it is not right for them. A refund promise is the founder's to make and
   to honour, so ask once before you print one.
 
-It sells once, at a fixed USD price: no tool here makes a subscription. So sell what is worth
-paying for once: lifetime access, a finished thing, a pack, a season of issues, a setup done for
-the buyer. Never promise something forever that costs the company money every month to keep up.
+A payment link charges a fixed USD price once, or every month or year (`every`). Start with once:
+lifetime access, a finished thing, a pack, a setup done for the buyer. It is the easier yes, and
+nothing is owed afterwards. Charge again only for what is worth paying for again: something new
+each period, or a tool people come back to every week. A subscription is a promise to keep running
+it for as long as anyone pays, so say on the page what arrives, how often, the price per period and
+that they can cancel any time. Never promise something forever that costs the company money every
+month to keep up.
 
 ## 2. The page
 
@@ -55,6 +59,9 @@ In this order, and nothing else until these work:
       problem rarely balks at $19 or $49.
 - [ ] One price first. Add a second only when buyers ask for more: a higher one with something done
       for them, not a crippled lower one.
+- [ ] A subscription is judged on whether people stay, not on the first payment. Price a month from
+      what buyers pay each month today, and give its revenue bet a window long enough to see a
+      renewal (up to sixty days).
 - [ ] No fake "regular price", no countdown that resets, no "only 3 left" for a file.
 - [ ] A price is fixed when its link is made. To change it, make a new link for the bet and swap
       the button.
