@@ -38,7 +38,7 @@ export const UNRECORDED_LINK =
 const RESUMES_ON_LIVE_KEY =
   "this task resumes automatically once a live key is saved: a test-mode one counts no money, so it keeps waiting.";
 
-const NO_STRIPE_KEY = `IdleBiz has no Stripe key to charge with: the founder has a Stripe card waiting that takes them to the Budget panel to add one. Continue with what you can — ${RESUMES_ON_LIVE_KEY}`;
+const NO_STRIPE_KEY = `IdleBiz has no Stripe key to charge with: the founder has a Stripe card waiting that takes them to the Setup window to add one. Continue with what you can — ${RESUMES_ON_LIVE_KEY}`;
 
 /** The founder's Stripe key, or the call held on asking them for one, saying `reason`. */
 export const requireStripeKey = (ctx: RunContext, reason: string) =>
@@ -160,7 +160,7 @@ export const stripeTurnedAway = (ctx: RunContext, grant: StripeGrant, reason: st
   needIntegration(
     ctx,
     "stripe",
-    `Stripe won't let IdleBiz's key ${grant.can}, ${grant.why} (${reason}): in the Budget panel, paste over it a key whose restricted permissions include ${grant.permissions}, or your secret key`,
+    `Stripe won't let IdleBiz's key ${grant.can}, ${grant.why} (${reason}): in the Setup window, paste over it a key whose restricted permissions include ${grant.permissions}, or your secret key`,
     `Stripe won't let IdleBiz's key ${grant.can}: the founder has a Stripe card waiting to replace the key. Continue with what you can — ${RESUMES_ON_LIVE_KEY}`,
     `Stripe won't let IdleBiz's key ${grant.can}.`,
   );

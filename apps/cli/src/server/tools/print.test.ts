@@ -563,7 +563,7 @@ describe("sell_print", () => {
         type: "integration",
       },
       missing: { printful: true },
-      said: "a Printful card waiting that takes them to the Budget panel",
+      said: "a Printful card waiting that takes them to the Setup window",
     },
     {
       ask: {

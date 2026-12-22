@@ -181,11 +181,11 @@ export const measureRefusal = (bet: Bet, product: Product | null) => {
     const key = stripeCredential();
 
     if (key === null) {
-      return 'No source reads revenue yet — request_integration "stripe" for the founder to add the Stripe key IdleBiz charges with in the Budget panel. Then measure_bet again.';
+      return 'No source reads revenue yet — request_integration "stripe" for the founder to add the Stripe key IdleBiz charges with in the Setup window. Then measure_bet again.';
     }
 
     return countsNoMoney(key)
-      ? 'Stripe is in test mode — no charge counts. Ask the founder to swap the Stripe key IdleBiz charges with for a live one in the Budget panel (request_integration "stripe"), then measure_bet again.'
+      ? 'Stripe is in test mode — no charge counts. Ask the founder to swap the Stripe key IdleBiz charges with for a live one in the Setup window (request_integration "stripe"), then measure_bet again.'
       : null;
   }
 

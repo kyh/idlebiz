@@ -14,8 +14,8 @@ value's `ENV/` name, so a misspelt name fails typecheck rather than reading as n
   each change (`host.vaultSet`, `host.vaultDelete`) before it holds it. Main never reaches the
   Keychain. The app reads its own items with no prompt, being the signed app that made them; any
   other program, a run's `security` among them, gets a prompt the founder answers, never the key.
-- Keys are entered in the app: `VERCEL_TOKEN` through a product's Vercel button (under users),
-  Stripe, Printful, Resend (email) and Neon in the Budget panel (under revenue). One the Keychain would not give reads as
+- Keys are entered in the app: every one in the Setup window, and a product's own `VERCEL_TOKEN`
+  through its Vercel button (under users). The Budget panel takes none. One the Keychain would not give reads as
   absent but held (`hasSecret`), so nothing that needs it acts as keyless; boot names it in
   Settings: enter it again. A reset deletes every item (`clearVault`).
 - Dev (any unpackaged launch) keeps its keys in `<root>/vault.json`, plain text, seeded
@@ -35,7 +35,7 @@ value's `ENV/` name, so a misspelt name fails typecheck rather than reading as n
   so an `rk_` passes on the founder's word.
 
 **Setup after founding.** The founding ends on the Setup window (`renderer/ui/setup-modal.tsx`,
-reopened from Settings), which takes every key the company needs to run without the founder in
+reopened from Settings, the Budget panel or a connect card), which takes every key the company needs to run without the founder in
 one place: a Vercel token for the whole company (`vercel.saveCompanyToken`, kept before any
 product has a project, so each product's first deploy makes its own), Stripe, Resend, Neon,
 Printful, and the standing sign-offs. Each is skippable, since a missing key only parks the work
@@ -124,8 +124,8 @@ rule since it serves the product at a new public address, and answers the DNS re
 on when it cannot verify the domain yet. Once verified, `productionHosts` lists it, so links and
 bets count it as the product's.
 
-**Neon and `create_database`.** The founder's Neon organization key (`NEON_API_KEY`, the Budget
-panel; `server/neon/neon.ts`) makes one Neon project a product, named `idlebiz-<product>`, when a run
+**Neon and `create_database`.** The founder's Neon organization key (`NEON_API_KEY`, the Setup
+window; `server/neon/neon.ts`) makes one Neon project a product, named `idlebiz-<product>`, when a run
 calls `create_database` on a product with a bound Vercel project. Its pooled connection URL goes
 straight to that project as `DATABASE_URL` through `setEnv` and is kept as a set_env value, so no
 run is ever told it and a deploy refuses a folder holding it, as for any server-only value
@@ -158,7 +158,7 @@ buyer and the URL is where paying buyers land, so a changed one is signed anew.
   no login or port on one of the product's verified production domains (`productionHosts` in
   `server/vercel/projects.ts`, as `sell_print`'s files), and main adds
   `session_id={CHECKOUT_SESSION_ID}`, which Stripe fills (`after_completion[type]=redirect`).
-- With no key it leaves the founder a Stripe card that opens the Budget panel, whose charging-key
+- With no key it leaves the founder a Stripe card that opens the Setup window, whose charging-key
   row saves a key only once Stripe has taken it (`server/stripe/key.ts`) and resumes the work that
   waited on it: every Stripe card is one `stripe` ask, a key to charge with or to count revenue
   with alike, and none resumes on a test-mode key, which counts no money unless a development
@@ -173,7 +173,7 @@ buyer and the URL is where paying buyers land, so a changed one is signed anew.
   (its `listing`) before it asks for the sign-off.
 - Metrics reads revenue with the same key (`stripeCredential` in `server/company/metrics.ts`), since every
   payment link and so every tagged charge is on its account; with no key saved nothing reads
-  revenue. A key Stripe turns away on that read stays saved and shows in the Budget panel as
+  revenue. A key Stripe turns away on that read stays saved and shows in the Setup window as
   refused (`noteStripeRead` and `stripeKeyStatus` in `server/stripe/key.ts`, asked again on each
   pulse) until a read Stripe takes, or a key pasted over it. That may be the same key: a
   restricted key's grants are edited in place, so saving one drops the read kept of it
@@ -205,7 +205,7 @@ for anew.
   several, tagged like `create_payment_link`'s and with `metadata[listing]`, each POST under an
   idempotency key of its fields (`stripeShippedLink` in `server/stripe/links.ts`), and saves the
   listing under `listings/` with each file's sha256 and whether its link is live.
-- The Printful token and its one store are the founder's, pasted in the Budget panel and kept only
+- The Printful token and its one store are the founder's, pasted in the Setup window and kept only
   once Printful shows it can place orders in exactly one store (`server/printful/token.ts`). The
   store is no secret, so it sits in the save's `printful-store.json`, never the vault, written before
   the token and put back as it was if the token can't be kept: neither is kept without the other.
@@ -214,7 +214,7 @@ for anew.
 
 **Email and `send_email`.** The company has one address, through the founder's Resend account
 (`server/mail/email.ts`): a Full access key (`RESEND_API_KEY`), the sender it sends as and, optionally,
-the inbox customers write to, saved in the Budget panel once Resend takes the key; who it sends as
+the inbox customers write to, saved in the Setup window once Resend takes the key; who it sends as
 and since when it reads mail sit in `<root>/email.json`. `send_email` is signed under the `email`
 hold rule, its key the sender, the recipients, the subject and the whole text, so a mail the
 founder did not read is never sent; a standing sign-off answers each. It sends plain text only, to

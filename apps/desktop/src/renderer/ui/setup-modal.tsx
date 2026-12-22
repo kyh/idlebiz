@@ -54,7 +54,7 @@ export const SetupModal = ({ onClose }: { onClose: () => void }) => {
 
   return (
     <Modal
-      title="Make it autonomous"
+      title="Setup"
       subtitle={`${progress.done} of ${progress.total} connected · ${progress.verdict}`}
       width="2xl"
       onClose={onClose}
@@ -75,28 +75,28 @@ export const SetupModal = ({ onClose }: { onClose: () => void }) => {
         <Step
           done={progress.steps.stripe}
           title="Stripe · revenue"
-          why="Payment links the team makes, and the real revenue that judges its bets. A live key; a restricted one needs Write on Payment Links and Read on Charges and Checkout Sessions."
+          why="Payment links the team makes, and the real revenue that judges its bets. A live key; a restricted one needs Write on Payment Links and Read on Charges and Checkout Sessions, and Write on Shipping Rates to sell prints."
         >
           <StripeKey />
         </Step>
         <Step
           done={progress.steps.email}
           title="Email · Resend"
-          why="An address the company mails customers from and reads replies at, which wake the lead. Verify your domain and turn on receiving at resend.com, then make a Full access key."
+          why="An address the company mails customers from and reads replies at, which wake the lead. Verify your domain and turn on receiving at resend.com/domains, then make a Full access key at resend.com/api-keys."
         >
           <EmailSetup />
         </Step>
         <Step
           done={progress.steps.neon}
           title="Databases · Neon"
-          why="A Postgres database for each product that keeps users or data. Make an organization API key in the Neon Console."
+          why="A Postgres database for each product that keeps users or data. Make an organization API key in the Neon Console under Organization settings."
         >
           <NeonKey />
         </Step>
         <Step
           done={printful?.state === "set"}
           title="Printful · optional"
-          why="Only for printed goods: the team lists them and Printful prints and ships each order. A private token for one store, with View and manage orders."
+          why="Only for printed goods: the team lists them and Printful prints and ships each order, billed to your Printful account. Make a private token at developers.printful.com/tokens for one store, with View and manage orders."
         >
           <PrintfulToken />
         </Step>

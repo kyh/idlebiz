@@ -57,7 +57,7 @@ const OpenOverlay = ({
     }
 
     case "budget": {
-      return <BudgetModal onClose={onClose} />;
+      return <BudgetModal onClose={onClose} onSetup={() => onOpen({ kind: "setup" })} />;
     }
 
     case "vercel": {

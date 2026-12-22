@@ -27,7 +27,7 @@ import type { StripeGrant } from "./money.ts";
 import { domainsLabel, productHosts, requireVercelToken } from "./vercel.ts";
 
 const NO_PRINTFUL_TOKEN =
-  "IdleBiz has no Printful token: the founder has a Printful card waiting that takes them to the Budget panel to add one. Continue with what you can — this task resumes automatically once the token is saved.";
+  "IdleBiz has no Printful token: the founder has a Printful card waiting that takes them to the Setup window to add one. Continue with what you can — this task resumes automatically once the token is saved.";
 
 const fileUrlRefusal = (url: URL) => {
   if (url.protocol !== "https:") {

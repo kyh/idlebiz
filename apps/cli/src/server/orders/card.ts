@@ -92,7 +92,7 @@ export const settleOrderCard = (taskId: string, reply: ActionReply) => {
 
   if (holdsStripeKey(said)) {
     throw new RefusalError(
-      "Nothing was sent: that holds a Stripe key, and what you type here goes to the team room. A key goes in the Budget panel; press Done here with no key once it is saved.",
+      "Nothing was sent: that holds a Stripe key, and what you type here goes to the team room. A key goes in the Setup window (⚙ Settings); press Done here with no key once it is saved.",
     );
   }
 

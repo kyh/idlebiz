@@ -79,7 +79,7 @@ const Scoreboard = ({
         }
         accent={out ? "text-danger" : "text-money"}
         sub={company.revenueUsd === null ? `${usage} · connect` : `${usage}${out ? " · OUT" : ""}`}
-        title="Real Stripe revenue vs AI usage at API prices — budget & Stripe live here"
+        title="Real Stripe revenue vs AI usage at API prices — your usage cap lives here"
         onClick={() => onOpen({ kind: "budget" })}
       />
       <Stat

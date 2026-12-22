@@ -304,9 +304,9 @@ const cardUnlessLive = (key: string | null) => {
   raiseOrderCard(
     { kind: "pump", reason: "no-live-key" },
     {
-      action: "Save a live Stripe key in the Budget panel",
+      action: "Save a live Stripe key in the Setup window",
       draft: null,
-      instructions: `IdleBiz reads paid orders with the Stripe key in the Budget panel, and ${why}, while the company's live payment links still take real money. Nobody's paid print reaches Printful and no card tells you what a buyer is owed until a live key whose restricted permissions include Read on Checkout Sessions, or your secret key, is saved. Press Done once it is saved: the orders paid meanwhile are read then.`,
+      instructions: `IdleBiz reads paid orders with the Stripe key in the Setup window (⚙ Settings), and ${why}, while the company's live payment links still take real money. Nobody's paid print reaches Printful and no card tells you what a buyer is owed until a live key whose restricted permissions include Read on Checkout Sessions, or your secret key, is saved. Press Done once it is saved: the orders paid meanwhile are read then.`,
     },
   );
 };
@@ -352,7 +352,7 @@ export const takePaidCheckouts = async (now: number) => {
       {
         action: "Let IdleBiz's Stripe key read checkouts",
         draft: null,
-        instructions: `Stripe turned IdleBiz's key away when it read checkout sessions (${read.reason}), so no paid print reaches Printful and no card tells you what a buyer is owed. In the Budget panel, paste over it a key whose restricted permissions include Read on Checkout Sessions, or your secret key. Press Done once it is saved: the waiting orders go out on their own.`,
+        instructions: `Stripe turned IdleBiz's key away when it read checkout sessions (${read.reason}), so no paid print reaches Printful and no card tells you what a buyer is owed. In the Setup window (⚙ Settings), paste over it a key whose restricted permissions include Read on Checkout Sessions, or your secret key. Press Done once it is saved: the waiting orders go out on their own.`,
       },
     );
 

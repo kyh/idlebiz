@@ -581,7 +581,7 @@ describe("create_payment_link", () => {
         integration: "stripe",
         productId: null,
         reason:
-          "Stripe won't let IdleBiz's key make payment links, which charging through one needs (Expired API Key provided: rk_live_*****y123): in the Budget panel, paste over it a key whose restricted permissions include Write on Payment Links, Prices and Products, or your secret key",
+          "Stripe won't let IdleBiz's key make payment links, which charging through one needs (Expired API Key provided: rk_live_*****y123): in the Setup window, paste over it a key whose restricted permissions include Write on Payment Links, Prices and Products, or your secret key",
         type: "integration",
       },
     ]);
@@ -644,7 +644,7 @@ describe("create_payment_link", () => {
   it("leaves the founder a Stripe card, not a sign-off, while IdleBiz has no key", async () => {
     const { ctx, asked, stripe } = chargingRun(null);
     const answer = await answerText(ctx, "create_payment_link", LINK);
-    assert.ok(answer.includes("a Stripe card waiting that takes them to the Budget panel"));
+    assert.ok(answer.includes("a Stripe card waiting that takes them to the Setup window"));
     assert.ok(answer.includes("this task resumes automatically once a live key is saved"));
     assert.deepEqual(asked, [
       {

@@ -309,7 +309,7 @@ export const VERCEL_TOOLS = {
         ctx,
         "neon",
         `to give ${product.name} a Postgres database`,
-        "IdleBiz has no Neon key: the founder has a Neon card waiting that takes them to the Budget panel to add one. Continue with what you can — this task resumes automatically once it is saved.",
+        "IdleBiz has no Neon key: the founder has a Neon card waiting that takes them to the Setup window to add one. Continue with what you can — this task resumes automatically once it is saved.",
         "IdleBiz has no Neon key.",
       );
 
