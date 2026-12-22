@@ -41,8 +41,8 @@ In this order, and nothing else until these work:
 
 - [ ] It reads on a phone, loads fast, and has one thing to do. No menu of ways out.
 - [ ] The buy button is the bet's own payment link: a link from an older bet counts for that bet.
-- [ ] The analytics script is on this page, and after a deploy the answer says nothing about
-      uncounted visitors.
+- [ ] The analytics script is in the file or layout this page is built from, and deploy does not
+      say analytics is off or needs another deploy.
 - [ ] `curl -I` every link on it, and walk the page once on your local build.
 
 ## 3. The price

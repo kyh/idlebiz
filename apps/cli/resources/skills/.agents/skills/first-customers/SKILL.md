@@ -14,7 +14,8 @@ wherever this differs from them: every tool named here is described there.
 - [ ] One buyer, in one line, and the words they use for the problem. If nobody can write that
       line, use picking-what-to-sell first.
 - [ ] A page that answers "is this for me, what do I get, what does it cost" (offer-and-pricing),
-      deployed, with deploy saying nothing about uncounted visitors.
+      deployed, with the analytics script in the file or layout that page is built from. Hold the
+      launch only if it is missing there, or deploy says analytics is off or needs another deploy.
 - [ ] The bet's mark. A `users` bet: every link anywhere goes to its landing path. The one
       rewrite in "Marking a bet's traffic" serves the home page there, so when the page is another
       one, add a rewrite of that exact path to it, listed before `/b/:bet`. A `revenue` bet: the
