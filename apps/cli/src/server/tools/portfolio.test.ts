@@ -363,6 +363,15 @@ describe("kill_product", () => {
         status: "active",
       },
     });
+    writeFileSync(
+      path.join(root, "vault.json"),
+      JSON.stringify({ STRIPE_SECRET_KEY: "sk_live_founder" }),
+    );
+    answerFetch((url: string) =>
+      url.endsWith("/v1/subscriptions/sub_ada")
+        ? Response.json({ cancel_at: null, id: "sub_ada", status: "active" })
+        : undefined,
+    );
 
     const answer = await answerText(ctx, "kill_product", { reason: "dud", slug: side.id });
     assert.ok(
