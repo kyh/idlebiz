@@ -68,19 +68,16 @@ const removePrintfulToken = async () => {
 export const PrintfulToken = () => {
   const { data: status, error } = useQuery(printfulTokenQuery);
 
-  if (status === undefined) {
-    return <UnreadStatus error={error} what="Printful token" />;
-  }
-
   return (
     <div className="space-y-2">
-      {status.state === "set" ? (
+      {status === undefined ? <UnreadStatus error={error} what="Printful token" /> : null}
+      {status?.state === "set" ? (
         <Held remove={removePrintfulToken} what="token">
           ✓ token …{status.last4} · {status.store}
         </Held>
       ) : null}
       <KeyEntry
-        held={status.state === "set"}
+        held={status?.state === "set"}
         label="Printful private token"
         placeholder="Private token"
         save={savePrintfulToken}
@@ -104,19 +101,16 @@ const removeNeonKey = async () => {
 export const NeonKey = () => {
   const { data: status, error } = useQuery(neonKeyQuery);
 
-  if (status === undefined) {
-    return <UnreadStatus error={error} what="Neon key" />;
-  }
-
   return (
     <div className="space-y-2">
-      {status.state === "set" ? (
+      {status === undefined ? <UnreadStatus error={error} what="Neon key" /> : null}
+      {status?.state === "set" ? (
         <Held remove={removeNeonKey} what="key">
           ✓ key …{status.last4}
         </Held>
       ) : null}
       <KeyEntry
-        held={status.state === "set"}
+        held={status?.state === "set"}
         label="Neon API key"
         placeholder="Organization API key"
         save={saveNeonKey}
@@ -135,17 +129,14 @@ const saveVercelToken = async (token: string) => {
 export const VercelToken = () => {
   const { data: status, error } = useQuery(vercelTokenQuery);
 
-  if (status === undefined) {
-    return <UnreadStatus error={error} what="Vercel token" />;
-  }
-
   return (
     <div className="space-y-2">
-      {status.state === "set" ? (
+      {status === undefined ? <UnreadStatus error={error} what="Vercel token" /> : null}
+      {status?.state === "set" ? (
         <div className="text-sm text-fg">✓ token …{status.last4}</div>
       ) : null}
       <KeyEntry
-        held={status.state === "set"}
+        held={status?.state === "set"}
         label="Vercel token"
         placeholder="Vercel token"
         save={saveVercelToken}

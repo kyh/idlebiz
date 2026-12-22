@@ -33,17 +33,14 @@ export const EmailSetup = () => {
     await emailMoved();
   });
 
-  if (status === undefined) {
-    return <UnreadStatus error={error} what="email setup" />;
-  }
-
   const sending = saving.submission.kind === "sending";
   const ready = draft.from.trim() !== "" && draft.key.trim() !== "";
-  const saveLabel = status.state === "set" ? "Replace" : "Save";
+  const saveLabel = status?.state === "set" ? "Replace" : "Save";
 
   return (
     <div className="space-y-2">
-      {status.state === "set" ? (
+      {status === undefined ? <UnreadStatus error={error} what="email setup" /> : null}
+      {status?.state === "set" ? (
         <Held remove={removeEmail} what="email setup">
           ✓ {status.from}
           {status.inbox === null ? "" : ` · inbox ${status.inbox}`} · key …{status.last4}

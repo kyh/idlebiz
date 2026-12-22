@@ -227,7 +227,8 @@ reachable from the internet: each mail received since setup is kept once as
 `company/mail/inbox/<id>.json`, its HTML read down to text, and noted on the event feed, which
 wakes the lead (Event wakes in [Bets steer the company](bets.md)). A read pages back from the newest
 mail to a page it holds whole or mail from before setup, then keeps what is new oldest first, so one
-cut short goes on where it stopped. `read_inbox` reads them, unsigned. Every
+cut short goes on where it stopped; only a mail Resend no longer has, or that main cannot parse, is
+reported and passed over. `read_inbox` reads them, unsigned. Every
 mail is framed as its sender's words, never the founder's, since anyone can write the inbox.
 
 **The order pump** (`server/orders/pump.ts`) runs on the pulse and sends each paid order to

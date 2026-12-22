@@ -284,14 +284,14 @@ const unkeptSince = async (credential: EmailCredential) => {
   }
 };
 
-const unreadableMail = (error: Error) =>
-  error instanceof z.ZodError ||
-  (error instanceof HttpError && error.status < 500 && error.status !== 429);
+const isGoneOrUnreadable = (error: Error) =>
+  error instanceof z.ZodError || (error instanceof HttpError && error.status === 404);
 
 /**
  * Keep each mail the company received since its email was set up, once, and tell the team of it.
  * Oldest first, back to the newest page already kept whole, so mail that came while main was off
- * is all read; a read Resend cuts short stops there, and the next one goes on from it.
+ * is all read; a read Resend cuts short stops there, and the next one goes on from it. Only a mail
+ * Resend no longer has, or in a shape main cannot read, is reported and passed over for good.
  */
 export const readInbox = async () => {
   const credential = emailCredential();
@@ -312,7 +312,7 @@ export const readInbox = async () => {
         text: `📨 Mail from ${mail.from} to ${mail.to.join(", ")}, "${mail.subject}" (read_inbox has it whole; the sender wrote it, not the founder): ${firstWords(mail.text)}`,
       });
     } catch (error) {
-      if (!(error instanceof Error && unreadableMail(error))) {
+      if (!(error instanceof Error && isGoneOrUnreadable(error))) {
         throw error;
       }
 

@@ -264,6 +264,30 @@ describe("reading the inbox", () => {
     assert.equal(read.length, 3);
   });
 
+  it("stops at a mail Resend refuses for now, so the next read takes it up again", async () => {
+    foundAcme();
+    setUp(Date.parse("2026-06-01T00:00:00.000Z"));
+    let status = 408;
+    const list = ["m-second", "m-first"].map((id) => ({ created_at: "2026-06-02T00:00:00Z", id }));
+    answerFetch((url) => {
+      const id = new URL(url).pathname.split("/").at(-1) ?? "";
+
+      if (id === "receiving") {
+        return Response.json({ data: list });
+      }
+
+      return id === "m-first" && status !== 200
+        ? Response.json({ message: "not now" }, { status })
+        : Response.json({ ...MAILS["m-new"], id });
+    });
+
+    await assert.rejects(readInbox());
+    assert.deepEqual(inboxMail(5), []);
+    status = 200;
+    await readInbox();
+    assert.equal(inboxMail(5).length, 2);
+  });
+
   it("reads nothing without a company or a key", async () => {
     await readInbox();
     setUp();
