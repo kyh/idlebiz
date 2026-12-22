@@ -51,7 +51,7 @@ const readable = ({ livemode, vendor }: Pick<SoldAt, "livemode" | "vendor">) => 
 };
 
 const unreadable = (vendor: LinkVendor) =>
-  ({ kind: "refused", reason: `IdleBiz has no ${vendor} key it can use` }) as const;
+  ({ kind: "refused", reason: `IdleBiz has no ${vendor} key it can use for them` }) as const;
 
 const movedOne = async (id: string) => {
   const key = getSecret(STRIPE_SECRET_KEY);

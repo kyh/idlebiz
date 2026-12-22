@@ -80,7 +80,7 @@ export const raiseOrderCard = (subject: OrderCardSubject, ask: Omit<ActionAsk, "
 };
 
 /** Hand the founder what a payment link's buyer is owed, in the words the link was signed with. */
-export const raiseDelivery = (order: LinkOrder, delivery: string) =>
+export const raiseDelivery = (order: LinkOrder, delivery: string) => {
   raiseOrderCard(
     { kind: "order", orderId: order.id, trouble: "deliver it" },
     {
@@ -89,6 +89,7 @@ export const raiseDelivery = (order: LinkOrder, delivery: string) =>
       instructions: `${describeOrder(order)}. The team says to send: ${delivery} Press Done once it is sent. If you can't deliver it, refund the buyer in Stripe.`,
     },
   );
+};
 
 const replyText = (reply: ActionReply) => (reply.kind === "cant" ? reply.reason : reply.note);
 

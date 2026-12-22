@@ -221,7 +221,7 @@ export const DEFAULT_POLICY: PolicyParams = { explore: 1 };
 
 const PLATEAU = 3;
 
-type Allocation =
+export type Allocation =
   | { kind: "work"; betId: string }
   | { kind: "settle"; betId: string }
   | {
