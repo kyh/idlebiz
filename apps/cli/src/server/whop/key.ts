@@ -6,10 +6,12 @@ import { readJsonFile, writeJsonFile } from "../lib/fs.ts";
 import type { VendorAnswer } from "../lib/vendor-call.ts";
 import { rootDir } from "../paths.ts";
 import { RefusalError } from "../refusal.ts";
+import * as store from "../store/store.ts";
 import { WHOP_API_KEY } from "../vault/names.ts";
 import { deleteSecret, getSecret, hasSecret, setSecret } from "../vault/vault.ts";
 import { answeringWhop, inWhopSandbox, whopGet } from "./api.ts";
 import type { WhopCredential } from "./api.ts";
+import { WhopAccountIdSchema } from "./offer-record.ts";
 
 const WHOP_KEY = /^[\w.-]{20,400}$/u;
 
@@ -34,7 +36,7 @@ export const WHOP_PERMISSIONS = [
 
 const accountPath = () => path.join(rootDir(), "whop-account.json");
 
-const AccountSchema = z.object({ id: z.string().regex(/^biz_\w+$/u), title: z.string() });
+const AccountSchema = z.object({ id: WhopAccountIdSchema, title: z.string() });
 
 type WhopAccount = z.infer<typeof AccountSchema>;
 
@@ -107,7 +109,25 @@ export const missingPermissions = ({
 
 const KEYS_PAGE = "whop.com/dashboard/developer";
 
-/** Keep `key` once Whop shows it can sell as one account; refused, nothing is saved. */
+const refuseOtherAccount = (account: WhopAccount) => {
+  const offers = store.getCompany() === null ? [] : store.listWhopOffers();
+
+  const elsewhere = offers.find(
+    ({ accountId, livemode }) => livemode !== inWhopSandbox() && accountId !== account.id,
+  );
+
+  if (elsewhere !== undefined) {
+    throw new RefusalError(
+      `This key is for another Whop account, ${account.title}. The company sells ${JSON.stringify(elsewhere.name)} on ${elsewhere.accountId}, and only that account's key can count its sales or stop them: paste a key made there.`,
+    );
+  }
+};
+
+/**
+ * Keep `key` once Whop shows it can sell as one account; refused, nothing is saved. A key for
+ * another account than the one the company's offers are on is refused, since it could neither read
+ * nor stop them.
+ */
 export const saveWhopKey = async (key: string) => {
   if (!WHOP_KEY.test(key)) {
     throw new RefusalError(
@@ -127,6 +147,7 @@ export const saveWhopKey = async (key: string) => {
     );
   }
 
+  refuseOtherAccount(read.value);
   const missing = await missingPermissions({ accountId: read.value.id, key });
 
   if (missing.kind !== "ok") {

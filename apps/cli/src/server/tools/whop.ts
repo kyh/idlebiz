@@ -15,7 +15,7 @@ import { whopCredential } from "../whop/key.ts";
 import { MAX_PAGE_BYTES, readLessonFile, refuseUnshippable } from "../whop/lesson-files.ts";
 import type { LessonFile } from "../whop/lesson-files.ts";
 import type { WhopOffer } from "../whop/offer-record.ts";
-import { closeWhopOffer, openWhopOffer } from "../whop/offers.ts";
+import { closeWhopOffer, neverOpened, openWhopOffer } from "../whop/offers.ts";
 import type { Lesson } from "../whop/offers.ts";
 import { define, needIntegration, post, requireSignOff } from "./define.ts";
 import type { RunContext, Tool } from "./define.ts";
@@ -167,6 +167,32 @@ const openOffer = async (key: string, offer: WhopOffer) => {
   );
 };
 
+const finishOpening = async (offer: WhopOffer) => {
+  const credential = whopCredential();
+
+  if (credential === null) {
+    return;
+  }
+
+  const kept = makingPaymentLink();
+
+  try {
+    const unopened = await neverOpened(credential.key, offer.id);
+
+    if (unopened.kind !== "ok") {
+      throw new RefusalError(
+        `${JSON.stringify(offer.name)} is already kept at ${offer.url}, but Whop did not say whether it is on sale (${unopened.reason}): try again before you share it.`,
+      );
+    }
+
+    if (unopened.value) {
+      await openOffer(credential.key, offer);
+    }
+  } finally {
+    kept();
+  }
+};
+
 const SANDBOX =
   " This launch sells in Whop's sandbox: nobody pays real money there, and what it takes counts for nothing unless a developer's launch opts in to count test money.";
 
@@ -180,6 +206,8 @@ export const WHOP_TOOLS = {
     const sold = alreadySold(product, name, cents, every);
 
     if (sold !== undefined) {
+      await finishOpening(sold);
+
       throw new RefusalError(
         `${product.name} already sells ${JSON.stringify(name)} at ${price} on Whop: ${sold.url}. Share that link, or give a new version a name of its own.`,
       );
@@ -235,6 +263,7 @@ export const WHOP_TOOLS = {
       }
 
       const offer: WhopOffer = {
+        accountId: credential.accountId,
         betId: bet ?? null,
         cents,
         createdAt: Date.now(),

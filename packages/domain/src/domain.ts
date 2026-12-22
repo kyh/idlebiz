@@ -48,10 +48,6 @@ export const BlockedAskSchema = z.discriminatedUnion("type", [
   ActionAskSchema,
   z.object({
     integration: z.enum(INTEGRATION_KINDS),
-    /**
-     * The product whose Vercel project answers a Vercel ask, which a run may name other than its
-     * own; null for the company's own keys (Stripe, Printful, email, Neon, Whop) and a Vercel ask any product answers.
-     */
     productId: z.string().nullable(),
     reason: z.string(),
     type: z.literal("integration"),
@@ -65,6 +61,11 @@ export const BlockedAskSchema = z.discriminatedUnion("type", [
 
 export type BlockedAsk = z.infer<typeof BlockedAskSchema>;
 
+/**
+ * An ask for a key or a binding. `productId` is the product whose Vercel project answers a Vercel
+ * ask, which a run may name other than its own; null for the company's own keys (Stripe, Printful,
+ * email, Neon, Whop) and a Vercel ask any product answers.
+ */
 export type IntegrationAsk = Extract<BlockedAsk, { type: "integration" }>;
 
 /**

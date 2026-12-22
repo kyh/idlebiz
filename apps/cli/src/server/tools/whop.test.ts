@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { z } from "zod";
+import type { JsonValue } from "@repo/domain/json";
 import * as store from "../store/store.ts";
 import { retireProduct } from "../company/actions.ts";
 import { whopOfferFile } from "../paths.ts";
@@ -11,7 +12,14 @@ import { refuseWritesTo } from "../test-support/refused-writes.ts";
 import { answerFetch, interceptNetwork } from "../test-support/network.ts";
 import { freshSave } from "../test-support/save.ts";
 import { answerText, revenueBet, runAs } from "../test-support/tools.ts";
-import { WHOP_ACCOUNT, WHOP_KEY, WHOP_URL, connectWhop, stockAfter } from "../test-support/whop.ts";
+import {
+  GUIDE_OFFER,
+  WHOP_ACCOUNT,
+  WHOP_KEY,
+  WHOP_URL,
+  connectWhop,
+  stockAfter,
+} from "../test-support/whop.ts";
 import type { OfferResult, WhopOfferer } from "../whop/offers.ts";
 import type { RunContext } from "./define.ts";
 import { callTool } from "./index.ts";
@@ -62,11 +70,23 @@ const sellingRun = (result: OfferResult = MADE) => {
   return { ...run, ctx, guide, offers };
 };
 
-const fakeStock = (refuse: (open: boolean) => boolean = () => false) => {
+const UNOPENED = { stock: 0, unlimited_stock: false, visibility: "hidden" };
+
+const fakeStock = (
+  refuse: (open: boolean) => boolean = () => false,
+  stands: JsonValue = UNOPENED,
+) => {
   const asked: string[] = [];
 
   answerFetch((url, init) => {
     assert.ok(url.endsWith("/variants/plan_1"));
+
+    if (init.method !== "PATCH") {
+      asked.push("read");
+
+      return Response.json(stands);
+    }
+
     const open = z.string().parse(init.body).includes('"unlimited_stock":true');
     asked.push(open ? "open" : "close");
 
@@ -189,9 +209,38 @@ describe("sell_on_whop", () => {
     fakeStock();
     await callTool(ctx, "sell_on_whop", SALE);
 
+    const stock = fakeStock(() => false, { unlimited_stock: true, visibility: "visible" });
     const again = await answerText(ctx, "sell_on_whop", SALE);
     assert.ok(again.includes(`already sells "The guide" at $19.00 on Whop: ${WHOP_URL}`));
     assert.equal(offers.length, 1);
+    assert.deepEqual(stock, ["read"]);
+  });
+
+  it("opens one a quit left kept but never on sale, when asked for it again", async () => {
+    connectWhop(root);
+    const { ctx, offers } = sellingRun();
+    store.recordWhopOffer(GUIDE_OFFER);
+    const stock = fakeStock();
+
+    const answer = await answerText(ctx, "sell_on_whop", SALE);
+    assert.ok(answer.includes(`already sells "The guide" at $19.00 on Whop: ${WHOP_URL}`));
+    assert.deepEqual(stock, ["read", "open"]);
+    assert.deepEqual(offers, []);
+  });
+
+  it("does not reopen one the founder archived at Whop", async () => {
+    connectWhop(root);
+    const { ctx } = sellingRun();
+    store.recordWhopOffer(GUIDE_OFFER);
+
+    const stock = fakeStock(() => false, {
+      stock: 0,
+      unlimited_stock: false,
+      visibility: "archived",
+    });
+
+    await answerText(ctx, "sell_on_whop", SALE);
+    assert.deepEqual(stock, ["read"]);
   });
 
   it("keeps nothing Whop did not make, naming what is left there", async () => {

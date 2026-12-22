@@ -28,6 +28,7 @@ export const stockAfter = (body: RequestInit["body"]) =>
 
 /** The offer sell_on_whop keeps for "The guide" at $19 on Acme. */
 export const GUIDE_OFFER: WhopOffer = {
+  accountId: WHOP_ACCOUNT,
   betId: null,
   cents: 1900,
   createdAt: 1,
