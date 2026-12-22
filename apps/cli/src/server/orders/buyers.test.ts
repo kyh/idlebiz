@@ -460,6 +460,7 @@ describe("a subscription", () => {
     const world = fakeWorld([
       subscribed("cs_ada", { metadata: { delivery: "Email the new issue", product: "acme" } }),
     ]);
+
     await pumpOrders(NOW, "read");
     const readTo = store.ordersCursor()?.renewalsByKey;
     assert.ok(readTo !== undefined);
