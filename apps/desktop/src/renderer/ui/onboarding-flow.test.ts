@@ -26,7 +26,7 @@ const hires: HireProposal[] = [
 
 type Next = Extract<FoundingEvent, { kind: "next" }>;
 
-const forward = (auth: Next["auth"] = "signed-in") => ({ auth, kind: "next" }) satisfies Next;
+const forward = (auth: Next["auth"] = "signed-in"): Next => ({ auth, kind: "next" });
 
 const named: Founding = {
   draft: { ...START.draft, companyName: "Acme AI", founderName: "Ada" },
@@ -43,7 +43,7 @@ const replay = (events: FoundingEvent[], from = named) => {
   return founding;
 };
 
-const at = (flow: Flow) => ({ ...named, flow }) satisfies Founding;
+const at = (flow: Flow): Founding => ({ ...named, flow });
 
 const nextFlow = (flow: Flow, e: FoundingEvent) => nextFounding(at(flow), e).flow;
 

@@ -79,7 +79,7 @@ const keychainStore = (
   host: Host,
   held: ReadonlyMap<SecretKey, string>,
   unread: readonly SecretKey[],
-) => {
+): Store => {
   const copy = new Map(held);
   const refused = new Set(unread);
 
@@ -96,7 +96,7 @@ const keychainStore = (
       copy.set(name, value);
       refused.delete(name);
     },
-  } satisfies Store;
+  };
 };
 
 let store: Store = fileStore;
@@ -106,35 +106,33 @@ interface VaultProblem {
   cause: Error;
 }
 
-const keychainProblem = (launch: Launch) => {
+const keychainProblem = (launch: Launch): VaultProblem | null => {
   if (launch.vault === null) {
     return {
       cause: new Error(
         "The Keychain would not list IdleBiz's keys, so IdleBiz holds none this launch. Quit and open IdleBiz again, or enter each again in the app.",
       ),
       where: KEYCHAIN,
-    } satisfies VaultProblem | null;
+    };
   }
 
   const refused = launch.vault.refused.filter(isSecretKey);
 
-  return (
-    refused.length === 0
-      ? null
-      : {
-          cause: new Error(
-            `The Keychain would not give IdleBiz ${refused.join(", ")}. Enter each again in the app.`,
-          ),
-          where: KEYCHAIN,
-        }
-  ) satisfies VaultProblem | null;
+  return refused.length === 0
+    ? null
+    : {
+        cause: new Error(
+          `The Keychain would not give IdleBiz ${refused.join(", ")}. Enter each again in the app.`,
+        ),
+        where: KEYCHAIN,
+      };
 };
 
 /**
  * Opens this launch's vault: the Keychain's keys the shell read at hello, or a development launch's
  * file, seeded with what it is when missing. Returns why it holds less than it should.
  */
-export const openVault = (launch: Launch, host: Host) => {
+export const openVault = (launch: Launch, host: Host): VaultProblem | null => {
   if (launch.packaged) {
     const held = Object.entries(launch.vault?.keys ?? {}).filter(
       (entry): entry is [SecretKey, string] => isSecretKey(entry[0]),
@@ -157,7 +155,7 @@ export const openVault = (launch: Launch, host: Host) => {
     return {
       cause: error instanceof Error ? error : new Error(String(error)),
       where: vaultFile(),
-    } satisfies VaultProblem | null;
+    };
   }
 };
 

@@ -187,22 +187,22 @@ type TalkEvent =
   | { kind: "typed"; draft: string }
   | { kind: "sent" };
 
-const nextTalk = (talk: Talk, e: TalkEvent) => {
+const nextTalk = (talk: Talk, e: TalkEvent): Talk => {
   switch (e.kind) {
     case "talk": {
-      return { ...talk, mode: "talk" } satisfies Talk;
+      return { ...talk, mode: "talk" };
     }
 
     case "back": {
-      return { ...talk, mode: "menu" } satisfies Talk;
+      return { ...talk, mode: "menu" };
     }
 
     case "typed": {
-      return { ...talk, draft: e.draft } satisfies Talk;
+      return { ...talk, draft: e.draft };
     }
 
     case "sent": {
-      return { draft: "", mode: "menu" } satisfies Talk;
+      return { draft: "", mode: "menu" };
     }
 
     default: {
@@ -245,7 +245,7 @@ const DialoguePanel = ({ emp, onClose }: { emp: Employee; onClose: () => void })
     .find((t) => t.state.ask.type === "question" || t.state.ask.type === "action");
 
   const rows: Row[] = [
-    ...options.map((option) => ({ kind: "ask", option }) satisfies Row),
+    ...options.map((option): Row => ({ kind: "ask", option })),
     { kind: "talk" },
     { kind: "leave" },
   ];

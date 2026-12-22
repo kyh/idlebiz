@@ -96,11 +96,12 @@ class HeldError extends Error {
  * the agent should read, are refused; a hold for the founder is held. A body that does not parse
  * is the caller's error. A fault answers too, so the run can go on, but is reported.
  */
-export const define = <B extends z.ZodType>(
-  spec: ToolSpec<B>,
-  run: (ctx: RunContext, body: z.infer<B>) => string | Promise<string>,
-) =>
-  (async (ctx, name, raw) => {
+export const define =
+  <B extends z.ZodType>(
+    spec: ToolSpec<B>,
+    run: (ctx: RunContext, body: z.infer<B>) => string | Promise<string>,
+  ): Tool =>
+  async (ctx, name, raw) => {
     if (spec.leadOnly !== null && !isLead(ctx.company, ctx.employee)) {
       return { kind: "refused", text: spec.leadOnly };
     }
@@ -126,7 +127,7 @@ export const define = <B extends z.ZodType>(
 
       return { kind: "fault", text: errorMessage(error) };
     }
-  }) satisfies Tool;
+  };
 
 export const post = (ctx: RunContext, text: string, to: string | null = null) => {
   postToRoom({ id: ctx.employee.id, kind: "employee" }, text, to);

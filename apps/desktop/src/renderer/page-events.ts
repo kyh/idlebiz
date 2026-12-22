@@ -29,7 +29,7 @@ export interface PageEventHub {
 }
 
 /** A hub of listeners of its own, reporting one that throws through `report`. */
-export const createPageEvents = (report = reportFault) => {
+export const createPageEvents = (report = reportFault): PageEventHub => {
   const listeners: Listeners = {
     activity: new Set(),
     auth: new Set(),
@@ -37,13 +37,13 @@ export const createPageEvents = (report = reportFault) => {
     update: new Set(),
   };
 
-  const listen = <E extends PageEventName>(name: E, listener: Listener<E>) => {
+  const listen = <E extends PageEventName>(name: E, listener: Listener<E>): (() => void) => {
     const heard = listeners[name];
     heard.add(listener);
 
-    return (() => {
+    return () => {
       heard.delete(listener);
-    }) satisfies () => void;
+    };
   };
 
   const tell = <E extends PageEventName>(name: E, data: PageEvents[E]) => {
@@ -110,7 +110,7 @@ export const createPageEvents = (report = reportFault) => {
     })();
   };
 
-  return { hearMain, listen } satisfies PageEventHub;
+  return { hearMain, listen };
 };
 
 /** The window's one hub. */

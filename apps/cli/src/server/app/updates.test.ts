@@ -10,13 +10,12 @@ import { createUpdates } from "./updates.ts";
 
 const SIX_HOURS = 6 * 60 * 60_000;
 
-const launchOf = (packaged: boolean) =>
-  ({
-    openedAtLogin: false,
-    packaged,
-    pageDevUrl: null,
-    vault: null,
-  }) satisfies Launch;
+const launchOf = (packaged: boolean): Launch => ({
+  openedAtLogin: false,
+  packaged,
+  pageDevUrl: null,
+  vault: null,
+});
 
 const unasked = (): never => {
   throw new Error("main asks the shell no such thing here");

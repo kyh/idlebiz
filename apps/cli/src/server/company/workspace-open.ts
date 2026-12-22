@@ -59,7 +59,7 @@ const realOf = (p: string) => {
  * Finder flags or an OpenWith redirect it. Each root is tried in turn; null
  * when `rel` is missing under all of them or its real path leaves every one.
  */
-export const judgeOpening = (roots: readonly string[], rel: string) => {
+export const judgeOpening = (roots: readonly string[], rel: string): Opening | null => {
   for (const root of roots) {
     const base = realOf(root);
     const real = base === null ? null : realOf(path.resolve(base, rel === "" ? "." : rel));
@@ -70,7 +70,7 @@ export const judgeOpening = (roots: readonly string[], rel: string) => {
           ? path.extname(real) === ""
           : READABLE.has(path.extname(real).toLowerCase())) && !redirectsLaunch(real);
 
-      return { kind: opens ? "open" : "reveal", path: real } satisfies Opening | null;
+      return { kind: opens ? "open" : "reveal", path: real };
     }
   }
 

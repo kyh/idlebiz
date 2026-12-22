@@ -60,14 +60,16 @@ type Resting = Extract<TurnOutcome, { kind: "resting" }>;
  * founder's answer is what the task waits on. A turn the app stopped failed only
  * because it was stopped, so it is not the task's failure.
  */
-export const outcomeOf = (turn: TurnOutcome, ask: BlockedAsk | null, interrupted: boolean) => {
+export const outcomeOf = (
+  turn: TurnOutcome,
+  ask: BlockedAsk | null,
+  interrupted: boolean,
+): RunOutcome => {
   if (ask) {
-    return { ask, kind: "blocked" } satisfies RunOutcome;
+    return { ask, kind: "blocked" };
   }
 
-  return (
-    interrupted && turn.kind !== "done" ? { kind: "interrupted" } : turn
-  ) satisfies RunOutcome;
+  return interrupted && turn.kind !== "done" ? { kind: "interrupted" } : turn;
 };
 
 /** What a run can reach of the company: its tools over its own socket, and the one ask it may leave the founder. */
@@ -97,16 +99,14 @@ export const memoryAfter = (
   stored: Memory,
   digest: string,
   workspace: string,
-) => {
+): Memory => {
   if (turn.end.kind === "failed" && turn.end.class === "context") {
-    return { instructionsDigest: null, session: null } satisfies Memory;
+    return { instructionsDigest: null, session: null };
   }
 
-  return (
-    turn.sessionId === undefined
-      ? stored
-      : { instructionsDigest: digest, session: { id: turn.sessionId, workspace } }
-  ) satisfies Memory;
+  return turn.sessionId === undefined
+    ? stored
+    : { instructionsDigest: digest, session: { id: turn.sessionId, workspace } };
 };
 
 /**
@@ -381,7 +381,7 @@ export class RunnerPool {
    * refused login reads as signed out until the founder signs it in again. A rest never shortens
    * one already holding, which a turn still in flight may end under.
    */
-  heed(runner: RunnerId, end: AcpTurnEnd) {
+  heed(runner: RunnerId, end: AcpTurnEnd): TurnOutcome {
     const backsOff =
       end.kind === "failed" && (end.class === "overloaded" || end.class === "access-denied");
 
@@ -389,14 +389,14 @@ export class RunnerPool {
     this.backoffs.set(runner, streak);
 
     if (end.kind === "completed") {
-      return { kind: "done" } satisfies TurnOutcome;
+      return { kind: "done" };
     }
 
     switch (end.class) {
       case "auth": {
         this.refusedLogins.add(runner);
 
-        return { error: end.error, kind: "signedOut" } satisfies TurnOutcome;
+        return { error: end.error, kind: "signedOut" };
       }
 
       case "usage-limit": {
@@ -410,7 +410,7 @@ export class RunnerPool {
 
       case "context":
       case "other": {
-        return { error: end.error, kind: "failed" } satisfies TurnOutcome;
+        return { error: end.error, kind: "failed" };
       }
 
       default: {
@@ -419,12 +419,12 @@ export class RunnerPool {
     }
   }
 
-  private rest(runner: RunnerId, cause: Resting["cause"], error: string, asked: number) {
+  private rest(runner: RunnerId, cause: Resting["cause"], error: string, asked: number): Resting {
     const until = Math.max(asked, this.restingRunner(runner) ?? 0);
     this.restingUntil.set(runner, until);
     this.saveRest();
 
-    return { cause, error, kind: "resting", until } satisfies Resting;
+    return { cause, error, kind: "resting", until };
   }
 
   /** One turn with no tools, files or memory: its final message, or a throw with why it ended short. */
@@ -457,7 +457,7 @@ export class RunnerPool {
     onEvent: (e: AgentEvent) => void,
     tools: RunTools,
     signal: AbortSignal,
-  ) {
+  ): Promise<RunResult> {
     const prompt = `${task.title}\n\n${task.description}`.trim();
     const resumeId = resumeIn(emp.session, task.workspace);
     const instructions = store.employeeInstructions(emp.id);
@@ -482,7 +482,7 @@ export class RunnerPool {
       return {
         ...first.result,
         ...memoryAfter(first.turn, stored, digest, task.workspace),
-      } satisfies RunResult;
+      };
     }
 
     const retry = await this.invoke(emp, company, run, onEvent, tools, undefined, signal);
@@ -496,7 +496,7 @@ export class RunnerPool {
         task.workspace,
       ),
       usage: addUsage(first.result.usage, retry.result.usage),
-    } satisfies RunResult;
+    };
   }
 
   private async invoke(
@@ -513,7 +513,11 @@ export class RunnerPool {
     tools: RunTools,
     resumeSessionId: string | undefined,
     signal: AbortSignal,
-  ) {
+  ): Promise<{
+    result: Omit<RunResult, "session" | "instructionsDigest">;
+    turn: AcpTurnResult;
+    sawOutput: boolean;
+  }> {
     const shared = run.workspace === company.workspaceDir ? [] : [company.workspaceDir];
     const memory = employeeMemoryDir(emp.id);
     const addDirs = [...shared, memory, toolCacheDir()];
@@ -585,11 +589,7 @@ export class RunnerPool {
         signal.aborted,
       );
 
-      return { result: { outcome, summary: res.summary, usage }, sawOutput, turn: res } satisfies {
-        result: Omit<RunResult, "session" | "instructionsDigest">;
-        turn: AcpTurnResult;
-        sawOutput: boolean;
-      };
+      return { result: { outcome, summary: res.summary, usage }, sawOutput, turn: res };
     } finally {
       handle.release();
     }
@@ -603,13 +603,13 @@ const activeRestFile = () => (store.getCompany() === null ? null : runnerRestFil
  * `resolveSandbox` gives its own folders then; what `deps` leaves out is this machine's and the
  * company's.
  */
-export const createRunnerPool = (deps: Partial<RunnerPoolDeps> = {}) =>
+export const createRunnerPool = (deps: Partial<RunnerPoolDeps> = {}): RunnerPool =>
   new RunnerPool({
     checkSandbox: sandboxRuns,
     resolveSandbox: sandboxOf,
     restFile: activeRestFile,
     skills: bundledSkillsDir,
     ...deps,
-  }) satisfies RunnerPool;
+  });
 
 export const runnerPool = createRunnerPool();

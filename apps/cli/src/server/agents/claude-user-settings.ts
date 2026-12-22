@@ -26,7 +26,7 @@ const NONE: FounderClaudeSettings = { env: {}, settings: {} };
  * model and effort they picked. Nothing when `configDir` holds no settings claude could read
  * either.
  */
-export const claudeUserSettings = async (configDir: string) => {
+export const claudeUserSettings = async (configDir: string): Promise<FounderClaudeSettings> => {
   let settings: z.infer<typeof UserSettings>;
 
   try {
@@ -48,5 +48,5 @@ export const claudeUserSettings = async (configDir: string) => {
   return {
     env: runEnv(env, RUNNERS.claude.providerEnv),
     settings: named,
-  } satisfies FounderClaudeSettings;
+  };
 };

@@ -45,12 +45,10 @@ const LAUNCHD_AGENT = /^\/private\/tmp\/com\.apple\.launchd\.[^/]+\/Listeners$/u
  * rc file that starts an agent when it finds none would leave one running after every login-shell
  * probe. Any other is left out, so an rc file's `ssh-add` never hands keys to a socket a run made.
  */
-export const launchdAgentOf = (env: Env) => {
+export const launchdAgentOf = (env: Env): Record<string, string> => {
   const agent = env.SSH_AUTH_SOCK;
 
-  return (
-    agent !== undefined && LAUNCHD_AGENT.test(agent) ? { SSH_AUTH_SOCK: agent } : {}
-  ) satisfies Record<string, string>;
+  return agent !== undefined && LAUNCHD_AGENT.test(agent) ? { SSH_AUTH_SOCK: agent } : {};
 };
 
 /** What of `env` is named with one of `prefixes`: a runner's provider settings. */

@@ -56,12 +56,12 @@ interface Pose {
 
 const pick = <T,>(arr: readonly T[]) => arr[Math.floor(Math.random() * arr.length)] ?? null;
 
-const rowToward = (dx: number, dy: number) => {
+const rowToward = (dx: number, dy: number): Row => {
   if (Math.abs(dx) > Math.abs(dy)) {
-    return (dx < 0 ? "left" : "right") satisfies Row;
+    return dx < 0 ? "left" : "right";
   }
 
-  return (dy < 0 ? "up" : "down") satisfies Row;
+  return dy < 0 ? "up" : "down";
 };
 
 const Desk = ({ ref, raised }: { ref: Ref<HTMLImageElement>; raised: boolean }) => (
@@ -154,7 +154,7 @@ export const OfficeLife = ({ title }: { title: ReactNode }) => {
       timer = window.setTimeout(fn, ms);
     };
 
-    const spotIn = (el: HTMLElement | null, dx: number, dy: number) => {
+    const spotIn = (el: HTMLElement | null, dx: number, dy: number): Point | null => {
       if (!el) {
         return null;
       }
@@ -162,7 +162,7 @@ export const OfficeLife = ({ title }: { title: ReactNode }) => {
       const o = overlay.getBoundingClientRect();
       const r = el.getBoundingClientRect();
 
-      return { x: r.left - o.left + dx, y: r.top - o.top + dy } satisfies Point | null;
+      return { x: r.left - o.left + dx, y: r.top - o.top + dy };
     };
 
     const walk = (tx: number, ty: number, done: () => void) => {

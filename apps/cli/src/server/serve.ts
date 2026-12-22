@@ -190,7 +190,7 @@ for (const signal of ["SIGTERM", "SIGINT"] satisfies NodeJS.Signals[]) {
   process.once(signal, quitAndExit);
 }
 
-const pageSourceOf = (launch: Launch) => {
+const pageSourceOf = (launch: Launch): PageSource => {
   if (launch.pageDevUrl === null) {
     const dir = packageFile("dist/page");
 
@@ -198,14 +198,14 @@ const pageSourceOf = (launch: Launch) => {
       throw new Error(`the window's page is not built: ${dir} holds no index.html`);
     }
 
-    return { dir, kind: "built" } satisfies PageSource;
+    return { dir, kind: "built" };
   }
 
   if (launch.packaged) {
     throw new Error("a packaged IdleBiz serves only the page it ships");
   }
 
-  return { kind: "dev", origin: devPageOrigin(launch.pageDevUrl) } satisfies PageSource;
+  return { kind: "dev", origin: devPageOrigin(launch.pageDevUrl) };
 };
 
 const boot = async (launch: Launch) => {
@@ -293,14 +293,14 @@ peer.handle("hello", launchSchema, async (launch) => {
   return null;
 });
 
-peer.handle("handoff", z.null(), () => {
+peer.handle("handoff", z.null(), (): Handoff => {
   if (page === null) {
     throw new Error("IdleBiz is still starting.");
   }
 
   const { handoffUrl, origin } = page.handoff();
 
-  return { handoffUrl, origin } satisfies Handoff;
+  return { handoffUrl, origin };
 });
 
 peer.handle("quit", z.null(), async () => {

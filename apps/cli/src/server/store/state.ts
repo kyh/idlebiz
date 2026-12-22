@@ -208,7 +208,7 @@ export const saveRunState = (e: Employee) => {
   writeJsonFile(employeeRunStateFile(e.id), state);
 };
 
-export const withRunState = (e: Employee) => {
+export const withRunState = (e: Employee): Employee => {
   const state = readJsonFile(employeeRunStateFile(e.id), RunStateSchema);
 
   if (state === null) {
@@ -222,7 +222,7 @@ export const withRunState = (e: Employee) => {
       ? null
       : { id: sessionId, workspace: sessionWorkspace };
 
-  return { ...e, instructionsDigest, lastRunMetrics, lastShip, session } satisfies Employee;
+  return { ...e, instructionsDigest, lastRunMetrics, lastShip, session };
 };
 
 const readTextIfPresent = (file: string) => {

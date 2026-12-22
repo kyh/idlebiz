@@ -152,7 +152,7 @@ type DesignCheck =
   | { kind: "changed"; url: string }
   | { kind: "unread"; reason: string };
 
-const designCheck = async (listing: Listing) => {
+const designCheck = async (listing: Listing): Promise<DesignCheck> => {
   for (const { fileUrl, sha256 } of listing.placements) {
     const file = await readPrintFile(fileUrl);
 
@@ -160,15 +160,15 @@ const designCheck = async (listing: Listing) => {
       return {
         kind: "unread",
         reason: `${fileUrl} did not load: ${file.reason}`,
-      } satisfies DesignCheck;
+      };
     }
 
     if (file.sha256 !== sha256) {
-      return { kind: "changed", url: fileUrl } satisfies DesignCheck;
+      return { kind: "changed", url: fileUrl };
     }
   }
 
-  return { kind: "same" } satisfies DesignCheck;
+  return { kind: "same" };
 };
 
 const send = async (sale: Sale, tries: number, credential: PrintfulCredential) => {
@@ -572,31 +572,26 @@ const track = async (sale: Sale, printfulId: number, credential: PrintfulCredent
 
 type Step = (credential: PrintfulCredential) => Promise<void>;
 
-const stepOf = (sale: Sale, beat: OrderBeat) => {
+const stepOf = (sale: Sale, beat: OrderBeat): Step | null => {
   const readNow = beat !== "price";
   const { stage } = sale;
 
   switch (stage.kind) {
     case "pricing": {
-      return ((credential) =>
-        price(sale, stage.printfulId, stage.checks, credential)) satisfies Step | null;
+      return (credential) => price(sale, stage.printfulId, stage.checks, credential);
     }
 
     case "received": {
-      return (
-        readNow ? (credential) => send(sale, stage.tries, credential) : null
-      ) satisfies Step | null;
+      return readNow ? (credential) => send(sale, stage.tries, credential) : null;
     }
 
     case "confirmed":
     case "held": {
       const { printfulId } = stage;
 
-      return (
-        readNow && printfulId !== null && !SETTLED.has(sale.printfulStatus ?? "")
-          ? (credential) => track(sale, printfulId, credential)
-          : null
-      ) satisfies Step | null;
+      return readNow && printfulId !== null && !SETTLED.has(sale.printfulStatus ?? "")
+        ? (credential) => track(sale, printfulId, credential)
+        : null;
     }
 
     case "test": {

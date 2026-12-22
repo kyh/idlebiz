@@ -454,12 +454,12 @@ describe("sell_print", () => {
   it("lists it when signed for again after Stripe answered the link's create with a failure", async () => {
     const { ctx } = sellingRun();
     let failures = 1;
-    replayingStripe((endpoint) => {
+    replayingStripe((endpoint): StripeAnswer => {
       if (endpoint !== "/v1/payment_links") {
         return {
           body: { id: endpoint === "/v1/prices" ? "price_1" : "shr_1" },
           status: 200,
-        } satisfies StripeAnswer;
+        };
       }
 
       if (failures > 0) {
@@ -468,10 +468,10 @@ describe("sell_print", () => {
         return {
           body: { error: { message: "An unknown error occurred" } },
           status: 500,
-        } satisfies StripeAnswer;
+        };
       }
 
-      return { body: { id: "plink_1", url: LISTED_URL }, status: 200 } satisfies StripeAnswer;
+      return { body: { id: "plink_1", url: LISTED_URL }, status: 200 };
     });
 
     const call = () => {
@@ -492,15 +492,15 @@ describe("sell_print", () => {
   it("lists nothing, saying the link may stand on Stripe, when Stripe answered the link's create in a shape IdleBiz does not read", async (t) => {
     const logged = t.mock.method(console, "error");
     const { ctx } = sellingRun();
-    replayingStripe((endpoint) => {
+    replayingStripe((endpoint): StripeAnswer => {
       if (endpoint !== "/v1/payment_links") {
         return {
           body: { id: endpoint === "/v1/prices" ? "price_1" : "shr_1" },
           status: 200,
-        } satisfies StripeAnswer;
+        };
       }
 
-      return { body: { id: "plink_1" }, status: 200 } satisfies StripeAnswer;
+      return { body: { id: "plink_1" }, status: 200 };
     });
     store.grantApproval(ctx.run.taskId, PRINT_ACTION);
 

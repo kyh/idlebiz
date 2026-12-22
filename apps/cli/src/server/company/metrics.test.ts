@@ -36,22 +36,21 @@ const charge = (id: string, amount: number, metadata: Record<string, string> = {
   paid: true,
 });
 
-const revenueBet = (id: string, createdAt: number) =>
-  ({
-    budgetUsd: 5,
-    claim: { metric: "revenue" },
-    createdAt,
-    hypothesis: "a paid tier sells",
-    id,
-    productId: "app",
-    readAt: null,
-    reading: null,
-    spentUsd: 0,
-    state: { kind: "open" },
-    target: 20,
-    title: id,
-    windowHours: 24,
-  }) satisfies Bet;
+const revenueBet = (id: string, createdAt: number): Bet => ({
+  budgetUsd: 5,
+  claim: { metric: "revenue" },
+  createdAt,
+  hypothesis: "a paid tier sells",
+  id,
+  productId: "app",
+  readAt: null,
+  reading: null,
+  spentUsd: 0,
+  state: { kind: "open" },
+  target: 20,
+  title: id,
+  windowHours: 24,
+});
 
 const stripe = (answer: (endpoint: string) => Response) => {
   const asked: string[] = [];
@@ -549,13 +548,12 @@ describe("fetchRealMetrics reading Vercel", () => {
     workspaceDir: root,
   };
 
-  const usersBet = (id: string, state: Bet["state"]) =>
-    ({
-      ...revenueBet(id, opened),
-      claim: { landingPath: `/b/${id}`, metric: "users" },
-      state,
-      target: 50,
-    }) satisfies Bet;
+  const usersBet = (id: string, state: Bet["state"]): Bet => ({
+    ...revenueBet(id, opened),
+    claim: { landingPath: `/b/${id}`, metric: "users" },
+    state,
+    target: 50,
+  });
 
   beforeEach(() => writeFileSync(secretsFile, '{"VERCEL_TOKEN":"token"}'));
   afterEach(() => {

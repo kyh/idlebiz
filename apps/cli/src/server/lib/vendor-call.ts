@@ -18,22 +18,22 @@ export type VendorFault =
 
 export type VendorAnswer<T> = { kind: "ok"; value: T } | VendorFault;
 
-const faultOf = (error: HttpError, reason: string) => {
+const faultOf = (error: HttpError, reason: string): VendorFault => {
   if (error.refused) {
     return {
       kind: "refused",
       reason,
       status: error.status === 401 ? 401 : 403,
-    } satisfies VendorFault;
+    };
   }
 
   if (error.status === 404) {
-    return { kind: "missing", reason } satisfies VendorFault;
+    return { kind: "missing", reason };
   }
 
   const permanent = error.status >= 400 && error.status < 500 && error.status !== 429;
 
-  return { kind: permanent ? "rejected" : "down", reason } satisfies VendorFault;
+  return { kind: permanent ? "rejected" : "down", reason };
 };
 
 /**
@@ -46,9 +46,9 @@ export const answering = async <T>(
   what: string,
   call: () => Promise<T> | T,
   says: (error: HttpError) => string,
-) => {
+): Promise<VendorAnswer<T>> => {
   try {
-    return { kind: "ok", value: await call() } satisfies VendorAnswer<T>;
+    return { kind: "ok", value: await call() };
   } catch (error) {
     if (error instanceof HttpError) {
       return faultOf(error, says(error));
@@ -60,9 +60,9 @@ export const answering = async <T>(
       return {
         kind: "down",
         reason: `${vendor} answered in a shape IdleBiz does not read, which a change on ${vendor}'s side causes; try again later`,
-      } satisfies VendorAnswer<T>;
+      };
     }
 
-    return { kind: "down", reason: errorMessage(error) } satisfies VendorAnswer<T>;
+    return { kind: "down", reason: errorMessage(error) };
   }
 };

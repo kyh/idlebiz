@@ -69,14 +69,14 @@ const takeDue = (name: string, everyMs: number, at: number) => {
   return true;
 };
 
-const orderBeatAt = (at: number) => {
+const orderBeatAt = (at: number): OrderBeat => {
   if (takeDue("order checkouts", CHECKOUTS_READ_MS, at)) {
     lastRun.set("order tracking", at);
 
-    return "read" satisfies OrderBeat;
+    return "read";
   }
 
-  return (takeDue("order tracking", ORDER_TRACK_MS, at) ? "track" : "price") satisfies OrderBeat;
+  return takeDue("order tracking", ORDER_TRACK_MS, at) ? "track" : "price";
 };
 
 interface Duty {

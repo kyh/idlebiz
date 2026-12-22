@@ -38,12 +38,12 @@ export const usageLabel = (usd: number) => `usage ${formatUsd(usd)}`;
 export const plural = (n: number, noun: string) =>
   `${n} ${noun}${new Intl.PluralRules().select(n) === "one" ? "" : "s"}`;
 
-const unitFmt = (unit: "minute" | "hour" | "day") =>
+const unitFmt = (unit: "minute" | "hour" | "day"): Intl.NumberFormat =>
   new Intl.NumberFormat(undefined, {
     style: "unit",
     unit,
     unitDisplay: "long",
-  }) satisfies Intl.NumberFormat;
+  });
 
 const away = { day: unitFmt("day"), hour: unitFmt("hour"), minute: unitFmt("minute") };
 

@@ -97,7 +97,11 @@ export const isProviderEnv = (name: string) =>
 
 const execFileAsync = promisify(execFile);
 
-const signedIn = async (runner: RunnerId, url: string, scratch: string) => {
+const signedIn = async (
+  runner: RunnerId,
+  url: string,
+  scratch: string,
+): Promise<Record<string, string>> => {
   const bin = bundledCli(runner);
   const home = path.join(scratch, runner);
   await mkdir(home, { recursive: true });
@@ -112,7 +116,7 @@ const signedIn = async (runner: RunnerId, url: string, scratch: string) => {
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
       CLAUDE_CONFIG_DIR: home,
       DISABLE_AUTOUPDATER: "1",
-    } satisfies Record<string, string>;
+    };
   }
 
   await writeFile(
@@ -135,7 +139,7 @@ const signedIn = async (runner: RunnerId, url: string, scratch: string) => {
   login.child.stdin?.end(`${STAND_IN_KEY}\n`);
   await login;
 
-  return { CODEX_BIN: bin, CODEX_HOME: home } satisfies Record<string, string>;
+  return { CODEX_BIN: bin, CODEX_HOME: home };
 };
 
 /**

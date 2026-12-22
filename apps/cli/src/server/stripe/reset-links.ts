@@ -15,7 +15,7 @@ const linksInMaking = new Set<Promise<void>>();
  * the call that ends it. A reset waits for each before it switches off the company's links, and
  * refuses a new one: a link Stripe makes once the save is gone would take money nothing records.
  */
-export const makingPaymentLink = () => {
+export const makingPaymentLink = (): (() => void) => {
   if (resetting) {
     throw new RefusalError(
       "Nothing was made: the founder is resetting the company, and the save that would record a payment link is being deleted.",
@@ -25,10 +25,10 @@ export const makingPaymentLink = () => {
   const made: PromiseWithResolvers<void> = Promise.withResolvers();
   linksInMaking.add(made.promise);
 
-  return (() => {
+  return () => {
     linksInMaking.delete(made.promise);
     made.resolve();
-  }) satisfies () => void;
+  };
 };
 
 const switchedOffForReset = async (link: LinkCore, key: string | null) => {

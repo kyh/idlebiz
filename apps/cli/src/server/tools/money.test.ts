@@ -263,9 +263,9 @@ describe("create_payment_link", () => {
   it("makes the link when signed for again after Stripe answered the create with a failure", async () => {
     const { ctx } = chargingRun();
     let failures = 1;
-    replayingStripe((endpoint) => {
+    replayingStripe((endpoint): StripeAnswer => {
       if (endpoint === "/v1/prices") {
-        return { body: { id: "price_1" }, status: 200 } satisfies StripeAnswer;
+        return { body: { id: "price_1" }, status: 200 };
       }
 
       if (failures > 0) {
@@ -274,10 +274,10 @@ describe("create_payment_link", () => {
         return {
           body: { error: { message: "An unknown error occurred" } },
           status: 500,
-        } satisfies StripeAnswer;
+        };
       }
 
-      return { body: { id: "plink_pro", url: PAID_URL }, status: 200 } satisfies StripeAnswer;
+      return { body: { id: "plink_pro", url: PAID_URL }, status: 200 };
     });
 
     const call = () => {
@@ -298,11 +298,10 @@ describe("create_payment_link", () => {
   it("says the link may stand on Stripe when Stripe took the create but answered in a shape IdleBiz does not read, and reports it", async (t) => {
     const logged = t.mock.method(console, "error");
     const { ctx } = chargingRun();
-    replayingStripe(
-      (endpoint) =>
-        (endpoint === "/v1/prices"
-          ? { body: { id: "price_1" }, status: 200 }
-          : { body: { id: "plink_pro", link: PAID_URL }, status: 200 }) satisfies StripeAnswer,
+    replayingStripe((endpoint): StripeAnswer =>
+      endpoint === "/v1/prices"
+        ? { body: { id: "price_1" }, status: 200 }
+        : { body: { id: "plink_pro", link: PAID_URL }, status: 200 },
     );
     store.grantApproval(ctx.run.taskId, 'payment link "Pro plan" at $9.00 on acme');
 
@@ -326,11 +325,10 @@ describe("create_payment_link", () => {
     it(`still says the link may stand on Stripe when signed for again and the replay ${what}`, async (t) => {
       const logged = t.mock.method(console, "error");
       const { ctx } = chargingRun();
-      replayingStripe(
-        (endpoint) =>
-          (endpoint === "/v1/prices"
-            ? { body: { id: "price_1" }, status: 200 }
-            : { body: replayed, status: 200 }) satisfies StripeAnswer,
+      replayingStripe((endpoint): StripeAnswer =>
+        endpoint === "/v1/prices"
+          ? { body: { id: "price_1" }, status: 200 }
+          : { body: replayed, status: 200 },
       );
 
       const call = () => {

@@ -63,7 +63,12 @@ interface SellingKeys {
   printful: PrintfulCredential;
 }
 
-const sellingKeys = (ctx: RunContext, product: Product, name: string, price: string) => {
+const sellingKeys = (
+  ctx: RunContext,
+  product: Product,
+  name: string,
+  price: string,
+): SellingKeys => {
   const vercel = requireVercelToken(
     ctx,
     product.id,
@@ -85,7 +90,7 @@ const sellingKeys = (ctx: RunContext, product: Product, name: string, price: str
       "IdleBiz has no Printful token.",
     );
 
-  return { printful, stripe, vercel } satisfies SellingKeys;
+  return { printful, stripe, vercel };
 };
 
 const servedFiles = async (

@@ -35,12 +35,10 @@ const neonSays = (error: HttpError) => {
 const answeringNeon = <T>(what: string, call: () => Promise<T>) =>
   answering("Neon", what, call, neonSays);
 
-export const neonKeyStatus = () => {
+export const neonKeyStatus = (): NeonKeyStatus => {
   const key = getSecret(NEON_API_KEY);
 
-  return (
-    key ? { last4: key.slice(-4), state: "set" } : { state: "unset" }
-  ) satisfies NeonKeyStatus;
+  return key ? { last4: key.slice(-4), state: "set" } : { state: "unset" };
 };
 
 /** Keep the founder's Neon key once Neon takes it for listing projects. */
@@ -96,7 +94,7 @@ const pooled = (uri: string, poolerHost: string | undefined) => {
 };
 
 /** Make a Neon project named `name` with the founder's key, answering its pooled connection URL. */
-export const createDatabase = async (key: string, name: string) => {
+export const createDatabase = async (key: string, name: string): Promise<DatabaseResult> => {
   const created = await answeringNeon("project", async () =>
     CreatedSchema.parse(
       await neon(key, "/projects", {
@@ -108,11 +106,11 @@ export const createDatabase = async (key: string, name: string) => {
   );
 
   if (created.kind === "refused") {
-    return { kind: "refused" } satisfies DatabaseResult;
+    return { kind: "refused" };
   }
 
   if (created.kind !== "ok") {
-    return { kind: "failed", reason: created.reason } satisfies DatabaseResult;
+    return { kind: "failed", reason: created.reason };
   }
 
   const { connection_uris: uris, project } = created.value;
@@ -122,7 +120,7 @@ export const createDatabase = async (key: string, name: string) => {
     kind: "created",
     projectId: project.id,
     url: pooled(uri, parameters?.pooler_host),
-  } satisfies DatabaseResult;
+  };
 };
 
 export type DatabaseMaker = typeof createDatabase;

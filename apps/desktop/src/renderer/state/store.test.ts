@@ -49,97 +49,89 @@ const company: Company = {
   workspaceDir: "/tmp/co",
 };
 
-const employee = (id: string, status: Employee["status"] = "idle") =>
-  ({
-    createdAt: 0,
-    deskIndex: 0,
-    id,
-    instructionsDigest: null,
-    lastRunMetrics: null,
-    lastShip: null,
-    name: id,
-    persona: "",
-    role: "engineer",
-    runner: "claude",
-    session: null,
-    spriteSeed: id,
-    status,
-    title: "Engineer",
-  }) satisfies Employee;
+const employee = (id: string, status: Employee["status"] = "idle"): Employee => ({
+  createdAt: 0,
+  deskIndex: 0,
+  id,
+  instructionsDigest: null,
+  lastRunMetrics: null,
+  lastShip: null,
+  name: id,
+  persona: "",
+  role: "engineer",
+  runner: "claude",
+  session: null,
+  spriteSeed: id,
+  status,
+  title: "Engineer",
+});
 
 const stamp = { createdAt: 0, id: 1, runId: "r1", taskId: "t1" };
 
-const started = (employeeId: string) =>
-  ({
-    ...stamp,
-    employeeId,
-    kind: "run.start",
-  }) satisfies ActivityEvent;
+const started = (employeeId: string): ActivityEvent => ({
+  ...stamp,
+  employeeId,
+  kind: "run.start",
+});
 
-const napping = (runner: "claude" | "codex", until: number) =>
-  ({
-    ...stamp,
-    employeeId: "lead",
-    kind: "runner.resting",
-    payload: { cause: "usage-limit", error: "You've hit your limit", runner, until },
-  }) satisfies ActivityEvent;
+const napping = (runner: "claude" | "codex", until: number): ActivityEvent => ({
+  ...stamp,
+  employeeId: "lead",
+  kind: "runner.resting",
+  payload: { cause: "usage-limit", error: "You've hit your limit", runner, until },
+});
 
-const refused = (employeeId: string) =>
-  ({
-    ...stamp,
-    employeeId,
-    kind: "run.end",
-    payload: {
-      costUsd: 0,
-      outcome: { error: "Failed to authenticate", kind: "signedOut" },
-      settled: "queued",
-      summary: "",
-    },
-  }) satisfies ActivityEvent;
+const refused = (employeeId: string): ActivityEvent => ({
+  ...stamp,
+  employeeId,
+  kind: "run.end",
+  payload: {
+    costUsd: 0,
+    outcome: { error: "Failed to authenticate", kind: "signedOut" },
+    settled: "queued",
+    summary: "",
+  },
+});
 
-const hired = (employeeId: string) =>
-  ({
-    createdAt: 0,
-    employeeId,
-    id: 1,
-    kind: "org.hired",
-    payload: { by: "lead", name: employeeId, title: "Engineer" },
-  }) satisfies ActivityEvent;
+const hired = (employeeId: string): ActivityEvent => ({
+  createdAt: 0,
+  employeeId,
+  id: 1,
+  kind: "org.hired",
+  payload: { by: "lead", name: employeeId, title: "Engineer" },
+});
 
-const asking = (assigneeId: string) =>
-  ({
-    answers: null,
-    assigneeId,
-    attempts: 0,
-    betId: null,
-    completedAt: null,
-    createdAt: 0,
-    description: null,
-    id: `ask-${assigneeId}`,
-    origin: "work",
-    priority: "medium",
-    productId: null,
-    state: { ask: { question: "Ship it?", type: "question" }, kind: "blocked", summary: null },
-    title: "Ship it",
-  }) satisfies Task;
+const asking = (assigneeId: string): Task => ({
+  answers: null,
+  assigneeId,
+  attempts: 0,
+  betId: null,
+  completedAt: null,
+  createdAt: 0,
+  description: null,
+  id: `ask-${assigneeId}`,
+  origin: "work",
+  priority: "medium",
+  productId: null,
+  state: { ask: { question: "Ship it?", type: "question" }, kind: "blocked", summary: null },
+  title: "Ship it",
+});
 
-const raised = (employeeId: string) =>
-  ({
-    ...stamp,
-    employeeId,
-    kind: "run.ask",
-    payload: { ask: { question: "Ship it?", type: "question" } },
-  }) satisfies ActivityEvent;
+const raised = (employeeId: string): ActivityEvent => ({
+  ...stamp,
+  employeeId,
+  kind: "run.ask",
+  payload: { ask: { question: "Ship it?", type: "question" } },
+});
 
-const said = (id: number, text: string) =>
-  ({
-    createdAt: id,
-    employeeId: null,
-    id: 100 + id,
-    kind: "chat",
-    message: text,
-    payload: { from: { kind: "founder" }, line: id, to: null },
-  }) satisfies ActivityEvent;
+const said = (id: number, text: string): ActivityEvent => ({
+  createdAt: id,
+  employeeId: null,
+  id: 100 + id,
+  kind: "chat",
+  message: text,
+  payload: { from: { kind: "founder" }, line: id, to: null },
+});
 
 type Late = "employees.list" | "agents.resting" | "company.get";
 
@@ -149,7 +141,7 @@ interface Stream {
   drop: () => void;
 }
 
-const openStream = () => {
+const openStream = (): Stream => {
   const queue: (PageEvent | "dropped")[] = [];
   let wake: (() => void) | null = null;
 
@@ -181,7 +173,7 @@ const openStream = () => {
     }
   };
 
-  return { drop: () => push("dropped"), events: events(), push } satisfies Stream;
+  return { drop: () => push("dropped"), events: events(), push };
 };
 
 interface MainHolds {
@@ -316,13 +308,13 @@ const fakeMain = (late: readonly Late[]) => {
     toFetchResponse: { eventStream: { keepAlive: false } },
   });
 
-  const api = async (url: string, init: RequestInit) => {
+  const api = async (url: string, init: RequestInit): Promise<Response> => {
     const { response } = await handler.handle(new Request(new URL(url, PAGE_ORIGIN), init), {
       context: {},
       prefix: RPC_PREFIX,
     });
 
-    return (response ?? new Response(null, { status: 404 })) satisfies Response;
+    return response ?? new Response(null, { status: 404 });
   };
 
   const answer = async (method: Late) => {
@@ -402,27 +394,29 @@ const freshPage = (api: FakeMain["api"]) => {
     return () => observer.getCurrentResult();
   };
 
-  const shown = <T, E>(options: QueryObserverOptions<T, E, T, T, DataTag<QueryKey, T, E>>) => {
+  const shown = <T, E>(
+    options: QueryObserverOptions<T, E, T, T, DataTag<QueryKey, T, E>>,
+  ): (() => T | undefined) => {
     const result = mounted(options);
 
-    return (() => result().data) satisfies () => T | undefined;
+    return () => result().data;
   };
 
-  const windowShows = () => {
+  const windowShows = (): (() => Boot["kind"]) => {
     const saveRead = mounted(orpc.save.report.queryOptions());
     const companyRead = mounted(queries.companyQuery);
     const rosterRead = mounted(queries.employeesQuery);
     const tasksRead = mounted(queries.openTasksQuery);
     const authRead = mounted(queries.authQuery);
 
-    return (() =>
+    return () =>
       queries.bootOfReads({
         authed: authRead().data?.ok ?? null,
         company: companyRead(),
         employees: rosterRead(),
         report: saveRead(),
         tasks: tasksRead(),
-      }).kind) satisfies () => Boot["kind"];
+      }).kind;
   };
 
   return { queries, shown, store, windowShows };

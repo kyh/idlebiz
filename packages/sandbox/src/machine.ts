@@ -188,13 +188,10 @@ export const realPathOf: (file: string) => Promise<string> = async (file) => {
 const reachOf = async (named: string, match: Reach["match"] = "subpath") => {
   const resolved = await realPathOf(named);
 
-  return [named, ...(resolved === named ? [] : [resolved])].map(
-    (at) =>
-      ({
-        match,
-        path: at,
-      }) satisfies Reach,
-  );
+  return [named, ...(resolved === named ? [] : [resolved])].map((at): Reach => ({
+    match,
+    path: at,
+  }));
 };
 
 const reachesOf = async (paths: readonly string[], match: Reach["match"] = "subpath") => {
@@ -275,7 +272,7 @@ const ownFolders = async (save: string, folders: readonly string[]) => {
   const realSave = await realPathOf(save);
 
   return await Promise.all(
-    folders.map(async (folder) => {
+    folders.map(async (folder): Promise<Reach> => {
       const inSave = path.relative(save, folder);
       const parts = inSave.split(path.sep);
 
@@ -292,7 +289,7 @@ const ownFolders = async (save: string, folders: readonly string[]) => {
         }
       }
 
-      return { match: "subpath", path: path.join(realSave, inSave) } satisfies Reach;
+      return { match: "subpath", path: path.join(realSave, inSave) };
     }),
   );
 };
@@ -301,7 +298,7 @@ const runnerHomeOf = async (
   home: string,
   runner: RunnerId,
   env: Readonly<Record<string, string | undefined>>,
-) => {
+): Promise<RunnerHome> => {
   const { absent, account, dir, override, personal, state } = RUNNER_HOMES[runner];
   const moved = env[override];
   const inHome = moved === undefined || moved === "";
@@ -341,7 +338,7 @@ const runnerHomeOf = async (
       ...personal.user.map((name) => path.join(home, name)),
     ]),
     state: states.flat(),
-  } satisfies RunnerHome;
+  };
 };
 
 const claudeProjectOf = (claudeHome: string, cwd: string) =>
@@ -416,7 +413,7 @@ export const sandboxFor = async ({
   apiSocket?: string | null;
   /** What this run's denials report themselves as (`Sandbox.label`). */
   label?: string | null;
-}) => {
+}): Promise<Sandbox> => {
   const realHome = await realPathOf(home);
 
   const under = (names: readonly string[]) =>
@@ -433,16 +430,15 @@ export const sandboxFor = async ({
   const [cwd] = own;
   const folders = own.map(({ path: at }) => at);
 
-  const namespaceOf = (runner: RunnerId) =>
-    ({
-      match: "subpath",
-      path: path.join(
-        realHome,
-        ".agent-browser",
-        "namespaces",
-        browserNamespace(save, runner, folders),
-      ),
-    }) satisfies Reach;
+  const namespaceOf = (runner: RunnerId): Reach => ({
+    match: "subpath",
+    path: path.join(
+      realHome,
+      ".agent-browser",
+      "namespaces",
+      browserNamespace(save, runner, folders),
+    ),
+  });
 
   const namespaces = { claude: namespaceOf("claude"), codex: namespaceOf("codex") };
 
@@ -491,7 +487,7 @@ export const sandboxFor = async ({
     ],
     unreadable: [...(await under(LOGINS)), ...(await reachesOf(hostOnly, "prefix"))],
     writable: own,
-  } satisfies Sandbox;
+  };
 };
 
 /** What of a run's sandbox is the host's to say; the rest is this machine's. */

@@ -35,16 +35,15 @@ const keep = (contacts: readonly Contact[]) => {
   writeJsonFile(contactsFile(), { contacts: kept });
 };
 
-const blank = (email: string, at: number) =>
-  ({
-    email,
-    firstSeen: at,
-    lastSeen: at,
-    name: null,
-    notes: [],
-    product: null,
-    touches: { bought: 0, mailed: 0, wrote: 0 },
-  }) satisfies Contact;
+const blank = (email: string, at: number): Contact => ({
+  email,
+  firstSeen: at,
+  lastSeen: at,
+  name: null,
+  notes: [],
+  product: null,
+  touches: { bought: 0, mailed: 0, wrote: 0 },
+});
 
 const upsert = (email: string, at: number, change: (contact: Contact) => Contact) => {
   const contacts = readJsonFileForUpdate(contactsFile(), BookSchema)?.contacts ?? [];

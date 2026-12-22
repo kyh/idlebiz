@@ -23,7 +23,7 @@ interface Submitting<A> {
  * or a control stuck half-sent. The failure is returned as state rather than
  * thrown, since a throw inside an action goes to the error boundary.
  */
-export const useSubmission = <A = void>(act: (arg: A) => Promise<void>) => {
+export const useSubmission = <A = void>(act: (arg: A) => Promise<void>): Submitting<A> => {
   const [settled, dispatch, pending] = useActionState<Settled, A>(async (_previous, arg) => {
     try {
       await act(arg);
@@ -41,5 +41,5 @@ export const useSubmission = <A = void>(act: (arg: A) => Promise<void>) => {
         dispatch(arg);
       });
     },
-  } satisfies Submitting<A>;
+  };
 };

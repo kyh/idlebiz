@@ -54,7 +54,7 @@ const parsedLine = (line: string) => {
   }
 };
 
-export const createPeer = <M extends string = string>(options: PeerOptions) => {
+export const createPeer = <M extends string = string>(options: PeerOptions): Peer<M> => {
   const handlers = new Map<string, (params: JsonValue | undefined) => Promise<JsonValue>>();
   const listeners = new Map<string, (params: JsonValue | undefined) => boolean>();
   const pending = new Map<number, Waiting>();
@@ -168,5 +168,5 @@ export const createPeer = <M extends string = string>(options: PeerOptions) => {
 
       return schema.parse(await promise);
     },
-  } satisfies Peer<M>;
+  };
 };

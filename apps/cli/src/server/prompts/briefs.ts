@@ -226,7 +226,7 @@ const assignmentBrief = (
     products,
     isLeader,
   }: { company: Company; products: readonly Product[]; isLeader: boolean },
-) => {
+): AssignmentBrief => {
   switch (assignment.kind) {
     case "work": {
       const { bet } = assignment;
@@ -245,7 +245,7 @@ const assignmentBrief = (
             : `If you believe the work that could move it is already out the door, tell the lead in the team room.`,
         ],
         title: `Bet: ${bet.title}`,
-      } satisfies AssignmentBrief;
+      };
     }
 
     case "settle": {
@@ -260,7 +260,7 @@ const assignmentBrief = (
           `Decide this run: one that ends with no measure_bet, kill_bet or ask to the founder closes the bet unmeasured. Do not do the work yourself here.`,
         ],
         title: `Settle the bet: ${bet.title}`,
-      } satisfies AssignmentBrief;
+      };
     }
 
     case "propose": {
@@ -284,7 +284,7 @@ const assignmentBrief = (
           `A product whose bets keep dying is a candidate for kill_product: its package is archived, its budget goes to the others.`,
         ],
         title: `Open the next bet for ${product?.name ?? company.name}`,
-      } satisfies AssignmentBrief;
+      };
     }
 
     default: {
@@ -310,7 +310,7 @@ export interface AutonomousBriefInput {
   nameOf: (id: string) => string;
 }
 
-export const autonomousBrief = (input: AutonomousBriefInput) => {
+export const autonomousBrief = (input: AutonomousBriefInput): TaskBrief => {
   const {
     company,
     employee,
@@ -382,7 +382,7 @@ You also OWN headcount (hard cap ${company.maxAgents} seats, ${employees.length}
     `End with a short summary of exactly what you shipped and where it lives (files, URLs).`,
   ].join("\n");
 
-  return { description, title } satisfies TaskBrief;
+  return { description, title };
 };
 
 export const runPreamble = (product: Product | null, company: Company, library: string) => {
@@ -395,37 +395,34 @@ export const runPreamble = (product: Product | null, company: Company, library: 
 
 const ROUTINE_NOTE = "\n\n(Recurring company routine — runs every ";
 
-export const routineBrief = (r: Routine) =>
-  ({
-    description: `${r.instruction}${ROUTINE_NOTE}${r.intervalHours}h.)`,
-    title: r.name,
-  }) satisfies TaskBrief;
+export const routineBrief = (r: Routine): TaskBrief => ({
+  description: `${r.instruction}${ROUTINE_NOTE}${r.intervalHours}h.)`,
+  title: r.name,
+});
 
 /**
  * What a wake for the company's events asks of the lead: what happened, in the words its source
  * reported, and to answer what calls for it. Unfunded like a routine, so it stays small.
  */
-export const eventBrief = (events: readonly CompanyEvent[]) =>
-  ({
-    description: [
-      "THINGS HAPPENED THAT THE TEAM HAS NOT SEEN YET. Each line is what its source reported, newest last:",
-      ...events.map((e) => `- ${e.text}`),
-      "",
-      "Answer what calls for an answer and nothing else: fix or delegate what broke, answer a buyer or a customer who wrote, note in the library what a sale or a message teaches about who buys. Nothing here is funded by a bet, so keep it to what these events need; work that could move a number belongs to a bet. If nothing calls for anything, say so and end the run.",
-    ].join("\n"),
-    title: `React: ${events.length === 1 ? (events[0]?.kind ?? "event") : `${events.length} events`}`,
-  }) satisfies TaskBrief;
+export const eventBrief = (events: readonly CompanyEvent[]): TaskBrief => ({
+  description: [
+    "THINGS HAPPENED THAT THE TEAM HAS NOT SEEN YET. Each line is what its source reported, newest last:",
+    ...events.map((e) => `- ${e.text}`),
+    "",
+    "Answer what calls for an answer and nothing else: fix or delegate what broke, answer a buyer or a customer who wrote, note in the library what a sale or a message teaches about who buys. Nothing here is funded by a bet, so keep it to what these events need; work that could move a number belongs to a bet. If nothing calls for anything, say so and end the run.",
+  ].join("\n"),
+  title: `React: ${events.length === 1 ? (events[0]?.kind ?? "event") : `${events.length} events`}`,
+});
 
-export const founderPing = (text: string) =>
-  ({
-    description: [
-      "The founder pinged you in the team room:",
-      `"${text}"`,
-      "",
-      "Read the room with read_team_chat for context, do what they're asking (or answer their question), and reply with message_team.",
-    ].join("\n"),
-    title: `Founder: ${text.slice(0, 48)}`,
-  }) satisfies TaskBrief;
+export const founderPing = (text: string): TaskBrief => ({
+  description: [
+    "The founder pinged you in the team room:",
+    `"${text}"`,
+    "",
+    "Read the room with read_team_chat for context, do what they're asking (or answer their question), and reply with message_team.",
+  ].join("\n"),
+  title: `Founder: ${text.slice(0, 48)}`,
+});
 
 const fenced = (text: string) => {
   const longest = Math.max(2, ...Array.from(text.matchAll(/`+/gu), ([run]) => run.length));
@@ -473,20 +470,19 @@ const askInWords = (ask: BlockedAsk) => {
 const continuationTitle = (askTitle: string) => `Continue: ${askTitle.slice(0, 60)}`;
 
 /** Whoever runs it may not be who asked: a leaver's open asks pass to the lead. */
-export const continuationBrief = (task: Task, ask: BlockedAsk, answer: string) =>
-  ({
-    description: [
-      "This task was waiting on the founder for:",
-      quoted(askInWords(ask)),
-      "",
-      "The founder answered:",
-      quoted(answer),
-      "",
-      `Continue the work with that answer. Original task: ${task.title}`,
-      ...(task.description === null ? [] : ["", task.description]),
-    ].join("\n"),
-    title: continuationTitle(task.title),
-  }) satisfies TaskBrief;
+export const continuationBrief = (task: Task, ask: BlockedAsk, answer: string): TaskBrief => ({
+  description: [
+    "This task was waiting on the founder for:",
+    quoted(askInWords(ask)),
+    "",
+    "The founder answered:",
+    quoted(answer),
+    "",
+    `Continue the work with that answer. Original task: ${task.title}`,
+    ...(task.description === null ? [] : ["", task.description]),
+  ].join("\n"),
+  title: continuationTitle(task.title),
+});
 
 export const integrationConnectedAnswer = (kind: IntegrationKind) =>
   kind === "stripe"

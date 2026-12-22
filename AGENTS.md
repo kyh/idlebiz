@@ -119,9 +119,10 @@ Paths are short: `server/…` and `commands/…` are under `apps/cli/src/`, `ren
   renderer's `report-fault` and `state/store` suites, whose fetch is main's real router.
 - **Aliases are `#/` subpath imports**, never tsconfig `paths`: one map Node, tsc, Turbopack and
   Vite all read.
-- **No prose comments, no annotated return types**: a comment is a directive, a one-line
-  `// WARNING:` or TSDoc on an export; reasons live here, in `docs/` or in the commit. Pin a
-  contract with `satisfies`. A switch naming every case ends in `default: return unreachable(x)`.
+- **No prose comments**: a comment is a directive, a one-line `// WARNING:` or TSDoc on an export;
+  reasons live here, in `docs/` or in the commit.
+- **A function that owes a named shape or a union says so in its return type**; any other is
+  inferred. `satisfies` pins a value whose narrow type is read later. A switch naming every case ends in `default: return unreachable(x)`.
 - **Tests are node tests of substantial logic only** (`node --test`, `node:assert/strict`): no
   component tests, no e2e suite, no vitest. Screen logic lives in a `.ts` beside it.
   `practices-testing` says how.
@@ -244,7 +245,7 @@ before `pnpm lint`, whose type-aware rules read those types.
 **Lint** (`oxlint.config.ts`) is type-aware and fails on any warning or unused disable. Every
 relative and `#/` import names its `.ts`/`.tsx`, since node strips types and resolves nothing, and
 node never runs JSX. [Code](#code) has the rules set otherwise and what to write
-instead of a prose comment, an annotated return or a test double. A disable, when a rule is truly
+instead of a prose comment or a test double. A disable, when a rule is truly
 wrong for a line: `// oxlint-disable-next-line rule -- why`.
 
 **Follow the upstream guide.** The `practices-*` skills (tooling, nextjs, orpc, testing) say how

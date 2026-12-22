@@ -4,26 +4,25 @@ import type { ActivityEvent } from "@repo/domain/activity";
 import type { BlockedAsk, Company } from "@repo/domain/domain";
 import { alertOf, askLine, noteOf } from "./founder-alerts.ts";
 
-const company = (standingSignOffs: Company["standingSignOffs"]) =>
-  ({
-    autopilot: true,
-    budget: { mode: "infinite" },
-    businessType: "software",
-    createdAt: 0,
-    founderName: "Kai",
-    founderSpriteSeed: "s",
-    id: "acme",
-    leaderId: null,
-    maxAgents: 4,
-    mission: null,
-    name: "Acme",
-    revenueUsd: null,
-    ships: 0,
-    spentUsd: 0,
-    standingSignOffs,
-    users: null,
-    workspaceDir: "/tmp/acme",
-  }) satisfies Company;
+const company = (standingSignOffs: Company["standingSignOffs"]): Company => ({
+  autopilot: true,
+  budget: { mode: "infinite" },
+  businessType: "software",
+  createdAt: 0,
+  founderName: "Kai",
+  founderSpriteSeed: "s",
+  id: "acme",
+  leaderId: null,
+  maxAgents: 4,
+  mission: null,
+  name: "Acme",
+  revenueUsd: null,
+  ships: 0,
+  spentUsd: 0,
+  standingSignOffs,
+  users: null,
+  workspaceDir: "/tmp/acme",
+});
 
 const nameOf = (id: string) => (id === "priya" ? "Priya" : null);
 
@@ -39,16 +38,15 @@ const lookup = (standingSignOffs: Company["standingSignOffs"], waiting: BlockedA
   waitingOn: (taskId: string) => (taskId === "t1" ? waiting : null),
 });
 
-const endedOn = (settled: "blocked" | "done") =>
-  ({
-    createdAt: 1,
-    employeeId: "priya",
-    id: 1,
-    kind: "run.end",
-    payload: { costUsd: 0, outcome: { kind: "done" }, settled, summary: "" },
-    runId: "r1",
-    taskId: "t1",
-  }) satisfies ActivityEvent;
+const endedOn = (settled: "blocked" | "done"): ActivityEvent => ({
+  createdAt: 1,
+  employeeId: "priya",
+  id: 1,
+  kind: "run.end",
+  payload: { costUsd: 0, outcome: { kind: "done" }, settled, summary: "" },
+  runId: "r1",
+  taskId: "t1",
+});
 
 describe("what a closed window tells the founder", () => {
   it("names each kind of ask by what it needs", () => {

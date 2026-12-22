@@ -30,14 +30,13 @@ setInterval(() => {}, 1000);
 const signedOutClaude = (argv: Argv) => {
   let authed = false;
 
-  const probe = () =>
-    ({
-      authed,
-      bin: "claude",
-      id: "claude",
-      installed: true,
-      version: "1.0.0",
-    }) satisfies RunnerProbe;
+  const probe = (): RunnerProbe => ({
+    authed,
+    bin: "claude",
+    id: "claude",
+    installed: true,
+    version: "1.0.0",
+  });
 
   return {
     needsSignIn: (p: RunnerProbe) => p.installed && !p.authed,

@@ -7,34 +7,31 @@ import type { OpaqueMask } from "./opaque-mask.ts";
 
 const seat = { x: 100, y: 100 };
 
-const image = (overrides: Partial<RoomImage> = {}) =>
-  ({
-    depth: 0,
-    flipX: false,
-    flipY: false,
-    height: 80,
-    width: 40,
-    x: 80,
-    y: 40,
-    ...overrides,
-  }) satisfies RoomImage;
+const image = (overrides: Partial<RoomImage> = {}): RoomImage => ({
+  depth: 0,
+  flipX: false,
+  flipY: false,
+  height: 80,
+  width: 40,
+  x: 80,
+  y: 40,
+  ...overrides,
+});
 
-const dotMask = (w: number, h: number, px: number, py: number) => {
+const dotMask = (w: number, h: number, px: number, py: number): OpaqueMask => {
   const opaque = new Uint8Array(w * h);
   opaque[py * w + px] = 1;
 
-  return { h, opaque, w } satisfies OpaqueMask;
+  return { h, opaque, w };
 };
 
-const clear = (w: number, h: number) =>
-  ({ h, opaque: new Uint8Array(w * h), w }) satisfies OpaqueMask;
+const clear = (w: number, h: number): OpaqueMask => ({ h, opaque: new Uint8Array(w * h), w });
 
-const solid = (w: number, h: number) =>
-  ({
-    h,
-    opaque: new Uint8Array(w * h).fill(1),
-    w,
-  }) satisfies OpaqueMask;
+const solid = (w: number, h: number): OpaqueMask => ({
+  h,
+  opaque: new Uint8Array(w * h).fill(1),
+  w,
+});
 
 describe("bustOverlapRect", () => {
   it("is the bust clipped to the image bounds, in whole pixels", () => {

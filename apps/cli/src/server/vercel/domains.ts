@@ -40,7 +40,7 @@ const registrarSays = (error: HttpError) => {
 };
 
 /** Whether `domain` is free to register and what it costs, read with the founder's token. */
-export const domainOffer = async (scope: VercelScope, domain: string) => {
+export const domainOffer = async (scope: VercelScope, domain: string): Promise<DomainOffer> => {
   const route = `/v1/registrar/domains/${encodeURIComponent(domain)}`;
 
   try {
@@ -49,7 +49,7 @@ export const domainOffer = async (scope: VercelScope, domain: string) => {
       .parse(await vercelGetJson(`${route}/availability`, scope));
 
     if (!available) {
-      return { domain, kind: "taken" } satisfies DomainOffer;
+      return { domain, kind: "taken" };
     }
 
     const price = PriceAnswerSchema.parse(await vercelGetJson(`${route}/price`, scope));
@@ -60,17 +60,17 @@ export const domainOffer = async (scope: VercelScope, domain: string) => {
       priceUsd: price.purchasePrice,
       renewalUsd: price.renewalPrice,
       years: price.years,
-    } satisfies DomainOffer;
+    };
   } catch (error) {
     if (error instanceof HttpError && error.status === 401) {
-      return { kind: "refused" } satisfies DomainOffer;
+      return { kind: "refused" };
     }
 
     return {
       domain,
       kind: "unreadable",
       reason: error instanceof HttpError ? registrarSays(error) : errorMessage(error),
-    } satisfies DomainOffer;
+    };
   }
 };
 
@@ -98,7 +98,11 @@ export type AttachResult =
   | { kind: "failed"; reason: string };
 
 /** Add `domain` to the bound project as a production domain, with the founder's token. */
-export const attachDomain = async (binding: VercelBinding, token: string, domain: string) => {
+export const attachDomain = async (
+  binding: VercelBinding,
+  token: string,
+  domain: string,
+): Promise<AttachResult> => {
   try {
     const res = await vercelCall(
       `/v10/projects/${encodeURIComponent(binding.projectId)}/domains`,
@@ -115,14 +119,12 @@ export const attachDomain = async (binding: VercelBinding, token: string, domain
 
     const attached = AttachedSchema.parse(await res.json());
 
-    return (
-      attached.verified
-        ? { kind: "verified" }
-        : { kind: "unverified", records: attached.verification ?? [] }
-    ) satisfies AttachResult;
+    return attached.verified
+      ? { kind: "verified" }
+      : { kind: "unverified", records: attached.verification ?? [] };
   } catch (error) {
     if (error instanceof HttpError && error.status === 401) {
-      return { kind: "refused" } satisfies AttachResult;
+      return { kind: "refused" };
     }
 
     if (error instanceof HttpError) {
@@ -131,10 +133,10 @@ export const attachDomain = async (binding: VercelBinding, token: string, domain
       return {
         kind: "failed",
         reason: refusal === null ? `Vercel answered ${error.status}` : vercelSays(refusal),
-      } satisfies AttachResult;
+      };
     }
 
-    return { kind: "failed", reason: errorMessage(error) } satisfies AttachResult;
+    return { kind: "failed", reason: errorMessage(error) };
   }
 };
 

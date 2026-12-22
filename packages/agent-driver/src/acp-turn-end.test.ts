@@ -44,13 +44,12 @@ interface SessionFailure {
   title: string;
 }
 
-const typedError = (category: string, actions: string[], title: string) =>
-  ({
-    actions,
-    category,
-    severity: "error",
-    title,
-  }) satisfies SessionFailure;
+const typedError = (category: string, actions: string[], title: string): SessionFailure => ({
+  actions,
+  category,
+  severity: "error",
+  title,
+});
 
 const failingAgent = (failure: SessionFailure, stderr = "") => `
 process.stderr.write(${JSON.stringify(stderr)});

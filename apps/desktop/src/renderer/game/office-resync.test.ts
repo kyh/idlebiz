@@ -4,30 +4,28 @@ import type { Employee } from "@repo/domain/domain";
 import { Arrivals, activityOf, onWaitingHeard, resyncOf } from "./office-resync.ts";
 import type { InOffice } from "./office-resync.ts";
 
-const employee = (id: string, status: Employee["status"] = "idle") =>
-  ({
-    createdAt: 0,
-    deskIndex: 0,
-    id,
-    instructionsDigest: null,
-    lastRunMetrics: null,
-    lastShip: null,
-    name: id,
-    persona: "",
-    role: "engineer",
-    runner: "claude",
-    session: null,
-    spriteSeed: id,
-    status,
-    title: "Engineer",
-  }) satisfies Employee;
+const employee = (id: string, status: Employee["status"] = "idle"): Employee => ({
+  createdAt: 0,
+  deskIndex: 0,
+  id,
+  instructionsDigest: null,
+  lastRunMetrics: null,
+  lastShip: null,
+  name: id,
+  persona: "",
+  role: "engineer",
+  runner: "claude",
+  session: null,
+  spriteSeed: id,
+  status,
+  title: "Engineer",
+});
 
-const settled = (id: string, activity: InOffice["activity"] = "idle") =>
-  ({
-    activity,
-    id,
-    phase: "settled",
-  }) satisfies InOffice;
+const settled = (id: string, activity: InOffice["activity"] = "idle"): InOffice => ({
+  activity,
+  id,
+  phase: "settled",
+});
 
 const nobody: ReadonlySet<string> = new Set();
 

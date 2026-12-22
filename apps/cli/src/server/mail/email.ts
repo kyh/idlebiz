@@ -49,19 +49,17 @@ export const emailCredential = () => {
 
 export type EmailCredential = EmailConfig & { key: string };
 
-export const emailStatus = () => {
+export const emailStatus = (): EmailStatus => {
   const credential = emailCredential();
 
-  return (
-    credential
-      ? {
-          from: credential.from,
-          inbox: credential.inbox,
-          last4: credential.key.slice(-4),
-          state: "set",
-        }
-      : { state: "unset" }
-  ) satisfies EmailStatus;
+  return credential
+    ? {
+        from: credential.from,
+        inbox: credential.inbox,
+        last4: credential.key.slice(-4),
+        state: "set",
+      }
+    : { state: "unset" };
 };
 
 const resend = async (key: string, route: string, init: RequestInit = {}) => {

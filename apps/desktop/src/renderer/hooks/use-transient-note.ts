@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /** A message that shows itself for `ms` and then clears — "Sent ✓", "Copied". */
-export const useTransientNote = (ms: number) => {
+export const useTransientNote = (ms: number): [string | null, (message: string) => void] => {
   const [note, setNote] = useState<string | null>(null);
   const timer = useRef<number | null>(null);
 
@@ -30,5 +30,5 @@ export const useTransientNote = (ms: number) => {
     [ms],
   );
 
-  return [note, show] satisfies [string | null, (message: string) => void];
+  return [note, show];
 };

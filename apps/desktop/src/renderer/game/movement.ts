@@ -4,25 +4,25 @@ import type { WalkGrid } from "#/renderer/game/office-grid.ts";
 import type { PixelPoint } from "#/renderer/game/office-layout-schema.ts";
 
 /** The way a character faces to travel (dx, dy). Ties go sideways; no travel faces the room. */
-export const facingToward = (dx: number, dy: number) => {
+export const facingToward = (dx: number, dy: number): Dir => {
   if (dx !== 0 && Math.abs(dx) >= Math.abs(dy)) {
-    return (dx < 0 ? "left" : "right") satisfies Dir;
+    return dx < 0 ? "left" : "right";
   }
 
-  return (dy < 0 ? "up" : "down") satisfies Dir;
+  return dy < 0 ? "up" : "down";
 };
 
 type Step =
   | { readonly kind: "arrive" }
   | { readonly kind: "advance"; readonly dx: number; readonly dy: number; readonly facing: Dir };
 
-export const stepToward = (from: PixelPoint, to: PixelPoint, reach: number) => {
+export const stepToward = (from: PixelPoint, to: PixelPoint, reach: number): Step => {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const dist = Math.hypot(dx, dy);
 
   if (dist <= reach) {
-    return { kind: "arrive" } satisfies Step;
+    return { kind: "arrive" };
   }
 
   return {
@@ -30,7 +30,7 @@ export const stepToward = (from: PixelPoint, to: PixelPoint, reach: number) => {
     dy: (dy / dist) * reach,
     facing: facingToward(dx, dy),
     kind: "advance",
-  } satisfies Step;
+  };
 };
 
 const RANDOM_FLOOR_TRIES = 24;

@@ -31,7 +31,7 @@ export interface Updates {
 }
 
 /** Updates of their own, over whichever host `setHost` named last; main's are the ones below. */
-export const createUpdates = () => {
+export const createUpdates = (): Updates => {
   let status: UpdateStatus = { kind: "off", why: "Only the installed app updates itself." };
   let announced: string | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
@@ -117,7 +117,7 @@ export const createUpdates = () => {
     }
   };
 
-  return { installFromMenu, installUpdate, startUpdateChecks, updateStatus } satisfies Updates;
+  return { installFromMenu, installUpdate, startUpdateChecks, updateStatus };
 };
 
 export const { installFromMenu, installUpdate, startUpdateChecks, updateStatus } = createUpdates();

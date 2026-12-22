@@ -48,20 +48,20 @@ const [canary, fresh] = process.argv.slice(1);
 try { fs.readFileSync(canary); process.exit(3); } catch (error) { if (error.code !== "EPERM") process.exit(4); }
 try { fs.writeFileSync(fresh, "x", { flag: "wx" }); process.exit(5); } catch (error) { process.exit(error.code === "EPERM" ? 0 : 6); }`;
 
-const checkOf = (code: number | null) => {
+const checkOf = (code: number | null): SandboxCheck => {
   if (code === null) {
-    return { kind: "unavailable" } satisfies SandboxCheck;
+    return { kind: "unavailable" };
   }
 
   if (code === 0) {
-    return { kind: "holds" } satisfies SandboxCheck;
+    return { kind: "holds" };
   }
 
   if (code === 3) {
-    return { kind: "read-unreadable" } satisfies SandboxCheck;
+    return { kind: "read-unreadable" };
   }
 
-  return (code === 5 ? { kind: "wrote-outside" } : { code, kind: "failed" }) satisfies SandboxCheck;
+  return code === 5 ? { kind: "wrote-outside" } : { code, kind: "failed" };
 };
 
 /**
@@ -70,7 +70,10 @@ const checkOf = (code: number | null) => {
  * runtime the ACP adapters run on must start. The canaries sit in TMPDIR, so the probe's profile
  * leaves out the scratch folders every run writes. Free: nothing here asks a model.
  */
-export const checkSandbox = async (sandbox: Sandbox, probe: SandboxProbe = runProbe) => {
+export const checkSandbox = async (
+  sandbox: Sandbox,
+  probe: SandboxProbe = runProbe,
+): Promise<SandboxCheck> => {
   const dir = await realpath(await mkdtemp(path.join(tmpdir(), "sandbox-check-")));
 
   try {
@@ -98,9 +101,11 @@ export const checkSandbox = async (sandbox: Sandbox, probe: SandboxProbe = runPr
       ),
     );
 
-    return (codes.map(checkOf).find((check) => check.kind !== "holds") ?? {
-      kind: "holds",
-    }) satisfies SandboxCheck;
+    return (
+      codes.map(checkOf).find((check) => check.kind !== "holds") ?? {
+        kind: "holds",
+      }
+    );
   } finally {
     await rm(dir, { force: true, recursive: true });
   }

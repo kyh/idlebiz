@@ -18,13 +18,10 @@ export interface PrintfulCredential {
   storeId: number;
 }
 
-const printfulHeaders = (token: string, storeId?: number) =>
-  (storeId === undefined
+const printfulHeaders = (token: string, storeId?: number): Record<string, string> =>
+  storeId === undefined
     ? { Authorization: `Bearer ${token}` }
-    : { Authorization: `Bearer ${token}`, "X-PF-Store-Id": String(storeId) }) satisfies Record<
-    string,
-    string
-  >;
+    : { Authorization: `Bearer ${token}`, "X-PF-Store-Id": String(storeId) };
 
 const Said = z.object({
   detail: z.string().optional(),
@@ -127,16 +124,19 @@ export const answeringPrintful = <T>(what: string, call: () => Promise<T>) =>
 /** What a failed Printful read leaves the caller: `refused` is the token turned away, which only a new one fixes; `failed` says why, to the agent. */
 type PrintfulFailure = { kind: "refused" } | { kind: "failed"; reason: string };
 
-const readingPrintful = async <T>(what: string, read: () => Promise<T>) => {
+const readingPrintful = async <T>(
+  what: string,
+  read: () => Promise<T>,
+): Promise<T | PrintfulFailure> => {
   const answer = await answeringPrintful(what, read);
 
   if (answer.kind === "ok") {
     return answer.value;
   }
 
-  return (
-    answer.kind === "refused" ? { kind: "refused" } : { kind: "failed", reason: answer.reason }
-  ) satisfies T | PrintfulFailure;
+  return answer.kind === "refused"
+    ? { kind: "refused" }
+    : { kind: "failed", reason: answer.reason };
 };
 
 export const usdCents = (usd: string | null | undefined) => {
@@ -320,7 +320,7 @@ const estimate = async (
  * exact design, to each sample address, keeping the most any of them costs.
  */
 export const printfulQuote = (req: QuoteRequest, pacing: Pacing = PACING) =>
-  readingPrintful("quote", async () => {
+  readingPrintful("quote", async (): Promise<QuoteResult> => {
     const variants: CatalogVariant[] = [];
 
     for (const id of req.variantIds) {
@@ -334,7 +334,7 @@ export const printfulQuote = (req: QuoteRequest, pacing: Pacing = PACING) =>
         kind: "failed",
         reason:
           "Those variants are of different Printful products: list each product on its own, since one design and price cover every variant of a listing.",
-      } satisfies QuoteResult;
+      };
     }
 
     let costCents = 0;
@@ -353,7 +353,7 @@ export const printfulQuote = (req: QuoteRequest, pacing: Pacing = PACING) =>
         shippingCents,
         variants: variants.map((v) => ({ id: v.id, label: labelOf(v) })),
       },
-    } satisfies QuoteResult;
+    };
   });
 
 const CatalogProductSchema = z.object({
@@ -395,7 +395,7 @@ export type CatalogReader = (
 
 /** Printful's catalog, read with the founder's token: v2 serves it to a signed-in caller only. */
 export const printfulCatalog: CatalogReader = (query, credential) =>
-  readingPrintful("catalog", async () => {
+  readingPrintful("catalog", async (): Promise<CatalogRead> => {
     if ("offset" in query) {
       const page = ProductsSchema.parse(
         await printfulGet(
@@ -409,7 +409,7 @@ export const printfulCatalog: CatalogReader = (query, credential) =>
         offset: page.paging.offset,
         products: page.data.filter((p) => p.is_discontinued !== true),
         total: page.paging.total,
-      } satisfies CatalogRead;
+      };
     }
 
     try {
@@ -425,13 +425,13 @@ export const printfulCatalog: CatalogReader = (query, credential) =>
         kind: "product",
         product,
         variants: variants.map((v) => ({ id: v.id, label: labelOf(v) })),
-      } satisfies CatalogRead;
+      };
     } catch (error) {
       if (error instanceof HttpError && error.status === 404) {
         return {
           kind: "failed",
           reason: `Printful's catalog has no product ${query.product}.`,
-        } satisfies CatalogRead;
+        };
       }
 
       throw error;

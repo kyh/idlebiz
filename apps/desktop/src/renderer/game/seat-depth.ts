@@ -43,13 +43,13 @@ interface PixelRect {
  * The whole-pixel rect where a bust seated at `seat` and `image` overlap, or null when
  * their bounds don't meet — decided from bounds alone, before any texture is read.
  */
-export const bustOverlapRect = (seat: PixelPoint, image: RoomImage) => {
+export const bustOverlapRect = (seat: PixelPoint, image: RoomImage): PixelRect | null => {
   const x0 = Math.floor(Math.max(seat.x - BUST.halfWidth, image.x));
   const x1 = Math.ceil(Math.min(seat.x + BUST.halfWidth, image.x + image.width));
   const y0 = Math.floor(Math.max(seat.y - BUST.height, image.y));
   const y1 = Math.ceil(Math.min(seat.y, image.y + image.height));
 
-  return (x1 <= x0 || y1 <= y0 ? null : { x0, x1, y0, y1 }) satisfies PixelRect | null;
+  return x1 <= x0 || y1 <= y0 ? null : { x0, x1, y0, y1 };
 };
 
 /**

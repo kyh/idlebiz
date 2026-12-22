@@ -31,7 +31,7 @@ export type PrintFileRead = { kind: "image"; sha256: string } | { kind: "unfit";
  * a file on the product's own domain needs none, and a single-page app answers any path with
  * its page, which is why the type is read too.
  */
-export const readPrintFile = async (url: string) => {
+export const readPrintFile = async (url: string): Promise<PrintFileRead> => {
   try {
     const res = await fetch(url, {
       redirect: "manual",
@@ -41,7 +41,7 @@ export const readPrintFile = async (url: string) => {
     if (res.status !== 200 || res.body === null) {
       await res.body?.cancel();
 
-      return { kind: "unfit", reason: `it answers ${res.status}` } satisfies PrintFileRead;
+      return { kind: "unfit", reason: `it answers ${res.status}` };
     }
 
     const type = res.headers.get("content-type") ?? "";
@@ -52,7 +52,7 @@ export const readPrintFile = async (url: string) => {
       return {
         kind: "unfit",
         reason: `it serves ${type || "no content type"}, not an image`,
-      } satisfies PrintFileRead;
+      };
     }
 
     const hash = createHash("sha256");
@@ -68,8 +68,8 @@ export const readPrintFile = async (url: string) => {
       chunk = await reader.read();
     }
 
-    return { kind: "image", sha256: hash.digest("hex") } satisfies PrintFileRead;
+    return { kind: "image", sha256: hash.digest("hex") };
   } catch (error) {
-    return { kind: "unfit", reason: errorMessage(error) } satisfies PrintFileRead;
+    return { kind: "unfit", reason: errorMessage(error) };
   }
 };

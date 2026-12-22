@@ -145,42 +145,41 @@ export interface Host {
   vaultDelete: (name: string) => Promise<void>;
 }
 
-export const hostOver = (peer: Peer<RelayMethod>) =>
-  ({
-    checkUpdate: async () => await peer.request("host.checkUpdate", null, releaseSchema.nullable()),
-    copyText: async (text) => {
-      await peer.request("host.copyText", { text } satisfies CopyText, z.null());
-    },
-    installUpdate: async (version) => {
-      await peer.request("host.installUpdate", { version } satisfies InstallUpdate, z.null());
-    },
-    keepAwake: (on) => {
-      peer.notify("host.keepAwake", { on } satisfies KeepAwake);
-    },
-    loginItem: async (on) =>
-      await peer.request("host.loginItem", { on } satisfies LoginItem, launchAtLoginSchema),
-    messageBox: async (box) => {
-      await peer.request("host.messageBox", box, z.null());
-    },
-    notify: (note) => {
-      peer.notify("host.notify", note);
-    },
-    open: async (opening) => {
-      await peer.request("host.open", opening, z.null());
-    },
-    relaunch: () => {
-      peer.notify("host.relaunch", null);
-    },
-    tray: (model) => {
-      peer.notify("host.tray", model);
-    },
-    vaultDelete: async (name) => {
-      await peer.request("host.vaultDelete", { name } satisfies VaultDelete, z.null());
-    },
-    vaultSet: async (name, value) => {
-      await peer.request("host.vaultSet", { name, value } satisfies VaultSet, z.null());
-    },
-  }) satisfies Host;
+export const hostOver = (peer: Peer<RelayMethod>): Host => ({
+  checkUpdate: async () => await peer.request("host.checkUpdate", null, releaseSchema.nullable()),
+  copyText: async (text) => {
+    await peer.request("host.copyText", { text } satisfies CopyText, z.null());
+  },
+  installUpdate: async (version) => {
+    await peer.request("host.installUpdate", { version } satisfies InstallUpdate, z.null());
+  },
+  keepAwake: (on) => {
+    peer.notify("host.keepAwake", { on } satisfies KeepAwake);
+  },
+  loginItem: async (on) =>
+    await peer.request("host.loginItem", { on } satisfies LoginItem, launchAtLoginSchema),
+  messageBox: async (box) => {
+    await peer.request("host.messageBox", box, z.null());
+  },
+  notify: (note) => {
+    peer.notify("host.notify", note);
+  },
+  open: async (opening) => {
+    await peer.request("host.open", opening, z.null());
+  },
+  relaunch: () => {
+    peer.notify("host.relaunch", null);
+  },
+  tray: (model) => {
+    peer.notify("host.tray", model);
+  },
+  vaultDelete: async (name) => {
+    await peer.request("host.vaultDelete", { name } satisfies VaultDelete, z.null());
+  },
+  vaultSet: async (name, value) => {
+    await peer.request("host.vaultSet", { name, value } satisfies VaultSet, z.null());
+  },
+});
 
 let current: { host: Host; launch: Launch } | null = null;
 

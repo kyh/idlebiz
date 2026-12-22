@@ -36,8 +36,8 @@ export interface KeptEnvValue {
 
 type ProductRef = Pick<Product, "id">;
 
-const keptKey = ({ id }: ProductRef, projectId: string, name: string) =>
-  `${ENV_PREFIX}${id}/${encodeURIComponent(projectId)}/${name}` satisfies EnvSecretName;
+const keptKey = ({ id }: ProductRef, projectId: string, name: string): EnvSecretName =>
+  `${ENV_PREFIX}${id}/${encodeURIComponent(projectId)}/${name}`;
 
 /** Whether set_env set `name` on the product's project before, even a value this launch cannot open. */
 export const teamSetEnv = (product: ProductRef, projectId: string, name: string) =>

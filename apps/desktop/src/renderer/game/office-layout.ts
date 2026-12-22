@@ -68,15 +68,14 @@ const placementsOf = (objects: OfficeLayoutData["objects"]) =>
     y: obj.y,
   }));
 
-const officeOf = (layout: OfficeLayoutData) =>
-  ({
-    door: layout.door,
-    grid: walkGridOf(layout),
-    placements: placementsOf(layout.objects),
-    pois: layout.pois,
-    seats: layout.seats,
-    spawn: layout.spawn,
-  }) satisfies Office;
+const officeOf = (layout: OfficeLayoutData): Office => ({
+  door: layout.door,
+  grid: walkGridOf(layout),
+  placements: placementsOf(layout.objects),
+  pois: layout.pois,
+  seats: layout.seats,
+  spawn: layout.spawn,
+});
 
 /** The one office there is, frozen in office-design.json. */
 export const OFFICE: Office = officeOf(officeLayoutSchema.parse(rawLayout));

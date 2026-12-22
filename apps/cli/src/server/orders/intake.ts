@@ -24,7 +24,7 @@ export const CHECKOUTS_READ_MS = 30 * 60_000;
 const OVERLAP_S = 10 * 60;
 const UNPAID_WAIT_MS = 7 * 24 * 3_600_000;
 
-const recipientOf = (session: CheckoutSession) => {
+const recipientOf = (session: CheckoutSession): Recipient | null => {
   const shipping = session.collected_information?.shipping_details;
   const address = shipping?.address;
   const { city, country, line1, postal_code: zip, state } = address ?? {};
@@ -42,7 +42,7 @@ const recipientOf = (session: CheckoutSession) => {
     phone: session.customer_details?.phone ?? null,
     stateCode: state,
     zip,
-  } satisfies Recipient | null;
+  };
 };
 
 type Variant = Listing["variants"][number];
@@ -51,12 +51,12 @@ type SaleRead =
   | { kind: "sale"; recipient: Recipient; variant: Variant; quantity: number }
   | { kind: "unreadable"; why: string };
 
-const saleOf = (session: CheckoutSession, listing: Listing) => {
+const saleOf = (session: CheckoutSession, listing: Listing): SaleRead => {
   if (session.currency !== "usd" || session.amount_total === null) {
     return {
       kind: "unreadable",
       why: `Stripe collected it in ${session.currency ?? "no currency"}, not USD`,
-    } satisfies SaleRead;
+    };
   }
 
   const recipient = recipientOf(session);
@@ -65,7 +65,7 @@ const saleOf = (session: CheckoutSession, listing: Listing) => {
     return {
       kind: "unreadable",
       why: "Stripe's checkout carries no whole US shipping address",
-    } satisfies SaleRead;
+    };
   }
 
   const chosen = session.custom_fields?.find((field) => field.key === VARIANT_FIELD)?.dropdown
@@ -80,7 +80,7 @@ const saleOf = (session: CheckoutSession, listing: Listing) => {
     return {
       kind: "unreadable",
       why: "the buyer's option names none of the listing's variants",
-    } satisfies SaleRead;
+    };
   }
 
   return {
@@ -88,7 +88,7 @@ const saleOf = (session: CheckoutSession, listing: Listing) => {
     quantity: session.line_items?.data[0]?.quantity ?? 1,
     recipient,
     variant,
-  } satisfies SaleRead;
+  };
 };
 
 const paidOn = (session: CheckoutSession, productId: string) => ({
@@ -214,11 +214,11 @@ type SoldOn =
   | { kind: "lost"; productId: string; listingId: string }
   | { kind: "link"; productId: string };
 
-const soldOn = (session: CheckoutSession, onLink: ReadonlyMap<string, Listing>) => {
+const soldOn = (session: CheckoutSession, onLink: ReadonlyMap<string, Listing>): SoldOn | null => {
   const listing = onLink.get(session.payment_link ?? "");
 
   if (listing !== undefined) {
-    return { kind: "listing", listing } satisfies SoldOn | null;
+    return { kind: "listing", listing };
   }
 
   const tags = session.metadata;
@@ -228,11 +228,9 @@ const soldOn = (session: CheckoutSession, onLink: ReadonlyMap<string, Listing>) 
     return null;
   }
 
-  return (
-    tags.listing === undefined
-      ? { kind: "link", productId }
-      : { kind: "lost", listingId: tags.listing, productId }
-  ) satisfies SoldOn | null;
+  return tags.listing === undefined
+    ? { kind: "link", productId }
+    : { kind: "lost", listingId: tags.listing, productId };
 };
 
 const keep = (session: CheckoutSession, sold: SoldOn) => {

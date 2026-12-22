@@ -7,7 +7,7 @@ export interface AskBox {
   current: () => BlockedAsk | null;
 }
 
-export const askBox = (onFirst: (ask: BlockedAsk) => void) => {
+export const askBox = (onFirst: (ask: BlockedAsk) => void): AskBox => {
   let first: BlockedAsk | null = null;
 
   return {
@@ -22,5 +22,5 @@ export const askBox = (onFirst: (ask: BlockedAsk) => void) => {
 
       return true;
     },
-  } satisfies AskBox;
+  };
 };

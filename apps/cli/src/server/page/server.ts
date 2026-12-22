@@ -204,7 +204,7 @@ const forward = async (
   response.end(request.method === "HEAD" ? undefined : Buffer.from(await upstream.arrayBuffer()));
 };
 
-export const startPageServer = async (options: PageServerOptions) => {
+export const startPageServer = async (options: PageServerOptions): Promise<PageServer> => {
   const { page } = options;
   const session = createPageSession(options.now);
   const dir = page.kind === "built" ? path.resolve(page.dir) : null;
@@ -401,5 +401,5 @@ export const startPageServer = async (options: PageServerOptions) => {
       })();
       await stopping;
     },
-  } satisfies PageServer;
+  };
 };

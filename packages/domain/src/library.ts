@@ -63,7 +63,7 @@ export interface PlanProgress {
 const CHECKBOX = /^\s*[-*+]\s+\[(?<mark>[ xX])\]\s/u;
 
 /** The plan's progress, read off its markdown checklist; null when it has no checklist. */
-export const planProgress = (text: string) => {
+export const planProgress = (text: string): PlanProgress | null => {
   let done = 0;
   let total = 0;
 
@@ -76,7 +76,7 @@ export const planProgress = (text: string) => {
     }
   }
 
-  return (total === 0 ? null : { done, total }) satisfies PlanProgress | null;
+  return total === 0 ? null : { done, total };
 };
 
 /** A file name for a note titled `title`: lowercase words joined by `-`, ending `.md`. */

@@ -22,19 +22,19 @@ export const noteStripeRead = (key: string, answer: StripeAnswer) => {
   }
 };
 
-export const stripeKeyStatus = () => {
+export const stripeKeyStatus = (): StripeKeyStatus => {
   const key = getSecret(STRIPE_SECRET_KEY);
 
   if (!key) {
-    return { state: "unset" } satisfies StripeKeyStatus;
+    return { state: "unset" };
   }
 
   const last4 = key.slice(-4);
   const livemode = !isTestKey(key);
 
-  return (
-    key === refusedKey ? { last4, livemode, state: "refused" } : { last4, livemode, state: "set" }
-  ) satisfies StripeKeyStatus;
+  return key === refusedKey
+    ? { last4, livemode, state: "refused" }
+    : { last4, livemode, state: "set" };
 };
 
 const turnedAway = (fault: VendorFault) => {

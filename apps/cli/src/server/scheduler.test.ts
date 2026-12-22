@@ -52,14 +52,13 @@ const found = (budget: Budget = UNCAPPED, businessType: BusinessTypeId = "softwa
     { budget, businessType },
   );
 
-const done = (costUsd = 0) =>
-  ({
-    instructionsDigest: null,
-    outcome: { kind: "done" },
-    session: null,
-    summary: "shipped it",
-    usage: { ...zeroUsage(), costUsd },
-  }) satisfies RunResult;
+const done = (costUsd = 0): RunResult => ({
+  instructionsDigest: null,
+  outcome: { kind: "done" },
+  session: null,
+  summary: "shipped it",
+  usage: { ...zeroUsage(), costUsd },
+});
 
 const SESSION = { id: "session-1", workspace: "/save/workspace" };
 
@@ -1426,13 +1425,12 @@ const blockedOn = async (ask: BlockedAsk, productId?: string | null) => {
   return { bet, founder: founderActions(drain), task };
 };
 
-const bindFor = (productId: string | null) =>
-  ({
-    integration: "vercel",
-    productId,
-    reason: "to bind the product so its users bet can be measured",
-    type: "integration",
-  }) satisfies BlockedAsk;
+const bindFor = (productId: string | null): BlockedAsk => ({
+  integration: "vercel",
+  productId,
+  reason: "to bind the product so its users bet can be measured",
+  type: "integration",
+});
 
 describe("an integration the founder connects", () => {
   const KEY: BlockedAsk = {
