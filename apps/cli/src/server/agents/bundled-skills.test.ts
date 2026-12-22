@@ -12,21 +12,44 @@ const shipped = readdirSync(SKILLS, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name);
 
+const textOf = (name: string, file = "SKILL.md") =>
+  readFileSync(path.join(SKILLS, name, file), "utf-8");
+
+const filesOf = (name: string) =>
+  readdirSync(path.join(SKILLS, name), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      path.relative(path.join(SKILLS, name), path.join(entry.parentPath, entry.name)),
+    );
+
+const MAX_DESCRIPTION = 500;
+
+const MAX_SKILL_BYTES = 12 * 1024;
+
 describe("IdleBiz's bundled skills", () => {
   for (const name of shipped) {
     it(`${name} is one both runners load as written`, () => {
-      const { body, fields } = parseDoc(readFileSync(path.join(SKILLS, name, "SKILL.md"), "utf-8"));
+      const { body, fields } = parseDoc(textOf(name));
       assert.equal(fields.name, name);
-      assert.match(String(fields.description ?? ""), /^.{1,1024}$/u);
+      assert.match(String(fields.description ?? ""), /\bUse it (?:when|whenever|before)\b/u);
+      assert.ok(String(fields.description).length <= MAX_DESCRIPTION, "every run pays for it");
       assert.ok(!("allowed-tools" in fields));
       assert.ok(!body.includes("!`"));
+    });
+
+    it(`${name} keeps its detail in references a run opens only when it needs one`, () => {
+      const text = textOf(name);
+      assert.ok(Buffer.byteLength(text) <= MAX_SKILL_BYTES, "move detail to references/");
+      const beside = filesOf(name).filter((file) => file !== "SKILL.md");
+      const cited = [...new Set(text.match(/\breferences\/[\w-]+\.md\b/gu))];
+      assert.deepEqual(beside.toSorted(), cited.toSorted());
     });
   }
 });
 
 describe("what the skills say of the tools", () => {
   const prose = shipped
-    .map((name) => readFileSync(path.join(SKILLS, name, "SKILL.md"), "utf-8"))
+    .flatMap((name) => filesOf(name).map((file) => textOf(name, file)))
     .join("\n");
 
   it("names only tools there are", () => {
@@ -46,10 +69,7 @@ describe("what the skills say of the tools", () => {
 });
 
 describe("checking-who-paid", () => {
-  const text = readFileSync(path.join(SKILLS, "checking-who-paid", "SKILL.md"), "utf-8").replaceAll(
-    /\s+/gu,
-    " ",
-  );
+  const text = textOf("checking-who-paid").replaceAll(/\s+/gu, " ");
 
   it("has a key of the product's own the founder makes read a paid session on the link", () => {
     assert.ok(

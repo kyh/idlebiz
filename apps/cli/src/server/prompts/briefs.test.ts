@@ -45,14 +45,13 @@ const employee: Employee = {
   createdAt: 0,
   deskIndex: 0,
   id: "lead",
-  instructionsDigest: null,
   lastRunMetrics: null,
   lastShip: null,
   name: "Priya",
   persona: "",
   role: "engineer",
   runner: "claude",
-  session: null,
+  sessions: [],
   spriteSeed: "s",
   status: "idle",
   title: "Founding Engineer",
@@ -80,6 +79,7 @@ const briefFor = (
   autonomousBrief({
     assignment: {
       charge: false,
+      closed: [],
       kind: "propose",
       newProduct: true,
       product: products[0] ?? null,
@@ -180,9 +180,10 @@ const proposal = (
   co: Company = company,
   focus: Product = product,
   charge = false,
+  closed: readonly Bet[] = [],
 ) =>
   autonomousBrief({
-    assignment: { charge, kind: "propose", newProduct, product: focus, widen },
+    assignment: { charge, closed, kind: "propose", newProduct, product: focus, widen },
     bets: [],
     company: co,
     employee,
@@ -229,6 +230,33 @@ describe("the brief that asks for the next bet", () => {
     assert.ok(text.includes("THIS BET IS ON REVENUE: App won its visitors"));
     assert.ok(text.includes('what it should bring in ("revenue")'));
     assert.ok(!proposal(false, true).includes("THIS BET IS ON REVENUE"));
+  });
+
+  it("has the lead write what each bet closed since taught, before opening another", () => {
+    const text = proposal(false, true, company, product, false, [
+      {
+        budgetUsd: 5,
+        claim: { landingPath: "/b/launch", metric: "users" },
+        createdAt: 0,
+        hypothesis: "a post brings visitors",
+        id: "launch",
+        productId: "app",
+        readAt: null,
+        reading: null,
+        spentUsd: 1,
+        state: { closedAt: 1, kind: "killed", moved: 3, reason: "the window closed short" },
+        target: 50,
+        title: "Launch",
+        windowHours: 24,
+      },
+    ]);
+
+    assert.match(
+      text,
+      /Launch \(launch\)[^\n]*KILLED[^\n]*\n {2}Believed: a post brings visitors\n[^\n]*lessons\.md/u,
+    );
+    assert.ok(text.indexOf("lessons.md") < text.indexOf("Call open_bet"));
+    assert.ok(!proposal(false, true).includes("lessons.md"));
   });
 
   it("says why no open bet takes a run, rather than that none has budget left", () => {

@@ -63,6 +63,16 @@ Paths are short, as in [AGENTS.md](../AGENTS.md), which holds the decisions.
   and never a hard link. The standing instructions say it is the team's word, not the founder's,
   and have every teammate keep it as a plain file, fold an override into it and leave a CLAUDE.md
   as `@AGENTS.md`, which the founder's own claude follows.
+- **Sessions.** A session belongs to a task. A retry or a parked task resumes the one it left, and a
+  continuation the one that asked what it answers (`sessionFor` in `server/agents/runner-pool.ts`);
+  any other task starts fresh, and a finished one's session is forgotten (`sessionsAfter`), so what
+  carries over is what was written down ([An employee's memory](save.md#an-employees-memory)). One
+  session kept for every task would grow until the CLI compacts it, and compaction summarizes the
+  standing instructions, which are part of the first prompt, while their digest still says the
+  session holds them. A resumed claude session also keeps the system prompt it began with, team
+  notes included, until it compacts
+  ([System prompt flags in resumed conversations](https://code.claude.com/docs/en/cli-reference#system-prompt-flags-in-resumed-conversations)),
+  so a continuation reads the notes as its task began.
 - **Signed in.** A runner is signed in only if its login probe, run sandboxed as its runs are, says
   so: a codex login kept in the Keychain reads as none (a codex run reaches no Keychain), and
   onboarding's sign-in says to keep it in a file. The work of a runner not signed in waits on the
@@ -120,9 +130,11 @@ found by `bundledSkillsDir` (`server/agents/bundled-skills.ts`) beside the serve
 hidden `.agents` is forced: codex-acp takes skills only from `<folder>/.agents/skills` of a folder
 a session is handed, and `.agents` is also the claude plugin `idlebiz`
 (`.agents/.claude-plugin/plugin.json`), whose skills folder is the same one; claude names each
-`idlebiz:<name>`. Adding one is adding its folder there; the gate tests prove both runners are
-offered each one shipped. No `allowed-tools` and no `!` shell lines in a SKILL.md
-(`bundled-skills.test.ts` holds each to that, and to a `name` matching its folder). They follow a product to
+`idlebiz:<name>`. Adding one is adding its folder there, as the `adding-know-how` skill says; the gate
+tests prove both runners are offered each one shipped. Detail only some runs need goes in the skill's
+`references/`, which its body cites and a run opens by hand. No `allowed-tools` and no `!` shell lines in a SKILL.md
+(`bundled-skills.test.ts` holds each to that, to a `name` matching its folder, to its sizes and to
+references that are cited and there). They follow a product to
 its first dollar, each loaded only by the run that needs it: `picking-what-to-sell` (four ways to
 an idea, defaulting to a market already making money, and the tests and brief before any code),
 `offer-and-pricing` (the page, the price, why visitors did not buy), `first-customers` (one

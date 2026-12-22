@@ -34,7 +34,8 @@ Paths are short: `server/…` and `commands/…` are under `apps/cli/src/`, `ren
   spend.
 - **Single-player.** The replay sees only this company's bets; no ledger leaves the machine.
 - **IdleBiz is free.** No pricing, license or revenue share.
-- **Runs load IdleBiz's skills and none of the founder's.** No test renders a skill from
+- **Runs load IdleBiz's skills and none of the founder's.** A skill is a folder and nothing else: no
+  code names one. The `adding-know-how` skill says how to turn a find into one. No test renders a skill from
   `server/tool-specs.ts`, so a change to a tool or rule a skill cites changes it in the same commit.
 - **Character sheets and busts** are curated files at `apps/desktop/public/characters`, cut by
   `@repo/domain/character-frame` and picked by `@repo/domain/character-seed`: changing either
@@ -62,8 +63,13 @@ Paths are short: `server/…` and `commands/…` are under `apps/cli/src/`, `ren
 - **The policy is data, retuned by replay.** Steering goes in the policy, never into prompts as
   advice; briefs carry the ledger as facts.
 - **Prose a run reads lives in `server/prompts/`.** The store and scheduler author no text.
-- **The library is the company's memory**: `founder.md`, `brand.md` and `plan.md` open every task; the rest is
-  shared research. Plain files runs write, not a tool, and main reads only plain files there.
+- **A session is a task's; memory is what was written down.** A new task starts fresh and only an
+  unfinished one resumes, since a session carried on for good costs more each run, summarizes its
+  instructions away and hides what an employee knows from everyone, the founder included.
+- **The library is the company's memory, an employee's folder their own**: `founder.md`, `brand.md`,
+  `plan.md` and `lessons.md` open every task, with the employee's `MEMORY.md`; the rest is listed.
+  Plain files runs write, not a tool, and main reads only plain files there.
+- **Every closed bet leaves a lesson**: the lead writes what it taught before opening the next.
 - **What only a human can do is an action card**: agents propose the step rather than stall.
 - **Everyone who pays gets what they paid for**: no link sells what nothing delivers, main opens
   the unlock page before it is sold through and before each buyer is mailed their way back in, and
@@ -338,7 +344,8 @@ apps/cli/       idlebiz: main (src/server/), company verbs (src/commands/), dev 
 apps/web/       landing page (Next.js on Vercel)
 packages/       domain (shared vocabulary), contract (page API), agent-driver (ACP runtime),
                 sandbox (Seatbelt), px-kit (pixel UI kit)
-.agents/skills/ practices-* (the upstream practice behind each convention)
+.agents/skills/ practices-* (the upstream practice behind each convention), adding-know-how (new
+                skills for the employees)
 ```
 
 `apps/cli/src/server/` groups main by concern: `store/`, `agents/`, `prompts/`, `tools/`,

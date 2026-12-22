@@ -53,14 +53,18 @@ const found = (budget: Budget = UNCAPPED, businessType: BusinessTypeId = "softwa
   );
 
 const done = (costUsd = 0): RunResult => ({
-  instructionsDigest: null,
   outcome: { kind: "done" },
-  session: null,
+  sessions: [],
   summary: "shipped it",
   usage: { ...zeroUsage(), costUsd },
 });
 
-const SESSION = { id: "session-1", workspace: "/save/workspace" };
+const SESSION = {
+  id: "session-1",
+  instructionsDigest: "told",
+  taskId: "work",
+  workspace: "/save/workspace",
+};
 
 const interrupted: RunResult = { ...done(), outcome: { kind: "interrupted" } };
 
@@ -713,17 +717,14 @@ describe("settling a run", () => {
     assert.equal(kindOf(task), "running");
   });
 
-  it("remembers the session and the instructions it now holds", async () => {
-    await runOne({ ...done(), instructionsDigest: "told", session: SESSION });
-    assert.partialDeepStrictEqual(store.getEmployee("priya"), {
-      instructionsDigest: "told",
-      session: SESSION,
-    });
+  it("remembers the sessions the run left", async () => {
+    await runOne({ ...done(), sessions: [SESSION] });
+    assert.deepEqual(store.getEmployee("priya")?.sessions, [SESSION]);
   });
 
-  it("keeps the session and what it was told when the runner throws", async () => {
+  it("keeps the sessions when the runner throws", async () => {
     found();
-    store.noteRunEnd("priya", { instructionsDigest: "told", session: SESSION });
+    store.noteRunEnd("priya", [SESSION]);
 
     const broken: EmployeeRunner = {
       ...scripted().driver,
@@ -733,10 +734,7 @@ describe("settling a run", () => {
     queue("priya");
     createScheduler(broken, asleep, unaskedIntegrations).tick();
     await waitFor(() => assert.equal(store.getEmployee("priya")?.status, "idle"));
-    assert.partialDeepStrictEqual(store.getEmployee("priya"), {
-      instructionsDigest: "told",
-      session: SESSION,
-    });
+    assert.deepEqual(store.getEmployee("priya")?.sessions, [SESSION]);
   });
 
   it("takes an unused sign-off away with the task", async () => {
@@ -1042,6 +1040,22 @@ describe("asking the lead for the next bet", () => {
       }
     });
   }
+
+  it("has the lead write down what a closed bet taught, once", async () => {
+    mock.timers.enable({ apis: ["Date"], now: Date.now() });
+
+    try {
+      const tick = await proposeNothing();
+      const taught = () => proposing()[0]?.description?.includes("lessons.md");
+      const lesson = store.killBet(openBet(5).id, "nobody came", Date.now());
+
+      tick();
+      assert.equal(taught(), true);
+      assert.ok(proposing()[0]?.description?.includes(`Believed: ${lesson.hypothesis}`));
+    } finally {
+      mock.timers.reset();
+    }
+  });
 
   it("files no second proposal after a restart either, and reads no history to know", async () => {
     mock.timers.enable({ apis: ["Date"], now: Date.now() });

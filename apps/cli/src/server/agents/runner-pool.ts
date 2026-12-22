@@ -81,41 +81,50 @@ export interface RunTools {
 export interface RunResult {
   outcome: RunOutcome;
   summary: string;
-  /** The session to remember for this employee after the run; null forgets it. */
-  session: RunSession | null;
-  /** Digest of the instructions that session now holds. */
-  instructionsDigest: string | null;
+  /** The employee's sessions after the run. */
+  sessions: readonly RunSession[];
   usage: AgentUsage;
 }
 
-type Memory = Pick<RunResult, "session" | "instructionsDigest">;
+const SESSIONS_KEPT = 8;
 
 /**
- * What an employee remembers after a turn: the session it ran, holding the instructions it was
- * given. A turn that opened none leaves `stored` exactly as it was; a spent session is forgotten.
+ * The employee's sessions after `turn`, run for `ran`: its own is kept only while its task is
+ * unfinished, for the run that carries it on. A turn that opened none leaves `stored` as it was; a
+ * session out of context is forgotten.
  */
-export const memoryAfter = (
+export const sessionsAfter = (
   turn: Pick<AcpTurnResult, "end" | "sessionId">,
-  stored: Memory,
-  digest: string,
-  workspace: string,
-): Memory => {
-  if (turn.end.kind === "failed" && turn.end.class === "context") {
-    return { instructionsDigest: null, session: null };
+  stored: readonly RunSession[],
+  ran: Omit<RunSession, "id">,
+  finished: boolean,
+): readonly RunSession[] => {
+  const { end, sessionId: id } = turn;
+
+  if (id === undefined) {
+    return stored;
   }
 
-  return turn.sessionId === undefined
-    ? stored
-    : { instructionsDigest: digest, session: { id: turn.sessionId, workspace } };
+  const others = stored.filter((s) => s.id !== id);
+  const spent = finished || (end.kind === "failed" && end.class === "context");
+
+  return spent ? others : [{ ...ran, id }, ...others].slice(0, SESSIONS_KEPT);
 };
 
 /**
- * The session a run in `workspace` resumes. Only one begun there: claude resumes a session from
- * any folder but the sandbox lets a run write only its own folder's transcripts, so a turn resumed
- * elsewhere is never recorded and the next resume has forgotten it.
+ * The session a run of `task` resumes: the one the task left, or the one that asked what it
+ * answers, so work picks up where it stopped and new work starts fresh, on what the team wrote
+ * down. Only one begun in its workspace: claude resumes a session from any folder but the sandbox
+ * lets a run write only its own folder's transcripts, so a turn resumed elsewhere is never recorded
+ * and the next resume has forgotten it.
  */
-export const resumeIn = (session: RunSession | null, workspace: string) =>
-  session?.workspace === workspace ? session.id : undefined;
+export const sessionFor = (
+  sessions: readonly RunSession[],
+  task: { id: string; answers: string | null; workspace: string },
+) =>
+  sessions.find(
+    (s) => s.workspace === task.workspace && (s.taskId === task.id || s.taskId === task.answers),
+  ) ?? null;
 
 /** A turn that says nothing this long is hung, and fails. */
 export const RUN_IDLE_TIMEOUT_MS = 10 * 60_000;
@@ -453,48 +462,52 @@ export class RunnerPool {
   async runTask(
     emp: Employee,
     company: Company,
-    task: { id: string; title: string; description: string; workspace: string },
+    task: {
+      id: string;
+      answers: string | null;
+      title: string;
+      description: string;
+      workspace: string;
+    },
     onEvent: (e: AgentEvent) => void,
     tools: RunTools,
     signal: AbortSignal,
   ): Promise<RunResult> {
     const prompt = `${task.title}\n\n${task.description}`.trim();
-    const resumeId = resumeIn(emp.session, task.workspace);
+    const held = sessionFor(emp.sessions, task);
     const instructions = store.employeeInstructions(emp.id);
     const digest = createHash("sha256").update(instructions).digest("hex");
 
     const run = {
       instructions,
-      instructionsChanged: emp.instructionsDigest !== digest,
+      instructionsChanged: held?.instructionsDigest !== digest,
       prompt,
       taskId: task.id,
       workspace: task.workspace,
     };
 
-    const first = await this.invoke(emp, company, run, onEvent, tools, resumeId, signal);
+    const ran = { instructionsDigest: digest, taskId: task.id, workspace: task.workspace };
+    const first = await this.invoke(emp, company, run, onEvent, tools, held?.id, signal);
 
     const retryFresh =
       first.result.outcome.kind === "failed" && first.turn.resumed && !first.sawOutput;
 
     if (!retryFresh) {
-      const stored = { instructionsDigest: emp.instructionsDigest, session: emp.session };
+      const finished = first.result.outcome.kind === "done";
 
       return {
         ...first.result,
-        ...memoryAfter(first.turn, stored, digest, task.workspace),
+        sessions: sessionsAfter(first.turn, emp.sessions, ran, finished),
       };
     }
 
     const retry = await this.invoke(emp, company, run, onEvent, tools, undefined, signal);
+    const others = emp.sessions.filter((s) => s !== held);
+    const finished = retry.result.outcome.kind === "done";
 
     return {
       ...retry.result,
-      ...memoryAfter(
-        retry.turn,
-        { instructionsDigest: digest, session: null },
-        digest,
-        task.workspace,
-      ),
+      sessions: sessionsAfter(retry.turn, others, ran, finished),
       usage: addUsage(first.result.usage, retry.result.usage),
     };
   }
@@ -514,7 +527,7 @@ export class RunnerPool {
     resumeSessionId: string | undefined,
     signal: AbortSignal,
   ): Promise<{
-    result: Omit<RunResult, "session" | "instructionsDigest">;
+    result: Omit<RunResult, "sessions">;
     turn: AcpTurnResult;
     sawOutput: boolean;
   }> {

@@ -3,13 +3,13 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import {
-  BRIEF_FILE_MAX_BYTES,
   addFounderNote,
   libraryBrief,
   libraryView,
   listLibrary,
   readLibraryFile,
 } from "./library.ts";
+import { BRIEF_FILE_MAX_BYTES } from "../lib/plain-files.ts";
 import { companyDir, libraryDir, sharedDir } from "../paths.ts";
 import { RefusalError } from "../refusal.ts";
 import { foundAcme, freshSave } from "../test-support/save.ts";
@@ -105,15 +105,17 @@ describe("libraryView and libraryBrief", () => {
     assert.deepEqual(libraryView().plan, { done: 1, total: 2 });
   });
 
-  it("hands every run the brand and plan, and every file's path", () => {
+  it("hands every run the brand, plan and lessons, and every file's path", () => {
     write("brand.md", "We are Acme.");
+    write("lessons.md", "- Reddit brought readers, not buyers.");
     write("notes.md", "n");
 
     const brief = libraryBrief();
     assert.equal(brief.brand?.text, "We are Acme.");
+    assert.equal(brief.lessons?.text, "- Reddit brought readers, not buyers.");
     assert.equal(brief.plan, null);
     assert.equal(brief.founder, null);
-    assert.deepEqual(brief.entries, ["brand.md", "notes.md"]);
+    assert.deepEqual(brief.entries, ["brand.md", "lessons.md", "notes.md"]);
   });
 });
 

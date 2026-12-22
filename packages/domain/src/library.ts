@@ -1,8 +1,5 @@
 import { z } from "zod";
 
-/** The library's folder in the company workspace, which every run writes. */
-export const LIBRARY_FOLDER = "library";
-
 /** Who the company is: its offer, audience and voice, kept by the lead and handed to every run. */
 export const BRAND_FILE = "brand.md";
 
@@ -11,6 +8,12 @@ export const PLAN_FILE = "plan.md";
 
 /** What the founder brings: who they can already reach, their accounts and what they know. Given at the founding and handed to every run. */
 export const FOUNDER_FILE = "founder.md";
+
+/** What the company's closed bets taught it, newest first, kept by the lead and handed to every run. */
+export const LESSONS_FILE = "lessons.md";
+
+/** The file of an employee's own memory folder every run of theirs is handed. */
+export const MEMORY_FILE = "MEMORY.md";
 
 /** How deep the library's folders go: a file sits at most this many folders down. */
 export const LIBRARY_DEPTH = 2;

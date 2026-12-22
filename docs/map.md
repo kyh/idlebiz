@@ -61,7 +61,7 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   refusals' wording, the boot check's verdict and the denials it logs),
   `agents/bundled-skills.ts` (where IdleBiz's skills ship), `agents/claude-user-settings.ts`
   (what of the founder's claude settings a run still carries: its sign-in and model),
-  `company/activity.ts` (the one publisher), `company/events.ts` (the event feed: what happened that wakes the lead, and the failed-deploy watch), `company/library.ts` (the company library: what main reads of it, safely, and the founder's notes), `prompts/` (what employees are told), `lib/fs.ts`
+  `company/activity.ts` (the one publisher), `company/events.ts` (the event feed: what happened that wakes the lead, and the failed-deploy watch), `company/library.ts` (the company library: what main reads of it, and the founder's notes), `company/memory.ts` (what an employee wrote down for themselves), `lib/plain-files.ts` (how main reads folders runs write, safely), `prompts/` (what employees are told), `lib/fs.ts`
   (every write, atomic and behind the reset gate), `lib/vendor-call.ts` (how a call to
   Stripe, Printful, Neon or Resend failed, sorted once), `vercel/connect.ts` (the Vercel token the
   founder pastes and each product's project binding), `vercel/api.ts` (what every Vercel call

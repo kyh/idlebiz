@@ -12,7 +12,7 @@ import type { SandboxState } from "./sandbox.ts";
 import { SKILLS, found } from "../test-support/runs.ts";
 import { freshSave } from "../test-support/save.ts";
 import * as store from "../store/store.ts";
-import { createRunnerPool, memoryAfter, outcomeOf, resumeIn } from "./runner-pool.ts";
+import { createRunnerPool, outcomeOf, sessionFor, sessionsAfter } from "./runner-pool.ts";
 import type { RunnerPoolDeps } from "./runner-pool.ts";
 import { askBox } from "./ask-box.ts";
 import { signInCommand } from "@repo/sandbox/profile";
@@ -279,48 +279,65 @@ describe("a rest the last launch left", () => {
   });
 });
 
-describe("memoryAfter", () => {
-  const kept = { id: "kept", workspace: "/save/workspace" };
-  const stored = { instructionsDigest: "old", session: kept };
-  const ran = { id: "ran", workspace: "/save/products/b/workspace" };
+const sessionOf = (id: string, taskId: string, workspace = "/save/products/a/workspace") => ({
+  id,
+  instructionsDigest: "told",
+  taskId,
+  workspace,
+});
 
-  it("remembers the session the turn ran, where it ran, holding the instructions it was given", () => {
-    assert.deepEqual(
-      memoryAfter({ end: { kind: "completed" }, sessionId: "ran" }, stored, "new", ran.workspace),
-      { instructionsDigest: "new", session: ran },
-    );
-    assert.deepEqual(memoryAfter({ end: failed, sessionId: "ran" }, stored, "new", ran.workspace), {
-      instructionsDigest: "new",
-      session: ran,
-    });
+describe("sessionsAfter", () => {
+  const kept = sessionOf("kept", "pricing");
+  const { id: _id, ...ran } = sessionOf("ran", "launch");
+  const completed = { end: { kind: "completed" }, sessionId: "ran" } as const;
+
+  it("keeps the session of a task still unfinished, ahead of the others", () => {
+    assert.deepEqual(sessionsAfter(completed, [kept], ran, false), [{ ...ran, id: "ran" }, kept]);
+    assert.deepEqual(sessionsAfter({ end: failed, sessionId: "ran" }, [kept], ran, false), [
+      { ...ran, id: "ran" },
+      kept,
+    ]);
+  });
+
+  it("forgets it once the task is done, so the next one starts fresh", () => {
+    assert.deepEqual(sessionsAfter(completed, [kept], ran, true), [kept]);
+    assert.deepEqual(sessionsAfter(completed, [{ ...ran, id: "ran" }, kept], ran, true), [kept]);
+  });
+
+  it("hands a session on to the task that carries it on, never keeping it twice", () => {
+    const asked = { ...ran, id: "ran", taskId: "asked" };
+    assert.deepEqual(sessionsAfter(completed, [asked], ran, false), [{ ...ran, id: "ran" }]);
   });
 
   it("leaves what was stored when the turn opened no session", () => {
-    assert.deepEqual(memoryAfter({ end: failed }, stored, "new", ran.workspace), stored);
+    assert.deepEqual(sessionsAfter({ end: failed }, [kept], ran, false), [kept]);
   });
 
   it("forgets a session only a new one can follow", () => {
     const spent = { class: "context", error: "context window exceeded", kind: "failed" } as const;
-    assert.deepEqual(
-      memoryAfter({ end: spent, sessionId: "kept" }, stored, "new", kept.workspace),
-      {
-        instructionsDigest: null,
-        session: null,
-      },
-    );
+    const turn = { end: spent, sessionId: "ran" };
+    assert.deepEqual(sessionsAfter(turn, [{ ...ran, id: "ran" }, kept], ran, false), [kept]);
   });
 });
 
-describe("resumeIn", () => {
-  const session = { id: "s1", workspace: "/save/products/a/workspace" };
+describe("sessionFor", () => {
+  const sessions = [sessionOf("s1", "launch"), sessionOf("s2", "pricing")];
+  const workspace = "/save/products/a/workspace";
 
-  it("resumes a session in the folder it began in", () => {
-    assert.equal(resumeIn(session, "/save/products/a/workspace"), "s1");
+  it("resumes the session its task left, or the one that asked what it answers", () => {
+    const retried = { answers: null, id: "pricing", workspace };
+    const answered = { answers: "launch", id: "continue-launch", workspace };
+    assert.equal(sessionFor(sessions, retried)?.id, "s2");
+    assert.equal(sessionFor(sessions, answered)?.id, "s1");
+  });
+
+  it("starts a new task fresh", () => {
+    assert.equal(sessionFor(sessions, { answers: null, id: "teaser", workspace }), null);
   });
 
   it("starts fresh in any other folder, where claude could not record the turn", () => {
-    assert.equal(resumeIn(session, "/save/products/b/workspace"), undefined);
-    assert.equal(resumeIn(null, "/save/products/a/workspace"), undefined);
+    const elsewhere = { answers: null, id: "launch", workspace: "/save/products/b/workspace" };
+    assert.equal(sessionFor(sessions, elsewhere), null);
   });
 });
 
@@ -583,7 +600,13 @@ describe("the sandbox a run starts under", { skip: !onMac }, () => {
       throw new Error("founded without a hire or a product");
     }
 
-    const task = { description: "", id: "t", title: "work", workspace: product.workspaceDir };
+    const task = {
+      answers: null,
+      description: "",
+      id: "t",
+      title: "work",
+      workspace: product.workspaceDir,
+    };
 
     const tools = {
       asks: askBox(() => {}),

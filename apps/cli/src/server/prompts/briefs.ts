@@ -130,6 +130,8 @@ export type Assignment =
       widen: boolean;
       newProduct: boolean;
       charge: boolean;
+      /** The bets closed since the lead was last asked for one, whose lessons are still to be written. */
+      closed: readonly Bet[];
     };
 
 const betLine = (bet: Bet) => {
@@ -280,7 +282,7 @@ const assignmentBrief = (
     }
 
     case "propose": {
-      const { charge, product, widen, newProduct } = assignment;
+      const { charge, closed, product, widen, newProduct } = assignment;
 
       const where = product
         ? `${product.name} (${product.id}) has room for one`
@@ -294,6 +296,18 @@ const assignmentBrief = (
         focus: product,
         lines: [
           `NOTHING IS FUNDED RIGHT NOW: the team only spends against bets, and no open bet can take another run: each is spent out, waiting on the founder, or has what is left covered by runs already going. Opening the next one is your job this run.`,
+          ...(closed.length === 0
+            ? []
+            : [
+                `First, what the last ones taught. These bets closed since you were last asked:\n${ledgerOrder(
+                  closed,
+                  VERDICTS_SHOWN,
+                )
+                  .map((bet) => `${betLine(bet)}\n  Believed: ${bet.hypothesis}`)
+                  .join(
+                    "\n",
+                  )}\nAdd a line for each at the top of lessons.md in the library: what was believed, what the number did, why, and what to do differently. Say so when nothing reached buyers, since then the idea is untested rather than wrong. Fold lines that say the same thing into one, and drop what a later bet disproved. The next bet should build on these lines, not repeat one.`,
+              ]),
           ...(company.mission === null ? [noPitch(company, products)] : []),
           widen ? newGround : `${where}.`,
           ...(charge && product !== null
@@ -406,12 +420,12 @@ You also OWN headcount (hard cap ${company.maxAgents} seats, ${employees.length}
   return { description, title };
 };
 
-export const runPreamble = (product: Product | null, company: Company, library: string) => {
+export const runPreamble = (product: Product | null, company: Company, known: string) => {
   if (!product) {
-    return `COMPANY-LEVEL WORK (not for one product). Working directory: ${company.workspaceDir}.\n\n${library}`;
+    return `COMPANY-LEVEL WORK (not for one product). Working directory: ${company.workspaceDir}.\n\n${known}`;
   }
 
-  return `PRODUCT: ${product.name} — ${product.description}\nWorking directory: ${product.workspaceDir}\nThe company workspace, shared across products, is at ${company.workspaceDir}.\n\n${library}`;
+  return `PRODUCT: ${product.name} — ${product.description}\nWorking directory: ${product.workspaceDir}\nThe company workspace, shared across products, is at ${company.workspaceDir}.\n\n${known}`;
 };
 
 const ROUTINE_NOTE = "\n\n(Recurring company routine — runs every ";

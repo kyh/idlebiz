@@ -74,8 +74,11 @@ writes as plain files, up to two folders deep (`LibraryPathSchema`, `@repo/domai
 files are the company's identity and direction: `brand.md` (offer, audience, voice) and `plan.md`
 (milestones as a `- [ ]` checklist), both the lead's to keep. A third, `founder.md`, is what the
 founder brings (who they can reach, their accounts, what they know), asked at the founding, where
-it may be left blank; a company founded without it gets it from a note titled "Founder". Every
-run's task opens with the library's file list and those three in full, cut at 4 KiB each (`libraryPreamble` in
+it may be left blank; a company founded without it gets it from a note titled "Founder". A fourth,
+`lessons.md`, is what each closed bet taught, newest first, the lead's too: a proposal's brief lists
+the bets closed since the lead was last asked for one, each with its hypothesis, and has the lead
+write their lessons before opening the next (`closedSinceAsked` in `server/scheduler.ts`). Every
+run's task opens with the library's file list and those four in full, cut at 4 KiB each (`libraryPreamble` in
 `server/prompts/library.ts`), and the standing instructions say how the team uses it. The page's
 Company panel lists the files, shows one, tracks the plan's progress (`planProgress`) and adds the
 founder's notes, which land under a new name, never over a file, marked "From the founder" (a mark
@@ -83,7 +86,17 @@ any file can copy, which the instructions say).
 
 Any run writes there and main reads it unsandboxed, so main reads only plain files inside the
 library: a library folder that is itself a link, a file behind a linked folder, a link or a hard
-link is never listed or read, as team notes are read (`readTeamNotes`).
+link is never listed or read (`server/lib/plain-files.ts`), as team notes are read (`readTeamNotes`).
+
+## An employee's memory
+
+Each employee has a folder of their own, `agents/<slug>/memory/`, which only their runs write. Every
+task of theirs opens with its `MEMORY.md` in full, cut at 4 KiB, and its other files by name
+(`server/company/memory.ts`, `server/prompts/memory.ts`), read as the library is. It is for what
+makes them better at their own job; the standing instructions ("What you remember") say what goes
+there, in the library, in `lessons.md` or in a product's `AGENTS.md`, and that what a mail or a page
+said is noted as its writer's claim, since a note is read by every later run. A release archives it
+with the employee.
 
 ## The contact book
 
@@ -105,8 +118,8 @@ on `kind`; nobody re-parses a payload.
 State that outlives a run is written where it is known: the founder's digest folds into
 `state/since-last-look.json` as each event publishes (`store.logActivity`,
 `server/store/digest.ts`; a write there that fails is reported, and costs the summary a count
-after a restart, never the event), and what a run leaves for the next — the session to resume
-and a digest of the instructions it holds, where the real numbers stood, what they last shipped
+after a restart, never the event), and what a run leaves for the next — the sessions of
+their unfinished tasks, each with a digest of the instructions it holds, where the real numbers stood, what they last shipped
 — sits in `agents/<slug>/run-state.json`, so AGENTS.md changes only when the instructions do. A
 resumed session is sent them again only when that digest no longer matches. The brief's
 "recently shipped" lines come from `state/recent-ships.json`, written with the ship. Nothing reads

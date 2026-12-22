@@ -327,11 +327,17 @@ export const LastShipSchema = z.object({
 
 type LastShip = z.infer<typeof LastShipSchema>;
 
-/** A runner session, and the folder it began in: claude records a turn only under the folder it runs in. */
-export interface RunSession {
-  id: string;
-  workspace: string;
-}
+/** A runner session, kept while the task it works on is unfinished. */
+export const RunSessionSchema = z.object({
+  id: z.string(),
+  /** Digest of the instructions it was last given; a run whose instructions differ sends them again. */
+  instructionsDigest: z.string(),
+  taskId: z.string(),
+  /** The folder it began in: claude records a turn only under the folder it runs in. */
+  workspace: z.string(),
+});
+
+export type RunSession = z.infer<typeof RunSessionSchema>;
 
 export interface Employee {
   id: string;
@@ -340,9 +346,8 @@ export interface Employee {
   title: string;
   persona: string;
   runner: RunnerId;
-  session: RunSession | null;
-  /** Digest of the instructions that session was last given; a run whose instructions differ sends them again. */
-  instructionsDigest: string | null;
+  /** The sessions of their unfinished tasks, newest first. What outlives a task is what they wrote down. */
+  sessions: readonly RunSession[];
   spriteSeed: string;
   deskIndex: number;
   /** The numbers as their last run ended, so the next brief can say what moved. Null before a first run. */
