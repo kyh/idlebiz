@@ -352,11 +352,12 @@ const found = async (
   const api = apiOf(io);
   const businessType = BusinessTypeSchema.parse(input.kind);
   const mission = missionFromPitch(input.idea ?? "");
+  const background = input.background?.trim() ?? "";
   io.out("Casting the team (one run on your CLI)…");
   const hires = await api.onboarding.hires({ businessType, companyName: input.name, mission });
 
   const company = await api.onboarding.found({
-    background: input.background?.trim() || null,
+    background: background === "" ? null : background,
     budget: BudgetArg.parse(input.budget),
     businessType,
     founderName: input.founder,

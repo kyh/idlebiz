@@ -186,13 +186,8 @@ type MeasuredBet = ClosedBet & { state: { moved: number } };
 
 const isMeasured = (bet: Bet): bet is MeasuredBet => isClosed(bet) && bet.state.moved !== null;
 
-/** What a users bet that hit its target is worth beside a revenue bet's 2 at most, 1 at break-even: visitors are only a step toward money. */
 const VISITORS_WORTH = 0.25;
 
-/**
- * What a bet proved. Money is weighed against what it cost to bring in, never against the target
- * its lead chose, so no low bar scores well; visitors against their target, worth little.
- */
 const yieldOf = ({ claim, spentUsd, state, target }: MeasuredBet) => {
   const moved = Math.max(0, state.moved);
 
@@ -252,8 +247,7 @@ export interface FounderWait {
   askedAt: number;
 }
 
-/** Past this many steps waiting on the founder a bet takes no more hands: another would only add to the pile. */
-export const MAX_STEPS_WAITING = 3;
+const MAX_STEPS_WAITING = 3;
 
 export interface Ledger {
   bets: readonly Bet[];
@@ -313,13 +307,13 @@ export const allocate = (ledger: Ledger, params: PolicyParams): Allocation => {
   const busyOn = (bet: Bet) => ledger.busy.get(bet.id) ?? 0;
   const rank = (bet: Bet) => (scores.get(bet.productId) ?? 0) - CROWDING * busyOn(bet);
 
-  const waitsOn = Map.groupBy(ledger.waits, (w) => w.betId);
+  const waitsOn = (bet: Bet) => ledger.waits.filter((w) => w.betId === bet.id);
 
   const takesHands = (bet: Bet) => {
-    const waits = waitsOn.get(bet.id);
+    const waits = waitsOn(bet);
 
     return (
-      waits === undefined ||
+      waits.length === 0 ||
       (busyOn(bet) === 0 && takesHandsBeside(waits, ledger.quietSince.get(bet.id) ?? 0))
     );
   };
@@ -334,7 +328,7 @@ export const allocate = (ledger: Ledger, params: PolicyParams): Allocation => {
     return { betId: best.id, kind: "work" };
   }
 
-  const spentOut = open.find((b) => isSpentOut(b) && busyOn(b) === 0 && !waitsOn.has(b.id));
+  const spentOut = open.find((b) => isSpentOut(b) && busyOn(b) === 0 && waitsOn(b).length === 0);
 
   if (spentOut) {
     return { betId: spentOut.id, kind: "settle" };

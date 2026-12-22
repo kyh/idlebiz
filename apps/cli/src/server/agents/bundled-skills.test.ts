@@ -31,19 +31,13 @@ describe("what the skills say of the tools", () => {
 
   it("names only tools there are", () => {
     const words = new Set(prose.match(/\b(?:[a-z]+_)+[a-z]+\b/gu));
-    const verbs = [
-      "read",
-      "send",
-      "open",
-      "measure",
-      "kill",
-      "create",
-      "set",
-      "sell",
-      "ask",
-      "note",
-    ];
-    const calls = [...words].filter((w) => verbs.includes(w.split("_")[0] ?? ""));
+
+    const verbs = new Set(
+      "read send open measure kill create set sell ask note find attach".split(" "),
+    );
+
+    const calls = [...words].filter((w) => verbs.has(w.split("_")[0] ?? ""));
+
     assert.deepEqual(
       calls.filter((w) => !TOOL_NAMES.some((name) => name === w)),
       [],

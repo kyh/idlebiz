@@ -219,6 +219,8 @@ describe("hasRoomFor", () => {
   });
 });
 
+const step = (askedAt: number): FounderWait => ({ askedAt, betId: "bet", step: true });
+
 describe("allocate", () => {
   it("sends work to the product whose bets have paid", () => {
     const pick = allocate(
@@ -255,7 +257,6 @@ describe("allocate", () => {
     assert.equal(pick.kind, "propose");
   });
 
-  const step = (askedAt: number): FounderWait => ({ askedAt, betId: "bet", step: true });
   const question: FounderWait = { askedAt: 5, betId: "bet", step: false };
 
   for (const [what, waits, quietAt, kind] of [
@@ -380,6 +381,7 @@ describe("allocate", () => {
 
   it("has a product that won visitors ask for money next, once per win", () => {
     const won = closed("a", "app", 0, 100);
+
     const chargeAfter = (...bets: Bet[]) => {
       const pick = allocate(ledger([won, ...bets], ["app"]), DEFAULT_POLICY);
 
