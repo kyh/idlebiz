@@ -101,6 +101,10 @@ export const listingFile = (listingId: string) => path.join(listingsDir(), `${li
 
 export const linksDir = () => path.join(companyDir(), "links");
 export const linkFile = (linkId: string) => path.join(linksDir(), `${linkId}.json`);
+
+export const whopOffersDir = () => path.join(companyDir(), "offers");
+export const whopOfferFile = (offerId: string) => path.join(whopOffersDir(), `${offerId}.json`);
+
 export const ordersDir = () => path.join(companyDir(), "orders");
 export const orderFile = (orderId: string) => path.join(ordersDir(), `${orderId}.json`);
 

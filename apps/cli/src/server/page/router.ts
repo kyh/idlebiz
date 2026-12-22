@@ -31,6 +31,7 @@ import { chatOptions } from "../prompts/chat-options.ts";
 import { RefusalError } from "../refusal.ts";
 import * as store from "../store/store.ts";
 import { removeStripeKey, saveStripeKey, stripeKeyStatus } from "../stripe/key.ts";
+import { removeWhopKey, saveWhopKey, whopKeyStatus } from "../whop/key.ts";
 import {
   connectVercel,
   disconnectVercel,
@@ -265,6 +266,14 @@ export const createPageRouter = ({ founder, resetGame }: PageRouterDeps) => {
         vercelConnected(await saveVercelToken(input));
       }),
       tokenStatus: os.vercel.tokenStatus.handler(() => vercelTokenStatus()),
+    },
+    whop: {
+      keyStatus: os.whop.keyStatus.handler(() => whopKeyStatus()),
+      removeKey: os.whop.removeKey.handler(() => removeWhopKey()),
+      saveKey: os.whop.saveKey.handler(async ({ input }) => {
+        await saveWhopKey(input.key);
+        founder.resumeIntegrationAsks("whop");
+      }),
     },
   });
 };

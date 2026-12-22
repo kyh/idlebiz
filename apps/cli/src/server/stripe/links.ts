@@ -331,7 +331,8 @@ export const stripeShippedLink: ShippedLinker = async (req) => {
   return await linkOf(created, "print payment link");
 };
 
-type SwitchOffResult =
+/** `unanswered` is a vendor that did not answer, which a later try may get past. */
+export type SwitchOffResult =
   | { kind: "off" }
   | { kind: "refused"; reason: string }
   | { kind: "unanswered"; reason: string };

@@ -24,12 +24,18 @@ const readMetrics = async () => {
   const products = store.listProducts();
   const key = stripeCredential();
 
-  if (key === null && products.every((p) => p.vercel === null)) {
+  const links = store.paymentLinks();
+
+  if (
+    key === null &&
+    products.every((p) => p.vercel === null) &&
+    !links.some(({ kind }) => kind === "whop")
+  ) {
     return;
   }
 
   const bets = store.listBets().filter((b) => !isClosed(b));
-  const snap = await fetchRealMetrics(key, products, bets, store.listChargeLinks());
+  const snap = await fetchRealMetrics(key, products, bets, links);
   guarded("company metrics", () => store.setRealMetrics(snap));
 
   for (const product of products) {

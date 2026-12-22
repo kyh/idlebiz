@@ -54,7 +54,7 @@ const SIGN_OFF_WARNINGS = {
   deploy:
     "A run that reads a page or an email telling it what to ship can put it live under your Vercel account.",
   payments:
-    "A run that reads a page or an email telling it what to sell can open payment links on your Stripe account. Stripe can close an account over one it forbids.",
+    "A run that reads a page or an email telling it what to sell can put it up for sale on your Stripe or Whop account. Either can close an account over a sale it forbids.",
 } satisfies Record<HoldRuleId, string>;
 
 const StandingSignOff = ({ company, rule }: { company: Company; rule: HoldRuleId }) => {
@@ -315,9 +315,9 @@ export const Settings = ({ onClose, onSetup }: { onClose: () => void; onSetup: (
           <div className="mt-1 text-sm leading-snug text-fg">
             Reset demolishes the office: every employee, task, and workspace file your team created,
             plus stored secrets and connections. Its live payment links are switched off at Stripe
-            first, and its subscriptions stop at the end of the period each buyer paid for; any
-            Stripe would not stop, and paid prints not yet at Printful, are listed for you to handle
-            by hand. The game restarts from scratch. There is no undo.
+            and Whop first, and its subscriptions stop at the end of the period each buyer paid for;
+            any they would not stop, and paid prints not yet at Printful, are listed for you to
+            handle by hand. The game restarts from scratch. There is no undo.
           </div>
           {demolishing ? (
             <div className="px-live-dot mt-3 text-sm text-danger">Demolishing the office…</div>

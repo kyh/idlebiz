@@ -6,7 +6,7 @@ export type HoldRuleId = (typeof HOLD_RULE_IDS)[number];
 const HOLD_RULES = {
   deploy: "Deploy the product to a live, public URL.",
   email: "Send email as the company to people outside it.",
-  payments: "Move real money or change records in your Stripe account.",
+  payments: "Move real money or change records in your Stripe or Whop account.",
 } satisfies Record<HoldRuleId, string>;
 
 /** What the founder signs for by approving: exactly the action shown, once. */

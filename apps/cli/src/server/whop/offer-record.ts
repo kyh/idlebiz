@@ -1,0 +1,20 @@
+import { z } from "zod";
+import { BillingPeriodSchema, LinkCoreSchema } from "../stripe/link-record.ts";
+
+/**
+ * offers/<id>.json: something the company sells on Whop, which hosts it and lets each buyer in.
+ * It is a payment link like Stripe's: `id` is Whop's own for the price its buyers pay, which also
+ * names the file, `url` the checkout, and `livemode` false for one made in Whop's sandbox.
+ */
+export const WhopOfferSchema = LinkCoreSchema.extend({
+  betId: z.string().nullable(),
+  cents: z.number().int().positive(),
+  createdAt: z.number(),
+  /** How often each buyer is charged again, or null when they pay once. */
+  every: BillingPeriodSchema.nullable(),
+  id: z.string().regex(/^plan_\w+$/u),
+  /** Whop's id for what the price sells, which every payment and membership names. */
+  whopProductId: z.string().regex(/^prod_\w+$/u),
+});
+
+export type WhopOffer = z.infer<typeof WhopOfferSchema>;

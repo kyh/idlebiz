@@ -120,7 +120,7 @@ export const BudgetModal = ({ onClose, onSetup }: { onClose: () => void; onSetup
 
         {company.revenueUsd === null ? (
           <div className="px-inset flex items-center justify-between gap-2 p-3 text-sm text-fg">
-            <span>No revenue is read yet. It comes from your Stripe key, in Setup.</span>
+            <span>No revenue is read yet. It comes from your Stripe or Whop key, in Setup.</span>
             <button type="button" onClick={onSetup} className="px-btn">
               Setup
             </button>

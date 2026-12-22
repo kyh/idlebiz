@@ -1,11 +1,12 @@
 import { unreachable } from "@repo/domain/errors";
 import { existsSync } from "node:fs";
 import { readJsonFile, writeJsonFile } from "../lib/fs.ts";
-import { linkFile, listingFile, orderFile, ordersCursorFile } from "../paths.ts";
+import { linkFile, listingFile, orderFile, ordersCursorFile, whopOfferFile } from "../paths.ts";
 import { uniqueSlug } from "./slugs.ts";
 import { z } from "zod";
 import type { ChargeLink, CompanyLink, LinkState, Listing } from "../stripe/link-record.ts";
-import type { LinkOrder, Order, Sale } from "../orders/order.ts";
+import type { LinkOrder, Order, OrderSubscription, Sale } from "../orders/order.ts";
+import type { WhopOffer } from "../whop/offer-record.ts";
 import { current, maybeCurrent, recordIn } from "./state.ts";
 import { requireMadeProduct } from "./products.ts";
 
@@ -80,9 +81,28 @@ export const recordChargeLink = (link: ChargeLink) => {
   saveChargeLink(link);
 };
 
-/** Every payment link the company made, a listing's and create_payment_link's alike. */
+export const listWhopOffers = (): WhopOffer[] => [...current().offers];
+
+const saveWhopOffer = (offer: WhopOffer) => {
+  writeJsonFile(whopOfferFile(offer.id), offer);
+};
+
+/** An offer Whop already sells, kept as `recordChargeLink` keeps a link. */
+export const recordWhopOffer = (offer: WhopOffer) => {
+  requireMadeProduct(offer.productId);
+  const { offers } = current();
+
+  if (offers.some((o) => o.id === offer.id)) {
+    throw new Error(`an offer ${offer.id} is already kept`);
+  }
+
+  offers.push(offer);
+  saveWhopOffer(offer);
+};
+
+/** Every payment link the company made: a listing's, create_payment_link's and sell_on_whop's alike. */
 export const paymentLinks = (): CompanyLink[] => {
-  const { links, listings } = current();
+  const { links, listings, offers } = current();
 
   return [
     ...listings.map((listing): CompanyLink => ({
@@ -96,16 +116,22 @@ export const paymentLinks = (): CompanyLink[] => {
       listing,
     })),
     ...links.map((link): CompanyLink => ({ kind: "charge", link })),
+    ...offers.map((link): CompanyLink => ({ kind: "whop", link })),
   ];
 };
 
-/** What retiring a link's product did to it at Stripe. It happened, so the cache keeps it even when the save throws. */
+/** What retiring a link's product did to it where it was made. It happened, so the cache keeps it even when the save throws. */
 export const setLinkState = (held: CompanyLink, state: LinkState) => {
-  const { links, listings } = current();
+  const { links, listings, offers } = current();
 
   switch (held.kind) {
     case "charge": {
       recordIn(links, held.link.id, { state }, saveChargeLink);
+      break;
+    }
+
+    case "whop": {
+      recordIn(offers, held.link.id, { state }, saveWhopOffer);
       break;
     }
 
@@ -176,10 +202,7 @@ export const updateSale = (
 };
 
 /** What became of an order paid through a create_payment_link link. It happened, so the cache keeps it even when the save throws. */
-export const updateLinkOrder = (
-  id: string,
-  patch: Partial<Pick<LinkOrder, "mail" | "subscription">>,
-): LinkOrder => {
+export const updateLinkOrder = (id: string, patch: Partial<Pick<LinkOrder, "mail">>): LinkOrder => {
   const { orders } = current();
   const idx = orders.findIndex((o) => o.id === id);
   const order = orders[idx];
@@ -193,6 +216,21 @@ export const updateLinkOrder = (
   saveOrder(next);
 
   return next;
+};
+
+/** Where the subscription an order began stands now. It happened, so the cache keeps it even when the save throws. */
+export const setOrderSubscription = (id: string, subscription: OrderSubscription) => {
+  const { orders } = current();
+  const idx = orders.findIndex((o) => o.id === id);
+  const order = orders[idx];
+
+  if (order?.kind !== "link" && order?.kind !== "whop") {
+    throw new Error(`no order ${id} that begins a subscription is kept`);
+  }
+
+  const next = { ...order, subscription };
+  orders[idx] = next;
+  saveOrder(next);
 };
 
 const OrdersCursorSchema = z.object({

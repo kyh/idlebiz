@@ -17,7 +17,9 @@ export const unaskedIntegrations: Integrations = {
   productionHosts: unasked("read domains"),
   quotePrint: unasked("priced a print"),
   readPrintFile: unasked("fetched a print file"),
+  sellOnWhop: unasked("sold on Whop"),
   sendEmail: unasked("sent a mail"),
   setEnv: unasked("set a variable"),
   stripeAccess: unasked("read Stripe's grants"),
+  whopMissing: unasked("read Whop's grants"),
 };

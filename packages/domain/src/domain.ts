@@ -20,7 +20,7 @@ export const spriteSeedFor = (role: string, name: string, salt = "") =>
   `${role}-${name}-${Date.now().toString(36)}${salt}`;
 
 /** What an integration ask waits on; `stripe` is the founder's own key, which charges and reads revenue. */
-export const INTEGRATION_KINDS = ["vercel", "stripe", "printful", "email", "neon"] as const;
+export const INTEGRATION_KINDS = ["vercel", "stripe", "printful", "email", "neon", "whop"] as const;
 
 export type IntegrationKind = (typeof INTEGRATION_KINDS)[number];
 
@@ -30,6 +30,7 @@ export const INTEGRATION_LABELS = {
   printful: "Printful",
   stripe: "Stripe",
   vercel: "Vercel",
+  whop: "Whop",
 } satisfies Record<IntegrationKind, string>;
 
 /** A step only a human can take: `action` names it, `draft` is text to paste, if any. */
@@ -49,7 +50,7 @@ export const BlockedAskSchema = z.discriminatedUnion("type", [
     integration: z.enum(INTEGRATION_KINDS),
     /**
      * The product whose Vercel project answers a Vercel ask, which a run may name other than its
-     * own; null for the company's own keys (Stripe, Printful, email, Neon) and a Vercel ask any product answers.
+     * own; null for the company's own keys (Stripe, Printful, email, Neon, Whop) and a Vercel ask any product answers.
      */
     productId: z.string().nullable(),
     reason: z.string(),
@@ -149,7 +150,7 @@ export type RunOrigin = Exclude<TaskOrigin, "order">;
 
 /**
  * What an order card is about, which is what tells one card from another: a paid order and what
- * stopped it, a retired product's link Stripe would not switch off, or what keeps the order pump
+ * stopped it, a retired product's link Stripe or Whop would not switch off, or what keeps the order pump
  * from every order at once. Its title is copy rendered from this, which nothing reads back.
  */
 export const OrderCardSubjectSchema = z.discriminatedUnion("kind", [
@@ -300,7 +301,7 @@ export interface Company {
   /** The employee who coordinates: hires, releases, delegates. Null until someone is hired. */
   leaderId: string | null;
   ships: number;
-  /** REAL revenue (Stripe); null until a source is connected */
+  /** REAL revenue (Stripe and Whop); null until a source is connected */
   revenueUsd: number | null;
   /** REAL users (analytics); null until a source is connected */
   users: number | null;
@@ -387,7 +388,7 @@ export interface Product {
   lastShipAt: number | null;
   /** REAL visitors of its deploy (Vercel Web Analytics); null until bound */
   users: number | null;
-  /** REAL revenue from Stripe charges tagged `metadata[product]=<id>`; null until Stripe is connected */
+  /** REAL revenue from Stripe charges tagged `metadata[product]=<id>` and its offers on Whop; null until either is connected */
   revenueUsd: number | null;
   vercel: VercelBinding | null;
   createdAt: number;
@@ -549,6 +550,7 @@ export interface LoadSkip {
     | "product"
     | "listing"
     | "link"
+    | "offer"
     | "order"
     | "bet"
     | "approvals"

@@ -5,7 +5,7 @@ Paths are short, as in [AGENTS.md](../AGENTS.md), which holds the decisions.
 `BUSINESS_MODELS` in `server/prompts/instructions.ts` tells each run how its type makes money with
 the tools there are: software sells once or by subscription through `create_payment_link`, a game studio a web
 game's paid unlock, ecommerce prints through `sell_print` to US buyers or sells digital goods
-through a link, custom whichever fits, and VC sells information only (deal memos, teardowns, a
+through a link or Whop, custom whichever fits, and VC sells information only (deal memos, teardowns, a
 paid newsletter). `instructions.ts` teaches the tools as one flow: an `ask_boss` action card for
 any step only a human can take, `set_env` for a key the founder hands back, `sell_print` and
 `read_orders` for prints, and a link's `delivery` for what the founder sends each buyer, never an
@@ -37,6 +37,13 @@ refuses it (the commonest cause is a route still naming an older link's id) hold
 the lead on the third beat, and is tried each tracking beat for about a day before the founder is
 handed the mail to send. That is why the skill has the route let a paid session in however often it
 comes. With no company email the page is still opened, the mails wait, and one card asks for it.
+
+**On Whop.** `sell_on_whop` uploads lessons (Markdown pages, files) from the workspace into a Whop
+course only buyers can open, prices it, and answers with its checkout. Whop takes the payment, lets
+the buyer in and mails them, so main opens no page, mails nobody and cards no delivery: a sale is
+kept as a `whop` order, one per membership, and its renewals are not orders. Whop puts only apps in
+its marketplace, so buyers come from where the team puts the link. What is sold can't be changed
+from here. Every month or year means 30 or 365 days there.
 
 **Subscriptions.** `every` (`month` or `year`) makes the price recurring. Subscribers change their
 card or cancel on Stripe's own page, one portal configuration main makes and finds again by its

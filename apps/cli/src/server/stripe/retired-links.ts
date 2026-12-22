@@ -5,15 +5,15 @@ import { report } from "../lib/report.ts";
 import { raiseOrderCard } from "../orders/card.ts";
 import { stopRetiredSubscriptions } from "../orders/subscribers.ts";
 import * as store from "../store/store.ts";
-import { STRIPE_SECRET_KEY } from "../vault/names.ts";
-import { getSecret, hasSecret } from "../vault/vault.ts";
+import { linkVendor } from "./link-record.ts";
 import type { CompanyLink } from "./link-record.ts";
-import { switchOffPaymentLink } from "./links.ts";
+import { keyWithheld, switchOffByHand, switchOffLink } from "./switch-off.ts";
 
 const office: Speaker = { kind: "office" };
 
 const leaveOn = (held: CompanyLink, why: string) => {
   const { link } = held;
+  const vendor = linkVendor(held);
   const named = `${JSON.stringify(link.name)} (${link.url})`;
 
   if (link.livemode) {
@@ -25,9 +25,9 @@ const leaveOn = (held: CompanyLink, why: string) => {
     raiseOrderCard(
       { kind: "link-left-on", linkId: link.id },
       {
-        action: `Switch off ${named}, a payment link of retired ${link.productId}, in Stripe's dashboard`,
+        action: `Switch off ${named}, a payment link of retired ${link.productId}, in ${vendor}'s dashboard`,
         draft: null,
-        instructions: `${link.productId} is retired, but Stripe would not switch off its payment link ${link.id} for IdleBiz: ${why}. Until it is off, ${sells}. In Stripe's dashboard, open Payment links, find ${link.id} and deactivate it. Press Done once it is off.`,
+        instructions: `${link.productId} is retired, but ${vendor} would not switch off its payment link ${link.id} for IdleBiz: ${why}. Until it is off, ${sells}. ${switchOffByHand(held)}. Press Done once it is off.`,
       },
     );
   } else {
@@ -42,17 +42,11 @@ const leaveOn = (held: CompanyLink, why: string) => {
 
 const MAX_SWITCH_OFF_TRIES = 10;
 
-const switchOff = async (held: CompanyLink, key: string | null) => {
+const switchOff = async (held: CompanyLink) => {
   const { link } = held;
 
   try {
-    if (key === null) {
-      leaveOn(held, "IdleBiz has no Stripe key");
-
-      return;
-    }
-
-    const done = await switchOffPaymentLink(key, link.id);
+    const done = await switchOffLink(held);
 
     switch (done.kind) {
       case "off": {
@@ -73,7 +67,7 @@ const switchOff = async (held: CompanyLink, key: string | null) => {
         const tries = (link.state.kind === "retrying" ? link.state.tries : 0) + 1;
 
         if (tries >= MAX_SWITCH_OFF_TRIES) {
-          leaveOn(held, `Stripe did not answer ${tries} times (${done.reason})`);
+          leaveOn(held, `${linkVendor(held)} did not answer ${tries} times (${done.reason})`);
         } else {
           store.setLinkState(held, { kind: "retrying", tries, why: done.reason });
         }
@@ -95,25 +89,20 @@ const sweepRetiredLinks = async () => {
     return;
   }
 
-  const key = getSecret(STRIPE_SECRET_KEY);
-
-  if (key === null && hasSecret(STRIPE_SECRET_KEY)) {
-    return;
-  }
-
   const due = store
     .paymentLinks()
     .filter(
-      ({ link }) =>
-        (link.state.kind === "selling" || link.state.kind === "retrying") &&
-        store.isRetiredProduct(link.productId),
+      (held) =>
+        !keyWithheld(linkVendor(held)) &&
+        (held.link.state.kind === "selling" || held.link.state.kind === "retrying") &&
+        store.isRetiredProduct(held.link.productId),
     );
 
   for (const held of due) {
-    await switchOff(held, key);
+    await switchOff(held);
   }
 
-  await stopRetiredSubscriptions(key);
+  await stopRetiredSubscriptions();
 };
 
 const sweepReported = async (after: Promise<void>) => {
@@ -133,7 +122,7 @@ let lastSweep: Promise<void> = Promise.resolve();
  * sells through, so it takes no new money, and stop its subscriptions renewing; what it already
  * took still counts and still ships.
  * Retirement asks, and so does every pulse, which finishes what a quit cut short. Each sweep
- * waits for the last, so two never ask Stripe about one link at once. Never rejects.
+ * waits for the last, so two never ask about one link at once. Never rejects.
  */
 export const switchOffRetiredLinks = () => {
   lastSweep = sweepReported(lastSweep);

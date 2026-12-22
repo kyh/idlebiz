@@ -1,13 +1,12 @@
 ---
 name: digital-product
-description: How to make and sell a digital product (a guide, ebook, template, checklist, course, deal memo or paid unlock) straight from the product's own site, where a bet can count every sale. Use it whenever a bet or task is about writing, packaging or selling something digital that is bought once through create_payment_link, whatever the business type.
+description: How to make and sell a digital product (a guide, ebook, template, checklist, course, deal memo or paid unlock) straight from the product's own site, where a bet can count every sale. Use it whenever a bet or task is about writing, packaging or selling something digital that is sold through create_payment_link or sell_on_whop, whatever the business type.
 ---
 
 # Digital product playbook
 
 Write the thing that solves one buyer's problem better than what they can already buy, and sell it
-from the product's own page through create_payment_link, so the app can count every sale against a
-bet. Three skills hold what is common to anything the company sells: picking-what-to-sell (the
+from the product's own page, so the app can count every sale against a bet. Three skills hold what is common to anything the company sells: picking-what-to-sell (the
 idea, the research and the brief), offer-and-pricing (the page and the price) and first-customers
 (the launch). This one is what a digital product adds. Your standing instructions win wherever this
 differs from them: every tool named here is described there.
@@ -21,9 +20,12 @@ differs from them: every tool named here is described there.
 
 ## Ground rules
 
-- **Sell direct.** A revenue bet counts only captured USD charges tagged
-  `metadata[bet]=<bet slug>`, which create_payment_link sets when you pass `"bet":"<slug>"`.
-  A sale made anywhere else (a marketplace, a store, a DM) is real but no bet can see it.
+- **Sell direct.** A revenue bet counts only USD paid through create_payment_link or sell_on_whop
+  with `"bet":"<slug>"`. A sale made anywhere else (a marketplace, a store, a DM) is real but no
+  bet can see it.
+- **Pick who delivers before you build.** A finished guide, pack or course: sell_on_whop, which
+  hosts it and lets buyers in, so there is no unlock route, key or delivery to make
+  (`references/whop.md`). Something the product's own app unlocks: create_payment_link, below.
 - **Honest.** No income or results claims ("make $X", "guaranteed"), no invented credentials,
   experience, case studies or testimonials, no fake, bought, solicited or incentivised reviews,
   no copied text, structure or art.
@@ -58,6 +60,7 @@ Start from the brief picking-what-to-sell leaves in the library. For a digital p
   - A file (PDF, template, zip) handed over by a server route that checks the purchase first.
     Never put it in `public/` or any static folder: anyone with the URL gets it free. A PDF
     can be printed from a page of your own local build with `agent-browser pdf`.
+  - Files and Markdown pages in the workspace, for Whop to host.
   - The founder sends it: create_payment_link's `delivery` names the file, and each sale
     reaches them as a card. Fine for the first sales; it costs the founder time on every one.
 - [ ] **Cover or hero image**: study the category's covers (type, colour, layout buyers
@@ -81,6 +84,8 @@ Start from the brief picking-what-to-sell leaves in the library. For a digital p
     this page, listed before `/b/:bet`, since Vercel takes the first that matches:
     `{"source":"/b/<bet slug>","destination":"/<this page>"}`.
   - `revenue` bet: any page, but its buy button is the link made for that bet.
+- [ ] **On Whop**: follow `references/whop.md`, put its checkout URL on the buy button, and skip
+      the steps below down to **Check**.
 - [ ] **Unlock route** first, as the checking-who-paid skill shows: a server route
       such as `/unlock`, deployed to production, because `afterPaymentUrl` must already be
       live there.

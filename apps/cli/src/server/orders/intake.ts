@@ -1,8 +1,6 @@
 import { unreachable } from "@repo/domain/errors";
 import * as store from "../store/store.ts";
 import { postToRoom } from "../company/room.ts";
-import { noteCompanyEvent } from "../company/events.ts";
-import { touchContact } from "../mail/contacts.ts";
 import { report } from "../lib/report.ts";
 import { VARIANT_FIELD, withCheckoutSession } from "../stripe/links.ts";
 import { STRIPE_SECRET_KEY } from "../vault/names.ts";
@@ -13,6 +11,7 @@ import type { CheckoutSession } from "../stripe/checkouts.ts";
 import type { OrdersCursor } from "../store/store.ts";
 import { formatCents } from "@repo/domain/format";
 import type { ChargeLink, LinkState, Listing } from "../stripe/link-record.ts";
+import { noteSale } from "./note-sale.ts";
 import { orderIdOf } from "./order.ts";
 import type { LinkOrder, Order, Recipient } from "./order.ts";
 import { cardUnlessEmail } from "./buyer-mail.ts";
@@ -128,15 +127,6 @@ const keepUnreadable = (
       { kind: "office" },
       `🧪 Test order ${order.id.slice(0, 8)} on ${productId} was not sent to Printful: ${why}.`,
     );
-  }
-};
-
-const noteSale = (orderId: string, productId: string, text: string, email: string | null) => {
-  const at = Date.now();
-  noteCompanyEvent({ at, id: `sale:${orderId}`, kind: "sale", productId, text });
-
-  if (email !== null) {
-    touchContact(email, "bought", at, productId);
   }
 };
 

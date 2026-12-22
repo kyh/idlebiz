@@ -7,6 +7,7 @@ import { PORTFOLIO_TOOLS } from "./portfolio.ts";
 import { PRINT_TOOLS } from "./print.ts";
 import { TEAM_TOOLS } from "./team.ts";
 import { VERCEL_TOOLS } from "./vercel.ts";
+import { WHOP_TOOLS } from "./whop.ts";
 
 const TOOLS = {
   ...TEAM_TOOLS,
@@ -14,6 +15,7 @@ const TOOLS = {
   ...VERCEL_TOOLS,
   ...MONEY_TOOLS,
   ...PRINT_TOOLS,
+  ...WHOP_TOOLS,
   ...EMAIL_TOOLS,
 } satisfies Record<ToolName, Tool>;
 

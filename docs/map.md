@@ -63,7 +63,7 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   (what of the founder's claude settings a run still carries: its sign-in and model),
   `company/activity.ts` (the one publisher), `company/events.ts` (the event feed: what happened that wakes the lead, and the failed-deploy watch), `company/library.ts` (the company library: what main reads of it, safely, and the founder's notes), `prompts/` (what employees are told), `lib/fs.ts`
   (every write, atomic and behind the reset gate), `lib/vendor-call.ts` (how a call to
-  Stripe, Printful, Neon or Resend failed, sorted once), `vercel/connect.ts` (the Vercel token the
+  Stripe, Whop, Printful, Neon or Resend failed, sorted once), `vercel/connect.ts` (the Vercel token the
   founder pastes and each product's project binding), `vercel/api.ts` (what every Vercel call
   shares), `stripe/api.ts` (every call to Stripe, its address, version and timeout kept there), `stripe/key.ts` (the Stripe key the
   founder enters, which charges and reads revenue),
@@ -76,10 +76,15 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   until they are), `stripe/reset-links.ts` (every live link switched off before
   a reset deletes the save), `stripe/link-record.ts` (a payment link as the save keeps
   it: a `create_payment_link` link on its own, a listing's inside the listing),
+  `stripe/switch-off.ts` (a link or a subscription stopped at whichever vendor sold it),
+  `whop/api.ts` (every call to Whop, and its sandbox), `whop/key.ts` (the Whop key the founder
+  enters and what it may do), `whop/offers.ts` (what `sell_on_whop` uploads, and an offer closed),
+  `whop/lesson-files.ts` (the workspace files a buyer gets, read safely), `whop/sales.ts` (Whop's
+  payments and memberships), `whop/offer-record.ts` (an offer as the save keeps it),
   `printful/api.ts` (Printful's API: its catalog, and pricing a print),
   `printful/orders.ts` (Printful's order calls), `stripe/checkouts.ts` (the read of Stripe's
   checkout sessions and a payment's charges), `orders/intake.ts` (each paid checkout on the
-  company's links kept as an order, and each link sale's delivery carded), `orders/pump.ts` (each
+  company's links kept as an order, and each link sale's delivery carded), `orders/whop-intake.ts` (each Whop sale kept as one), `orders/pump.ts` (each
   kept print order to Printful), `orders/card.ts` (the founder's order cards: raised, worded and settled),
   `printful/token.ts` (the Printful token the founder enters and the one store it sells
   through, kept as one credential), `neon/neon.ts` (the Neon key and the project
@@ -87,7 +92,7 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   mail and orders), `mail/email.ts` (the company's Resend setup, `send_email`'s send
   and the inbox read on the pulse), `printful/listing.ts` (what `sell_print` checks before it
   lists), `vault/` (IdleBiz's keys: the Keychain's through the shell, or a development launch's file;
-  `vault/refuse-held-key.ts` refuses words that hold one), `company/metrics.ts`, `app/tray.ts`, `app/login-item.ts` (open at login), `app/updates.ts`
+  `vault/refuse-held-key.ts` refuses words that hold one), `company/metrics.ts` (`company/revenue.ts` counts, `company/whop-revenue.ts` reads Whop's), `app/tray.ts`, `app/login-item.ts` (open at login), `app/updates.ts`
   (when the founder hears of an update, and its install asked of the shell).
 - `apps/cli/resources` — what main reads beside its bundle: IdleBiz's skills (`skills/`).
 - `apps/web` — the landing page, its trust pages and their Markdown for agents; it holds no

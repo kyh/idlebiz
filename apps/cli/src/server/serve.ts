@@ -51,6 +51,8 @@ import { appTray } from "./app/tray.ts";
 import { installFromMenu, startUpdateChecks, updateStatus } from "./app/updates.ts";
 import { productionHosts, validateToken } from "./vercel/projects.ts";
 import { setVercelEnv } from "./vercel/env.ts";
+import { missingPermissions } from "./whop/key.ts";
+import { sellOnWhop } from "./whop/offers.ts";
 
 initLog();
 
@@ -69,9 +71,11 @@ const integrations: Integrations = {
   productionHosts,
   quotePrint: printfulQuote,
   readPrintFile,
+  sellOnWhop,
   sendEmail,
   setEnv: setVercelEnv,
   stripeAccess,
+  whopMissing: missingPermissions,
 };
 
 const scheduler = createScheduler(
@@ -108,7 +112,7 @@ const resetGame = async () => {
       await host().messageBox({
         detail: linksLeft,
         kind: "warning",
-        message: "Some of the company's sales need you in Stripe or Printful",
+        message: "Some of the company's sales need you in Stripe, Whop or Printful",
       });
     }
   } finally {

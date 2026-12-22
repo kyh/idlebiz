@@ -37,13 +37,13 @@ value's `ENV/` name, so a misspelt name fails typecheck rather than reading as n
 **Setup after founding.** The founding ends on the Setup window (`renderer/ui/setup-modal.tsx`,
 reopened from Settings, the Budget panel or a connect card), which takes every key the company needs to run without the founder in
 one place: a Vercel token for the whole company (`vercel.saveCompanyToken`, kept before any
-product has a project, so each product's first deploy makes its own), Stripe, Resend, Neon,
+product has a project, so each product's first deploy makes its own), Stripe, Whop, Resend, Neon,
 Printful, and the standing sign-offs. Each is skippable, since a missing key only parks the work
 that needs it behind a card; the window counts the four that make the company autonomous and
 says what it can't do yet (`setupProgress`).
 
 **Signed tools.** An outward step that needs a key is a signed tool main runs: `deploy`,
-`attach_domain`, `create_payment_link`, `sell_print` and `send_email`. Each runs once the founder signs off on the action it
+`attach_domain`, `create_payment_link`, `sell_on_whop`, `sell_print` and `send_email`. Each runs once the founder signs off on the action it
 names, which is the approval's key (`requireSignOff` in `server/tools/define.ts`); a sign-off
 belongs to the continuation task, is spent once and goes with the task. A sign-off pins an action,
 not the tree a deploy ships, and runs on one product share its workspace, so a run carrying one
@@ -190,11 +190,28 @@ buyer and the URL is where paying buyers land, so a changed one is signed anew.
   pulse) until a read Stripe takes, or a key pasted over it. That may be the same key: a
   restricted key's grants are edited in place, so saving one drops the read kept of it
   (`forgetStripeRead`) and the pulse it starts asks Stripe again.
-- Stripe's, Printful's, Neon's and Resend's calls run through `answering`
+- Stripe's, Whop's, Printful's, Neon's and Resend's calls run through `answering`
   (`server/lib/vendor-call.ts`), all but the inbox read (the pulse reports it), the
   revenue read (`company/metrics.ts`, which settles each read apart) and the Printful token's check: it
   sorts how a call failed and reports an answer its schema refuses once, under the call's name,
   and each caller folds that into its own result.
+
+**Whop and `sell_on_whop`.** A Whop account key (`WHOP_API_KEY`) is saved once Whop says which
+account it is for and what it may do there (`server/whop/key.ts`, `WHOP_PERMISSIONS`); one short of
+a permission leaves a card naming what it lacks. It is checked again before each sign-off, as Whop
+edits a key's permissions in place.
+
+- The action signed names the price, period, product, bet, sales text, affiliates' share and each
+  file with its whole sha256 (`server/tools/whop.ts`), so a file changed after the sign-off asks
+  again. It goes under the `payments` rule. A lesson file is a plain file of the workspace, never a
+  link, at most 100 MB, and none that holds one of IdleBiz's keys (`server/whop/lesson-files.ts`).
+- The upload (`sellOnWhop` in `server/whop/offers.ts`) makes the product hidden, fills its course,
+  and makes the price last, so nothing can be bought before it is all there. One that fails partway
+  is taken down, and what Whop would not delete is named to the run.
+- Each write carries an idempotency key and is sent again when Whop does not answer.
+- Affiliates are off unless the call names a share: Whop's own default is 30%.
+- `IDLEBIZ_WHOP_SANDBOX=1` turns every call to Whop's sandbox. An offer remembers which it was made
+  in, and is read only there.
 
 **Printful and `sell_print`.** `sell_print` lists a Printful print-on-demand item
 (`server/printful/listing.ts`). Agents find variant ids, placements and techniques with
@@ -286,11 +303,12 @@ Stripe, the product's site and Printful at `fetch` (`server/orders/pump.test.ts`
   stands and telling the room when one is cancelled, and, where a live one owes a `delivery`, the
   invoices made since the last such read, less 60 days, since a declined charge can be paid long
   after its invoice was made, so a renewal paid while the app was closed for months is still owed.
-  They are read 30 days at a time, four such steps a read at most, so a long gap is caught up over
-  several reads and holds up no mail or print.
+  They are read 30 days at a time, so a long gap is caught up in steps, each no larger than usual.
   That place (`renewalsByKey` in `orders-cursor.json`) moves on after each step, only once its every
   renewal is kept, and never past the checkouts already kept. Each renewal becomes a `link` order of its own, by the invoice's id,
   carded like the first. A renewal wakes no lead and mails nobody.
+- The same beat reads each Whop offer's payments (`server/orders/whop-intake.ts`) and keeps one
+  `whop` order per membership. A renewal is a later payment of one, so it is no order.
 - What the pump cannot settle (a draft dearer than the payment less the fee, a refunded or
   disputed payment, a changed design, a refusal, a status of failed, canceled or onhold the first
   time any call reads it, a refused key once anything is sold) is an order card in the Inbox: a
@@ -305,7 +323,8 @@ Stripe, the product's site and Printful at `fetch` (`server/orders/pump.test.ts`
 - Agents read orders, buyers' emails and addresses included, with the unsigned `read_orders`.
 
 **Retiring a product** switches off, in main with the founder's key, every payment link it sells
-through, a listing's and each `create_payment_link` link, whose record main keeps under `links/`
+through: a listing's, each `create_payment_link` link, whose record main keeps under `links/`, and
+each Whop offer, kept under `offers/`, whose price is archived with no stock left (`server/stripe/switch-off.ts` picks the vendor)
 (`switchOffRetiredLinks` in `server/stripe/retired-links.ts`, run by the retirement and every pulse,
 which sends `POST /v1/payment_links/<id>` with `active=false`; `server/retired-links.test.ts`), so
 it takes no new money; checkouts already paid still count and still ship, and one opened before
@@ -328,13 +347,13 @@ the switch and paid after is kept like any other.
 - The sweep then stops each subscription a retired product still renews, at the end of the period
   its buyer paid for (`cancel_at_period_end`), so nobody goes on paying for what nobody runs. One
   Stripe refuses is handed to the founder on one card; while Stripe does not answer, the next
-  sweep asks again. `kill_product` asks Stripe who still pays and refuses while anyone does, or
-  has cancelled with paid time left, or Stripe does not say: the founder retires it.
+  sweep asks again. A Whop membership is stopped the same way. `kill_product` asks Stripe and Whop who still pays and refuses while anyone does, or
+  has cancelled with paid time left, or either does not say: the founder retires it.
 
-**A reset** waits for each signed link Stripe is still making to be recorded and refuses a new one
+**A reset** waits for each signed link Stripe or Whop is still making to be recorded and refuses a new one
 (`makingPaymentLink`), then switches off every live link not yet off before it deletes the save
 (`switchOffBeforeReset` in `server/stripe/reset-links.ts`), since nothing is left after to ship its prints or record a buyer, and stops every
-subscription at the end of its period, listed from Stripe itself, since one bought in the last half
+subscription at the end of its period, listed from Stripe and Whop themselves, since one bought in the last half
 hour is on no order yet. Its warning names each link Stripe left on, each subscription it would not stop, each paid print Printful never confirmed (but a held one
 whose card the founder settled), and each paid order whose card still waits on the founder (a
 delivery, one IdleBiz cannot send).

@@ -3,7 +3,8 @@ import type { Product } from "@repo/domain/domain";
 import { formatCents } from "@repo/domain/format";
 import { switchOffRetiredLinks } from "../stripe/retired-links.ts";
 import { makingPaymentLink } from "../stripe/reset-links.ts";
-import type { BillingPeriod, ChargeLink, LinkCore, LinkState } from "../stripe/link-record.ts";
+import { linkVendor } from "../stripe/link-record.ts";
+import type { BillingPeriod, ChargeLink, CompanyLink, LinkVendor } from "../stripe/link-record.ts";
 import type { LinkOrder, Order, OrderSubscription } from "../orders/order.ts";
 import { emailCredential } from "../mail/email.ts";
 import { RefusalError } from "../refusal.ts";
@@ -117,7 +118,8 @@ const afterPaymentPage = async (ctx: RunContext, product: Product, page: string)
   return url.href;
 };
 
-const priceOf = (cents: number, every: BillingPeriod | null) =>
+/** "$9.00", or "$9.00 every month". */
+export const priceOf = (cents: number, every: BillingPeriod | null) =>
   every === null ? formatCents(cents) : `${formatCents(cents)} every ${every}`;
 
 const chargeAction = (link: {
@@ -231,12 +233,15 @@ const RECENT_ORDERS = 20;
 
 const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
 
-const subscriptionStanding = ({ endsAt, handedOver, status }: OrderSubscription) => {
+const subscriptionStanding = (
+  { endsAt, handedOver, status }: OrderSubscription,
+  vendor: LinkVendor,
+) => {
   if (endsAt !== null) {
     return `subscription cancelled, ${endsAt > Date.now() ? "paid up until" : "ended"} ${dayOf(endsAt)}`;
   }
 
-  return `subscription ${status}${handedOver ? ", for the founder to cancel in Stripe" : ""}`;
+  return `subscription ${status}${handedOver ? `, for the founder to cancel in ${vendor}` : ""}`;
 };
 
 const mailStanding = ({ mail }: LinkOrder) => {
@@ -272,7 +277,7 @@ const linkOrderStanding = (order: LinkOrder) => {
     order.delivery === null
       ? "paid through a payment link"
       : `the founder delivers it: ${order.delivery}`,
-    order.subscription === undefined ? null : subscriptionStanding(order.subscription),
+    order.subscription === undefined ? null : subscriptionStanding(order.subscription, "Stripe"),
     mailStanding(order),
   ]
     .filter((bit) => bit !== null)
@@ -286,6 +291,16 @@ const orderStanding = (order: Order) => {
 
   if (order.kind === "link") {
     return linkOrderStanding(order);
+  }
+
+  if (order.kind === "whop") {
+    if (!order.livemode) {
+      return "paid in Whop's sandbox, so nobody paid";
+    }
+
+    return order.subscription === undefined
+      ? "Whop gave them access and mailed them"
+      : `Whop gave them access and mailed them; ${subscriptionStanding(order.subscription, "Whop")}`;
   }
 
   const { stage } = order;
@@ -319,26 +334,29 @@ const orderStanding = (order: Order) => {
   }
 };
 
-const linkStanding = (state: LinkState, retired: boolean) => {
+const linkStanding = (held: CompanyLink) => {
+  const { state } = held.link;
+  const vendor = linkVendor(held);
+
   switch (state.kind) {
     case "selling": {
-      return retired
-        ? "not switched off yet: IdleBiz switches it off at Stripe as soon as it can"
+      return store.isRetiredProduct(held.link.productId)
+        ? `not switched off yet: IdleBiz switches it off at ${vendor} as soon as it can`
         : "selling";
     }
 
     case "retrying": {
-      return `not switched off yet: Stripe did not answer (${state.why}), so IdleBiz asks again each pulse and hands it to the founder if Stripe keeps not answering`;
+      return `not switched off yet: ${vendor} did not answer (${state.why}), so IdleBiz asks again each pulse and hands it to the founder if ${vendor} keeps not answering`;
     }
 
     case "switched-off": {
       return state.by === "founder"
-        ? `switched off by hand in Stripe's dashboard ${dayOf(state.at)}, the founder says, so it takes no new money`
-        : `switched off at Stripe ${dayOf(state.at)}, when its product retired, so it takes no new money`;
+        ? `switched off by hand in ${vendor}'s dashboard ${dayOf(state.at)}, the founder says, so it takes no new money`
+        : `switched off at ${vendor} ${dayOf(state.at)}, when its product retired, so it takes no new money`;
     }
 
     case "left-on": {
-      return `still on at Stripe, which would not switch it off (${state.why}): the founder switches it off by hand`;
+      return `still on at ${vendor}, which would not switch it off (${state.why}): the founder switches it off by hand`;
     }
 
     default: {
@@ -347,11 +365,11 @@ const linkStanding = (state: LinkState, retired: boolean) => {
   }
 };
 
-export const linkEntry = (link: LinkCore) =>
-  `${JSON.stringify(link.name)} ${link.url} is ${linkStanding(link.state, store.isRetiredProduct(link.productId))}`;
+export const linkEntry = (held: CompanyLink) =>
+  `${JSON.stringify(held.link.name)} ${held.link.url} is ${linkStanding(held)}`;
 
 /**
- * What became of a link Stripe made while its product retired: switched off at once, as the
+ * What became of a link Stripe or Whop made while its product retired: switched off at once, as the
  * retirement's own were. Null while the product is live.
  */
 export const madeWhileRetiring = async (product: Product, linkId: string) => {
@@ -360,15 +378,15 @@ export const madeWhileRetiring = async (product: Product, linkId: string) => {
   }
 
   await switchOffRetiredLinks();
-  const link = store.paymentLinks().find((l) => l.link.id === linkId)?.link;
+  const link = store.paymentLinks().find((l) => l.link.id === linkId);
   const standing = link === undefined ? "" : ` Its link ${linkEntry(link)}.`;
 
-  return `${product.name} was retired while Stripe made its payment link.${standing} Each order already paid through it still ships.`;
+  return `${product.name} was retired while its payment link was being made.${standing} Each order already paid through it still ships.`;
 };
 
 const orderEntry = (order: Order) => {
   const listing =
-    order.kind === "link"
+    order.kind === "link" || order.kind === "whop"
       ? order.name
       : (store.getListing(order.listingId)?.name ?? order.listingId);
 
@@ -407,7 +425,8 @@ const orderEntry = (order: Order) => {
 const needsOf = (period: BillingPeriod | null): readonly StripeNeed[] =>
   period === null ? ["link", "checkout"] : ["link", "checkout", "subscription"];
 
-const productToCharge = (
+/** The product a sale is made on, or the call refused: there is none, or `bet` cannot count its money. */
+export const productToCharge = (
   ctx: RunContext,
   named: string | undefined,
   bet: string | undefined,
@@ -561,8 +580,9 @@ export const MONEY_TOOLS = {
 
     const told = store
       .paymentLinks()
-      .map(({ link }) => link)
-      .filter((l) => l.productId === productId && (retired || l.state.kind !== "selling"));
+      .filter(
+        ({ link }) => link.productId === productId && (retired || link.state.kind !== "selling"),
+      );
 
     const links =
       told.length === 0

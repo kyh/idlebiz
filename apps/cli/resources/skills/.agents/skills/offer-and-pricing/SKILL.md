@@ -54,8 +54,8 @@ In this order, and nothing else until these work:
 - [ ] Start from what buyers pay today for the same outcome: competitors, a freelancer's hour, the
       time it saves. Not from what it cost to make.
 - [ ] Sit among those prices on purpose, and say why: narrower and exact can ask more than broad.
-- [ ] Do not go very low to be safe. Stripe keeps about 2.9% and 30 cents of a US card payment, so
-      a $3 sale loses over a tenth, and a low price reads as low worth. Somebody with a real
+- [ ] Do not go very low to be safe. Stripe keeps about 2.9% and 30 cents of a US card payment
+      and Whop about as much, so a $3 sale loses over a tenth, and a low price reads as low worth. Somebody with a real
       problem rarely balks at $19 or $49.
 - [ ] One price first. Add a second only when buyers ask for more: a higher one with something done
       for them, not a crippled lower one.

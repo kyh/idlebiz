@@ -25,6 +25,7 @@ import { routineToDoc } from "./routine-codec.ts";
 import { DEFAULT_POLICY } from "@repo/domain/bets";
 import type { Bet, PolicyParams } from "@repo/domain/bets";
 import type { ChargeLink, Listing } from "../stripe/link-record.ts";
+import type { WhopOffer } from "../whop/offer-record.ts";
 import type { Order } from "../orders/order.ts";
 import type { Digest } from "@repo/domain/digest";
 import type {
@@ -68,6 +69,7 @@ export interface ActiveCompany {
   listings: Listing[];
   pendingListings: Set<string>;
   links: ChargeLink[];
+  offers: WhopOffer[];
   orders: Order[];
   grants: Grant[];
   bets: Bet[];
@@ -132,6 +134,7 @@ export const emptyCompany = (company: Company) => {
     lastProposal: null,
     links: [],
     listings: [],
+    offers: [],
     orders: [],
     pendingListings: new Set(),
     policy: DEFAULT_POLICY,

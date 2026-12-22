@@ -64,6 +64,11 @@ export const MAX_ENV_VALUE_BYTES = MAX_REQUEST_BYTES - 4 * 1024;
 
 const MAX_PRINT_VARIANTS = 6;
 
+const MAX_WHOP_LESSONS = 30;
+const MAX_WHOP_FILES = 20;
+
+const WORKSPACE_FILE = signedText("a file's path", 300);
+
 const MAX_RECEIPTS = 5;
 
 const MAX_CONTACTS_READ = 30;
@@ -116,7 +121,7 @@ export const TOOL_SPECS = {
             : undefined,
       },
     ),
-    doc: "hand the founder something only they can do, in one of two kinds. An **action** is a step only a human can take: post this draft somewhere, sign up for a service, buy a domain, verify an email. `action` names it in a line, `instructions` say exactly where to go, what to do and what to send back, and `draft` is the text to paste, if there is one. Actions are how the team gets anything done that needs a human: when the next step is one, propose it rather than stall. The founder answers Done, with whatever you asked them to send back (a URL, a value, a key of this product's own, never IdleBiz's Stripe, Vercel or Printful key, which the tools already use and IdleBiz refuses to pass on), or Can't, with why. A **question**, `{\"question\":\"...\"}`, is for a decision only the founder can make: use it sparingly and prefer making reasonable choices yourself. Either way the answer arrives in a later run, so continue with whatever you can still do. Only a run's first ask reaches the founder.",
+    doc: "hand the founder something only they can do, in one of two kinds. An **action** is a step only a human can take: post this draft somewhere, sign up for a service, buy a domain, verify an email. `action` names it in a line, `instructions` say exactly where to go, what to do and what to send back, and `draft` is the text to paste, if there is one. Actions are how the team gets anything done that needs a human: when the next step is one, propose it rather than stall. The founder answers Done, with whatever you asked them to send back (a URL, a value, a key of this product's own, never IdleBiz's Stripe, Whop, Vercel or Printful key, which the tools already use and IdleBiz refuses to pass on), or Can't, with why. A **question**, `{\"question\":\"...\"}`, is for a decision only the founder can make: use it sparingly and prefer making reasonable choices yourself. Either way the answer arrives in a later run, so continue with whatever you can still do. Only a run's first ask reaches the founder.",
     example: {
       action: "Post the launch thread on r/SideProject",
       draft: "...",
@@ -162,7 +167,7 @@ export const TOOL_SPECS = {
   }),
   request_integration: tool({
     body: z.strictObject({ kind: z.enum(INTEGRATION_KINDS), reason: z.string().trim().min(1) }),
-    doc: 'the business needs a real-world connection: `"vercel"` (hosting, deploys, traffic analytics), `"stripe"` (the Stripe key IdleBiz charges with and counts revenue with), `"printful"` (printing and shipping what sell_print lists) `"email"` (an address of the company, which send_email sends from and read_inbox reads) or `"neon"` (the key create_database makes Postgres databases with). The founder gets a card to connect it; this task resumes automatically once they connect, and for `"stripe"` only once the key is live: while it is in test mode it keeps waiting.',
+    doc: 'the business needs a real-world connection: `"vercel"` (hosting, deploys, traffic analytics), `"stripe"` (the Stripe key IdleBiz charges with and counts revenue with), `"printful"` (printing and shipping what sell_print lists), `"email"` (an address of the company, which send_email sends from and read_inbox reads), `"neon"` (the key create_database makes Postgres databases with) or `"whop"` (the key sell_on_whop sells with). The founder gets a card to connect it; this task resumes automatically once they connect, and for `"stripe"` only once the key is live: while it is in test mode it keeps waiting.',
     example: { kind: "vercel", reason: "..." },
     leadOnly: null,
   }),
@@ -199,7 +204,7 @@ export const TOOL_SPECS = {
       name: SALE_NAME,
       product: z.string().min(1).optional(),
     }),
-    doc: 'the only way to charge: creates a Stripe payment link that charges `amountUsd` in USD for what `name` says, once or, with `"every":"month"` or `"every":"year"`, again each period until the buyer cancels, and answers with its URL. Every payment through it is tagged for your run\'s product (name another with `"product":"<slug>"`) and, with `"bet":"<slug>"`, for that revenue bet on the product while it is open or measuring, so the app counts it for both. No tool makes a checkout session or a webhook, and nobody on the team holds IdleBiz\'s Stripe key. It must say how a buyer gets what they paid for, one of these or both. `afterPaymentUrl` is the page of the product\'s own they land on: https, on its production domain, deployed first. IdleBiz adds `session_id` to it, filled with the buyer\'s checkout session, and the answer names the link\'s id: the product\'s server reads that session with a key of the product\'s own and unlocks only what it reads as paid on this link (see "Checking who paid"). IdleBiz opens that page first and refuses one that would not let a buyer in. When a buyer is owed something only the founder can hand over (a file, a key, each issue of a newsletter), `delivery` says what the founder sends each one and where it is (a file in the workspace, a URL). Every paid checkout on the link, and every renewal, then reaches the founder as a card with the buyer\'s email and that text. Once the company has email, IdleBiz mails each buyer their own way back to `afterPaymentUrl`, or that their delivery is coming, and a subscriber where to cancel; read_orders lists every buyer and what they were sent. The founder signs off on each link, its delivery and landing page included: the first call is held, and calling again once they answer creates it.',
+    doc: 'charge for something the product or the founder delivers: creates a Stripe payment link that charges `amountUsd` in USD for what `name` says, once or, with `"every":"month"` or `"every":"year"`, again each period until the buyer cancels, and answers with its URL. Every payment through it is tagged for your run\'s product (name another with `"product":"<slug>"`) and, with `"bet":"<slug>"`, for that revenue bet on the product while it is open or measuring, so the app counts it for both. A guide, course or download can sell through sell_on_whop instead, which hosts and delivers it; every other charge is made here. No tool makes a checkout session or a webhook, and nobody on the team holds IdleBiz\'s Stripe key. It must say how a buyer gets what they paid for, one of these or both. `afterPaymentUrl` is the page of the product\'s own they land on: https, on its production domain, deployed first. IdleBiz adds `session_id` to it, filled with the buyer\'s checkout session, and the answer names the link\'s id: the product\'s server reads that session with a key of the product\'s own and unlocks only what it reads as paid on this link (see "Checking who paid"). IdleBiz opens that page first and refuses one that would not let a buyer in. When a buyer is owed something only the founder can hand over (a file, a key, each issue of a newsletter), `delivery` says what the founder sends each one and where it is (a file in the workspace, a URL). Every paid checkout on the link, and every renewal, then reaches the founder as a card with the buyer\'s email and that text. Once the company has email, IdleBiz mails each buyer their own way back to `afterPaymentUrl`, or that their delivery is coming, and a subscriber where to cancel; read_orders lists every buyer and what they were sent. The founder signs off on each link, its delivery and landing page included: the first call is held, and calling again once they answer creates it.',
     example: {
       amountUsd: 9,
       bet: "bet-slug",
@@ -253,9 +258,51 @@ export const TOOL_SPECS = {
     },
     leadOnly: null,
   }),
+  sell_on_whop: tool({
+    body: z.strictObject({
+      affiliatePercent: z.number().int().min(1).max(90).optional(),
+      amountUsd: z.number().min(1).max(10_000),
+      bet: z.string().min(1).optional(),
+      description: z.string().trim().min(1).max(1500).optional(),
+      every: BillingPeriodSchema.optional(),
+      lessons: z
+        .array(
+          z
+            .strictObject({
+              files: z.array(WORKSPACE_FILE).min(1).max(MAX_WHOP_FILES).optional(),
+              page: WORKSPACE_FILE.optional(),
+              title: signedText("title", 120),
+            })
+            .refine(
+              ({ files, page }) => files !== undefined || page !== undefined,
+              "give each lesson a page, files, or both: an empty one is nothing a buyer paid for",
+            ),
+        )
+        .min(1)
+        .max(MAX_WHOP_LESSONS)
+        .refine(
+          (lessons) =>
+            lessons.reduce((count, { files = [] }) => count + files.length, 0) <= MAX_WHOP_FILES,
+          `sell at most ${MAX_WHOP_FILES} files at once: put many small ones in a zip`,
+        ),
+      name: SALE_NAME,
+      product: z.string().min(1).optional(),
+    }),
+    doc: `sell something digital (a guide, a template pack, a course, a members' library) on Whop, which hosts it, takes the payment, lets each buyer in at once and emails them, with no page of the product's own to build and nobody to deliver it. IdleBiz uploads it: each of up to ${MAX_WHOP_LESSONS} \`lessons\` is a \`title\` with a \`page\` (a Markdown file whose text buyers read), \`files\` they download (up to ${MAX_WHOP_FILES} in all, 100 MB each), or both, every one named by its path in the product's workspace. It charges \`amountUsd\` in USD once or, with \`"every":"month"\` (30 days) or \`"every":"year"\`, again each period until the buyer cancels, and answers with the checkout's URL. \`description\` is what the sales page on Whop says. \`affiliatePercent\` lets other Whop sellers promote it for that share of each sale; left out, nobody but Whop takes a cut. Its money counts for your run's product (name another with \`"product":"<slug>"\`) and, with \`"bet":"<slug>"\`, for that revenue bet on it while it is open or measuring. Whop does not list it in a marketplace: buyers come only from where you put the link. What is sold cannot be changed here afterwards, so finish the files first. For an app's own unlock use create_payment_link, and for a printed thing sell_print. The founder signs off on the price and on each file's exact bytes: the first call is held, and calling again once they answer uploads it, which can take a few minutes: let the call run.`,
+    example: {
+      amountUsd: 19,
+      bet: "bet-slug",
+      lessons: [
+        { page: "guide/start-here.md", title: "Start here" },
+        { files: ["guide/handbook.pdf"], title: "The handbook" },
+      ],
+      name: "...",
+    },
+    leadOnly: null,
+  }),
   read_orders: tool({
     body: z.strictObject({ product: z.string().min(1).optional() }),
-    doc: "the latest paid orders on your run's product (name another with `\"product\":\"<slug>\"`), through sell_print's listings and create_payment_link's links: each buyer's email, and for a print their name and shipping address, what they bought and paid, and where it stands: whether they were mailed how to get it, their own link into what they bought (give it to that buyer alone), and whether a subscription still renews, so you can answer a buyer; for a retired product, where each of its payment links stands. IdleBiz sends each print to Printful itself, and hands the founder a card for each paid link that names a delivery; refunds, and anything Printful needs a person for, are the founder's, who has a card for each order that needs them.",
+    doc: "the latest paid orders on your run's product (name another with `\"product\":\"<slug>\"`), through sell_print's listings, create_payment_link's links and sell_on_whop's offers: each buyer's email, and for a print their name and shipping address, what they bought and paid, and where it stands: whether they were mailed how to get it, their own link into what they bought (give it to that buyer alone), and whether a subscription still renews, so you can answer a buyer; for a retired product, where each of its payment links stands. IdleBiz sends each print to Printful itself, and hands the founder a card for each paid link that names a delivery; refunds, and anything Printful needs a person for, are the founder's, who has a card for each order that needs them.",
     example: {},
     leadOnly: null,
   }),
@@ -346,7 +393,7 @@ export const TOOL_SPECS = {
   }),
   kill_product: tool({
     body: SLUG_AND_REASON,
-    doc: "retire a product whose bets keep dying. Its package and workspace are archived whole, its live bets die with it, and the budget goes to the others. IdleBiz switches off its payment links at Stripe, sell_print's and create_payment_link's, so it takes no new money, and hands the founder any Stripe would not switch off to switch off by hand; each order already paid still ships and still counts, and read_orders still reads its orders and says where each link stands, by its slug. A product people still subscribe to is refused: only the founder retires it, and IdleBiz then stops each subscription at the end of the period paid for. The last product cannot be killed: start its successor first.",
+    doc: "retire a product whose bets keep dying. Its package and workspace are archived whole, its live bets die with it, and the budget goes to the others. IdleBiz switches off its payment links, sell_print's, create_payment_link's and sell_on_whop's, so it takes no new money, and hands the founder any Stripe or Whop would not switch off to switch off by hand; each order already paid still ships and still counts, and read_orders still reads its orders and says where each link stands, by its slug. A product people still subscribe to is refused: only the founder retires it, and IdleBiz then stops each subscription at the end of the period paid for. The last product cannot be killed: start its successor first.",
     example: { reason: "...", slug: "product-slug" },
     leadOnly: "Only the team lead can retire a product — make the case in the team room.",
   }),
@@ -380,7 +427,7 @@ export const TOOL_SPECS = {
   }),
   measure_bet: tool({
     body: z.strictObject({ slug: z.string().min(1) }),
-    doc: "the work that could move the number is out the door: stop spending on the bet and start its clock. Refused while nothing can read that number: no Stripe key for a revenue bet, no Vercel project on a users bet's product.",
+    doc: "the work that could move the number is out the door: stop spending on the bet and start its clock. Refused while nothing can read that number: no Stripe or Whop key for a revenue bet, no Vercel project on a users bet's product.",
     example: { slug: "bet-slug" },
     leadOnly: "Only the team lead starts a bet's clock — tell them the work is out the door.",
   }),

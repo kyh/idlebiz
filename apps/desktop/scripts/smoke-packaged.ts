@@ -247,6 +247,7 @@ const dropped = {
   CLAUDE_BIN: path.join(scratch, "fake-claude"),
   CODEX_HOME: path.join(scratch, "codex"),
   IDLEBIZ_COUNT_TEST_MONEY: "1",
+  IDLEBIZ_WHOP_SANDBOX: "1",
   OPENSSL_CONF: path.join(scratch, "x.cnf"),
   SSL_CERT_FILE: path.join(scratch, "ca.pem"),
 };

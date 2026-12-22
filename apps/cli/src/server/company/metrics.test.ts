@@ -359,17 +359,24 @@ describe("fetchRealMetrics reading Stripe", () => {
     };
 
     const bets = [revenueBet("pricing", 0)];
-    const once = await fetchRealMetrics("subscribed", [app], bets, [PRO_LINK]);
+
+    const once = await fetchRealMetrics("subscribed", [app], bets, [
+      { kind: "charge", link: PRO_LINK },
+    ]);
+
     assert.equal(once.productRevenue.get("app"), 0);
     assert.ok(!asked.some((endpoint) => endpoint.startsWith("/v1/invoices")));
 
     const snap = await fetchRealMetrics("subscribed too", [app], bets, [
       {
-        ...PRO_LINK,
-        subscription: {
-          every: "month",
-          manageUrl: "https://billing.stripe.com/p/login/acme",
-          priceId: "price_1",
+        kind: "charge",
+        link: {
+          ...PRO_LINK,
+          subscription: {
+            every: "month",
+            manageUrl: "https://billing.stripe.com/p/login/acme",
+            priceId: "price_1",
+          },
         },
       },
     ]);
@@ -591,7 +598,7 @@ describe("fetchRealMetrics reading Stripe", () => {
     assert.partialDeepStrictEqual(judge(held, Date.now(), 0), {
       kind: "killed",
       moved: null,
-      reason: "Stripe never reported its revenue",
+      reason: "Stripe or Whop never reported its revenue",
     });
   });
 });

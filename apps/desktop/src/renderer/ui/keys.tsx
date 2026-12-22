@@ -8,6 +8,7 @@ import {
   stripeKeyQuery,
   useStripeKey,
   vercelTokenQuery,
+  whopKeyQuery,
 } from "#/renderer/state/queries.ts";
 import { Held, KeyEntry, UnreadStatus } from "#/renderer/ui/key-entry.tsx";
 
@@ -114,6 +115,46 @@ export const NeonKey = () => {
         label="Neon API key"
         placeholder="Organization API key"
         save={saveNeonKey}
+        what="key"
+      />
+    </div>
+  );
+};
+
+const saveWhopKey = async (key: string) => {
+  await api.whop.saveKey({ key });
+  await queryClient.invalidateQueries({ queryKey: whopKeyQuery.queryKey });
+};
+
+const removeWhopKey = async () => {
+  await api.whop.removeKey();
+  await queryClient.invalidateQueries({ queryKey: whopKeyQuery.queryKey });
+};
+
+/** The founder's Whop key, which puts courses, downloads and memberships up for sale there. */
+export const WhopKey = () => {
+  const { data: status, error } = useQuery(whopKeyQuery);
+  const held = status !== undefined && status.state !== "unset";
+
+  return (
+    <div className="space-y-2">
+      {status === undefined ? <UnreadStatus error={error} what="Whop key" /> : null}
+      {held ? (
+        <Held remove={removeWhopKey} what="key">
+          {status.state === "set" ? "✓ " : ""}key …{status.last4} · {status.account}
+          {status.sandbox ? " · sandbox, no real money" : ""}
+        </Held>
+      ) : null}
+      {status?.state === "refused" ? (
+        <div role="alert" className="text-xs text-danger">
+          Whop turned this key away, so its sales go unread. Paste a new one over it.
+        </div>
+      ) : null}
+      <KeyEntry
+        held={held}
+        label="Whop API key"
+        placeholder="Account API key"
+        save={saveWhopKey}
         what="key"
       />
     </div>

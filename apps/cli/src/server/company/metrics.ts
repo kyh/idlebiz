@@ -5,11 +5,15 @@ import { getSecret } from "../vault/vault.ts";
 import { isTestKey, stripeGet } from "../stripe/api.ts";
 import { paidInvoices } from "../stripe/subscriptions.ts";
 import type { PaidInvoice } from "../stripe/subscriptions.ts";
-import type { ChargeLink } from "../stripe/link-record.ts";
+import type { CompanyLink } from "../stripe/link-record.ts";
 import type { Bet } from "@repo/domain/bets";
 import type { Product } from "@repo/domain/domain";
 import type { JsonValue } from "@repo/domain/json";
 import { webAnalyticsVisitors } from "../vercel/projects.ts";
+import { countsTestMoney, keptBy, revenueOf } from "./revenue.ts";
+import type { Revenue, TaggedMoney } from "./revenue.ts";
+import { readWhopRevenue, whopCounts } from "./whop-revenue.ts";
+import type { WhopRead } from "./whop-revenue.ts";
 
 interface RealSnapshot {
   users: number | null;
@@ -50,46 +54,6 @@ const StripeChargePageSchema = z.object({
 
 const MAX_CHARGE_PAGES = 100;
 
-interface KeptCharge {
-  cents: number;
-  created: number;
-}
-
-interface Revenue {
-  total: number;
-  byProduct: ReadonlyMap<string, number>;
-  byBet: ReadonlyMap<string, readonly KeptCharge[]>;
-}
-
-const credit = (bucket: Map<string, number>, tag: string | undefined, kept: number) => {
-  if (tag !== undefined) {
-    bucket.set(tag, (bucket.get(tag) ?? 0) + kept / 100);
-  }
-};
-
-const fileCharge = (
-  bucket: Map<string, KeptCharge[]>,
-  tag: string | undefined,
-  kept: KeptCharge,
-) => {
-  if (tag === undefined) {
-    return;
-  }
-
-  const filed = bucket.get(tag);
-
-  if (filed) {
-    filed.push(kept);
-  } else {
-    bucket.set(tag, [kept]);
-  }
-};
-
-const keptBy = (revenue: Revenue, betId: string, until: number) =>
-  (revenue.byBet.get(betId) ?? [])
-    .filter((charge) => charge.created <= until)
-    .reduce((cents, charge) => cents + charge.cents, 0) / 100;
-
 type Tags = Readonly<Record<string, string>>;
 
 const NO_TAGS: ReadonlyMap<string, Tags> = new Map();
@@ -123,9 +87,7 @@ export const sumCharges = async (
   countTest: boolean,
   tagged: ReadonlyMap<string, Tags> = NO_TAGS,
 ): Promise<Revenue | null> => {
-  let cents = 0;
-  const byProduct = new Map<string, number>();
-  const byBet = new Map<string, KeptCharge[]>();
+  const money: TaggedMoney[] = [];
   let after: string | null = null;
 
   for (let i = 0; i < MAX_CHARGE_PAGES; i += 1) {
@@ -144,16 +106,20 @@ export const sumCharges = async (
       ) {
         const kept = (ch.amount_captured ?? 0) - (ch.amount_refunded ?? 0);
         const tags = { ...tagged.get(ch.payment_intent ?? ""), ...ch.metadata };
-        cents += kept;
-        credit(byProduct, tags.product, kept);
-        fileCharge(byBet, tags.bet, { cents: kept, created: ch.created * 1000 });
+
+        money.push({
+          bet: tags.bet,
+          cents: kept,
+          created: ch.created * 1000,
+          product: tags.product,
+        });
       }
     }
 
     after = page.data.has_more ? (page.data.data.at(-1)?.id ?? null) : null;
 
     if (after === null) {
-      return { byBet, byProduct, total: cents / 100 };
+      return revenueOf(money);
     }
   }
 
@@ -190,8 +156,6 @@ interface StripeSnapshot {
  */
 export const stripeCredential = () => getSecret(STRIPE_SECRET_KEY);
 
-const countsTestMoney = () => process.env.IDLEBIZ_COUNT_TEST_MONEY === "1";
-
 const countsNoMoney = (key: string) => !countsTestMoney() && isTestKey(key);
 
 /** Whether Stripe is read with a key in test mode, whose charges count for nothing. */
@@ -209,10 +173,14 @@ export const stripeInTestMode = () => {
  */
 export const measureRefusal = (bet: Bet, product: Product | null) => {
   if (bet.claim.metric === "revenue") {
+    if (whopCounts()) {
+      return null;
+    }
+
     const key = stripeCredential();
 
     if (key === null) {
-      return 'No source reads revenue yet — request_integration "stripe" for the founder to add the Stripe key IdleBiz charges with in the Setup window. Then measure_bet again.';
+      return 'No source reads revenue yet — request_integration "stripe" for the founder to add the Stripe key IdleBiz charges with in the Setup window, or "whop" to sell there. Then measure_bet again.';
     }
 
     return countsNoMoney(key)
@@ -332,10 +300,30 @@ const productVisitors = async (
   };
 };
 
+interface Source {
+  at: number;
+  all: Revenue | null;
+  bets: Revenue | null;
+}
+
+type Money = readonly Source[];
+
+const summed = (parts: readonly (number | null)[]) =>
+  parts.length === 0 || parts.includes(null)
+    ? null
+    : parts.reduce<number>((sum, part) => sum + (part ?? 0), 0);
+
+const moneyFrom = (stripe: StripeSnapshot, whop: WhopRead | null, viaStripe: boolean): Money => [
+  ...(viaStripe || whop === null
+    ? [{ all: stripe.charges, at: stripe.at, bets: stripe.bets }]
+    : []),
+  ...(whop === null ? [] : [{ all: whop.revenue, at: whop.at, bets: whop.revenue }]),
+];
+
 const betReading = async (
   bet: Bet,
   products: readonly Product[],
-  stripe: StripeSnapshot,
+  money: Money,
   vercelToken: string | null,
   now: number,
 ): Promise<BetRead> => {
@@ -343,8 +331,8 @@ const betReading = async (
 
   if (bet.claim.metric === "revenue") {
     return {
-      at: stripe.at,
-      reading: stripe.bets ? keptBy(stripe.bets, bet.id, closes) : null,
+      at: Math.min(...money.map(({ at }) => at)),
+      reading: summed(money.map(({ bets }) => bets && keptBy(bets, bet.id, closes))),
     };
   }
 
@@ -375,43 +363,57 @@ const revenueCloses = (bets: readonly Bet[]) =>
 
 /**
  * `key` is the founder's `stripeCredential`; `bets` are the live ones: a closed bet's number is
- * settled. `links` say whether the company sells a subscription, whose invoices are then read too.
+ * settled. `links` are the company's, which say what else is read for its money: the invoices of a
+ * subscription sold through Stripe, and Whop's payments for what it sells there. A company's money
+ * is known only when everyone who takes some was read.
  */
 export const fetchRealMetrics = async (
   key: string | null,
   products: readonly Product[],
   bets: readonly Bet[],
-  links: readonly ChargeLink[] = [],
+  links: readonly CompanyLink[] = [],
 ): Promise<RealSnapshot> => {
   const now = Date.now();
   const vercelToken = getSecret(VERCEL_TOKEN);
 
-  const [stripe, vercel] = await Promise.all([
+  const [stripe, whop, vercel] = await Promise.all([
     stripeSnapshot(
       key,
       revenueSince(bets),
       revenueCloses(bets),
-      links.some((link) => link.subscription !== undefined),
+      links.some((held) => held.kind === "charge" && held.link.subscription !== undefined),
+    ),
+    readWhopRevenue(
+      links.flatMap((held) => (held.kind === "whop" ? [held.link] : [])),
+      revenueCloses(bets),
     ),
     productVisitors(products, vercelToken),
   ]);
 
-  const { charges } = stripe;
+  const money = moneyFrom(
+    stripe,
+    whop,
+    (key !== null && !countsNoMoney(key)) ||
+      links.some(({ kind, link }) => kind !== "whop" && link.livemode),
+  );
 
   const readings = await Promise.all(
     bets.map(async (bet): Promise<[string, BetRead]> => [
       bet.id,
-      await betReading(bet, products, stripe, vercelToken, now),
+      await betReading(bet, products, money, vercelToken, now),
     ]),
   );
 
   return {
     betReadings: new Map(readings),
     productRevenue: new Map(
-      products.map((p) => [p.id, charges ? (charges.byProduct.get(p.id) ?? 0) : null]),
+      products.map((p) => [
+        p.id,
+        summed(money.map(({ all }) => all && (all.byProduct.get(p.id) ?? 0))),
+      ]),
     ),
     productUsers: vercel.each,
-    revenue: charges?.total ?? null,
+    revenue: summed(money.map(({ all }) => all && all.total)),
     stripe: key === null ? null : stripe.answer,
     users: vercel.total,
   };

@@ -124,10 +124,11 @@ describe("what the site claims the app does", () => {
     }
   });
 
-  it("names Printful among who receives buyers' details and whose key the app stores", () => {
+  it("names Printful and Whop among who receives buyers' details and whose key the app stores", () => {
     const markdown = renderProsePageMarkdown(privacyPage);
     assert.match(markdown, /Printful[^.]*(?:name|address)/iu);
-    assert.match(markdown, /Stripe, Vercel and Printful keys/u);
+    assert.match(markdown, /Whop[^.]*buyers' details/u);
+    assert.match(markdown, /Stripe, Whop, Vercel and Printful keys/u);
   });
 
   it("names where the CLIs keep each run's transcript, since deleting ~/.idlebiz leaves them", () => {

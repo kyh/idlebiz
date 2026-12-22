@@ -337,7 +337,7 @@ describe("retiring a product", () => {
     );
     assert.ok(
       roomSays().includes(
-        `🧪 Test payment link "Sandbox plan" (https://buy.stripe.com/${SANDBOX}) of retired ${side.id} stays on: IdleBiz has no Stripe key.`,
+        `🧪 Test payment link "Sandbox plan" (https://buy.stripe.com/${SANDBOX}) of retired ${side.id} stays on: IdleBiz has no Stripe key it can use.`,
       ),
     );
   });

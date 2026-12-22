@@ -18,12 +18,13 @@ import { REFUND, describeOrder, raiseOrderCard } from "./card.ts";
 import { mailBuyers } from "./buyer-mail.ts";
 import { takePaidCheckouts } from "./intake.ts";
 import { readSubscribers } from "./subscribers.ts";
+import { takeWhopSales } from "./whop-intake.ts";
 
 /** How often waiting orders are sent and sent ones' statuses read: Printful takes days to ship. */
 export const ORDER_TRACK_MS = 10 * 60_000;
 
 /**
- * What a pulse does for orders: `read` takes new paid checkouts from Stripe and where each
+ * What a pulse does for orders: `read` takes new sales from Stripe and Whop and where each
  * subscription stands, then does what `track` does; `track` mails buyers what they are owed, sends
  * what waits and reads sent orders' statuses; every beat prices and confirms drafts.
  */
@@ -614,6 +615,7 @@ export const pumpOrders = async (now: number, beat: OrderBeat) => {
 
   if (beat === "read") {
     await takePaidCheckouts(now);
+    await takeWhopSales();
     await readSubscribers(now);
   }
 

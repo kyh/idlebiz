@@ -141,7 +141,7 @@ describe("the brief's real numbers", () => {
 
   it("says a test-mode Stripe counts no charge rather than reporting zero", () => {
     const text = briefFor({ ...company, revenueUsd: 0 }, [product], null, true);
-    assert.ok(text.includes("Revenue: Stripe is in test mode — no charge counts"));
+    assert.ok(text.includes("Revenue: Stripe is in test mode — no Stripe charge counts"));
     assert.ok(!text.includes("Revenue: $0.00"));
   });
 

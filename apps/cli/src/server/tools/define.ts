@@ -27,6 +27,8 @@ import type { PaymentLinker, ShippedLinker, stripeAccess } from "../stripe/links
 import type { ToolName, ToolOutcome, ToolSpec } from "../tool-specs.ts";
 import type { productionHosts, validateToken } from "../vercel/projects.ts";
 import type { EnvSetter } from "../vercel/env.ts";
+import type { missingPermissions } from "../whop/key.ts";
+import type { WhopOfferer } from "../whop/offers.ts";
 
 /**
  * What only main can do for a tool call: every outward call made with one of the founder's keys,
@@ -63,6 +65,10 @@ export interface Integrations {
   createDatabase: DatabaseMaker;
   /** Send a mail as the company through Resend. */
   sendEmail: typeof sendEmail;
+  /** Ask Whop what its key lacks for selling, before a sign-off is spent on it. */
+  whopMissing: typeof missingPermissions;
+  /** Put a product up for sale on Whop, its files included. */
+  sellOnWhop: WhopOfferer;
 }
 
 /** What a tool call acts on behalf of: who is running, for what, and what only main can do for it. */
