@@ -38,22 +38,20 @@ const keepStore = (store: PrintfulStore | null) => {
 };
 
 /** The token and its store, or null while either is missing: neither sells alone. */
-export const printfulCredential = () => {
+export const printfulCredential = (): PrintfulCredential | null => {
   const token = getSecret(PRINTFUL_TOKEN);
   const store = savedStore();
 
-  return (token && store ? { storeId: store.id, token } : null) satisfies PrintfulCredential | null;
+  return token && store ? { storeId: store.id, token } : null;
 };
 
-export const printfulTokenStatus = () => {
+export const printfulTokenStatus = (): PrintfulTokenStatus => {
   const token = getSecret(PRINTFUL_TOKEN);
   const store = savedStore();
 
-  return (
-    token && store
-      ? { last4: token.slice(-4), state: "set", store: store.name }
-      : { state: "unset" }
-  ) satisfies PrintfulTokenStatus;
+  return token && store
+    ? { last4: token.slice(-4), state: "set", store: store.name }
+    : { state: "unset" };
 };
 
 const NEW_TOKEN = "create a private token at developers.printful.com/tokens";

@@ -56,7 +56,7 @@ const userTempDir = () => {
   }
 };
 
-const packagedLaunch = () => {
+const packagedLaunch = (): Packaged | null => {
   if (!packaged) {
     return null;
   }
@@ -64,7 +64,7 @@ const packagedLaunch = () => {
   return {
     account: accountOf(userInfo(), userTempDir()),
     root: rootArg(process.argv.slice(1)) ?? __IDLEBIZ_TEST_PACK_ROOT__,
-  } satisfies Packaged;
+  };
 };
 
 const logsFolder = (launch: Packaged | null) => {

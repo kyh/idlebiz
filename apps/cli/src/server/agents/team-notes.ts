@@ -34,7 +34,7 @@ const pickedIn = async (workspace: string) => {
  * could be swapped for a link between resolving and opening, nor a hard link to a file the sandbox
  * keeps from runs.
  */
-export const readTeamNotes = async (workspace: string) => {
+export const readTeamNotes = async (workspace: string): Promise<TeamNotes | null> => {
   const picked = await pickedIn(workspace);
 
   const [root, target] = await Promise.all([
@@ -71,7 +71,7 @@ export const readTeamNotes = async (workspace: string) => {
       .decode(buffer.subarray(0, Math.min(bytesRead, TEAM_NOTES_MAX_BYTES)), { stream: cut })
       .trim();
 
-    return (text === "" ? null : { cut, text }) satisfies TeamNotes | null;
+    return text === "" ? null : { cut, text };
   } finally {
     await file.close();
   }

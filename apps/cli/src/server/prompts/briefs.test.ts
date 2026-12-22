@@ -90,13 +90,12 @@ const briefFor = (
     stripeTestMode,
   }).description;
 
-const line = (from: TeamMessage["from"], text: string) =>
-  ({
-    createdAt: 0,
-    from,
-    id: 0,
-    text,
-  }) satisfies TeamMessage;
+const line = (from: TeamMessage["from"], text: string): TeamMessage => ({
+  createdAt: 0,
+  from,
+  id: 0,
+  text,
+});
 
 describe("the team room as the team reads it", () => {
   it("names the founder and a teammate, and gives the office's news no speaker", () => {

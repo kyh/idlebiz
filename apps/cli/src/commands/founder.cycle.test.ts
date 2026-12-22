@@ -43,7 +43,7 @@ const runs: string[] = [];
 const mailingEmployee: EmployeeRunner = {
   pickRunner: () => "claude",
   restingRunner: () => null,
-  runTask: async (emp, _company, task, _onEvent, tools) => {
+  runTask: async (emp, _company, task, _onEvent, tools): Promise<RunResult> => {
     runs.push(`${emp.id}: ${task.title}`);
     const said = await tools.call("send_email", WELCOME);
     const ask = tools.asks.current();
@@ -54,7 +54,7 @@ const mailingEmployee: EmployeeRunner = {
       session: null,
       summary: said.text,
       usage: zeroUsage(),
-    } satisfies RunResult;
+    };
   },
   runsSandboxed: () => true,
   signedIn: () => true,

@@ -41,6 +41,7 @@ export default defineConfig({
         },
       },
     ],
+    "landmines-types/no-explicit-return-types": "off",
     "no-await-in-loop": "off",
     "node/no-process-env": "error",
     "typescript/consistent-return": "off",

@@ -112,11 +112,10 @@ describe("task codec", () => {
   }
 });
 
-const blocked = (ask: BlockedAsk) =>
-  ({
-    ...base,
-    state: { ask, kind: "blocked", summary: null },
-  }) satisfies Task;
+const blocked = (ask: BlockedAsk): Task => ({
+  ...base,
+  state: { ask, kind: "blocked", summary: null },
+});
 
 const askSavedAs = (blockedQuestion: string) => {
   const doc = written(blocked({ question: "?", type: "question" }));

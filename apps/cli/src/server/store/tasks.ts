@@ -125,8 +125,8 @@ export const shippingLog = () =>
     )
     .toSorted((a, b) => b.completedAt - a.completedAt);
 
-export const openTasksFor = (employeeId: string) =>
-  (maybeCurrent()?.tasks.filter((task) => task.assigneeId === employeeId) ?? []) satisfies Task[];
+export const openTasksFor = (employeeId: string): Task[] =>
+  maybeCurrent()?.tasks.filter((task) => task.assigneeId === employeeId) ?? [];
 
 /**
  * The employee's latest proposal to end done, unless one they were asked for since is still
@@ -299,7 +299,7 @@ interface Dropped {
   kind: "dropped";
 }
 
-const droppedWhenStopped = (t: Task, attempts: number) => {
+const droppedWhenStopped = (t: Task, attempts: number): Dropped | null => {
   const stop = stopOf(t);
 
   if (stop === null) {
@@ -313,7 +313,7 @@ const droppedWhenStopped = (t: Task, attempts: number) => {
     }),
   );
 
-  return { kind: "dropped" } satisfies Dropped | null;
+  return { kind: "dropped" };
 };
 
 /**
@@ -341,7 +341,7 @@ export const settleTask = (taskId: string, runId: string, state: SettledByRun) =
   return state;
 };
 
-export const failed = (t: Task, lastError: string) => {
+export const verdictOnFailure = (t: Task, lastError: string) => {
   const now = Date.now();
   const verdict = afterFailure(t.attempts, now);
 
@@ -365,7 +365,7 @@ export const failTask = (taskId: string, runId: string, error: string) => {
     return null;
   }
 
-  const next = failed(t, error);
+  const next = verdictOnFailure(t, error);
   const dropped = droppedWhenStopped(t, next.verdict.attempts);
 
   if (dropped) {
@@ -383,7 +383,12 @@ export const failTask = (taskId: string, runId: string, error: string) => {
  * longer holds the lock. One carrying the founder's answer on a measuring bet stays too,
  * since that step may be what moves the number.
  */
-export const parkTask = (taskId: string, runId: string, until: number, lastError: string) => {
+export const parkTask = (
+  taskId: string,
+  runId: string,
+  until: number,
+  lastError: string,
+): { kind: "parked" } | Dropped | null => {
   const t = heldBy(getTask(taskId), runId);
 
   if (!t) {
@@ -399,7 +404,7 @@ export const parkTask = (taskId: string, runId: string, until: number, lastError
 
   recordTask(taskId, { state: { kind: "queued", lastError, nextAttemptAt: until } });
 
-  return { kind: "parked" } satisfies { kind: "parked" } | Dropped | null;
+  return { kind: "parked" };
 };
 
 /**

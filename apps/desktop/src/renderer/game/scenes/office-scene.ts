@@ -53,11 +53,8 @@ const OUTSIDE = 0x14_16_1f;
 
 const IDLE_POIS: readonly Poi[] = [
   ...OFFICE.pois.map((p) => ({ face: p.face, x: p.x, y: p.y })),
-  ...OFFICE.seats.flatMap(
-    (seat) =>
-      (seat.role === "rest"
-        ? [{ face: "down", sit: seat.sit, x: seat.x, y: seat.y }]
-        : []) satisfies Poi[],
+  ...OFFICE.seats.flatMap((seat): Poi[] =>
+    seat.role === "rest" ? [{ face: "down", sit: seat.sit, x: seat.x, y: seat.y }] : [],
   ),
 ];
 
@@ -394,14 +391,14 @@ export class OfficeScene extends Scene {
     }
   }
 
-  private walkerOf(player: Player) {
+  private walkerOf(player: Player): Walker {
     return {
       face: (dir) => this.face(dir),
       move: (dx, dy) => this.moveResolved(dx, dy),
       place: (at) => player.sprite.setPosition(at.x, at.y),
       position: player.sprite,
       walk: (dir) => this.walk(dir),
-    } satisfies Walker;
+    };
   }
 
   private placePlayer(key: string) {

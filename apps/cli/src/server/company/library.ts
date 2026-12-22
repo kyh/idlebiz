@@ -89,7 +89,7 @@ export const listLibrary = () => {
  * it unsandboxed and any run writes there, so only a plain file inside the library is read: no
  * link on the way, no hard link to a file the sandbox keeps from runs.
  */
-export const readLibraryFile = (rel: string, maxBytes = FILE_MAX_BYTES) => {
+export const readLibraryFile = (rel: string, maxBytes = FILE_MAX_BYTES): LibraryFile | null => {
   const root = libraryRoot();
 
   if (root === null || !LibraryPathSchema.safeParse(rel).success) {
@@ -126,20 +126,20 @@ export const readLibraryFile = (rel: string, maxBytes = FILE_MAX_BYTES) => {
       .decode(buffer.subarray(0, Math.min(bytesRead, maxBytes)), { stream: cut })
       .trim();
 
-    return { cut, path: rel, text } satisfies LibraryFile;
+    return { cut, path: rel, text };
   } finally {
     closeSync(fd);
   }
 };
 
 /** The library as the page shows it: its files, and how far the plan has come. */
-export const libraryView = () => {
+export const libraryView = (): LibraryView => {
   const plan = readLibraryFile(PLAN_FILE);
 
   return {
     entries: listLibrary(),
     plan: plan === null ? null : planProgress(plan.text),
-  } satisfies LibraryView;
+  };
 };
 
 /** Who the company is and where it is going, as every run is handed them: brand.md and plan.md. */

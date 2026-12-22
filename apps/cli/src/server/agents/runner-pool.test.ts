@@ -415,11 +415,10 @@ describe("the sandbox a run starts under", { skip: !onMac }, () => {
     stubEnv("CLAUDE_BIN", cli);
   });
 
-  const sandboxing = () =>
-    ({
-      ...SANDBOX,
-      unreadable: [{ match: "subpath", path: canary }],
-    }) satisfies Sandbox;
+  const sandboxing = (): Sandbox => ({
+    ...SANDBOX,
+    unreadable: [{ match: "subpath", path: canary }],
+  });
 
   it("finds a CLI only under its sandbox, and none with no sandbox", async (t) => {
     assert.equal(await anyRunnerUnder(() => Promise.resolve(sandboxing())), true);

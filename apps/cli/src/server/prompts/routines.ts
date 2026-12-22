@@ -28,8 +28,8 @@ const BUSINESS_ROUTINES = {
   },
 } satisfies Record<BusinessTypeId, RoutineDefinition | null>;
 
-export const defaultRoutines = (businessType: BusinessTypeId) => {
+export const defaultRoutines = (businessType: BusinessTypeId): readonly RoutineDefinition[] => {
   const preset = BUSINESS_ROUTINES[businessType];
 
-  return (preset ? [preset] : []) satisfies readonly RoutineDefinition[];
+  return preset ? [preset] : [];
 };

@@ -396,12 +396,10 @@ export class NpcManager {
   }
 
   /** Where an employee is standing/sitting right now, for walking over to them. */
-  positionOf(employeeId: string) {
+  positionOf(employeeId: string): PixelPoint | null {
     const npc = this.npcs.get(employeeId);
 
-    return (
-      npc && npc.phase !== "queued" ? { x: npc.sprite.x, y: npc.sprite.y } : null
-    ) satisfies PixelPoint | null;
+    return npc && npc.phase !== "queued" ? { x: npc.sprite.x, y: npc.sprite.y } : null;
   }
 
   /** Can someone standing at `point` strike up a conversation with `employeeId`? */

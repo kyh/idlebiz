@@ -1,64 +1,18 @@
-import { useState } from "react";
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api, orpc } from "#/renderer/api.ts";
-import { useSubmission } from "#/renderer/hooks/use-submission.ts";
-import { queryClient, useCompany, useStripeKey } from "#/renderer/state/queries.ts";
-import { ChargingKey, PrintfulToken } from "#/renderer/ui/budget-modal.tsx";
+import {
+  emailStatusQuery,
+  neonKeyQuery,
+  printfulTokenQuery,
+  useCompany,
+  useStripeKey,
+  vercelTokenQuery,
+} from "#/renderer/state/queries.ts";
 import { EmailSetup } from "#/renderer/ui/email-setup.tsx";
-import { Failure } from "#/renderer/ui/failure.tsx";
 import { Modal } from "#/renderer/ui/modal.tsx";
-import { NeonKey } from "#/renderer/ui/neon-key.tsx";
+import { NeonKey, PrintfulToken, StripeKey, VercelToken } from "#/renderer/ui/keys.tsx";
 import { StandingSignOffs } from "#/renderer/ui/settings.tsx";
 import { setupProgress } from "#/renderer/ui/setup-progress.ts";
-
-const vercelToken = orpc.vercel.tokenStatus.queryOptions();
-const emailStatus = orpc.email.status.queryOptions();
-const neonKey = orpc.neon.keyStatus.queryOptions();
-const printfulToken = orpc.printful.tokenStatus.queryOptions();
-
-const VercelToken = () => {
-  const { data: status } = useQuery(vercelToken);
-  const [draft, setDraft] = useState("");
-
-  const saving = useSubmission(async (token: string) => {
-    await api.vercel.saveCompanyToken({ token });
-    setDraft("");
-    await queryClient.invalidateQueries({ queryKey: vercelToken.queryKey });
-  });
-
-  const token = draft.trim();
-  const sending = saving.submission.kind === "sending";
-  const set = status?.state === "set";
-  const saveLabel = set ? "Replace" : "Save";
-
-  return (
-    <div className="space-y-2">
-      {status?.state === "set" ? (
-        <div className="text-sm text-fg">✓ token …{status.last4}</div>
-      ) : null}
-      <div className="flex gap-2">
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder={set ? "New token" : "Vercel token"}
-          type="password"
-          aria-label={set ? "New Vercel token" : "Vercel token"}
-          className="px-field flex-1"
-        />
-        <button
-          type="button"
-          onClick={() => saving.submit(token)}
-          disabled={sending || token.length === 0}
-          className="px-btn-accent px-btn"
-        >
-          {sending ? "Checking…" : saveLabel}
-        </button>
-      </div>
-      <Failure submission={saving.submission} doing="save the token" />
-    </div>
-  );
-};
 
 const Step = ({
   done,
@@ -86,10 +40,10 @@ const Step = ({
 export const SetupModal = ({ onClose }: { onClose: () => void }) => {
   const company = useCompany();
   const stripeKey = useStripeKey();
-  const vercel = useQuery(vercelToken).data;
-  const email = useQuery(emailStatus).data;
-  const neon = useQuery(neonKey).data;
-  const printful = useQuery(printfulToken).data;
+  const vercel = useQuery(vercelTokenQuery).data;
+  const email = useQuery(emailStatusQuery).data;
+  const neon = useQuery(neonKeyQuery).data;
+  const printful = useQuery(printfulTokenQuery).data;
 
   const progress = setupProgress({
     email: email?.state === "set",
@@ -100,7 +54,7 @@ export const SetupModal = ({ onClose }: { onClose: () => void }) => {
 
   return (
     <Modal
-      title="Make it autonomous"
+      title="Setup"
       subtitle={`${progress.done} of ${progress.total} connected · ${progress.verdict}`}
       width="2xl"
       onClose={onClose}
@@ -121,28 +75,28 @@ export const SetupModal = ({ onClose }: { onClose: () => void }) => {
         <Step
           done={progress.steps.stripe}
           title="Stripe · revenue"
-          why="Payment links the team makes, and the real revenue that judges its bets. A live key; a restricted one needs Write on Payment Links and Read on Charges and Checkout Sessions."
+          why="Payment links the team makes, and the real revenue that judges its bets. A live key; a restricted one needs Write on Payment Links and Read on Charges and Checkout Sessions, and Write on Shipping Rates to sell prints."
         >
-          <ChargingKey stripeKey={stripeKey} />
+          <StripeKey />
         </Step>
         <Step
           done={progress.steps.email}
           title="Email · Resend"
-          why="An address the company mails customers from and reads replies at, which wake the lead. Verify your domain and turn on receiving at resend.com, then make a Full access key."
+          why="An address the company mails customers from and reads replies at, which wake the lead. Verify your domain and turn on receiving at resend.com/domains, then make a Full access key at resend.com/api-keys."
         >
           <EmailSetup />
         </Step>
         <Step
           done={progress.steps.neon}
           title="Databases · Neon"
-          why="A Postgres database for each product that keeps users or data. Make an organization API key in the Neon Console."
+          why="A Postgres database for each product that keeps users or data. Make an organization API key in the Neon Console under Organization settings."
         >
           <NeonKey />
         </Step>
         <Step
           done={printful?.state === "set"}
           title="Printful · optional"
-          why="Only for printed goods: the team lists them and Printful prints and ships each order. A private token for one store, with View and manage orders."
+          why="Only for printed goods: the team lists them and Printful prints and ships each order, billed to your Printful account. Make a private token at developers.printful.com/tokens for one store, with View and manage orders."
         >
           <PrintfulToken />
         </Step>

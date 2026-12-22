@@ -5,7 +5,7 @@ import type { Done } from "./done.ts";
 
 const directEmployeeInput = z.object({
   employeeId: z.string(),
-  instruction: z.string().min(1).max(2000),
+  instruction: z.string().trim().min(1).max(2000),
 });
 
 export const employeesContract = {

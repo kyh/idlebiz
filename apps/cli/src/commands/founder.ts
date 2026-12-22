@@ -9,8 +9,9 @@ import type { ContractRouterClient } from "@orpc/contract";
 import type { Contract } from "@repo/contract/contract";
 import { RPC_PREFIX } from "@repo/contract/routes";
 import type { ActivityEvent } from "@repo/domain/activity";
-import type { BlockedAsk, Company, Task } from "@repo/domain/domain";
-import { BUSINESS_TYPE_IDS, BudgetSchema } from "@repo/domain/domain";
+import type { BlockedAsk, Company, IntegrationKind, Task } from "@repo/domain/domain";
+import { BUSINESS_TYPE_IDS, BudgetSchema, INTEGRATION_KINDS } from "@repo/domain/domain";
+import { unreachable } from "@repo/domain/errors";
 import { BusinessTypeSchema } from "@repo/domain/hire";
 import { defineCommand } from "citty";
 import { z } from "zod";
@@ -121,7 +122,7 @@ const askLine = (ask: BlockedAsk) => {
     }
 
     default: {
-      return "";
+      return unreachable(ask);
     }
   }
 };
@@ -146,22 +147,27 @@ const status = async (io: FounderIo) => {
   if (company === null) {
     io.out("No company yet: idlebiz found --name <name> --idea <what to build>");
 
-    return 0;
+    return;
   }
 
-  const [tasks, stripe, email, vercel, neon] = await Promise.all([
+  const [tasks, stripe, email, vercel, neon, printful] = await Promise.all([
     api.tasks.list({}),
     api.stripe.keyStatus(),
     api.email.status(),
     api.vercel.tokenStatus(),
     api.neon.keyStatus(),
+    api.printful.tokenStatus(),
   ]);
 
   const held = waitingOn(tasks);
-  const set = { email, neon, stripe, vercel };
 
-  const connected = Object.entries(set).map(
-    ([name, key]) => `${name} ${key.state === "set" ? "✓" : "✗"}`,
+  const keys = { email, neon, printful, stripe, vercel } satisfies Record<
+    IntegrationKind,
+    { state: string }
+  >;
+
+  const connected = INTEGRATION_KINDS.map(
+    (kind) => `${kind} ${keys[kind].state === "set" ? "✓" : "✗"}`,
   );
 
   io.out(
@@ -171,8 +177,6 @@ const status = async (io: FounderIo) => {
   io.out(`Work: ${tasks.length === 0 ? "none open" : counts(tasks)}`);
   io.out(`Keys: ${connected.join("  ")}`);
   io.out(held.length === 0 ? "Nothing waits on you." : `${held.length} wait on you: idlebiz inbox`);
-
-  return 0;
 };
 
 const inbox = async (io: FounderIo) => {
@@ -182,14 +186,12 @@ const inbox = async (io: FounderIo) => {
   if (held.length === 0) {
     io.out("Nothing waits on you.");
 
-    return 0;
+    return;
   }
 
   for (const { ask, task } of held) {
     io.out(`${task.id}  ${task.title}\n  ${askLine(ask)}`);
   }
-
-  return 0;
 };
 
 const heldApproval = async (api: Api, taskId: string) => {
@@ -219,15 +221,11 @@ const approve = async (io: FounderIo, taskId: string) => {
   const typed = await io.ask(`Type "${CONFIRM}" to sign off: `, false);
 
   if (typed.trim() !== CONFIRM) {
-    io.out("Not signed off.");
-
-    return 1;
+    throw new Error("not signed off");
   }
 
   await api.tasks.resolveApproval({ approved: true, taskId });
   io.out("Signed off.");
-
-  return 0;
 };
 
 const deny = async (io: FounderIo, taskId: string) => {
@@ -235,22 +233,14 @@ const deny = async (io: FounderIo, taskId: string) => {
   await heldApproval(api, taskId);
   await api.tasks.resolveApproval({ approved: false, taskId });
   io.out("Refused.");
-
-  return 0;
 };
 
 const answer = async (io: FounderIo, taskId: string, reply: string) => {
   const task = await apiOf(io).tasks.answer({ answer: reply, taskId });
   io.out(`Answered: ${task.title}`);
-
-  return 0;
 };
 
-const KEY_KINDS = ["stripe", "vercel", "neon", "printful", "email"] as const;
-
-type KeyKind = (typeof KEY_KINDS)[number];
-
-const secretOf = async (io: FounderIo, kind: KeyKind) => {
+const secretOf = async (io: FounderIo, kind: IntegrationKind) => {
   const typed = io.terminal ? await io.ask(`Paste the ${kind} key: `, true) : await io.stdin();
   const key = typed.trim();
 
@@ -263,7 +253,7 @@ const secretOf = async (io: FounderIo, kind: KeyKind) => {
 
 const connect = async (
   io: FounderIo,
-  kind: KeyKind,
+  kind: IntegrationKind,
   email: { from: string | undefined; inbox: string | undefined },
 ) => {
   const api = apiOf(io);
@@ -301,27 +291,21 @@ const connect = async (
     }
 
     default: {
-      throw new Error(`no key named ${String(kind)}`);
+      return unreachable(kind);
     }
   }
 
   io.out(`Connected ${kind}.`);
-
-  return 0;
 };
 
 const autopilot = async (io: FounderIo, on: boolean) => {
   await apiOf(io).company.setAutopilot({ running: on });
   io.out(`Autopilot ${on ? "on" : "off"}.`);
-
-  return 0;
 };
 
 const tell = async (io: FounderIo, said: string) => {
   await apiOf(io).team.post({ text: said });
   io.out("Told the team.");
-
-  return 0;
 };
 
 const Said = z.object({ message: z.string() });
@@ -341,8 +325,6 @@ const watch = async (io: FounderIo) => {
       io.out(eventLine(event.data));
     }
   }
-
-  return 0;
 };
 
 const BudgetArg = z
@@ -375,8 +357,6 @@ const found = async (
 
   io.out(`Founded ${company.name} with ${hires.map((h) => `${h.name} (${h.title})`).join(", ")}.`);
   io.out("Next: idlebiz connect vercel, then stripe, email, neon.");
-
-  return 0;
 };
 
 /** The founder's verbs: each calls the IdleBiz running on the save, as its window does. */
@@ -393,15 +373,6 @@ export const founderVerbs = {
   watch,
 };
 
-let exitCode = 0;
-
-/** What the last founder's verb answered: citty drops a run's answer. */
-export const founderExit = () => exitCode;
-
-const ran = async (verb: Promise<number>) => {
-  exitCode = await verb;
-};
-
 const taskArg = {
   description: "The held task's id, as idlebiz inbox lists it",
   required: true,
@@ -416,7 +387,7 @@ export const founderCommands = () => ({
       task: taskArg,
     },
     meta: { description: "Answer a question an employee asked you", name: "answer" },
-    run: ({ args }) => ran(answer(PROCESS_IO, args.task, args.reply)),
+    run: ({ args }) => answer(PROCESS_IO, args.task, args.reply),
   }),
   approve: defineCommand({
     args: { task: taskArg },
@@ -424,32 +395,30 @@ export const founderCommands = () => ({
       description: "Sign off on a held step, typing a confirmation at a terminal",
       name: "approve",
     },
-    run: ({ args }) => ran(approve(PROCESS_IO, args.task)),
+    run: ({ args }) => approve(PROCESS_IO, args.task),
   }),
   autopilot: defineCommand({
     args: { on: { description: "on or off", required: true, type: "positional" } },
     meta: { description: "Turn autopilot on or off", name: "autopilot" },
-    run: ({ args }) => ran(autopilot(PROCESS_IO, z.enum(["on", "off"]).parse(args.on) === "on")),
+    run: ({ args }) => autopilot(PROCESS_IO, z.enum(["on", "off"]).parse(args.on) === "on"),
   }),
   connect: defineCommand({
     args: {
       from: { description: "email: the address the company mails as", type: "string" },
       inbox: { description: "email: where customers write, if Resend receives it", type: "string" },
-      kind: { description: KEY_KINDS.join(", "), required: true, type: "positional" },
+      kind: { description: INTEGRATION_KINDS.join(", "), required: true, type: "positional" },
     },
     meta: { description: "Hand IdleBiz a key, pasted at the prompt or piped in", name: "connect" },
     run: ({ args }) =>
-      ran(
-        connect(PROCESS_IO, z.enum(KEY_KINDS).parse(args.kind), {
-          from: args.from,
-          inbox: args.inbox,
-        }),
-      ),
+      connect(PROCESS_IO, z.enum(INTEGRATION_KINDS).parse(args.kind), {
+        from: args.from,
+        inbox: args.inbox,
+      }),
   }),
   deny: defineCommand({
     args: { task: taskArg },
     meta: { description: "Refuse a held step", name: "deny" },
-    run: ({ args }) => ran(deny(PROCESS_IO, args.task)),
+    run: ({ args }) => deny(PROCESS_IO, args.task),
   }),
   found: defineCommand({
     args: {
@@ -464,23 +433,23 @@ export const founderCommands = () => ({
       name: { description: "The company's name", required: true, type: "string" },
     },
     meta: { description: "Found a company, its team cast by a run on your CLI", name: "found" },
-    run: ({ args }) => ran(found(PROCESS_IO, args)),
+    run: ({ args }) => found(PROCESS_IO, args),
   }),
   inbox: defineCommand({
     meta: { description: "What waits on you: sign-offs, questions, steps, keys", name: "inbox" },
-    run: () => ran(inbox(PROCESS_IO)),
+    run: () => inbox(PROCESS_IO),
   }),
   status: defineCommand({
     meta: { description: "The company at a glance", name: "status" },
-    run: () => ran(status(PROCESS_IO)),
+    run: () => status(PROCESS_IO),
   }),
   tell: defineCommand({
     args: { text: { description: "What to tell the team", required: true, type: "positional" } },
     meta: { description: "Post to #team as the founder, which wakes the lead", name: "tell" },
-    run: ({ args }) => ran(tell(PROCESS_IO, args.text)),
+    run: ({ args }) => tell(PROCESS_IO, args.text),
   }),
   watch: defineCommand({
     meta: { description: "Follow what happens in the office until Ctrl-C", name: "watch" },
-    run: () => ran(watch(PROCESS_IO)),
+    run: () => watch(PROCESS_IO),
   }),
 });

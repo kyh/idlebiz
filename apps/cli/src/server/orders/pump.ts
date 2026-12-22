@@ -1,6 +1,6 @@
 import { unreachable } from "@repo/domain/errors";
 import * as store from "../store/store.ts";
-import { postToRoom, raiseOrderCard } from "../company/actions.ts";
+import { postToRoom } from "../company/room.ts";
 import { report } from "../lib/report.ts";
 import { STRIPE_FEE_LABEL, netOfStripeCents, readPrintFile } from "../printful/listing.ts";
 import { printfulCredential } from "../printful/token.ts";
@@ -14,7 +14,7 @@ import type { PaymentStanding } from "../stripe/checkouts.ts";
 import { formatCents } from "@repo/domain/format";
 import type { Listing } from "../stripe/link-record.ts";
 import type { Sale } from "./order.ts";
-import { REFUND, describe } from "./card.ts";
+import { REFUND, describeOrder, raiseOrderCard } from "./card.ts";
 import { takePaidCheckouts } from "./intake.ts";
 
 /** How often waiting orders are sent and sent ones' statuses read: Printful takes days to ship. */
@@ -46,7 +46,7 @@ const hold = (sale: Sale, printfulId: number | null, trouble: string, why: strin
   raiseOrderCard(
     { kind: "order", orderId: sale.id, trouble },
     {
-      action: `Settle ${describe(sale)}`,
+      action: `Settle ${describeOrder(sale)}`,
       draft: null,
       instructions: `${why}${where} ${REFUND}`,
     },
@@ -57,10 +57,10 @@ const printfulTokenCard = () => {
   raiseOrderCard(
     { kind: "pump", reason: "no-printful-token" },
     {
-      action: "Paste a new Printful token in the Budget panel",
+      action: "Paste a new Printful token in the Setup window",
       draft: null,
       instructions:
-        "Printful turned IdleBiz's token away, which happens once one expires, or none is saved, so paid orders cannot reach Printful. Create a private token at developers.printful.com/tokens and paste it in the Budget panel. Press Done once it is saved: the waiting orders go out on their own.",
+        "Printful turned IdleBiz's token away, which happens once one expires, or none is saved, so paid orders cannot reach Printful. Create a private token at developers.printful.com/tokens and paste it in the Setup window (⚙ Settings). Press Done once it is saved: the waiting orders go out on their own.",
     },
   );
 };
@@ -72,7 +72,7 @@ const noteStatus = (sale: Sale, printfulId: number, status: string, stage: Sale[
     raiseOrderCard(
       { kind: "order", orderId: sale.id, trouble: `Printful marked it ${status}` },
       {
-        action: `Check ${describe(sale)}`,
+        action: `Check ${describeOrder(sale)}`,
         draft: null,
         instructions: `Printful marked order ${printfulId} ${status}. Printful says why only on its dashboard: check it there, and fix what it asks: after a failed charge, fix your billing, then confirm the order again in Printful's dashboard. ${REFUND}`,
       },
@@ -147,29 +147,28 @@ const failedTry = async (
   }
 };
 
-const designCheck = async (listing: Listing) => {
+type DesignCheck =
+  | { kind: "same" }
+  | { kind: "changed"; url: string }
+  | { kind: "unread"; reason: string };
+
+const designCheck = async (listing: Listing): Promise<DesignCheck> => {
   for (const { fileUrl, sha256 } of listing.placements) {
     const file = await readPrintFile(fileUrl);
 
     if (file.kind === "unfit") {
-      return { kind: "unread", reason: `${fileUrl} did not load: ${file.reason}` } satisfies
-        | { kind: "same" }
-        | { kind: "changed"; url: string }
-        | { kind: "unread"; reason: string };
+      return {
+        kind: "unread",
+        reason: `${fileUrl} did not load: ${file.reason}`,
+      };
     }
 
     if (file.sha256 !== sha256) {
-      return { kind: "changed", url: fileUrl } satisfies
-        | { kind: "same" }
-        | { kind: "changed"; url: string }
-        | { kind: "unread"; reason: string };
+      return { kind: "changed", url: fileUrl };
     }
   }
 
-  return { kind: "same" } satisfies
-    | { kind: "same" }
-    | { kind: "changed"; url: string }
-    | { kind: "unread"; reason: string };
+  return { kind: "same" };
 };
 
 const send = async (sale: Sale, tries: number, credential: PrintfulCredential) => {
@@ -351,7 +350,7 @@ const paymentRefusal = (
   if (payment.kind === "refused") {
     return {
       trouble: "Stripe won't let IdleBiz read its payment",
-      why: `Stripe won't let IdleBiz's key read charges (${payment.reason}), which is how it checks the buyer's payment still stands before Printful charges you, so IdleBiz left Printful's ${formatCents(costCents)} draft unconfirmed. Give the key Read on Charges in Stripe's dashboard, or paste one that has it in the Budget panel, so later orders go out on their own. For this one, check in Stripe that the payment still stands, then confirm the draft in Printful's dashboard, or delete it.`,
+      why: `Stripe won't let IdleBiz's key read charges (${payment.reason}), which is how it checks the buyer's payment still stands before Printful charges you, so IdleBiz left Printful's ${formatCents(costCents)} draft unconfirmed. Give the key Read on Charges in Stripe's dashboard, or paste one that has it in the Setup window (⚙ Settings), so later orders go out on their own. For this one, check in Stripe that the payment still stands, then confirm the draft in Printful's dashboard, or delete it.`,
     };
   }
 
@@ -571,32 +570,28 @@ const track = async (sale: Sale, printfulId: number, credential: PrintfulCredent
   );
 };
 
-const stepOf = (sale: Sale, beat: OrderBeat) => {
+type Step = (credential: PrintfulCredential) => Promise<void>;
+
+const stepOf = (sale: Sale, beat: OrderBeat): Step | null => {
   const readNow = beat !== "price";
   const { stage } = sale;
 
   switch (stage.kind) {
     case "pricing": {
-      return ((credential) => price(sale, stage.printfulId, stage.checks, credential)) satisfies
-        | ((credential: PrintfulCredential) => Promise<void>)
-        | null;
+      return (credential) => price(sale, stage.printfulId, stage.checks, credential);
     }
 
     case "received": {
-      return (readNow ? (credential) => send(sale, stage.tries, credential) : null) satisfies
-        | ((credential: PrintfulCredential) => Promise<void>)
-        | null;
+      return readNow ? (credential) => send(sale, stage.tries, credential) : null;
     }
 
     case "confirmed":
     case "held": {
       const { printfulId } = stage;
 
-      return (
-        readNow && printfulId !== null && !SETTLED.has(sale.printfulStatus ?? "")
-          ? (credential) => track(sale, printfulId, credential)
-          : null
-      ) satisfies ((credential: PrintfulCredential) => Promise<void>) | null;
+      return readNow && printfulId !== null && !SETTLED.has(sale.printfulStatus ?? "")
+        ? (credential) => track(sale, printfulId, credential)
+        : null;
     }
 
     case "test": {

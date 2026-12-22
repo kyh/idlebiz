@@ -35,11 +35,10 @@ const LAUNCHD_SET = [
 
 const each = (names: readonly string[]) => Object.fromEntries(names.map((name) => [name, "x"]));
 
-const kai = (temp: string | null, root: string | null) =>
-  ({
-    account: { home: "/Users/kai", name: "kai", shell: "/bin/zsh", temp },
-    root,
-  }) satisfies Packaged;
+const kai = (temp: string | null, root: string | null): Packaged => ({
+  account: { home: "/Users/kai", name: "kai", shell: "/bin/zsh", temp },
+  root,
+});
 
 describe("main's environment", () => {
   it("drops what loads into node, and keeps a terminal's env whole but for it", () => {

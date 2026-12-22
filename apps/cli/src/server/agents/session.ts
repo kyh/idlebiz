@@ -65,7 +65,7 @@ export const acpAgentFor = (
   sandbox: Sandbox,
   setup: SessionSetup,
   more: Record<string, string> = {},
-) => {
+): AcpAgent => {
   const adapter: RunnerAdapter = RUNNERS[runner];
   const session = adapter.session(setup);
 
@@ -92,7 +92,7 @@ export const acpAgentFor = (
     sessionMode: adapter.sessionMode,
     typedFailures: adapter.typedFailures,
     usagePerRequest: adapter.usagePerRequest,
-  } satisfies AcpAgent;
+  };
 };
 
 export const acpAgentInstalled = (runner: RunnerId) => {
@@ -111,10 +111,10 @@ const CodexMcpServers = z.array(z.object({ name: z.string() }));
 
 const ExecFailure = z.object({ stderr: z.string() });
 
-const unlisted = (why: string) =>
+const unlisted = (why: string): RefusalError =>
   new RefusalError(
     `IdleBiz could not list your codex MCP servers to keep them out of the run (${why}), so it did not start.`,
-  ) satisfies RefusalError;
+  );
 
 /**
  * The session config turning off every MCP server `listed` (what `codex mcp list --json` printed)

@@ -8,7 +8,7 @@ import { askBox } from "./agents/ask-box.ts";
 import type { RunResult, RunTools, RunnerPool } from "./agents/runner-pool.ts";
 import { announceBet, haltForBudget, ship } from "./company/actions.ts";
 import { stripeInTestMode } from "./company/metrics.ts";
-import { metricsPulse } from "./company/metrics-pulse.ts";
+import { pulse } from "./pulse.ts";
 import type { KeepAwake } from "./app/keep-awake.ts";
 import { callTool } from "./tools/index.ts";
 import type { Integrations, RunContext } from "./tools/define.ts";
@@ -187,10 +187,8 @@ const book = (task: Task, costUsd: number) => {
   }
 };
 
-const park = (task: Task, runId: string, until: number, why: string) =>
-  (store.parkTask(task.id, runId, until, why)?.kind === "dropped"
-    ? "dropped"
-    : "queued") satisfies TaskStatus;
+const park = (task: Task, runId: string, until: number, why: string): TaskStatus =>
+  store.parkTask(task.id, runId, until, why)?.kind === "dropped" ? "dropped" : "queued";
 
 const settleRun = (
   runId: string,
@@ -198,7 +196,7 @@ const settleRun = (
   emp: Employee,
   r: RunResult,
   at: { employeeId: string; runId: string; taskId: string },
-) => {
+): TaskStatus => {
   const o = r.outcome;
 
   switch (o.kind) {
@@ -209,7 +207,7 @@ const settleRun = (
         summary: r.summary || null,
       });
 
-      return (settled?.kind === "dropped" ? "dropped" : "blocked") satisfies TaskStatus;
+      return settled?.kind === "dropped" ? "dropped" : "blocked";
     }
 
     case "done": {
@@ -225,7 +223,7 @@ const settleRun = (
         announceBet(unsettled);
       }
 
-      return "done" satisfies TaskStatus;
+      return "done";
     }
 
     case "resting": {
@@ -251,7 +249,7 @@ const settleRun = (
       const verdict = store.failTask(task.id, runId, o.error);
 
       if (verdict?.kind === "dropped") {
-        return "dropped" satisfies TaskStatus;
+        return "dropped";
       }
 
       if (verdict?.kind === "dead") {
@@ -261,7 +259,7 @@ const settleRun = (
           payload: { attempts: verdict.attempts, error: o.error },
         });
 
-        return "dead" satisfies TaskStatus;
+        return "dead";
       }
 
       if (verdict) {
@@ -277,7 +275,7 @@ const settleRun = (
         });
       }
 
-      return "queued" satisfies TaskStatus;
+      return "queued";
     }
 
     default: {
@@ -365,7 +363,7 @@ class Scheduler {
 
     const now = Date.now();
 
-    for (const bet of store.judgeBets(now, metricsPulse.pulsingSince(now))) {
+    for (const bet of store.judgeBets(now, pulse.pulsingSince(now))) {
       announceBet(bet);
     }
   }
@@ -527,7 +525,7 @@ class Scheduler {
     }
   }
 
-  private toolsFor(employee: Employee, company: Company, run: RunContext["run"]) {
+  private toolsFor(employee: Employee, company: Company, run: RunContext["run"]): RunTools {
     const asks = askBox((ask) => {
       publishActivity({
         employeeId: employee.id,
@@ -550,7 +548,7 @@ class Scheduler {
       runners: this.runners,
     };
 
-    return { asks, call: (name, raw) => callTool(ctx, name, raw) } satisfies RunTools;
+    return { asks, call: (name, raw) => callTool(ctx, name, raw) };
   }
 
   /** File `brief` for `emp` and queue it, as `enqueue` does. */
@@ -777,6 +775,6 @@ export const createScheduler = (
   runners: EmployeeRunner,
   awake: KeepAwake,
   integrations: Integrations,
-) => new Scheduler(runners, awake, integrations) satisfies Scheduler;
+): Scheduler => new Scheduler(runners, awake, integrations);
 
 export type { Scheduler };

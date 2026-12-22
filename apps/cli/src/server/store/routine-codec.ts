@@ -13,18 +13,17 @@ const RoutineDocSchema = z.object({
   }),
 });
 
-export const routineToDoc = (r: Routine) =>
-  ({
-    body: `${r.instruction}\n`,
-    fields: { name: r.name, schema: PACKAGE_SCHEMA, slug: r.id },
-    metadata: {
-      intervalHours: r.intervalHours,
-      lastRunAt: r.lastRunAt ?? undefined,
-      role: r.role ?? undefined,
-    },
-  }) satisfies z.input<typeof RoutineDocSchema>;
+export const routineToDoc = (r: Routine): z.input<typeof RoutineDocSchema> => ({
+  body: `${r.instruction}\n`,
+  fields: { name: r.name, schema: PACKAGE_SCHEMA, slug: r.id },
+  metadata: {
+    intervalHours: r.intervalHours,
+    lastRunAt: r.lastRunAt ?? undefined,
+    role: r.role ?? undefined,
+  },
+});
 
-export const docToRoutine = (doc: FrontmatterDoc) => {
+export const docToRoutine = (doc: FrontmatterDoc): Routine => {
   const { body, fields, metadata: m } = decodeDoc(RoutineDocSchema, doc);
 
   return {
@@ -34,5 +33,5 @@ export const docToRoutine = (doc: FrontmatterDoc) => {
     lastRunAt: m.lastRunAt ?? null,
     name: fields.name,
     role: m.role ?? null,
-  } satisfies Routine;
+  };
 };

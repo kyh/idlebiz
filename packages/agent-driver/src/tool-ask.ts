@@ -40,12 +40,12 @@ export const toolAskOf = (request: {
   title: string | undefined;
   /** ACP tool kind — "execute", "edit", "fetch", … */
   kind: string | null | undefined;
-}) => {
+}): ToolAsk => {
   const parsed = RawInput.safeParse(request.rawInput);
   const input = parsed.success ? parsed.data : {};
 
   if (input.command !== undefined) {
-    return { command: input.command, kind: "shell" } satisfies ToolAsk;
+    return { command: input.command, kind: "shell" };
   }
 
   const titled = request.title === undefined ? null : mcpServerOf(request.title);
@@ -55,30 +55,30 @@ export const toolAskOf = (request: {
     input.serverName !== undefined ||
     McpApprovalMeta.safeParse(request.meta).success
   ) {
-    return { kind: "mcp", server: input.serverName ?? titled } satisfies ToolAsk;
+    return { kind: "mcp", server: input.serverName ?? titled };
   }
 
   if (SandboxWiden.safeParse(request.rawInput).success) {
-    return { kind: "sandbox" } satisfies ToolAsk;
+    return { kind: "sandbox" };
   }
 
   if (request.kind === "edit") {
-    return { kind: "edit" } satisfies ToolAsk;
+    return { kind: "edit" };
   }
 
   if (request.kind === "fetch") {
-    return { kind: "fetch" } satisfies ToolAsk;
+    return { kind: "fetch" };
   }
 
   if (request.kind === "read" || request.kind === "search") {
-    return { kind: "read" } satisfies ToolAsk;
+    return { kind: "read" };
   }
 
   const network = NetworkInput.safeParse(request.rawInput);
 
   if (network.success) {
-    return { host: URL.parse(network.data.url)?.host ?? null, kind: "network" } satisfies ToolAsk;
+    return { host: URL.parse(network.data.url)?.host ?? null, kind: "network" };
   }
 
-  return { kind: "unknown", title: request.title ?? "" } satisfies ToolAsk;
+  return { kind: "unknown", title: request.title ?? "" };
 };

@@ -2,8 +2,8 @@ import { host, launch } from "../host.ts";
 import type { LaunchAtLogin } from "@repo/domain/domain";
 import { RefusalError } from "../refusal.ts";
 
-export const launchAtLogin = async () =>
-  (launch().packaged ? await host().loginItem(null) : "unavailable") satisfies LaunchAtLogin;
+export const launchAtLogin = async (): Promise<LaunchAtLogin> =>
+  launch().packaged ? await host().loginItem(null) : "unavailable";
 
 /** macOS may refuse without a word, so what it answers is read back rather than assumed. */
 export const setLaunchAtLogin = async (on: boolean) => {

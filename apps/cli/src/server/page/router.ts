@@ -13,19 +13,19 @@ import {
 } from "../company/actions.ts";
 import type { FounderActions } from "./founder-actions.ts";
 import { host } from "../host.ts";
-import { takeOpening } from "../mail/inbox-opening.ts";
+import { takeOpening } from "../app/inbox-opening.ts";
 import { answerOf } from "../lib/answers.ts";
 import { broadcast, pageEvents } from "../lib/broadcast.ts";
 import { report } from "../lib/report.ts";
 import { addFounderNote, libraryView, readLibraryFile } from "../company/library.ts";
 import { launchAtLogin, setLaunchAtLogin } from "../app/login-item.ts";
 import { installUpdate, updateStatus } from "../app/updates.ts";
-import { metricsPulse } from "../company/metrics-pulse.ts";
+import { pulse } from "../pulse.ts";
 import { rootDir } from "../paths.ts";
 import { printfulTokenStatus, removePrintfulToken, savePrintfulToken } from "../printful/token.ts";
 import { listContacts } from "../mail/contacts.ts";
 import { emailStatus, removeEmailSetup, saveEmailSetup } from "../mail/email.ts";
-import { neonKeyStatus, removeNeonKey, saveNeonKey } from "../company/neon.ts";
+import { neonKeyStatus, removeNeonKey, saveNeonKey } from "../neon/neon.ts";
 import { openProduct, openWorkspacePath, productStatus } from "../company/product.ts";
 import { chatOptions } from "../prompts/chat-options.ts";
 import { RefusalError } from "../refusal.ts";
@@ -58,7 +58,7 @@ const os = implement(contract).use(async ({ next, path }) => {
 
 export const createPageRouter = ({ founder, resetGame }: PageRouterDeps) => {
   const vercelConnected = (connection: VercelConnection) => {
-    metricsPulse.now();
+    pulse.now();
     founder.resumeVercelAsks(connection);
   };
 
@@ -123,7 +123,7 @@ export const createPageRouter = ({ founder, resetGame }: PageRouterDeps) => {
     },
     employees: {
       direct: os.employees.direct.handler(({ input }) =>
-        founder.directEmployee(input.employeeId, input.instruction.trim()),
+        founder.directEmployee(input.employeeId, input.instruction),
       ),
       list: os.employees.list.handler(() => store.listEmployees()),
       options: os.employees.options.handler(({ input }) => {
@@ -222,11 +222,11 @@ export const createPageRouter = ({ founder, resetGame }: PageRouterDeps) => {
       keyStatus: os.stripe.keyStatus.handler(() => stripeKeyStatus()),
       removeKey: os.stripe.removeKey.handler(async () => {
         await removeStripeKey();
-        metricsPulse.now();
+        pulse.now();
       }),
       saveKey: os.stripe.saveKey.handler(async ({ input }) => {
         await saveStripeKey(input.key);
-        metricsPulse.now();
+        pulse.now();
         founder.resumeIntegrationAsks("stripe");
       }),
     },
@@ -250,7 +250,7 @@ export const createPageRouter = ({ founder, resetGame }: PageRouterDeps) => {
       messages: os.team.messages.handler(({ input }) =>
         store.recentTeamMessages(input.limit ?? 30),
       ),
-      post: os.team.post.handler(({ input }) => founder.founderMessage(input.text.trim())),
+      post: os.team.post.handler(({ input }) => founder.founderMessage(input.text)),
     },
     vercel: {
       connect: os.vercel.connect.handler(async ({ input }) => {

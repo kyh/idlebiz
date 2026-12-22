@@ -11,25 +11,25 @@ interface MarkdownReply {
   status: 200 | 404;
 }
 
-const buildBody = (segments: string[]) => {
+const buildBody = (segments: string[]): MarkdownReply => {
   if (segments.length === 0) {
-    return { body: renderHomeMarkdown(), status: 200 } satisfies MarkdownReply;
+    return { body: renderHomeMarkdown(), status: 200 };
   }
 
   const pathname = `/${segments.join("/")}`;
   const page = findProsePage(pathname);
 
   if (page) {
-    return { body: renderProsePageMarkdown(page), status: 200 } satisfies MarkdownReply;
+    return { body: renderProsePageMarkdown(page), status: 200 };
   }
 
-  return { body: renderNotFoundMarkdown(pathname), status: 404 } satisfies MarkdownReply;
+  return { body: renderNotFoundMarkdown(pathname), status: 404 };
 };
 
 export const GET = async (
   _request: Request,
   { params }: RouteContext<"/api/markdown/[[...slug]]">,
-) => {
+): Promise<Response> => {
   const { slug = [] } = await params;
   const { body, status } = buildBody(slug);
 
@@ -43,5 +43,5 @@ export const GET = async (
       Vary: "Accept",
     },
     status,
-  }) satisfies Response;
+  });
 };

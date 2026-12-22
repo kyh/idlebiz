@@ -100,7 +100,7 @@ interface Published {
   socket: string;
 }
 
-const tryPublish = async (dir: string) => {
+const tryPublish = async (dir: string): Promise<Published | null> => {
   const id = randomBytes(ID_BYTES).toString("hex");
   const bound = path.join(dir, `${id}.new`);
   const server = await listenOn(bound);
@@ -126,7 +126,7 @@ const tryPublish = async (dir: string) => {
 
   await rm(bound, { force: true });
 
-  return { server, socket } satisfies Published | null;
+  return { server, socket };
 };
 
 const publish = async (dir: string, draws: number) => {
@@ -177,7 +177,7 @@ const heldBesides = async (dir: string, own: Published) => {
   }
 };
 
-const hold = async (dir: string, root: string, contests: number) => {
+const hold = async (dir: string, root: string, contests: number): Promise<SaveClaim> => {
   const own = await publish(dir, DRAWS);
 
   if (!(await heldBesides(dir, own))) {
@@ -185,7 +185,7 @@ const hold = async (dir: string, root: string, contests: number) => {
       release: () => {
         letGo(own);
       },
-    } satisfies SaveClaim;
+    };
   }
 
   letGo(own);

@@ -111,7 +111,7 @@ describe("the founder's commands", () => {
   it("shows the company at a glance, and what waits on the founder", async () => {
     heldDeploy();
     const { io, lines } = founderAt(null);
-    assert.equal(await founderVerbs.status(io), 0);
+    await founderVerbs.status(io);
     assert.equal(lines[0], "Acme · software · autopilot on");
     assert.equal(lines.at(-1), "1 wait on you: idlebiz inbox");
   });
@@ -134,19 +134,27 @@ describe("the founder's commands", () => {
   it("signs off only once the person types the confirmation", async () => {
     const taskId = heldDeploy();
     const shrugged = founderAt({ typed: "yes" });
-    assert.equal(await founderVerbs.approve(shrugged.io, taskId), 1);
+    await assert.rejects(founderVerbs.approve(shrugged.io, taskId), /not signed off/u);
     assert.equal(stateOf(taskId), "blocked");
     const typed = founderAt({ typed: "approve" });
-    assert.equal(await founderVerbs.approve(typed.io, taskId), 0);
+    await founderVerbs.approve(typed.io, taskId);
     assert.equal(typed.lines.at(-1), "Signed off.");
     assert.equal(enqueued.length, 1);
     assert.equal(store.holdsApproval(enqueued[0] ?? ""), true);
   });
 
+  it("takes no answer for a held step: only a sign-off moves it", async () => {
+    const taskId = heldDeploy();
+    const { io } = founderAt(null);
+    await assert.rejects(founderVerbs.answer(io, taskId, "go ahead"), /not awaiting an answer/u);
+    assert.equal(stateOf(taskId), "blocked");
+    assert.deepEqual(enqueued, []);
+  });
+
   it("lets anyone refuse a held step, a terminal or not", async () => {
     const taskId = heldDeploy();
     const { io } = founderAt(null);
-    assert.equal(await founderVerbs.deny(io, taskId), 0);
+    await founderVerbs.deny(io, taskId);
     assert.equal(enqueued.length, 1);
     assert.equal(store.holdsApproval(enqueued[0] ?? ""), false);
   });

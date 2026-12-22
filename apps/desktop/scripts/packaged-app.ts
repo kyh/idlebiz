@@ -17,13 +17,12 @@ interface PackagedApp {
   noticesDir: string;
 }
 
-export const packagedApp = (appDir: string) =>
-  ({
-    bundledNode: path.join(appDir, "Contents", "MacOS", "node"),
-    noticesDir: path.join(appDir, "Contents", "Resources", "notices"),
-    serverDir: path.join(appDir, "Contents", "Resources", "server"),
-    shellBinary: path.join(appDir, "Contents", "MacOS", "IdleBiz"),
-  }) satisfies PackagedApp;
+export const packagedApp = (appDir: string): PackagedApp => ({
+  bundledNode: path.join(appDir, "Contents", "MacOS", "node"),
+  noticesDir: path.join(appDir, "Contents", "Resources", "notices"),
+  serverDir: path.join(appDir, "Contents", "Resources", "server"),
+  shellBinary: path.join(appDir, "Contents", "MacOS", "IdleBiz"),
+});
 
 export const WINDOW_LOADED = "[shell] window loaded";
 
@@ -207,7 +206,7 @@ export const launch = (
   { shellBinary }: PackagedApp,
   args: readonly string[],
   env: NodeJS.ProcessEnv,
-) => {
+): Launched => {
   const shell = spawn(shellBinary, args, {
     detached: true,
     env,
@@ -224,7 +223,7 @@ export const launch = (
   shell.stdout.on("data", record);
   shell.stderr.on("data", record);
 
-  return { output: () => output, shell } satisfies Launched;
+  return { output: () => output, shell };
 };
 
 interface Wait {

@@ -77,25 +77,23 @@ const checkRefusal = (check: Exclude<SandboxCheck, { kind: "holds" }>) =>
 export type SandboxState = { kind: "sandboxed" } | { kind: "refused"; reason: string };
 
 /** Whether this machine can sandbox runs at all, checked before any run starts. */
-export const sandboxRuns = async () => {
+export const sandboxRuns = async (): Promise<SandboxState> => {
   try {
     const check = await checkSandbox(await sandboxOf([]));
 
-    return (
-      check.kind === "holds"
-        ? { kind: "sandboxed" }
-        : { kind: "refused", reason: checkRefusal(check) }
-    ) satisfies SandboxState;
+    return check.kind === "holds"
+      ? { kind: "sandboxed" }
+      : { kind: "refused", reason: checkRefusal(check) };
   } catch (error) {
     const reason = `IdleBiz could not check the sandbox employee runs start inside (${errorMessage(error)}), so none will start.`;
 
-    return { kind: "refused", reason } satisfies SandboxState;
+    return { kind: "refused", reason };
   }
 };
 
 /** Boot's report with the sandbox's refusal beside what it left out of the save: every run, for want of it. */
-export const notingSandbox = (report: LoadReport, refusal: string | null) =>
-  (refusal === null
+export const notingSandbox = (report: LoadReport, refusal: string | null): LoadReport =>
+  refusal === null
     ? report
     : {
         ...report,
@@ -103,4 +101,4 @@ export const notingSandbox = (report: LoadReport, refusal: string | null) =>
           ...report.skipped,
           { error: refusal, kind: "sandbox", newerBuild: false, path: SANDBOX_EXEC },
         ],
-      }) satisfies LoadReport;
+      };

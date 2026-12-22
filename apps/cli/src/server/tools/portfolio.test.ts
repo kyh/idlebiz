@@ -96,7 +96,7 @@ describe("portfolio tools", () => {
 
     assert.equal(
       await measure(money.id),
-      'No source reads revenue yet — request_integration "stripe" for the founder to add the Stripe key IdleBiz charges with in the Budget panel. Then measure_bet again.',
+      'No source reads revenue yet — request_integration "stripe" for the founder to add the Stripe key IdleBiz charges with in the Setup window. Then measure_bet again.',
     );
     assert.match(await measure(visits.id), /No source reads users of/u);
     assert.deepEqual(

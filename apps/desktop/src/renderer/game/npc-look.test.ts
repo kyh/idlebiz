@@ -12,18 +12,17 @@ const ACTIVITIES = {
   typing: { kind: "working", pose: "typing" },
 } satisfies Record<string, Activity>;
 
-const settled = (activity: Activity, asking: boolean, desk: Dir | null) =>
-  ({
-    activity,
-    asking,
-    desk,
-    phase: "settled",
-    waiting: false,
-    walking: false,
-  }) satisfies Situation;
+const settled = (activity: Activity, asking: boolean, desk: Dir | null): Situation => ({
+  activity,
+  asking,
+  desk,
+  phase: "settled",
+  waiting: false,
+  walking: false,
+});
 
-const still = (facing: Dir) => ({ facing, kind: "still" }) satisfies Stance;
-const typing = (facing: Dir) => ({ facing, kind: "typing" }) satisfies Stance;
+const still = (facing: Dir): Stance => ({ facing, kind: "still" });
+const typing = (facing: Dir): Stance => ({ facing, kind: "typing" });
 
 describe("lookOf, settled and standing still", () => {
   for (const [activity, asking, desk, emote, stance] of [
@@ -84,11 +83,10 @@ describe("lookOf, anywhere else", () => {
   });
 
   for (const phase of ["entering", "leaving"] satisfies Phase[]) {
-    const walker = (activity: Activity, asking: boolean) =>
-      ({
-        ...settled(activity, asking, null),
-        phase,
-      }) satisfies Situation;
+    const walker = (activity: Activity, asking: boolean): Situation => ({
+      ...settled(activity, asking, null),
+      phase,
+    });
 
     it(`keeps the emote but leaves the walk alone while ${phase}`, () => {
       assert.deepEqual(lookOf(walker(ACTIVITIES.blocked, false)), { emote: "alert", stance: null });

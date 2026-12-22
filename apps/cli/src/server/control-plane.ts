@@ -38,15 +38,14 @@ interface SocketDirs {
  * a save whose path is too long for that, a folder in HOME named for the save.
  * A run writes neither: the save but for its own folders, and HOME but for its runner's state.
  */
-export const socketDirs = (root: string, home: string) =>
-  ({
-    aside: path.join(
-      home,
-      ".idlebiz-run",
-      createHash("sha256").update(root).digest("hex").slice(0, 8),
-    ),
-    inSave: path.join(root, ".run"),
-  }) satisfies SocketDirs;
+export const socketDirs = (root: string, home: string): SocketDirs => ({
+  aside: path.join(
+    home,
+    ".idlebiz-run",
+    createHash("sha256").update(root).digest("hex").slice(0, 8),
+  ),
+  inSave: path.join(root, ".run"),
+});
 
 /** The path of the socket `id` for the save at `root`: the first of `socketDirs` short enough for it. */
 export const runSocketPath = (root: string, home: string, id: string) => {
@@ -69,7 +68,7 @@ const respond = (res: ServerResponse, status: number, payload: ToolAnswer) => {
   res.end(body);
 };
 
-const readJsonBody = async (req: IncomingMessage) => {
+const readJsonBody = async (req: IncomingMessage): Promise<JsonValue> => {
   const chunks: Buffer[] = [];
   let size = 0;
 
@@ -89,7 +88,7 @@ const readJsonBody = async (req: IncomingMessage) => {
   }
 
   if (chunks.length === 0) {
-    return {} satisfies JsonValue;
+    return {};
   }
 
   try {
@@ -187,7 +186,7 @@ export class ControlPlane {
   }
 
   /** Opens a run's socket, made by main, readable and writable by the founder's user alone. */
-  async registerRun(caller: ToolCaller) {
+  async registerRun(caller: ToolCaller): Promise<RunHandle> {
     if (!this.started) {
       throw new Error("control plane not started");
     }
@@ -214,7 +213,7 @@ export class ControlPlane {
         this.close(socket, server);
       },
       socket,
-    } satisfies RunHandle;
+    };
   }
 
   private close(socket: string, server: Server) {

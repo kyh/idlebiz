@@ -32,7 +32,7 @@ export const requireProduct = (id: string) => {
   return p;
 };
 
-export const listProducts = () => [...current().products] satisfies Product[];
+export const listProducts = (): Product[] => [...current().products];
 
 /**
  * Whether `id` is a product of this company, live, retired or one boot could not read: a

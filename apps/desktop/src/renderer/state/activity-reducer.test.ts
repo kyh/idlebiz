@@ -11,40 +11,37 @@ import type { ActivityStep } from "./activity-reducer.ts";
 const stamp = { createdAt: 0, id: 1 };
 const inRun = { employeeId: "priya", runId: "r1", taskId: "t1" };
 
-const employee = (id: string) =>
-  ({
-    createdAt: 0,
-    deskIndex: 0,
-    id,
-    instructionsDigest: null,
-    lastRunMetrics: null,
-    lastShip: null,
-    name: id,
-    persona: "",
-    role: "engineer",
-    runner: "claude",
-    session: null,
-    spriteSeed: id,
-    status: "idle",
-    title: "Engineer",
-  }) satisfies Employee;
+const employee = (id: string): Employee => ({
+  createdAt: 0,
+  deskIndex: 0,
+  id,
+  instructionsDigest: null,
+  lastRunMetrics: null,
+  lastShip: null,
+  name: id,
+  persona: "",
+  role: "engineer",
+  runner: "claude",
+  session: null,
+  spriteSeed: id,
+  status: "idle",
+  title: "Engineer",
+});
 
-const shipped = (id: number) =>
-  ({
-    ...inRun,
-    createdAt: 0,
-    id,
-    kind: "ship",
-    message: `ship ${id}`,
-  }) satisfies Extract<ActivityEvent, { kind: "ship" }>;
+const shipped = (id: number): Extract<ActivityEvent, { kind: "ship" }> => ({
+  ...inRun,
+  createdAt: 0,
+  id,
+  kind: "ship",
+  message: `ship ${id}`,
+});
 
-const roomLine = (id: number, createdAt: number, text: string) =>
-  ({
-    createdAt,
-    from: { kind: "founder" },
-    id,
-    text,
-  }) satisfies TeamMessage;
+const roomLine = (id: number, createdAt: number, text: string): TeamMessage => ({
+  createdAt,
+  from: { kind: "founder" },
+  id,
+  text,
+});
 
 const held = { activity: [], feed: [] };
 const roster = [employee("priya"), employee("mae")];
@@ -55,13 +52,12 @@ const TASKS = [orpc.tasks.key(), orpc.employees.options.key()];
 const refetches = (step: ActivityStep, queryKey: QueryKey) =>
   step.refetch.some((filter) => partialMatchKey(queryKey, filter));
 
-const endedOn = (outcome: RunOutcome) =>
-  ({
-    ...stamp,
-    ...inRun,
-    kind: "run.end",
-    payload: { costUsd: 0, outcome, settled: "queued", summary: "" },
-  }) satisfies ActivityEvent;
+const endedOn = (outcome: RunOutcome): ActivityEvent => ({
+  ...stamp,
+  ...inRun,
+  kind: "run.end",
+  payload: { costUsd: 0, outcome, settled: "queued", summary: "" },
+});
 
 describe("reduceActivity", () => {
   it("raises an ask in the inbox the moment the office shows it", () => {

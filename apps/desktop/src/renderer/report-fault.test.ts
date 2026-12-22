@@ -29,7 +29,7 @@ const fakeMain = () => {
     },
   });
 
-  const api = async (url: string, init: RequestInit) => {
+  const api = async (url: string, init: RequestInit): Promise<Response> => {
     if (down) {
       throw new TypeError("Load failed");
     }
@@ -42,7 +42,7 @@ const fakeMain = () => {
       },
     );
 
-    return (response ?? new Response(null, { status: 404 })) satisfies Response;
+    return response ?? new Response(null, { status: 404 });
   };
 
   return {

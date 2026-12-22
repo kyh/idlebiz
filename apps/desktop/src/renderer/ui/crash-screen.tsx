@@ -12,8 +12,8 @@ export class CrashScreen extends Component<{ children: ReactNode }, Crashed> {
     this.state = { error: null };
   }
 
-  static getDerivedStateFromError(cause: unknown) {
-    return { error: errorMessage(cause) } satisfies Crashed;
+  static getDerivedStateFromError(cause: unknown): Crashed {
+    return { error: errorMessage(cause) };
   }
 
   override render() {

@@ -30,26 +30,26 @@ export const bootOf = ({
   hasCompany: boolean;
   /** Null until main's CLI probe answers. */
   authed: boolean | null;
-}) => {
+}): Boot => {
   const issues = saveIssues.filter((issue) => issue.kind === "company");
 
   if (issues.length > 0) {
-    return { issues, kind: "unreadable" } satisfies Boot;
+    return { issues, kind: "unreadable" };
   }
 
   if (!booted) {
-    return (
-      bootFailure === null ? { kind: "loading" } : { kind: "unreachable", message: bootFailure }
-    ) satisfies Boot;
+    return bootFailure === null
+      ? { kind: "loading" }
+      : { kind: "unreachable", message: bootFailure };
   }
 
   if (!hasCompany) {
-    return { kind: "onboarding" } satisfies Boot;
+    return { kind: "onboarding" };
   }
 
   if (authed === null) {
-    return { kind: "loading" } satisfies Boot;
+    return { kind: "loading" };
   }
 
-  return (authed ? { kind: "office" } : { kind: "signed-out" }) satisfies Boot;
+  return authed ? { kind: "office" } : { kind: "signed-out" };
 };

@@ -62,23 +62,21 @@ const USAGE_LIMIT_PATTERNS = [
 ];
 
 /** What the agent's own `text` tells of: an overload, a usage limit, or neither. */
-export const classOfText = (text: string) => {
+export const classOfText = (text: string): FailureClass => {
   if (OVERLOAD_PATTERNS.some((p) => p.test(text))) {
-    return "overloaded" satisfies FailureClass;
+    return "overloaded";
   }
 
-  return (
-    USAGE_LIMIT_PATTERNS.some((p) => p.test(text)) ? "usage-limit" : "other"
-  ) satisfies FailureClass;
+  return USAGE_LIMIT_PATTERNS.some((p) => p.test(text)) ? "usage-limit" : "other";
 };
 
 /**
  * What an agent's rejection of a prompt says of its runner: ACP's sign-in code, else claude's
  * `errorKind`, else, where that names nothing of the runner, the agent's own message.
  */
-export const classOfRequestError = (error: RequestError) => {
+export const classOfRequestError = (error: RequestError): FailureClass => {
   if (error.code === AUTH_REQUIRED) {
-    return "auth" satisfies FailureClass;
+    return "auth";
   }
 
   const data = ClaudeErrorData.safeParse(error.data);
@@ -102,16 +100,16 @@ export interface TypedFailure {
  * error it cannot place, which it did not retry, and resting on one of those would retry a
  * deterministic fault forever.
  */
-export const classOfTypedFailure = ({ actions, category, text }: TypedFailure) => {
+export const classOfTypedFailure = ({ actions, category, text }: TypedFailure): FailureClass => {
   if (category === "access" && actions.includes("login")) {
-    return "auth" satisfies FailureClass;
+    return "auth";
   }
 
   if (category === "limit") {
-    return (actions.includes("new_session") ? "context" : "usage-limit") satisfies FailureClass;
+    return actions.includes("new_session") ? "context" : "usage-limit";
   }
 
-  return (category === "service" ? classOfText(text) : "other") satisfies FailureClass;
+  return category === "service" ? classOfText(text) : "other";
 };
 
 const ClaudeRateLimitMeta = z.object({

@@ -7,29 +7,27 @@ const unasked = (): never => {
 
 type Keep = (name: string, value: string | null) => Promise<void>;
 
-const hostKeeping = (keep: Keep) =>
-  ({
-    checkUpdate: unasked,
-    copyText: unasked,
-    installUpdate: unasked,
-    keepAwake: unasked,
-    loginItem: unasked,
-    messageBox: unasked,
-    notify: unasked,
-    open: unasked,
-    relaunch: unasked,
-    tray: unasked,
-    vaultDelete: (name) => keep(name, null),
-    vaultSet: (name, value) => keep(name, value),
-  }) satisfies Host;
+const hostKeeping = (keep: Keep): Host => ({
+  checkUpdate: unasked,
+  copyText: unasked,
+  installUpdate: unasked,
+  keepAwake: unasked,
+  loginItem: unasked,
+  messageBox: unasked,
+  notify: unasked,
+  open: unasked,
+  relaunch: unasked,
+  tray: unasked,
+  vaultDelete: (name) => keep(name, null),
+  vaultSet: (name, value) => keep(name, value),
+});
 
-const launchOf = (packaged: boolean, vault: Launch["vault"]) =>
-  ({
-    openedAtLogin: false,
-    packaged,
-    pageDevUrl: null,
-    vault,
-  }) satisfies Launch;
+const launchOf = (packaged: boolean, vault: Launch["vault"]): Launch => ({
+  openedAtLogin: false,
+  packaged,
+  pageDevUrl: null,
+  vault,
+});
 
 interface StandInKeychain {
   /** False when it would not list IdleBiz's items at all. */

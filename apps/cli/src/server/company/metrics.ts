@@ -9,8 +9,6 @@ import type { Product } from "@repo/domain/domain";
 import type { JsonValue } from "@repo/domain/json";
 import { webAnalyticsVisitors } from "../vercel/projects.ts";
 
-export const PULSE_MS = 30_000;
-
 interface RealSnapshot {
   users: number | null;
   revenue: number | null;
@@ -102,7 +100,7 @@ const keptBy = (revenue: Revenue, betId: string, until: number) =>
 export const sumCharges = async (
   fetchPage: (after: string | null) => Promise<JsonValue>,
   countTest: boolean,
-) => {
+): Promise<Revenue | null> => {
   let cents = 0;
   const byProduct = new Map<string, number>();
   const byBet = new Map<string, KeptCharge[]>();
@@ -132,7 +130,7 @@ export const sumCharges = async (
     after = page.data.has_more ? (page.data.data.at(-1)?.id ?? null) : null;
 
     if (after === null) {
-      return { byBet, byProduct, total: cents / 100 } satisfies Revenue | null;
+      return { byBet, byProduct, total: cents / 100 };
     }
   }
 
@@ -182,11 +180,11 @@ export const measureRefusal = (bet: Bet, product: Product | null) => {
     const key = stripeCredential();
 
     if (key === null) {
-      return 'No source reads revenue yet — request_integration "stripe" for the founder to add the Stripe key IdleBiz charges with in the Budget panel. Then measure_bet again.';
+      return 'No source reads revenue yet — request_integration "stripe" for the founder to add the Stripe key IdleBiz charges with in the Setup window. Then measure_bet again.';
     }
 
     return countsNoMoney(key)
-      ? 'Stripe is in test mode — no charge counts. Ask the founder to swap the Stripe key IdleBiz charges with for a live one in the Budget panel (request_integration "stripe"), then measure_bet again.'
+      ? 'Stripe is in test mode — no charge counts. Ask the founder to swap the Stripe key IdleBiz charges with for a live one in the Setup window (request_integration "stripe"), then measure_bet again.'
       : null;
   }
 
@@ -216,25 +214,23 @@ const settled = <T>(read: PromiseSettledResult<T | null>) =>
 const refusedRead = (read: PromiseSettledResult<unknown>) =>
   read.status === "rejected" && read.reason instanceof HttpError && read.reason.refused;
 
-const answerOf = (reads: readonly PromiseSettledResult<unknown>[]) => {
+const answerOf = (reads: readonly PromiseSettledResult<unknown>[]): StripeAnswer => {
   if (reads.some(refusedRead)) {
-    return "refused" satisfies StripeAnswer;
+    return "refused";
   }
 
-  return (
-    reads.some((read) => read.status === "fulfilled") ? "accepted" : "unanswered"
-  ) satisfies StripeAnswer;
+  return reads.some((read) => read.status === "fulfilled") ? "accepted" : "unanswered";
 };
 
 const stripeSnapshot = async (
   key: string | null,
   since: number | null,
   closes: readonly number[],
-) => {
+): Promise<StripeSnapshot> => {
   const now = Date.now();
 
   if (key === null) {
-    return { answer: "unanswered", at: now, bets: null, charges: null } satisfies StripeSnapshot;
+    return { answer: "unanswered", at: now, bets: null, charges: null };
   }
 
   const countTest = countsTestMoney();
@@ -277,7 +273,10 @@ const stripeSnapshot = async (
   return snapshot;
 };
 
-const productVisitors = async (products: readonly Product[], token: string | null) => {
+const productVisitors = async (
+  products: readonly Product[],
+  token: string | null,
+): Promise<{ each: Map<string, number | null>; total: number | null }> => {
   const bound = products.flatMap(({ id, vercel }) => (vercel ? [{ id, vercel }] : []));
 
   const counts = await Promise.all(
@@ -293,7 +292,7 @@ const productVisitors = async (products: readonly Product[], token: string | nul
     each,
     total:
       known.length > 0 && known.length === counts.length ? known.reduce((a, b) => a + b, 0) : null,
-  } satisfies { each: Map<string, number | null>; total: number | null };
+  };
 };
 
 const betReading = async (
@@ -302,14 +301,14 @@ const betReading = async (
   stripe: StripeSnapshot,
   vercelToken: string | null,
   now: number,
-) => {
+): Promise<BetRead> => {
   const closes = bet.state.kind === "measuring" ? bet.state.until : Infinity;
 
   if (bet.claim.metric === "revenue") {
     return {
       at: stripe.at,
       reading: stripe.bets ? keptBy(stripe.bets, bet.id, closes) : null,
-    } satisfies BetRead;
+    };
   }
 
   const deploy = products.find((p) => p.id === bet.productId)?.vercel;
@@ -323,7 +322,7 @@ const betReading = async (
             under: bet.claim.landingPath,
           })
         : null,
-  } satisfies BetRead;
+  };
 };
 
 const revenueSince = (bets: readonly Bet[]) => {
@@ -342,7 +341,7 @@ export const fetchRealMetrics = async (
   key: string | null,
   products: readonly Product[],
   bets: readonly Bet[],
-) => {
+): Promise<RealSnapshot> => {
   const now = Date.now();
   const vercelToken = getSecret(VERCEL_TOKEN);
 
@@ -354,13 +353,10 @@ export const fetchRealMetrics = async (
   const { charges } = stripe;
 
   const readings = await Promise.all(
-    bets.map(
-      async (bet) =>
-        [bet.id, await betReading(bet, products, stripe, vercelToken, now)] satisfies [
-          string,
-          BetRead,
-        ],
-    ),
+    bets.map(async (bet): Promise<[string, BetRead]> => [
+      bet.id,
+      await betReading(bet, products, stripe, vercelToken, now),
+    ]),
   );
 
   return {
@@ -372,5 +368,5 @@ export const fetchRealMetrics = async (
     revenue: charges?.total ?? null,
     stripe: key === null ? null : stripe.answer,
     users: vercel.total,
-  } satisfies RealSnapshot;
+  };
 };

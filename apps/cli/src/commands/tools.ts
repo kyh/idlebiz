@@ -43,7 +43,7 @@ interface ControlPlane {
   token: string;
 }
 
-const controlPlaneOf = (env: NodeJS.ProcessEnv) => {
+const controlPlaneOf = (env: NodeJS.ProcessEnv): ControlPlane => {
   const { IDLEBIZ_API_SOCKET: socket = "", IDLEBIZ_RUN_TOKEN: token = "" } = env;
 
   if (socket === "" || token === "") {
@@ -56,7 +56,7 @@ const controlPlaneOf = (env: NodeJS.ProcessEnv) => {
     throw new Error("IDLEBIZ_API_SOCKET must be the socket the run was handed");
   }
 
-  return { socket, token } satisfies ControlPlane;
+  return { socket, token };
 };
 
 /** Where a call reads what it is handed: the run's env, and stdin for `-`. */
@@ -90,7 +90,12 @@ interface Reply {
   body: string;
 }
 
-const send = async (socket: string, name: ToolName, token: string, body: string) => {
+const send = async (
+  socket: string,
+  name: ToolName,
+  token: string,
+  body: string,
+): Promise<Reply> => {
   // oxlint-disable-next-line promise/avoid-new -- wraps a callback API
   const res = await new Promise<IncomingMessage>((resolve, reject) => {
     const req = request(
@@ -108,10 +113,10 @@ const send = async (socket: string, name: ToolName, token: string, body: string)
     req.end(body);
   });
 
-  return { body: await text(res), status: res.statusCode ?? 0 } satisfies Reply;
+  return { body: await text(res), status: res.statusCode ?? 0 };
 };
 
-const answerOf = ({ body, status }: Reply) => {
+const answerOf = ({ body, status }: Reply): ToolOutcome => {
   let parsed: ToolAnswer;
 
   try {
@@ -126,7 +131,7 @@ const answerOf = ({ body, status }: Reply) => {
     throw new Error(parsed.error);
   }
 
-  return { kind: parsed.kind, text: parsed.text } satisfies ToolOutcome;
+  return { kind: parsed.kind, text: parsed.text };
 };
 
 /** Calls `name` with `argument`, answering how the call ended and the server's prose. */

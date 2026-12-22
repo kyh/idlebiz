@@ -43,23 +43,22 @@ export interface FoundingHire {
 
 type EmployeeInput = FoundingHire & { deskIndex: number };
 
-export const employeeRecord = (input: EmployeeInput, id: string) =>
-  ({
-    createdAt: Date.now(),
-    deskIndex: input.deskIndex,
-    id,
-    instructionsDigest: null,
-    lastRunMetrics: null,
-    lastShip: null,
-    name: input.name,
-    persona: input.persona,
-    role: input.role,
-    runner: input.runner,
-    session: null,
-    spriteSeed: input.spriteSeed,
-    status: "idle",
-    title: input.title,
-  }) satisfies Employee;
+export const employeeRecord = (input: EmployeeInput, id: string): Employee => ({
+  createdAt: Date.now(),
+  deskIndex: input.deskIndex,
+  id,
+  instructionsDigest: null,
+  lastRunMetrics: null,
+  lastShip: null,
+  name: input.name,
+  persona: input.persona,
+  role: input.role,
+  runner: input.runner,
+  session: null,
+  spriteSeed: input.spriteSeed,
+  status: "idle",
+  title: input.title,
+});
 
 export const createEmployee = (hire: EmployeeInput) => {
   const { company, employees: list } = current();
@@ -97,7 +96,7 @@ export const employeeInstructions = (employeeId: string) => {
   return employeeBody(e, company, products);
 };
 
-export const listEmployees = () => [...current().employees] satisfies Employee[];
+export const listEmployees = (): Employee[] => [...current().employees];
 
 /** A run started or settled. Memory only: a fresh boot has no live runs, so disk would only lie. */
 export const setEmployeeStatus = (id: string, status: Employee["status"]) => {
@@ -139,27 +138,24 @@ export const listShippedTasks = () => shippedOf(current()).toSorted(newestFirst)
 
 const RELEASED = " was released";
 
-const rehomed = (t: Task, leaverName: string, lead: string | null, now: number) => {
-  const dropped = () =>
-    ({
-      ...t,
-      ...entering({ kind: "dropped", reason: `${leaverName}${RELEASED}` }, now),
-    }) satisfies Task;
+const rehomed = (t: Task, leaverName: string, lead: string | null, now: number): Task | null => {
+  const dropped = (): Task => ({
+    ...t,
+    ...entering({ kind: "dropped", reason: `${leaverName}${RELEASED}` }, now),
+  });
 
   switch (t.state.kind) {
     case "todo":
     case "queued": {
-      return (
-        t.betId !== null && t.answers !== null ? { ...t, assigneeId: lead } : dropped()
-      ) satisfies Task | null;
+      return t.betId !== null && t.answers !== null ? { ...t, assigneeId: lead } : dropped();
     }
 
     case "blocked": {
-      return (t.betId === null ? dropped() : { ...t, assigneeId: lead }) satisfies Task | null;
+      return t.betId === null ? dropped() : { ...t, assigneeId: lead };
     }
 
     case "dead": {
-      return { ...t, assigneeId: lead } satisfies Task | null;
+      return { ...t, assigneeId: lead };
     }
 
     case "running":
@@ -211,7 +207,9 @@ export const handOver = (active: ActiveCompany, leaverId: string, leaverName: st
 };
 
 /** Archive the employee package and hand their open work on, as `handOver` counts it. The lead stays. */
-export const archiveEmployee = (employeeId: string) => {
+export const archiveEmployee = (
+  employeeId: string,
+): ({ employee: Employee } & HandedOver) | null => {
   const emp = getEmployee(employeeId);
 
   if (!emp) {
@@ -231,22 +229,19 @@ export const archiveEmployee = (employeeId: string) => {
     active.employees.splice(idx, 1);
   }
 
-  return { employee: emp, ...handOver(active, employeeId, emp.name) } satisfies
-    | ({ employee: Employee } & HandedOver)
-    | null;
+  return { employee: emp, ...handOver(active, employeeId, emp.name) };
 };
 
 export const newProduct = (
   id: string,
   named: Pick<Product, "createdAt" | "description" | "name">,
-) =>
-  ({
-    ...named,
-    id,
-    lastShipAt: null,
-    revenueUsd: null,
-    ships: 0,
-    users: null,
-    vercel: null,
-    workspaceDir: productWorkspace(id),
-  }) satisfies Product;
+): Product => ({
+  ...named,
+  id,
+  lastShipAt: null,
+  revenueUsd: null,
+  ships: 0,
+  users: null,
+  vercel: null,
+  workspaceDir: productWorkspace(id),
+});

@@ -23,12 +23,12 @@ const withLine = (attempt: Attempt | null, line: string) => [
   line,
 ];
 
-const probed = (authed: boolean | null) => {
+const probed = (authed: boolean | null): Auth => {
   if (authed === null) {
-    return { phase: "checking" } satisfies Auth;
+    return { phase: "checking" };
   }
 
-  return (authed ? { lines: [], phase: "signed-in" } : { phase: "signed-out" }) satisfies Auth;
+  return authed ? { lines: [], phase: "signed-in" } : { phase: "signed-out" };
 };
 
 type AttemptEvent = { type: "start" } | AuthFlowEvent;
@@ -38,32 +38,32 @@ type AttemptEvent = { type: "start" } | AuthFlowEvent;
  * line: another runner may be what signed in while the one the founder is signing in to failed,
  * and its last line says how to finish it.
  */
-export const nextAttempt = (attempt: Attempt | null, e: AttemptEvent) => {
+export const nextAttempt = (attempt: Attempt | null, e: AttemptEvent): Attempt => {
   switch (e.type) {
     case "start": {
-      return { lines: [], phase: "logging-in" } satisfies Attempt;
+      return { lines: [], phase: "logging-in" };
     }
 
     case "url": {
       return {
         lines: withLine(attempt, "Your browser opened — authorize there, then come back."),
         phase: "logging-in",
-      } satisfies Attempt;
+      };
     }
 
     case "progress": {
-      return { lines: withLine(attempt, e.message), phase: "logging-in" } satisfies Attempt;
+      return { lines: withLine(attempt, e.message), phase: "logging-in" };
     }
 
     case "done": {
-      return { lines: attempt?.lines ?? [], phase: "signed-in" } satisfies Attempt;
+      return { lines: attempt?.lines ?? [], phase: "signed-in" };
     }
 
     case "error": {
       return {
         lines: withLine(attempt, `Hmm — ${e.message}`),
         phase: "login-failed",
-      } satisfies Attempt;
+      };
     }
 
     default: {
@@ -73,10 +73,10 @@ export const nextAttempt = (attempt: Attempt | null, e: AttemptEvent) => {
 };
 
 /** A login main never started: the ask itself failed, so no event will ever say how it went. */
-export const withStart = (auth: Auth, start: Submission) =>
-  (start.kind === "failed" && auth.phase === "logging-in" && auth.lines.length === 0
+export const withStart = (auth: Auth, start: Submission): Auth =>
+  start.kind === "failed" && auth.phase === "logging-in" && auth.lines.length === 0
     ? { lines: [`Hmm — ${start.message}`], phase: "login-failed" }
-    : auth) satisfies Auth;
+    : auth;
 
 /** Main's CLI probe until a login starts here, then that login's progress. */
 export const useAuthFlow = (onSignedIn?: () => void) => {

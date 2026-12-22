@@ -69,7 +69,7 @@ interface Notary {
 const NOTARY_KEYS = path.join(homedir(), ".appstoreconnect", "private_keys");
 const ENV_NAMES = new Set(["APPLE_API_ISSUER", "APPLE_API_KEY"]);
 
-const notaryOf = () => {
+const notaryOf = (): Notary | null => {
   if (!existsSync(envFile)) {
     return null;
   }
@@ -107,7 +107,7 @@ const notaryOf = () => {
     );
   }
 
-  return { issuer, keyId, keyPath } satisfies Notary | null;
+  return { issuer, keyId, keyPath };
 };
 
 const listedIdentities = () =>

@@ -118,7 +118,7 @@ export const retryTask = async (task: Task) => {
 };
 
 /** A store of its own over `answers`, `events` and `reportFault`; the window's is the one below. */
-export const createStore = ({ answers: cache, events, reportFault: report }: StoreDeps) => {
+export const createStore = ({ answers: cache, events, reportFault: report }: StoreDeps): Store => {
   const { held, patchAnswer, queryClient, read, setAnswer, warm } = cache;
   const { hearMain, listen } = events;
 
@@ -140,10 +140,10 @@ export const createStore = ({ answers: cache, events, reportFault: report }: Sto
     }
   };
 
-  const subscribe = (l: () => void) => {
+  const subscribe = (l: () => void): (() => void) => {
     listeners.add(l);
 
-    return (() => listeners.delete(l)) satisfies () => void;
+    return () => listeners.delete(l);
   };
 
   const useStore = <T>(selector: (s: State) => T) => {
@@ -338,13 +338,13 @@ export const createStore = ({ answers: cache, events, reportFault: report }: Sto
   let applying = 0;
   let onApplied: (() => void)[] = [];
 
-  const allApplied = () =>
-    (applying === 0
+  const allApplied = (): Promise<void> =>
+    applying === 0
       ? Promise.resolve()
       : // oxlint-disable-next-line promise/avoid-new -- settled by the last event still being applied
         new Promise((resolve) => {
           onApplied.push(resolve);
-        })) satisfies Promise<void>;
+        });
 
   const onActivityInBackground = async (e: ActivityEvent) => {
     applying += 1;
@@ -449,7 +449,7 @@ export const createStore = ({ answers: cache, events, reportFault: report }: Sto
     setTalkingTo,
     useFeed,
     useStore,
-  } satisfies Store;
+  };
 };
 
 export const {

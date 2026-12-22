@@ -59,7 +59,7 @@ const PAGE_SIZE = 100;
 export const CHECKOUT_READ_LIMIT = MAX_PAGES * PAGE_SIZE;
 
 /** Sessions created after `createdAfter` (seconds), with their line items. */
-export const readCheckouts = async (key: string, createdAfter: number) => {
+export const readCheckouts = async (key: string, createdAfter: number): Promise<CheckoutsRead> => {
   const read = await answeringStripe("checkouts", async () => {
     const sessions: CheckoutSession[] = [];
     let after: string | null = null;
@@ -86,14 +86,12 @@ export const readCheckouts = async (key: string, createdAfter: number) => {
   });
 
   if (read.kind === "ok") {
-    return { kind: "read", ...read.value } satisfies CheckoutsRead;
+    return { kind: "read", ...read.value };
   }
 
-  return (
-    read.kind === "refused"
-      ? { kind: "refused", reason: read.reason }
-      : { kind: "failed", reason: read.reason }
-  ) satisfies CheckoutsRead;
+  return read.kind === "refused"
+    ? { kind: "refused", reason: read.reason }
+    : { kind: "failed", reason: read.reason };
 };
 
 const ChargesSchema = z.object({
@@ -121,7 +119,10 @@ export type PaymentStanding =
   | { kind: "unread"; reason: string };
 
 /** Read the charges of `paymentIntent`, with the Read on Charges grant selling a print needs. */
-export const readPaymentStanding = async (key: string, paymentIntent: string) => {
+export const readPaymentStanding = async (
+  key: string,
+  paymentIntent: string,
+): Promise<PaymentStanding> => {
   const read = await answeringStripe("charges", async () =>
     ChargesSchema.parse(
       await stripeGet(
@@ -132,24 +133,22 @@ export const readPaymentStanding = async (key: string, paymentIntent: string) =>
   );
 
   if (read.kind === "refused") {
-    return { kind: "refused", reason: read.reason } satisfies PaymentStanding;
+    return { kind: "refused", reason: read.reason };
   }
 
   if (read.kind !== "ok") {
-    return { kind: "unread", reason: read.reason } satisfies PaymentStanding;
+    return { kind: "unread", reason: read.reason };
   }
 
   const { data } = read.value;
 
   if (data.some((charge) => charge.amount_refunded > 0 || charge.disputed)) {
-    return { kind: "taken" } satisfies PaymentStanding;
+    return { kind: "taken" };
   }
 
   const paid = data.find((charge) => charge.paid);
 
-  return (
-    paid === undefined
-      ? { kind: "unread", reason: "Stripe lists no paid charge for it" }
-      : { kind: "kept", method: paid.payment_method_details?.type ?? null }
-  ) satisfies PaymentStanding;
+  return paid === undefined
+    ? { kind: "unread", reason: "Stripe lists no paid charge for it" }
+    : { kind: "kept", method: paid.payment_method_details?.type ?? null };
 };

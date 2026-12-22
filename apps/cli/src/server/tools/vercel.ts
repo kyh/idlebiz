@@ -4,7 +4,7 @@ import { formatUsd } from "@repo/domain/format";
 import type { DnsRecord, DomainOffer } from "../vercel/domains.ts";
 import { unshippableIn } from "../vercel/deploy.ts";
 import type { DeployTarget } from "../vercel/deploy.ts";
-import { publicPrefixOf, publicValueRefusal } from "../company/env-name.ts";
+import { publicPrefixOf, publicValueRefusal } from "../vercel/env-name.ts";
 import { RefusalError } from "../refusal.ts";
 import { NEON_API_KEY, VERCEL_TOKEN } from "../vault/names.ts";
 import { getSecret, heldKeyIn, heldKeys } from "../vault/vault.ts";
@@ -309,7 +309,7 @@ export const VERCEL_TOOLS = {
         ctx,
         "neon",
         `to give ${product.name} a Postgres database`,
-        "IdleBiz has no Neon key: the founder has a Neon card waiting that takes them to the Budget panel to add one. Continue with what you can — this task resumes automatically once it is saved.",
+        "IdleBiz has no Neon key: the founder has a Neon card waiting that takes them to the Setup window to add one. Continue with what you can — this task resumes automatically once it is saved.",
         "IdleBiz has no Neon key.",
       );
 

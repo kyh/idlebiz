@@ -38,13 +38,12 @@ export interface CharacterAnims {
   readonly sit: Readonly<Record<SitSide, string>>;
 }
 
-export const characterAnims = (key: string) =>
-  ({
-    sit: { left: `${key}-sit-left`, right: `${key}-sit-right` },
-    walk: {
-      down: `${key}-walk-down`,
-      left: `${key}-walk-left`,
-      right: `${key}-walk-right`,
-      up: `${key}-walk-up`,
-    },
-  }) satisfies CharacterAnims;
+export const characterAnims = (key: string): CharacterAnims => ({
+  sit: { left: `${key}-sit-left`, right: `${key}-sit-right` },
+  walk: {
+    down: `${key}-walk-down`,
+    left: `${key}-walk-left`,
+    right: `${key}-walk-right`,
+    up: `${key}-walk-up`,
+  },
+});

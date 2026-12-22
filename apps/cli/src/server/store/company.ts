@@ -62,9 +62,9 @@ const writeGrants = (grants: Grant[]) => {
   active.grants = grants;
 };
 
-export const readGrants = () => {
+export const readGrants = (): Grant[] => {
   try {
-    return (readJsonFileForUpdate(approvalsFile(), GrantsSchema) ?? []) satisfies Grant[];
+    return readJsonFileForUpdate(approvalsFile(), GrantsSchema) ?? [];
   } catch (error) {
     skip("approvals", approvalsFile(), error);
 
@@ -171,17 +171,16 @@ export const setRealMetrics = (snapshot: MetricsSnapshot) => {
   return Object.keys(patch).length === 0 ? co : patchCompany(patch);
 };
 
-export const routineRecord = (input: RoutineDefinition, id: string) =>
-  ({
-    id,
-    instruction: input.instruction,
-    intervalHours: input.intervalHours,
-    lastRunAt: null,
-    name: input.name,
-    role: input.role,
-  }) satisfies Routine;
+export const routineRecord = (input: RoutineDefinition, id: string): Routine => ({
+  id,
+  instruction: input.instruction,
+  intervalHours: input.intervalHours,
+  lastRunAt: null,
+  name: input.name,
+  role: input.role,
+});
 
-export const listRoutines = () => [...current().routines] satisfies Routine[];
+export const listRoutines = (): Routine[] => [...current().routines];
 
 export const markRoutineRun = (routineId: string) => {
   patchIn(current().routines, routineId, { lastRunAt: Date.now() }, saveRoutine);

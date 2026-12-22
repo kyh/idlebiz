@@ -44,27 +44,27 @@ const serializeBlockedAsk = (a: BlockedAsk) => {
   }
 };
 
-const parseBlockedAsk = (s: string, productId: string | null) => {
+const parseBlockedAsk = (s: string, productId: string | null): BlockedAsk => {
   if (!s.startsWith("[")) {
-    return { question: s, type: "question" } satisfies BlockedAsk;
+    return { question: s, type: "question" };
   }
 
   if (s.startsWith(QUESTION_ESCAPE)) {
-    return { question: s.slice(QUESTION_ESCAPE.length), type: "question" } satisfies BlockedAsk;
+    return { question: s.slice(QUESTION_ESCAPE.length), type: "question" };
   }
 
   if (s.startsWith(ACTION_PREFIX)) {
     return {
       ...ActionFieldsSchema.parse(parseJson(s.slice(ACTION_PREFIX.length))),
       type: "action",
-    } satisfies BlockedAsk;
+    };
   }
 
   const approval = /^\[approve:(?<rule>[a-z-]+)\]\s*(?<command>[\s\S]*)$/u.exec(s)?.groups;
   const rule = HOLD_RULE_IDS.find((id) => id === approval?.rule);
 
   if (rule !== undefined && approval?.command !== undefined) {
-    return { command: approval.command.trim(), rule, type: "approval" } satisfies BlockedAsk;
+    return { command: approval.command.trim(), rule, type: "approval" };
   }
 
   const connect = /^\[connect:(?<kind>[a-z-]+)\]\s*(?<reason>[\s\S]*)$/u.exec(s)?.groups;
@@ -79,7 +79,7 @@ const parseBlockedAsk = (s: string, productId: string | null) => {
     productId,
     reason: connect.reason.trim(),
     type: "integration",
-  } satisfies BlockedAsk;
+  };
 };
 
 const TaskFieldsSchema = z.object({
@@ -187,20 +187,18 @@ const statusFields = (st: TaskState) => {
   }
 };
 
-const provenanceFields = (t: Task) =>
-  (t.origin === "order"
+const provenanceFields = (t: Task): z.input<typeof TaskProvenanceSchema> =>
+  t.origin === "order"
     ? { origin: t.origin, subject: JSON.stringify(t.subject) }
-    : { origin: t.origin }) satisfies z.input<typeof TaskProvenanceSchema>;
+    : { origin: t.origin };
 
-const taskProvenance = (m: z.output<typeof TaskProvenanceSchema>) =>
-  (m.origin === "order"
-    ? { origin: m.origin, subject: m.subject }
-    : { origin: m.origin }) satisfies TaskProvenance;
+const taskProvenance = (m: z.output<typeof TaskProvenanceSchema>): TaskProvenance =>
+  m.origin === "order" ? { origin: m.origin, subject: m.subject } : { origin: m.origin };
 
-const taskState = (m: z.output<typeof TaskStatusSchema>) => {
+const taskState = (m: z.output<typeof TaskStatusSchema>): TaskState => {
   switch (m.status) {
     case "todo": {
-      return { kind: "todo" } satisfies TaskState;
+      return { kind: "todo" };
     }
 
     case "queued": {
@@ -208,11 +206,11 @@ const taskState = (m: z.output<typeof TaskStatusSchema>) => {
         kind: "queued",
         lastError: m.lastError ?? null,
         nextAttemptAt: m.nextAttemptAt ?? null,
-      } satisfies TaskState;
+      };
     }
 
     case "running": {
-      return { kind: "running", runId: m.runId } satisfies TaskState;
+      return { kind: "running", runId: m.runId };
     }
 
     case "blocked": {
@@ -220,27 +218,27 @@ const taskState = (m: z.output<typeof TaskStatusSchema>) => {
         ask: parseBlockedAsk(m.blockedQuestion, m.askProduct ?? null),
         kind: "blocked",
         summary: m.summary ?? null,
-      } satisfies TaskState;
+      };
     }
 
     case "done": {
-      return { kind: "done", summary: m.summary ?? null } satisfies TaskState;
+      return { kind: "done", summary: m.summary ?? null };
     }
 
     case "superseded": {
-      return { by: m.supersededBy, kind: "superseded" } satisfies TaskState;
+      return { by: m.supersededBy, kind: "superseded" };
     }
 
     case "settled": {
-      return { kind: "settled" } satisfies TaskState;
+      return { kind: "settled" };
     }
 
     case "dropped": {
-      return { kind: "dropped", reason: m.dropReason } satisfies TaskState;
+      return { kind: "dropped", reason: m.dropReason };
     }
 
     case "dead": {
-      return { kind: "dead", lastError: m.lastError } satisfies TaskState;
+      return { kind: "dead", lastError: m.lastError };
     }
 
     default: {
@@ -249,25 +247,24 @@ const taskState = (m: z.output<typeof TaskStatusSchema>) => {
   }
 };
 
-export const taskToDoc = (t: Task) =>
-  ({
-    body: t.description ? `${t.description}\n` : "",
-    fields: { kind: "task", name: t.title, schema: PACKAGE_SCHEMA, slug: t.id },
-    metadata: {
-      answers: t.answers ?? undefined,
-      assigneeId: t.assigneeId ?? undefined,
-      attempts: t.attempts,
-      betId: t.betId ?? undefined,
-      completedAt: t.completedAt ?? undefined,
-      createdAt: t.createdAt,
-      priority: t.priority,
-      productId: t.productId ?? undefined,
-      ...statusFields(t.state),
-      ...provenanceFields(t),
-    },
-  }) satisfies z.input<typeof TaskDocSchema>;
+export const taskToDoc = (t: Task): z.input<typeof TaskDocSchema> => ({
+  body: t.description ? `${t.description}\n` : "",
+  fields: { kind: "task", name: t.title, schema: PACKAGE_SCHEMA, slug: t.id },
+  metadata: {
+    answers: t.answers ?? undefined,
+    assigneeId: t.assigneeId ?? undefined,
+    attempts: t.attempts,
+    betId: t.betId ?? undefined,
+    completedAt: t.completedAt ?? undefined,
+    createdAt: t.createdAt,
+    priority: t.priority,
+    productId: t.productId ?? undefined,
+    ...statusFields(t.state),
+    ...provenanceFields(t),
+  },
+});
 
-export const docToTask = (doc: FrontmatterDoc) => {
+export const docToTask = (doc: FrontmatterDoc): Task => {
   const { body, fields, metadata: m } = decodeDoc(TaskDocSchema, doc);
   const description = body.trim();
 
@@ -285,5 +282,5 @@ export const docToTask = (doc: FrontmatterDoc) => {
     state: taskState(m),
     title: fields.name,
     ...taskProvenance(m),
-  } satisfies Task;
+  };
 };

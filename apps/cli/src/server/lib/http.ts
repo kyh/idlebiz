@@ -25,16 +25,11 @@ export class HttpError extends Error {
   }
 }
 
-const failure = async (res: Response, url: string) => {
+const failure = async (res: Response, url: string): Promise<HttpError> => {
   try {
-    return new HttpError(
-      res.status,
-      url,
-      res.headers,
-      parseJson(await res.text()),
-    ) satisfies HttpError;
+    return new HttpError(res.status, url, res.headers, parseJson(await res.text()));
   } catch {
-    return new HttpError(res.status, url, res.headers) satisfies HttpError;
+    return new HttpError(res.status, url, res.headers);
   }
 };
 

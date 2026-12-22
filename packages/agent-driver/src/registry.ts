@@ -126,7 +126,7 @@ const claudeLoggedIn = (output: string) => {
   }
 };
 
-const claudeSession = ({ skills, teamNotes, userSettings }: SessionSetup) => {
+const claudeSession = ({ skills, teamNotes, userSettings }: SessionSetup): SessionStart => {
   const meta: NonNullable<SessionStart["meta"]> = {
     claudeCode: {
       options: {
@@ -152,10 +152,10 @@ const claudeSession = ({ skills, teamNotes, userSettings }: SessionSetup) => {
     meta.systemPrompt = { append: teamNotes };
   }
 
-  return { meta, readDirs: [] } satisfies SessionStart;
+  return { meta, readDirs: [] };
 };
 
-const codexSession = ({ skills }: SessionSetup) => ({ readDirs: [skills] }) satisfies SessionStart;
+const codexSession = ({ skills }: SessionSetup): SessionStart => ({ readDirs: [skills] });
 
 export const RUNNERS = {
   claude: {

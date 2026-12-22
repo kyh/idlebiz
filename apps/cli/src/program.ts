@@ -1,7 +1,7 @@
 import { stripVTControlCharacters } from "node:util";
 import { defineCommand, renderUsage, runCommand } from "citty";
 import type { CommandDef } from "citty";
-import { founderCommands, founderExit } from "./commands/founder.ts";
+import { founderCommands } from "./commands/founder.ts";
 import { serveCommand } from "./commands/serve.ts";
 import { TOOL_VERBS, runTool, toolCommands, toolHelp } from "./commands/tools.ts";
 import { readCliVersion } from "./paths.ts";
@@ -73,7 +73,7 @@ export const runCli = async (argv: readonly string[]) => {
 
     await runCommand(program, { rawArgs: [verb, ...rest] });
 
-    return founderExit();
+    return 0;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     process.stderr.write(forStream(`idlebiz: ${message}\n`, process.stderr));

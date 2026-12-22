@@ -11,7 +11,7 @@ import type { RunContext, Tool } from "./define.ts";
 const DAY_MS = 24 * 60 * 60_000;
 
 const NO_EMAIL =
-  "The company has no email yet: the founder has an Email card waiting that takes them to the Budget panel to set it up. Continue with what you can — this task resumes automatically once it is set up.";
+  "The company has no email yet: the founder has an Email card waiting that takes them to the Setup window to set it up. Continue with what you can — this task resumes automatically once it is set up.";
 
 const requireEmail = (ctx: RunContext, reason: string) =>
   emailCredential() ??

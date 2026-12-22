@@ -7,7 +7,7 @@ import {
 } from "@repo/domain/bets";
 import { INTEGRATION_KINDS, KillReasonSchema, ProductDraftSchema } from "@repo/domain/domain";
 import { DomainNameSchema } from "./vercel/domains.ts";
-import { EnvNameSchema } from "./company/env-name.ts";
+import { EnvNameSchema } from "./vercel/env-name.ts";
 import { formatUsd } from "@repo/domain/format";
 import type { JsonValue } from "@repo/domain/json";
 import { CATALOG_PAGE, PrintPlacementSchema } from "./stripe/link-record.ts";
@@ -318,7 +318,7 @@ export const TOOL_SPECS = {
           "name each recipient once",
         ),
     }),
-    doc: `send a plain-text email as the company, from the address the founder set up, to up to ${MAX_MAIL_RECIPIENTS} people: a customer's answer, a buyer's follow-up, one person you have a real reason to write. Replies go to the company's inbox (read_inbox) unless \`replyTo\` names another. It is mail to real people under the founder's name and domain: never a list you bought or scraped, never the same pitch to strangers, and say who you are in every first mail. The founder signs off on each mail, its recipients, subject and text exactly: the first call is held, and calling again once they answer sends it. The company sends at most ${MAX_SENDS_PER_DAY} a day.`,
+    doc: `send a plain-text email as the company, from the address the founder set up, to up to ${MAX_MAIL_RECIPIENTS} people: a customer's answer, a buyer's follow-up, one person you have a real reason to write. Replies go to the company's inbox (read_inbox) unless \`replyTo\` names another. It is mail to real people under the founder's name and domain: never a list you bought or scraped, never the same pitch to strangers, and say who you are in every first mail. The founder signs off on each mail, its recipients, subject and text exactly: the first call is held, and calling again once they answer sends it. The company sends at most ${MAX_SENDS_PER_DAY} a day, and refuses one already sent word for word within a day.`,
     example: { subject: "...", text: "...", to: ["customer@example.com"] },
     leadOnly: null,
   }),

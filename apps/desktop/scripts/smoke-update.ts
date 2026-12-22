@@ -174,18 +174,14 @@ const serverVersion = (app: string) =>
   readJson(path.join(app, "Contents", "Resources", "server", "package.json"), versionSchema)
     .version;
 
-const semver = (version: string) => {
+const semver = (version: string): [number, number, number] => {
   const parts = /^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$/u.exec(version)?.groups;
 
   if (parts?.major === undefined || parts.minor === undefined || parts.patch === undefined) {
     throw new Error(`${version} is no version such as 0.0.11`);
   }
 
-  return [Number(parts.major), Number(parts.minor), Number(parts.patch)] satisfies [
-    number,
-    number,
-    number,
-  ];
+  return [Number(parts.major), Number(parts.minor), Number(parts.patch)];
 };
 
 const newer = (one: string, other: string) => {

@@ -4,7 +4,7 @@ export const SHEET_COUNT = 20;
 const PINNED = /^employee-sheet:(?<n>\d+)$/u;
 
 /* oxlint-disable no-bitwise, unicorn/prefer-math-trunc -- FNV-1a seeding and mulberry32 are defined on wrapping int32 math */
-const makeRng = (seed: string) => {
+const makeRng = (seed: string): (() => number) => {
   let h = 2_166_136_261 >>> 0;
 
   for (let i = 0; i < seed.length; i += 1) {
@@ -15,14 +15,14 @@ const makeRng = (seed: string) => {
 
   let a = h >>> 0;
 
-  return (() => {
+  return () => {
     a |= 0;
     a = (a + 0x6d_2b_79_f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
 
     return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
-  }) satisfies () => number;
+  };
 };
 /* oxlint-enable no-bitwise, unicorn/prefer-math-trunc */
 

@@ -2,10 +2,10 @@ import { useSyncExternalStore } from "react";
 
 const query = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-const subscribe = (onStoreChange: () => void) => {
+const subscribe = (onStoreChange: () => void): (() => void) => {
   query.addEventListener("change", onStoreChange);
 
-  return (() => query.removeEventListener("change", onStoreChange)) satisfies () => void;
+  return () => query.removeEventListener("change", onStoreChange);
 };
 
 const getSnapshot = () => query.matches;

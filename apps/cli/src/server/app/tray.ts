@@ -16,7 +16,7 @@ interface OfficeStatus {
   active: boolean;
 }
 
-const officeStatus = () => {
+const officeStatus = (): OfficeStatus => {
   const company = store.getCompany();
   const working = company ? store.listEmployees().filter((e) => e.status === "working").length : 0;
 
@@ -30,7 +30,7 @@ const officeStatus = () => {
     napUntil: earliestReset(runnerPool.restingRunners(), Date.now()),
     waiting,
     working,
-  } satisfies OfficeStatus;
+  };
 };
 
 const officeLine = (s: OfficeStatus, company: NonNullable<OfficeStatus["company"]>) => {
@@ -77,26 +77,24 @@ const badge = (s: OfficeStatus, windowless: boolean) => {
   return s.active ? " ●" : "";
 };
 
-const autopilotItem = (company: NonNullable<OfficeStatus["company"]>) => {
+const autopilotItem = (company: NonNullable<OfficeStatus["company"]>): TrayItem => {
   if (company.autopilot) {
     return {
       enabled: true,
       kind: "autopilot",
       label: "Pause the office",
       on: false,
-    } satisfies TrayItem;
+    };
   }
 
-  return (
-    isOutOfBudget(company)
-      ? {
-          enabled: false,
-          kind: "autopilot",
-          label: "Out of budget — raise the cap to start",
-          on: true,
-        }
-      : { enabled: true, kind: "autopilot", label: "Start the office", on: true }
-  ) satisfies TrayItem;
+  return isOutOfBudget(company)
+    ? {
+        enabled: false,
+        kind: "autopilot",
+        label: "Out of budget — raise the cap to start",
+        on: true,
+      }
+    : { enabled: true, kind: "autopilot", label: "Start the office", on: true };
 };
 
 const nameOf = (employeeId: string) => store.getEmployee(employeeId)?.name ?? null;
@@ -128,7 +126,7 @@ const waitingItems = () => {
   const more = lines.length - shown.length;
 
   return [
-    ...shown.map((line) => ({ kind: "ask", label: `✋ ${line}` }) satisfies TrayItem),
+    ...shown.map((line): TrayItem => ({ kind: "ask", label: `✋ ${line}` })),
     ...(more > 0 ? [{ kind: "ask", label: `✋ …and ${more} more` } satisfies TrayItem] : []),
   ];
 };

@@ -63,7 +63,7 @@ export type FeedLine =
 
 export const FEED_LINES = 30;
 
-const feedLineOf = (e: ActivityEvent) => {
+const feedLineOf = (e: ActivityEvent): FeedLine | null => {
   switch (e.kind) {
     case "chat": {
       const { from, line } = e.payload;
@@ -74,7 +74,7 @@ const feedLineOf = (e: ActivityEvent) => {
         id: line,
         kind: "room",
         text: e.message,
-      } satisfies FeedLine | null;
+      };
     }
 
     case "ship":
@@ -82,7 +82,7 @@ const feedLineOf = (e: ActivityEvent) => {
     case "org.released":
     case "runner.resting":
     case "run.ask": {
-      return { event: e, kind: "news" } satisfies FeedLine | null;
+      return { event: e, kind: "news" };
     }
 
     default: {

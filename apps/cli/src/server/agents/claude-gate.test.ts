@@ -58,7 +58,7 @@ const Asked = z.object({
 
 const TURN = "CLAUDE-GATE";
 
-const standInAgent = (agent: AcpAgent) => {
+const standInAgent = (agent: AcpAgent): AcpAgent => {
   const [bin, flag = "", profile = "", ...rest] = agent.command;
   const inherited = /^(?:ANTHROPIC_|CLAUDE|CMUX_)/u;
 
@@ -70,7 +70,7 @@ const standInAgent = (agent: AcpAgent) => {
         ([name]) => name === "CLAUDE_CODE_EXECUTABLE" || !inherited.test(name),
       ),
     ),
-  } satisfies AcpAgent;
+  };
 };
 
 const asFounderAt = async <T>(home: string, make: () => Promise<T>) => {

@@ -17,12 +17,12 @@ interface Resync {
 }
 
 /** What someone is doing by main: their run, else an ask of theirs at their desk, else nothing. */
-export const activityOf = (status: EmployeeStatus, waiting: boolean) => {
+export const activityOf = (status: EmployeeStatus, waiting: boolean): State => {
   if (status === "working") {
-    return "working" satisfies State;
+    return "working";
   }
 
-  return (waiting ? "blocked" : "idle") satisfies State;
+  return waiting ? "blocked" : "idle";
 };
 
 /**
@@ -50,7 +50,7 @@ export const resyncOf = (
   office: readonly InOffice[],
   roster: readonly Employee[],
   waiting: ReadonlySet<string>,
-) => {
+): Resync => {
   const here = new Map(office.map((npc) => [npc.id, npc]));
   const staying = new Set(roster.map((emp) => emp.id));
 
@@ -67,7 +67,7 @@ export const resyncOf = (
         ? [[emp.id, state] as const]
         : [];
     }),
-  } satisfies Resync;
+  };
 };
 
 /**

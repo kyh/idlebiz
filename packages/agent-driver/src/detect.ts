@@ -43,12 +43,16 @@ const run = async ([bin, ...args]: Argv, env: Record<string, string>) => {
   }
 };
 
-const probeRunner = async (id: RunnerId, env: Record<string, string>, launch: CliLaunch) => {
+const probeRunner = async (
+  id: RunnerId,
+  env: Record<string, string>,
+  launch: CliLaunch,
+): Promise<RunnerProbe> => {
   const bin = runnerBin(id);
   const version = await run(launch(id, [bin, "--version"]), env);
 
   if (!version.ok) {
-    return { bin, id, installed: false } satisfies RunnerProbe;
+    return { bin, id, installed: false };
   }
 
   const { authProbe } = RUNNERS[id];
@@ -60,7 +64,7 @@ const probeRunner = async (id: RunnerId, env: Record<string, string>, launch: Cl
     id,
     installed: true,
     version: version.output.trim().split("\n")[0] ?? null,
-  } satisfies RunnerProbe;
+  };
 };
 
 export const probeRunners = (envOf: (id: RunnerId) => Record<string, string>, launch: CliLaunch) =>

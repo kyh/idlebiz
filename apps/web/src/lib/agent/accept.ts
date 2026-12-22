@@ -101,15 +101,15 @@ const bestMatchFor = (entries: AcceptEntry[], candidate: string) => {
  * unparseable header means "no constraint", not "nothing works", so it falls
  * back to HTML rather than erroring.
  */
-export const negotiateMediaType = (header: string | null) => {
+export const negotiateMediaType = (header: string | null): ProducedMediaType | null => {
   if (!header?.trim()) {
-    return "text/html" satisfies ProducedMediaType | null;
+    return "text/html";
   }
 
   const entries = parseAcceptHeader(header);
 
   if (entries.length === 0) {
-    return "text/html" satisfies ProducedMediaType | null;
+    return "text/html";
   }
 
   let chosen: ProducedMediaType | null = null;

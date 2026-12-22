@@ -38,7 +38,7 @@ export const EVENT_WAKES_PER_HOUR = 4;
 const HOUR_MS = 3_600_000;
 
 /** The feed with `event` waiting on the team, or as it was when the event was already heard of. */
-export const noteEvent = (feed: EventFeed, event: CompanyEvent) => {
+export const noteEvent = (feed: EventFeed, event: CompanyEvent): EventFeed => {
   if (feed.seen.includes(event.id)) {
     return feed;
   }
@@ -47,7 +47,7 @@ export const noteEvent = (feed: EventFeed, event: CompanyEvent) => {
     pending: [...feed.pending, event].slice(-PENDING_MAX),
     seen: [...feed.seen, event.id].slice(-SEEN_MAX),
     wakes: feed.wakes,
-  } satisfies EventFeed;
+  };
 };
 
 /**
@@ -69,9 +69,8 @@ export const wakeDue = (feed: EventFeed, now: number) => {
 };
 
 /** The feed once its waiting events woke the lead at `now`: nothing waits, and the wake is counted. */
-export const woken = (feed: EventFeed, now: number) =>
-  ({
-    pending: [],
-    seen: feed.seen,
-    wakes: [...feed.wakes.filter((at) => now - at < HOUR_MS), now],
-  }) satisfies EventFeed;
+export const woken = (feed: EventFeed, now: number): EventFeed => ({
+  pending: [],
+  seen: feed.seen,
+  wakes: [...feed.wakes.filter((at) => now - at < HOUR_MS), now],
+});

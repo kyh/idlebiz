@@ -7,12 +7,9 @@ import type { ChargeLink, Listing } from "./link-record.ts";
 import type { Sale } from "../orders/order.ts";
 import * as store from "../store/store.ts";
 import { taskFile } from "../paths.ts";
-import {
-  raiseOrderCard,
-  retireProduct,
-  settleOrderCard,
-  switchOffRetiredLinks,
-} from "../company/actions.ts";
+import { retireProduct } from "../company/actions.ts";
+import { raiseOrderCard, settleOrderCard } from "../orders/card.ts";
+import { switchOffRetiredLinks } from "./retired-links.ts";
 import { switchOffBeforeReset } from "./reset-links.ts";
 import { foundAcme, freshSave } from "../test-support/save.ts";
 import { fileVault, keychainVault } from "../test-support/vault.ts";
@@ -85,42 +82,40 @@ const saveKey = (key: string | null) => {
   writeFileSync(vaultFile(), JSON.stringify(key === null ? {} : { STRIPE_SECRET_KEY: key }));
 };
 
-const listingOn = (productId: string) =>
-  ({
-    betId: null,
-    costCents: 1820,
-    createdAt: 1,
-    id: "launch-tee",
-    livemode: true,
-    name: "Launch tee",
-    paymentLink: { id: TEE, state: { kind: "selling" }, url: "https://buy.stripe.com/tee" },
-    placements: [
-      {
-        fileUrl: "https://acme.vercel.app/tee.png",
-        placement: "front",
-        sha256: "a".repeat(64),
-        technique: "dtg",
-      },
-    ],
-    priceCents: 2800,
-    productId,
-    shippingCents: 799,
-    variants: [{ id: 4012, label: "Black / S" }],
-  }) satisfies Listing;
+const listingOn = (productId: string): Listing => ({
+  betId: null,
+  costCents: 1820,
+  createdAt: 1,
+  id: "launch-tee",
+  livemode: true,
+  name: "Launch tee",
+  paymentLink: { id: TEE, state: { kind: "selling" }, url: "https://buy.stripe.com/tee" },
+  placements: [
+    {
+      fileUrl: "https://acme.vercel.app/tee.png",
+      placement: "front",
+      sha256: "a".repeat(64),
+      technique: "dtg",
+    },
+  ],
+  priceCents: 2800,
+  productId,
+  shippingCents: 799,
+  variants: [{ id: 4012, label: "Black / S" }],
+});
 
-const chargeLinkOn = (productId: string, id: string, livemode = true) =>
-  ({
-    betId: null,
-    cents: 900,
-    createdAt: 2,
-    delivery: null,
-    id,
-    livemode,
-    name: livemode ? "Pro plan" : "Sandbox plan",
-    productId,
-    state: { kind: "selling" },
-    url: `https://buy.stripe.com/${id}`,
-  }) satisfies ChargeLink;
+const chargeLinkOn = (productId: string, id: string, livemode = true): ChargeLink => ({
+  betId: null,
+  cents: 900,
+  createdAt: 2,
+  delivery: null,
+  id,
+  livemode,
+  name: livemode ? "Pro plan" : "Sandbox plan",
+  productId,
+  state: { kind: "selling" },
+  url: `https://buy.stripe.com/${id}`,
+});
 
 const openShop = () => {
   foundAcme([], { businessType: "ecommerce", mission: "sell tees" });
@@ -376,34 +371,33 @@ describe("retiring a product", () => {
   });
 });
 
-const teeOrder = (productId: string, id: string, stage: Sale["stage"]) =>
-  ({
-    collectedCents: 3599,
-    costCents: null,
-    createdAt: 3,
-    email: "buyer@example.com",
-    id,
-    kind: "sale",
-    listingId: "launch-tee",
-    livemode: true,
-    paymentIntent: null,
-    printfulStatus: null,
-    productId,
-    quantity: 1,
-    recipient: {
-      address1: "1 Main St",
-      address2: null,
-      city: "Springfield",
-      countryCode: "US",
-      name: "Pat Buyer",
-      phone: null,
-      stateCode: "IL",
-      zip: "62701",
-    },
-    sessionId: `cs_${id}`,
-    stage,
-    variant: { id: 4012, label: "Black / S" },
-  }) satisfies Sale;
+const teeOrder = (productId: string, id: string, stage: Sale["stage"]): Sale => ({
+  collectedCents: 3599,
+  costCents: null,
+  createdAt: 3,
+  email: "buyer@example.com",
+  id,
+  kind: "sale",
+  listingId: "launch-tee",
+  livemode: true,
+  paymentIntent: null,
+  printfulStatus: null,
+  productId,
+  quantity: 1,
+  recipient: {
+    address1: "1 Main St",
+    address2: null,
+    city: "Springfield",
+    countryCode: "US",
+    name: "Pat Buyer",
+    phone: null,
+    stateCode: "IL",
+    zip: "62701",
+  },
+  sessionId: `cs_${id}`,
+  stage,
+  variant: { id: 4012, label: "Black / S" },
+});
 
 describe("resetting the company", () => {
   it("switches off every live link still taking money, so nothing charges once the save is gone", async () => {

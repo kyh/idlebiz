@@ -15,23 +15,26 @@ import { RefusalError } from "../refusal.ts";
  */
 export type VercelConnection = { kind: "token" } | { kind: "product"; productId: string };
 
-const saveToken = async (productId: string, token: string | undefined) => {
+const saveToken = async (
+  productId: string,
+  token: string | undefined,
+): Promise<VercelConnection> => {
   if (token === undefined) {
-    return { kind: "product", productId } satisfies VercelConnection;
+    return { kind: "product", productId };
   }
 
   const first = getSecret(VERCEL_TOKEN) === null;
   await setSecret(VERCEL_TOKEN, token);
 
-  return (first ? { kind: "token" } : { kind: "product", productId }) satisfies VercelConnection;
+  return first ? { kind: "token" } : { kind: "product", productId };
 };
 
 /** The projects `token` can see, or the saved token's when none is given. */
-export const listVercelProjects = async (token?: string) => {
+export const listVercelProjects = async (token?: string): Promise<VercelListing> => {
   const key = token ?? getSecret(VERCEL_TOKEN);
 
   if (!key) {
-    return { kind: "refused" } satisfies VercelListing;
+    return { kind: "refused" };
   }
 
   try {
@@ -45,9 +48,9 @@ export const listVercelProjects = async (token?: string) => {
       account: check.account,
       kind: "loaded",
       projects: await listProjects(key),
-    } satisfies VercelListing;
+    };
   } catch (error) {
-    return { kind: "unreachable", reason: errorMessage(error) } satisfies VercelListing;
+    return { kind: "unreachable", reason: errorMessage(error) };
   }
 };
 
@@ -67,16 +70,14 @@ export const saveVercelToken = async ({ productId, token }: z.infer<typeof saveT
   return await saveToken(productId, token);
 };
 
-export const vercelTokenStatus = () => {
+export const vercelTokenStatus = (): VercelTokenStatus => {
   const token = getSecret(VERCEL_TOKEN);
 
-  return (
-    token ? { last4: token.slice(-4), state: "set" } : { state: "unset" }
-  ) satisfies VercelTokenStatus;
+  return token ? { last4: token.slice(-4), state: "set" } : { state: "unset" };
 };
 
 /** Keep a token Vercel takes for the whole company: each product's first deploy makes its project. */
-export const saveCompanyVercelToken = async (token: string) => {
+export const saveCompanyVercelToken = async (token: string): Promise<VercelConnection> => {
   const check = await validateToken(token).catch(() => null);
 
   if (check === null) {
@@ -91,7 +92,7 @@ export const saveCompanyVercelToken = async (token: string) => {
 
   await setSecret(VERCEL_TOKEN, token);
 
-  return { kind: "token" } satisfies VercelConnection;
+  return { kind: "token" };
 };
 
 export const disconnectVercel = (productId: string) => {

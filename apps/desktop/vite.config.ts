@@ -21,27 +21,26 @@ import { launchedRoot, standInSwitch } from "./scripts/env.ts";
 
 const configDir = import.meta.dirname;
 
-const devContentSecurityPolicy = () =>
-  ({
-    apply: "serve",
-    name: "idlebiz-dev-content-security-policy",
-    transformIndexHtml: () => [
-      {
-        attrs: {
-          content: pagePolicy({ connect: [`ws://localhost:${DEV_PORT}`], meta: true }),
-          "http-equiv": "Content-Security-Policy",
-        },
-        injectTo: "head",
-        tag: "meta",
+const devContentSecurityPolicy = (): Plugin => ({
+  apply: "serve",
+  name: "idlebiz-dev-content-security-policy",
+  transformIndexHtml: () => [
+    {
+      attrs: {
+        content: pagePolicy({ connect: [`ws://localhost:${DEV_PORT}`], meta: true }),
+        "http-equiv": "Content-Security-Policy",
       },
-    ],
-  }) satisfies Plugin;
+      injectTo: "head",
+      tag: "meta",
+    },
+  ],
+});
 
 interface Watching {
   close: () => Promise<void>;
 }
 
-const watchServer = async (rebuilt: () => void) => {
+const watchServer = async (rebuilt: () => void): Promise<Watching> => {
   const watcher = await build({
     build: { watch: {} },
     configFile: path.resolve(configDir, "../cli/vite.config.ts"),
@@ -73,7 +72,7 @@ const watchServer = async (rebuilt: () => void) => {
     throw error;
   }
 
-  return { close: async () => await watcher.close() } satisfies Watching;
+  return { close: async () => await watcher.close() };
 };
 
 const STAND_IN_SWITCH = "IDLEBIZ_STAND_IN";
@@ -170,7 +169,7 @@ const startStandIn = async (
   ssr: RunnableDevEnvironment,
   root: string,
   log: (line: string) => void,
-) => {
+): Promise<StandIn> => {
   const { startStandInModel } =
     await ssr.runner.import<typeof StandInModelModule>("idlebiz/stand-in-model");
 
@@ -226,123 +225,120 @@ const startStandIn = async (
         inherit: (name) => name !== STAND_IN_SWITCH && !isProviderEnv(name),
         root,
       },
-    } satisfies StandIn;
+    };
   } catch (error) {
     await close();
     throw error;
   }
 };
 
-const devServer = (mode: string) =>
-  ({
-    apply: "serve",
-    configureServer: async (server: ViteDevServer) => {
-      const standInSave = standInRoot(mode);
-      let host: DevHost | null = null;
-      let standIn: StandIn | null = null;
+const devServer = (mode: string): Plugin => ({
+  apply: "serve",
+  configureServer: async (server: ViteDevServer) => {
+    const standInSave = standInRoot(mode);
+    let host: DevHost | null = null;
+    let standIn: StandIn | null = null;
 
-      const watching = await watchServer(() => {
-        const running = host;
+    const watching = await watchServer(() => {
+      const running = host;
 
-        if (running === null) {
-          return;
-        }
-
-        server.config.logger.info("[host] main changed: restarting it");
-        void (async () => {
-          try {
-            await running.restartMain();
-          } catch (error) {
-            server.config.logger.error(`[host] main did not start again: ${errorMessage(error)}`);
-          }
-        })();
-      });
-
-      server.httpServer?.once("close", () => {
-        void (async () => {
-          const [watchStopped, hostStopped] = await Promise.allSettled([
-            watching.close(),
-            host?.stop(),
-          ]);
-
-          if (watchStopped.status === "rejected") {
-            server.config.logger.error(
-              `[build] main's watch build could not stop: ${errorMessage(watchStopped.reason)}`,
-            );
-          }
-
-          if (hostStopped.status === "rejected") {
-            server.config.logger.error(
-              `[host] could not stop: ${errorMessage(hostStopped.reason)}`,
-            );
-          }
-
-          try {
-            await standIn?.close();
-          } catch (error) {
-            server.config.logger.error(`[stand-in] could not stop: ${errorMessage(error)}`);
-          }
-        })();
-      });
-
-      if (mode !== "browser") {
+      if (running === null) {
         return;
       }
 
-      const { ssr } = server.environments;
+      server.config.logger.info("[host] main changed: restarting it");
+      void (async () => {
+        try {
+          await running.restartMain();
+        } catch (error) {
+          server.config.logger.error(`[host] main did not start again: ${errorMessage(error)}`);
+        }
+      })();
+    });
 
-      if (!isRunnableDevEnvironment(ssr)) {
-        throw new Error("the dev server cannot run the dev host");
-      }
+    server.httpServer?.once("close", () => {
+      void (async () => {
+        const [watchStopped, hostStopped] = await Promise.allSettled([
+          watching.close(),
+          host?.stop(),
+        ]);
 
-      const { startDevHost } = await ssr.runner.import<typeof DevHostModule>("idlebiz/dev-host");
-
-      const log = (line: string) => {
-        server.config.logger.info(line);
-      };
-
-      const standing = standInSave === null ? null : await startStandIn(ssr, standInSave, log);
-      let started: DevHost;
-
-      try {
-        started = await startDevHost({
-          ...standing?.main,
-          log,
-          pageDevUrl: `http://localhost:${DEV_PORT}`,
-        });
-      } catch (error) {
-        await standing?.close();
-        throw error;
-      }
-
-      host = started;
-      standIn = standing;
-      server.middlewares.use((request, response, next) => {
-        if (request.url !== "/" || request.method !== "GET") {
-          next();
-
-          return;
+        if (watchStopped.status === "rejected") {
+          server.config.logger.error(
+            `[build] main's watch build could not stop: ${errorMessage(watchStopped.reason)}`,
+          );
         }
 
-        void (async () => {
-          try {
-            response.writeHead(303, {
-              "cache-control": "no-store",
-              location: await started.handoff(),
-            });
-            response.end();
-          } catch (error) {
-            response.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
-            response.end(`IdleBiz's main is not up yet (${errorMessage(error)}): try again.`);
-          }
-        })();
+        if (hostStopped.status === "rejected") {
+          server.config.logger.error(`[host] could not stop: ${errorMessage(hostStopped.reason)}`);
+        }
+
+        try {
+          await standIn?.close();
+        } catch (error) {
+          server.config.logger.error(`[stand-in] could not stop: ${errorMessage(error)}`);
+        }
+      })();
+    });
+
+    if (mode !== "browser") {
+      return;
+    }
+
+    const { ssr } = server.environments;
+
+    if (!isRunnableDevEnvironment(ssr)) {
+      throw new Error("the dev server cannot run the dev host");
+    }
+
+    const { startDevHost } = await ssr.runner.import<typeof DevHostModule>("idlebiz/dev-host");
+
+    const log = (line: string) => {
+      server.config.logger.info(line);
+    };
+
+    const standing = standInSave === null ? null : await startStandIn(ssr, standInSave, log);
+    let started: DevHost;
+
+    try {
+      started = await startDevHost({
+        ...standing?.main,
+        log,
+        pageDevUrl: `http://localhost:${DEV_PORT}`,
       });
-      server.httpServer?.once("listening", () => {
-        server.config.logger.info(`\n  IdleBiz in a browser: http://localhost:${DEV_PORT}/\n`);
-      });
-    },
-    name: "idlebiz-dev-server",
-  }) satisfies Plugin;
+    } catch (error) {
+      await standing?.close();
+      throw error;
+    }
+
+    host = started;
+    standIn = standing;
+    server.middlewares.use((request, response, next) => {
+      if (request.url !== "/" || request.method !== "GET") {
+        next();
+
+        return;
+      }
+
+      void (async () => {
+        try {
+          response.writeHead(303, {
+            "cache-control": "no-store",
+            location: await started.handoff(),
+          });
+          response.end();
+        } catch (error) {
+          response.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
+          response.end(`IdleBiz's main is not up yet (${errorMessage(error)}): try again.`);
+        }
+      })();
+    });
+    server.httpServer?.once("listening", () => {
+      server.config.logger.info(`\n  IdleBiz in a browser: http://localhost:${DEV_PORT}/\n`);
+    });
+  },
+  name: "idlebiz-dev-server",
+});
 
 export default defineConfig(({ mode }) => ({
   build: {

@@ -133,10 +133,10 @@ export interface AcpTurnResult {
   usage: AgentUsage;
 }
 
-const endOf = (failure: FailureClass, error: string, reported: number | null) =>
-  (failure === "usage-limit"
+const endOf = (failure: FailureClass, error: string, reported: number | null): TurnFailure =>
+  failure === "usage-limit"
     ? { class: failure, error, kind: "failed", reportedReset: liftsAt(error, reported) }
-    : { class: failure, error, kind: "failed" }) satisfies TurnFailure;
+    : { class: failure, error, kind: "failed" };
 
 const failureEnd = (meta: PromptResponse["_meta"], reported: number | null) => {
   const parsed = SessionFailureMeta.safeParse(meta);
@@ -293,14 +293,13 @@ export const runAcpTurn = (opts: AcpTurnOptions) =>
       resolve(res);
     };
 
-    const result = (end: AcpTurnEnd) =>
-      ({
-        end,
-        resumed,
-        sessionId,
-        summary: lastMessage,
-        usage: usage.total(),
-      }) satisfies AcpTurnResult;
+    const result = (end: AcpTurnEnd): AcpTurnResult => ({
+      end,
+      resumed,
+      sessionId,
+      summary: lastMessage,
+      usage: usage.total(),
+    });
 
     const failed = (error: string) => result({ class: "other", error, kind: "failed" });
 
