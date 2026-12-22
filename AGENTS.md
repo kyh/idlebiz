@@ -213,6 +213,7 @@ elsewhere in this repo wins.
 ```sh
 pnpm install
 pnpm verify        # typecheck · lint · knip · format · test · build
+pnpm smoke         # the built server, over HTTP
 pnpm dev:web       # landing page → http://localhost:3000
 pnpm dev:browser   # the office in a browser → http://localhost:31100/
 pnpm dev:desktop   # the app's own window (Electron)
@@ -243,8 +244,12 @@ gate and the CLI-free surfaces below.
 ## Verify a change end-to-end
 
 `pnpm verify` is the static gate. `.github/workflows/ci.yml` runs the same six steps on Linux for
-every push to main and every PR: keep the lists in step, and pin each action by commit SHA.
-Vercel's build of `apps/web` is a second check.
+every push to main and every PR, then `pnpm smoke`: keep the lists in step, and pin each action by
+commit SHA. Vercel's build of `apps/web` is a second check.
+
+`pnpm smoke` (`apps/cli/scripts/smoke.ts`) boots the built server on an empty temporary save and
+checks, with no browser, its page, a sign-in, `idlebiz status` and a clean stop. It starts no run,
+so it needs no CLI and works on Linux. It needs `pnpm build` first.
 
 `pnpm check:mac` runs what only a Mac can, on the owner's Mac: on a branch touching the sandbox, a
 gate, the shell or the pack, and on main before `release:publish`. It fails if `claude`, `codex`

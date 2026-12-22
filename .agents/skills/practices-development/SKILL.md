@@ -21,11 +21,18 @@ How this repo does it, and where each choice is documented. This file is a point
 
 ## What counts as proof
 
-There are three kinds of test: unit (`pnpm test`, part of `pnpm verify`), smoke (`pnpm check:mac`, on a Mac) and end-to-end (`pnpm e2e`). Each answers a different question; a PR passes the ones its change reaches. What each one runs is in its script, not here.
+There are three kinds of test, the same in every kyh repo:
+
+- **Unit** (`pnpm test`, part of `pnpm verify`): plain `node --test` on the code itself, with no app running. CI runs it.
+- **Smoke** (`pnpm smoke`): a plain Node script that calls the running app over HTTP, with no browser. CI runs it. The packaged Mac app has smokes of its own, run by hand with `pnpm check:mac`.
+- **End-to-end** (`pnpm e2e`): Playwright drives the running app in a browser and saves screenshots. It is run by hand, never in CI.
+
+Each answers a different question; a PR passes the ones its change reaches.
 
 | Practice                                                                                                                                                                                                                           | Where                                                                       | Upstream                                                                                      |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `pnpm verify` passes before every push: the static gate, whose steps CI runs on Linux.                                                                                                                                             | `package.json` `verify`, `.github/workflows/ci.yml`                         | [Turborepo: running tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks) |
+| `pnpm smoke` passes on the built server, booted on an empty save: the runtime CI gate, over HTTP with no browser.                                                                                                                  | `apps/cli/scripts/smoke.ts`, `.github/workflows/ci.yml`                     | [Node.js: fetch](https://nodejs.org/api/globals.html#fetch)                                   |
 | `pnpm check:mac` passes on the owner's Mac for a change to the sandbox, a gate, the shell or the pack, and before a release: the gate suites and the packaged smokes. Elsewhere those suites skip, so the PR says they went unrun. | `package.json` `check:mac`, `docs/packaging.md`                             | [Node.js test runner](https://nodejs.org/api/test.html)                                       |
 | A change to the landing page or the first founding screens is tested end to end with `pnpm e2e <flow>`, and the PR cites `.evidence/<flow>/`. No flow covers it: add one. It runs locally, not in CI or `verify`.                  | `scripts/e2e/`                                                              | [Playwright Library](https://playwright.dev/docs/library)                                     |
 | A flow never starts a run or a sign-in: the office is served on an empty temporary save, and past the sign-in screen founding is a real run. The office itself is driven by hand, on a Mac, on the stand-in model.                 | `scripts/e2e/flows.ts`, `AGENTS.md` (Verify)                                | [agent-browser](https://github.com/vercel-labs/agent-browser)                                 |
