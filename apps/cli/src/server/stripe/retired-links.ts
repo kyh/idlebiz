@@ -7,7 +7,7 @@ import { stopRetiredSubscriptions } from "../orders/subscribers.ts";
 import * as store from "../store/store.ts";
 import { linkVendor } from "./link-record.ts";
 import type { CompanyLink } from "./link-record.ts";
-import { keyWithheld, switchOffByHand, switchOffLink } from "./switch-off.ts";
+import { outOfReach, switchOffByHand, switchOffLink } from "./switch-off.ts";
 
 const office: Speaker = { kind: "office" };
 
@@ -93,7 +93,7 @@ const sweepRetiredLinks = async () => {
     .paymentLinks()
     .filter(
       (held) =>
-        !keyWithheld(linkVendor(held)) &&
+        !outOfReach(linkVendor(held), held.link.livemode) &&
         (held.link.state.kind === "selling" || held.link.state.kind === "retrying") &&
         store.isRetiredProduct(held.link.productId),
     );

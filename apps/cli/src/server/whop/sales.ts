@@ -17,16 +17,17 @@ const PaymentSchema = z.object({
   total: MoneySchema,
 });
 
-/** Money a buyer paid through Whop. */
+/**
+ * Money a buyer paid through Whop. `membershipId` is the access it bought, which every renewal of
+ * it names too; `paidCents` what they paid less the sales tax in it, in USD cents, 0 when it settled
+ * in another currency; and `keptCents` that less what was refunded of it.
+ */
 export interface WhopPayment {
   id: string;
-  /** The access it bought, which every renewal of it names too. */
   membershipId: string | null;
   email: string | null;
   paidAt: number;
-  /** What they paid less the sales tax in it, in USD cents; 0 when it settled in another currency. */
   paidCents: number;
-  /** `paidCents` less what was refunded of it. */
   keptCents: number;
 }
 

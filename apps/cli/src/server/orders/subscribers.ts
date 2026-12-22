@@ -8,7 +8,7 @@ import { readSubscription, subscriptionInvoices } from "../stripe/subscriptions.
 import type { PaidInvoice, SubscriptionStanding } from "../stripe/subscriptions.ts";
 import { linkVendor } from "../stripe/link-record.ts";
 import type { CompanyLink, LinkVendor } from "../stripe/link-record.ts";
-import { keyWithheld, stopRenewing, subscriptionsOn } from "../stripe/switch-off.ts";
+import { outOfReach, stopRenewing, subscriptionsOn } from "../stripe/switch-off.ts";
 import { inWhopSandbox } from "../whop/api.ts";
 import { whopCredential } from "../whop/key.ts";
 import { STRIPE_SECRET_KEY } from "../vault/names.ts";
@@ -302,7 +302,7 @@ export const stopRetiredSubscriptions = async () => {
   for (const order of due) {
     const vendor = orderVendor(order);
 
-    if (silent.has(vendor) || keyWithheld(vendor)) {
+    if (silent.has(vendor) || outOfReach(vendor, order.livemode)) {
       continue;
     }
 

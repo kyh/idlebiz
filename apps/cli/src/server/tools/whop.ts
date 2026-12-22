@@ -1,4 +1,6 @@
 import type { Product } from "@repo/domain/domain";
+import { errorMessage } from "@repo/domain/errors";
+import { report } from "../lib/report.ts";
 import { RefusalError } from "../refusal.ts";
 import * as store from "../store/store.ts";
 import { makingPaymentLink } from "../stripe/reset-links.ts";
@@ -13,6 +15,7 @@ import { whopCredential } from "../whop/key.ts";
 import { MAX_PAGE_BYTES, readLessonFile, refuseUnshippable } from "../whop/lesson-files.ts";
 import type { LessonFile } from "../whop/lesson-files.ts";
 import type { WhopOffer } from "../whop/offer-record.ts";
+import { closeWhopOffer, openWhopOffer } from "../whop/offers.ts";
 import type { Lesson } from "../whop/offers.ts";
 import { define, needIntegration, post, requireSignOff } from "./define.ts";
 import type { RunContext, Tool } from "./define.ts";
@@ -126,6 +129,44 @@ const alreadySold = (product: Product, name: string, cents: number, every: WhopO
         offer.state.kind === "selling",
     );
 
+const keepOffer = (offer: WhopOffer) => {
+  try {
+    store.recordWhopOffer(offer);
+  } catch (error) {
+    report(`whop offer ${offer.id}`, error);
+
+    throw new RefusalError(
+      `Nothing is for sale: IdleBiz could not save the offer (${errorMessage(error)}), so it never opened it. Ask the founder to delete ${offer.whopProductId} in Whop's dashboard before you try again.`,
+    );
+  }
+};
+
+const openOffer = async (key: string, offer: WhopOffer) => {
+  const opened = await openWhopOffer(key, offer.id);
+
+  if (opened.kind === "ok" && opened.value) {
+    return;
+  }
+
+  const why = opened.kind === "ok" ? "Whop still lists none to sell" : opened.reason;
+  const closed = await closeWhopOffer(key, offer.id);
+
+  if (closed.kind !== "ok" || !closed.value) {
+    throw new RefusalError(
+      `Whop did not say whether ${JSON.stringify(offer.name)} went on sale (${why}). IdleBiz kept it and counts what it sells: open ${offer.url} to see whether it can be bought before you share it.`,
+    );
+  }
+
+  store.setLinkState(
+    { kind: "whop", link: offer },
+    { at: Date.now(), by: "idlebiz", kind: "switched-off" },
+  );
+
+  throw new RefusalError(
+    `Nothing is for sale: Whop would not open the offer (${why}), so IdleBiz closed it. Ask the founder to delete ${offer.whopProductId} in Whop's dashboard before you try again.`,
+  );
+};
+
 const SANDBOX =
   " This launch sells in Whop's sandbox: nobody pays real money there, and what it takes counts for nothing unless a developer's launch opts in to count test money.";
 
@@ -193,7 +234,7 @@ export const WHOP_TOOLS = {
         throw new RefusalError(`Whop put nothing up for sale: ${made.reason}.${left}`);
       }
 
-      store.recordWhopOffer({
+      const offer: WhopOffer = {
         betId: bet ?? null,
         cents,
         createdAt: Date.now(),
@@ -205,7 +246,14 @@ export const WHOP_TOOLS = {
         state: { kind: "selling" },
         url: made.url,
         whopProductId: made.productId,
-      });
+      };
+
+      keepOffer(offer);
+      await openOffer(credential.key, offer);
+
+      if (store.isRetiredProduct(product.id)) {
+        store.setLinkState({ kind: "whop", link: offer }, { kind: "selling" });
+      }
 
       const retired = await madeWhileRetiring(product, made.variantId);
 

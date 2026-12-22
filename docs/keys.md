@@ -206,12 +206,15 @@ edits a key's permissions in place.
   again. It goes under the `payments` rule. A lesson file is a plain file of the workspace, never a
   link, at most 100 MB, and none that holds one of IdleBiz's keys (`server/whop/lesson-files.ts`).
 - The upload (`sellOnWhop` in `server/whop/offers.ts`) makes the product hidden, fills its course,
-  and makes the price last, so nothing can be bought before it is all there. One that fails partway
-  is taken down, and what Whop would not delete is named to the run.
-- Each write carries an idempotency key and is sent again when Whop does not answer.
+  and makes the price last, with none in stock. Only once the save holds the offer is it put on sale
+  (`openWhopOffer`), so neither a lost answer nor a failed save leaves something selling that
+  IdleBiz does not know of. One that fails partway is taken down, and what Whop would not delete is
+  named to the run. One Whop would not open is closed again.
+- Each write is sent again when Whop does not answer; one that makes something carries an
+  idempotency key.
 - Affiliates are off unless the call names a share: Whop's own default is 30%.
 - `IDLEBIZ_WHOP_SANDBOX=1` turns every call to Whop's sandbox. An offer remembers which it was made
-  in, and is read only there.
+  in, is read only there, and waits for a launch that talks to it before it is switched off.
 
 **Printful and `sell_print`.** `sell_print` lists a Printful print-on-demand item
 (`server/printful/listing.ts`). Agents find variant ids, placements and techniques with
@@ -308,7 +311,9 @@ Stripe, the product's site and Printful at `fetch` (`server/orders/pump.test.ts`
   the read, so a long catch-up holds up no mail or print. Each renewal becomes a `link` order of
   its own, by the invoice's id, carded like the first. A renewal wakes no lead and mails nobody.
 - The same beat reads each Whop offer's payments (`server/orders/whop-intake.ts`) and keeps one
-  `whop` order per membership. A renewal is a later payment of one, so it is no order.
+  `whop` order per membership. A renewal is a later payment of one, so it is no order. It comes
+  after the mail and the prints, since Whop has already delivered. A retired product's offers are
+  read too, so one bought just before it retired is stopped by the sweep after that read.
 - What the pump cannot settle (a draft dearer than the payment less the fee, a refunded or
   disputed payment, a changed design, a refusal, a status of failed, canceled or onhold the first
   time any call reads it, a refused key once anything is sold) is an order card in the Inbox: a

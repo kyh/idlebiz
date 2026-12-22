@@ -17,7 +17,7 @@ import {
   whopKeyStatus,
 } from "./key.ts";
 import { readLessonFile } from "./lesson-files.ts";
-import { closeWhopOffer, sellOnWhop } from "./offers.ts";
+import { closeWhopOffer, openWhopOffer, sellOnWhop } from "./offers.ts";
 import { whopMemberships, whopPayments } from "./sales.ts";
 
 interceptNetwork();
@@ -187,6 +187,17 @@ describe("sellOnWhop", () => {
     assert.ok(!steps(calls).includes("POST /variants"));
   });
 
+  it("leaves nothing that sells when the answer to its price is lost", async () => {
+    const calls = fakeWhop({ "POST /variants": () => new Response("", { status: 502 }) });
+
+    assert.partialDeepStrictEqual(await sellOnWhop(OFFER), { kind: "failed", left: null });
+    assert.partialDeepStrictEqual(bodyOf(calls, "POST", "/variants"), {
+      stock: 0,
+      unlimited_stock: false,
+      visibility: "hidden",
+    });
+  });
+
   it("names what it could not take down", async () => {
     fakeWhop({
       "DELETE /products/prod_1": () => refusedWith("not now", 422),
@@ -212,6 +223,26 @@ describe("sellOnWhop", () => {
     assert.equal(second?.path, "/products");
     assert.ok(first?.idempotency);
     assert.equal(first.idempotency, second.idempotency);
+  });
+});
+
+describe("openWhopOffer", () => {
+  it("puts it on sale, asked again when Whop does not answer", async () => {
+    let answers = 0;
+
+    const calls = fakeWhop({
+      "PATCH /variants/plan_1": () => {
+        answers += 1;
+
+        return answers === 1
+          ? new Response("", { status: 503 })
+          : Response.json({ stock: null, unlimited_stock: true });
+      },
+    });
+
+    assert.deepEqual(await openWhopOffer(KEY, "plan_1"), { kind: "ok", value: true });
+    assert.equal(calls.length, 2);
+    assert.deepEqual(calls[1]?.body, { unlimited_stock: true, visibility: "visible" });
   });
 });
 

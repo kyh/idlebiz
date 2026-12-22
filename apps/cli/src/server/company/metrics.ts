@@ -5,7 +5,8 @@ import { getSecret } from "../vault/vault.ts";
 import { isTestKey, stripeGet } from "../stripe/api.ts";
 import { paidInvoices } from "../stripe/subscriptions.ts";
 import type { PaidInvoice } from "../stripe/subscriptions.ts";
-import type { CompanyLink } from "../stripe/link-record.ts";
+import { linkVendor } from "../stripe/link-record.ts";
+import type { CompanyLink, LinkVendor } from "../stripe/link-record.ts";
 import type { Bet } from "@repo/domain/bets";
 import type { Product } from "@repo/domain/domain";
 import type { JsonValue } from "@repo/domain/json";
@@ -299,6 +300,7 @@ const productVisitors = async (
 };
 
 interface Source {
+  vendor: LinkVendor;
   at: number;
   all: Revenue | null;
   bets: Revenue | null;
@@ -313,10 +315,24 @@ const summed = (parts: readonly (number | null)[]) =>
 
 const moneyFrom = (stripe: StripeSnapshot, whop: WhopRead | null, viaStripe: boolean): Money => [
   ...(viaStripe || whop === null
-    ? [{ all: stripe.charges, at: stripe.at, bets: stripe.bets }]
+    ? [{ all: stripe.charges, at: stripe.at, bets: stripe.bets, vendor: "Stripe" as const }]
     : []),
-  ...(whop === null ? [] : [{ all: whop.revenue, at: whop.at, bets: whop.revenue }]),
+  ...(whop === null
+    ? []
+    : [{ all: whop.revenue, at: whop.at, bets: whop.revenue, vendor: "Whop" as const }]),
 ];
+
+const betOf = (held: CompanyLink) => (held.kind === "print" ? held.listing.betId : held.link.betId);
+
+const moneyOf = (bet: Bet, money: Money, links: readonly CompanyLink[]): Money => {
+  const sellers = new Set(
+    links.flatMap((held) => (betOf(held) === bet.id ? [linkVendor(held)] : [])),
+  );
+
+  const own = money.filter(({ vendor }) => sellers.has(vendor));
+
+  return own.length === 0 ? money : own;
+};
 
 const betReading = async (
   bet: Bet,
@@ -363,7 +379,7 @@ const revenueCloses = (bets: readonly Bet[]) =>
  * `key` is the founder's `stripeCredential`; `bets` are the live ones: a closed bet's number is
  * settled. `links` are the company's, which say what else is read for its money: the invoices of a
  * subscription sold through Stripe, and Whop's payments for what it sells there. A company's money
- * is known only when everyone who takes some was read.
+ * is known only when everyone who takes some was read, and a bet's when everyone who sells for it was.
  */
 export const fetchRealMetrics = async (
   key: string | null,
@@ -398,7 +414,7 @@ export const fetchRealMetrics = async (
   const readings = await Promise.all(
     bets.map(async (bet): Promise<[string, BetRead]> => [
       bet.id,
-      await betReading(bet, products, money, vercelToken, now),
+      await betReading(bet, products, moneyOf(bet, money, links), vercelToken, now),
     ]),
   );
 

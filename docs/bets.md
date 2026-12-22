@@ -42,7 +42,7 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
   untagged money counts for the company only. Whop's payments carry no tag: each is counted for the
   product and bet on the offer it paid for (`server/company/whop-revenue.ts`), less sales tax and
   refunds, read at most every 10 minutes. A source that does not answer leaves revenue unread, never
-  short. A subscription's charges carry no tag, so once the
+  short, but holds up only the bets that sell through it (`moneyOf` in `server/company/metrics.ts`). A subscription's charges carry no tag, so once the
   company sells one its paid invoices are read too, and lend each charge their subscription's
   (`subscriptionTags` in `server/company/metrics.ts`). Test-mode money counts nowhere unless a development
   launch sets `IDLEBIZ_COUNT_TEST_MONEY=1` ([Configuration](../AGENTS.md#configuration); the

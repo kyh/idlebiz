@@ -2,6 +2,7 @@ import { unreachable } from "@repo/domain/errors";
 import type { VendorAnswer } from "../lib/vendor-call.ts";
 import { STRIPE_SECRET_KEY } from "../vault/names.ts";
 import { getSecret, hasSecret } from "../vault/vault.ts";
+import { inWhopSandbox } from "../whop/api.ts";
 import { cancelWhopMembership, whopMemberships } from "../whop/sales.ts";
 import { whopCredential, whopKeyWithheld } from "../whop/key.ts";
 import { closeWhopOffer } from "../whop/offers.ts";
@@ -12,10 +13,13 @@ import type { SwitchOffResult } from "./links.ts";
 import { cancelAtPeriodEnd, readSubscriptions } from "./subscriptions.ts";
 import type { SubscriptionStanding } from "./subscriptions.ts";
 
-/** Whether the key for `vendor` is kept, but not readable in this launch. */
-export const keyWithheld = (vendor: LinkVendor) =>
+/**
+ * Whether what `vendor` sold waits for another launch: the key is kept but not readable in this
+ * one, or this one talks to Whop's sandbox about a live sale, or the other way round.
+ */
+export const outOfReach = (vendor: LinkVendor, livemode: boolean) =>
   vendor === "Whop"
-    ? whopKeyWithheld()
+    ? whopKeyWithheld() || livemode === inWhopSandbox()
     : getSecret(STRIPE_SECRET_KEY) === null && hasSecret(STRIPE_SECRET_KEY);
 
 const noKeyFor = (vendor: LinkVendor) => `IdleBiz has no ${vendor} key it can use`;

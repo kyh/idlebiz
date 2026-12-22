@@ -3,12 +3,15 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { z } from "zod";
 import * as store from "../store/store.ts";
 import { retireProduct } from "../company/actions.ts";
+import { whopOfferFile } from "../paths.ts";
+import { refuseWritesTo } from "../test-support/refused-writes.ts";
 import { answerFetch, interceptNetwork } from "../test-support/network.ts";
 import { freshSave } from "../test-support/save.ts";
 import { answerText, revenueBet, runAs } from "../test-support/tools.ts";
-import { WHOP_ACCOUNT, WHOP_KEY, WHOP_URL, connectWhop } from "../test-support/whop.ts";
+import { WHOP_ACCOUNT, WHOP_KEY, WHOP_URL, connectWhop, stockAfter } from "../test-support/whop.ts";
 import type { OfferResult, WhopOfferer } from "../whop/offers.ts";
 import type { RunContext } from "./define.ts";
 import { callTool } from "./index.ts";
@@ -59,6 +62,22 @@ const sellingRun = (result: OfferResult = MADE) => {
   return { ...run, ctx, guide, offers };
 };
 
+const fakeStock = (refuse: (open: boolean) => boolean = () => false) => {
+  const asked: string[] = [];
+
+  answerFetch((url, init) => {
+    assert.ok(url.endsWith("/variants/plan_1"));
+    const open = z.string().parse(init.body).includes('"unlimited_stock":true');
+    asked.push(open ? "open" : "close");
+
+    return refuse(open)
+      ? Response.json({ error: { message: "Whop says no" } }, { status: 422 })
+      : stockAfter(init.body);
+  });
+
+  return asked;
+};
+
 const lacksPlans: RunContext["whopMissing"] = () =>
   Promise.resolve({ kind: "ok", value: ["plan:create"] });
 
@@ -98,8 +117,10 @@ describe("sell_on_whop", () => {
     assert.deepEqual(asked, [{ command: action(), rule: "payments", type: "approval" }]);
 
     store.grantApproval(ctx.run.taskId, action());
+    const stock = fakeStock();
     const answer = await answerText(ctx, "sell_on_whop", SALE);
     assert.ok(answer.includes(WHOP_URL));
+    assert.deepEqual(stock, ["open"]);
 
     const [offer] = offers;
     assert.partialDeepStrictEqual(offer, {
@@ -165,6 +186,7 @@ describe("sell_on_whop", () => {
     connectWhop(root);
     const { ctx, offers } = sellingRun();
     store.grantApproval(ctx.run.taskId, action());
+    fakeStock();
     await callTool(ctx, "sell_on_whop", SALE);
 
     const again = await answerText(ctx, "sell_on_whop", SALE);
@@ -188,7 +210,7 @@ describe("sell_on_whop", () => {
     const { ctx } = sellingRun();
     store.createProduct({ description: "the next idea", name: "Next" });
     store.grantApproval(ctx.run.taskId, action());
-    answerFetch(() => Response.json({ stock: 0, unlimited_stock: false }));
+    const stock = fakeStock();
 
     const answer = await answerText(
       { ...ctx, sellOnWhop: madeWhileRetiring },
@@ -198,5 +220,43 @@ describe("sell_on_whop", () => {
 
     assert.ok(answer.includes("switched off at Whop"));
     assert.equal(store.listWhopOffers()[0]?.state.kind, "switched-off");
+    assert.deepEqual(stock, ["open", "close"]);
+  });
+
+  it("opens nothing its save does not hold", async () => {
+    connectWhop(root);
+    const { ctx } = sellingRun();
+    store.grantApproval(ctx.run.taskId, action());
+    const stock = fakeStock();
+    const undo = refuseWritesTo(whopOfferFile("plan_1"));
+
+    const answer = await answerText(ctx, "sell_on_whop", SALE);
+    undo();
+    assert.ok(answer.startsWith("Nothing is for sale: IdleBiz could not save the offer"));
+    assert.deepEqual(stock, []);
+    assert.deepEqual(store.listWhopOffers(), []);
+  });
+
+  it("closes what Whop would not open, and says so", async () => {
+    connectWhop(root);
+    const { ctx } = sellingRun();
+    store.grantApproval(ctx.run.taskId, action());
+    const stock = fakeStock((open) => open);
+
+    const answer = await answerText(ctx, "sell_on_whop", SALE);
+    assert.ok(answer.startsWith("Nothing is for sale: Whop would not open the offer"));
+    assert.deepEqual(stock, ["open", "close"]);
+    assert.equal(store.listWhopOffers()[0]?.state.kind, "switched-off");
+  });
+
+  it("keeps counting one that may have gone on sale", async () => {
+    connectWhop(root);
+    const { ctx } = sellingRun();
+    store.grantApproval(ctx.run.taskId, action());
+    fakeStock(() => true);
+
+    const answer = await answerText(ctx, "sell_on_whop", SALE);
+    assert.ok(answer.includes(`open ${WHOP_URL} to see whether it can be bought`));
+    assert.equal(store.listWhopOffers()[0]?.state.kind, "selling");
   });
 });

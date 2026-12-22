@@ -54,34 +54,36 @@ const JSON_BODY = { "Content-Type": "application/json" };
 
 const SENT_AGAIN = new Set([409, 500, 502, 503, 504]);
 
-/**
- * Post `body` to Whop's `path` with `key`. A send that got no answer, or a 409, which says the
- * first is still under way, is sent again under the same idempotency key, so what it made is answered rather than made twice; throws HttpError on any
- * other non-2xx status.
- */
-export const whopPost = async (key: string, path: string, body: JsonValue) => {
-  const headers = { ...JSON_BODY, "Idempotency-Key": `idlebiz-${randomUUID()}` };
+const sending = async (send: () => Promise<JsonValue>, sent = 1): Promise<JsonValue> => {
+  try {
+    return await send();
+  } catch (error) {
+    const answered = error instanceof HttpError && !SENT_AGAIN.has(error.status);
 
-  const send = async (sent: number): Promise<JsonValue> => {
-    try {
-      return await callWhop(key, path, { body: JSON.stringify(body), method: "POST" }, headers);
-    } catch (error) {
-      const answered = error instanceof HttpError && !SENT_AGAIN.has(error.status);
-
-      if (sent >= MAX_SENDS || answered) {
-        throw error;
-      }
-
-      return await send(sent + 1);
+    if (sent >= MAX_SENDS || answered) {
+      throw error;
     }
-  };
 
-  return await send(1);
+    return await sending(send, sent + 1);
+  }
 };
 
-/** Change what Whop's `path` names; sending it again changes nothing more. */
+/**
+ * Post `body` to Whop's `path` with `key`. A send that got no answer, or a 409, which says the
+ * first is still under way, is sent again under the same idempotency key, so what it made is
+ * answered rather than made twice; throws HttpError on any other non-2xx status.
+ */
+export const whopPost = (key: string, path: string, body: JsonValue) => {
+  const headers = { ...JSON_BODY, "Idempotency-Key": `idlebiz-${randomUUID()}` };
+
+  return sending(() =>
+    callWhop(key, path, { body: JSON.stringify(body), method: "POST" }, headers),
+  );
+};
+
+/** Change what Whop's `path` names, sent again as `whopPost` is: a second send changes nothing more. */
 export const whopPatch = (key: string, path: string, body: JsonValue) =>
-  callWhop(key, path, { body: JSON.stringify(body), method: "PATCH" }, JSON_BODY);
+  sending(() => callWhop(key, path, { body: JSON.stringify(body), method: "PATCH" }, JSON_BODY));
 
 export const whopDelete = (key: string, path: string) => callWhop(key, path, { method: "DELETE" });
 

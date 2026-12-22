@@ -21,22 +21,26 @@ interface OfferRequest {
   name: string;
   description: string | null;
   cents: number;
-  /** How often each buyer is charged again, or null to charge once. */
   every: BillingPeriod | null;
-  /** The share of each sale an affiliate who brought the buyer keeps, or null for no affiliates. */
   affiliatePercent: number | null;
   lessons: readonly Lesson[];
 }
 
 /**
- * The price, which alone can be bought, is made last, so one that `failed` sells nothing. `left`
- * names what of it still stands on Whop, when IdleBiz could not take it down again.
+ * What is `made` has none to sell until `openWhopOffer`, so one that `failed` sells nothing, even
+ * when Whop made its price and the answer was lost. `left` names what of it still stands on Whop,
+ * when IdleBiz could not take it down again.
  */
 export type OfferResult =
   | { kind: "made"; variantId: string; productId: string; url: string }
   | { kind: "refused"; reason: string }
   | { kind: "failed"; reason: string; left: string | null };
 
+/**
+ * Makes an offer on Whop. `every` is how often each buyer is charged again, or null to charge
+ * once, and `affiliatePercent` the share of each sale an affiliate who brought the buyer keeps, or
+ * null for no affiliates.
+ */
 export type WhopOfferer = (req: OfferRequest) => Promise<OfferResult>;
 
 const COURSES_APP = "app_0vPZThfBpAwLo";
@@ -126,6 +130,8 @@ const affiliatesOf = (percent: number | null) =>
         member_affiliate_status: "enabled",
       };
 
+const NONE_TO_SELL = { stock: 0, unlimited_stock: false } as const;
+
 const fillCourse = async (
   key: string,
   experienceId: string,
@@ -182,8 +188,8 @@ const takeDown = async (key: string, made: readonly string[]) => {
 /**
  * Put a product on Whop whole: its lessons and files behind Whop's own access check, then the
  * price, whose checkout is what anyone buys through. Whop's Courses app shows a buyer the lessons
- * only while they have access. Nothing can be bought before all of it stands,
- * and what a failure leaves is taken down.
+ * only while they have access. The price is made with none to sell, for `openWhopOffer` to open
+ * once the save holds it, and what a failure leaves is taken down.
  */
 export const sellOnWhop: WhopOfferer = async ({
   affiliatePercent,
@@ -231,8 +237,8 @@ export const sellOnWhop: WhopOfferer = async ({
         currency: "usd",
         product_id: product.id,
         title: name,
-        unlimited_stock: true,
-        visibility: "visible",
+        ...NONE_TO_SELL,
+        visibility: "hidden",
         ...priceOf(cents, every),
       }),
     );
@@ -255,7 +261,21 @@ export const sellOnWhop: WhopOfferer = async ({
     : { kind: "failed", left, reason: offered.reason };
 };
 
-const ClosedSchema = z.object({ stock: z.number().nullish(), unlimited_stock: z.boolean() });
+const StockSchema = z.object({ stock: z.number().nullish(), unlimited_stock: z.boolean() });
+
+const setVariant = async (key: string, variantId: string, body: JsonValue) =>
+  StockSchema.parse(await whopPatch(key, `/variants/${encodeURIComponent(variantId)}`, body));
+
+/** Start a price selling. Answers whether it does; asking again of one already open answers the same. */
+export const openWhopOffer = (key: string, variantId: string): Promise<VendorAnswer<boolean>> =>
+  answeringWhop("offer opening", async () => {
+    const opened = await setVariant(key, variantId, {
+      unlimited_stock: true,
+      visibility: "visible",
+    });
+
+    return opened.unlimited_stock;
+  });
 
 /**
  * Stop a price selling: it has none left to sell and Whop shows it to nobody. Whoever bought
@@ -263,13 +283,7 @@ const ClosedSchema = z.object({ stock: z.number().nullish(), unlimited_stock: z.
  */
 export const closeWhopOffer = (key: string, variantId: string): Promise<VendorAnswer<boolean>> =>
   answeringWhop("offer switch-off", async () => {
-    const closed = ClosedSchema.parse(
-      await whopPatch(key, `/variants/${encodeURIComponent(variantId)}`, {
-        stock: 0,
-        unlimited_stock: false,
-        visibility: "archived",
-      }),
-    );
+    const closed = await setVariant(key, variantId, { ...NONE_TO_SELL, visibility: "archived" });
 
     return !closed.unlimited_stock && closed.stock === 0;
   });

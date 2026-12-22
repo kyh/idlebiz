@@ -6,6 +6,7 @@ import { retireProduct } from "../company/actions.ts";
 import { takeEventWake } from "../company/events.ts";
 import { fetchRealMetrics, measureRefusal } from "../company/metrics.ts";
 import * as store from "../store/store.ts";
+import type { ChargeLink } from "../stripe/link-record.ts";
 import { switchOffBeforeReset } from "../stripe/reset-links.ts";
 import { switchOffRetiredLinks } from "../stripe/retired-links.ts";
 import { answerFetch, interceptNetwork } from "../test-support/network.ts";
@@ -197,6 +198,19 @@ describe("a sale on Whop", () => {
   });
 });
 
+const STRIPE_LINK: ChargeLink = {
+  betId: null,
+  cents: 500,
+  createdAt: 1,
+  delivery: null,
+  id: "plink_memo",
+  livemode: true,
+  name: "Memo",
+  productId: "acme",
+  state: { kind: "selling" },
+  url: "https://buy.stripe.com/memo",
+};
+
 const readMoney = () =>
   fetchRealMetrics(null, store.listProducts(), store.listBets(), store.paymentLinks());
 
@@ -217,6 +231,31 @@ describe("the money from Whop", () => {
     assert.equal(snap.productRevenue.get("acme"), 29);
     assert.equal(snap.betReadings.get(bet.id)?.reading, 29);
     assert.equal(measureRefusal(bet, null), null);
+  });
+
+  it("holds up no bet that sells only through Stripe while Whop does not answer", async () => {
+    foundAcme();
+    connectWhop(root);
+    const viaStripe = revenueBet();
+    const viaWhop = revenueBet();
+    store.recordChargeLink({ ...STRIPE_LINK, betId: viaStripe.id });
+    store.recordWhopOffer({ ...GUIDE_OFFER, betId: viaWhop.id, id: "plan_silent" });
+    answerFetch((url) =>
+      url.startsWith("https://api.stripe.com/")
+        ? Response.json({ data: [], has_more: false })
+        : failed(500),
+    );
+
+    const snap = await fetchRealMetrics(
+      "sk_live_founder",
+      store.listProducts(),
+      store.listBets(),
+      store.paymentLinks(),
+    );
+
+    assert.equal(snap.betReadings.get(viaStripe.id)?.reading, 0);
+    assert.equal(snap.betReadings.get(viaWhop.id)?.reading, null);
+    assert.equal(snap.revenue, null);
   });
 
   it("is unknown, never zero, while Whop does not answer", async () => {
@@ -267,6 +306,33 @@ describe("retiring what sells on Whop", () => {
     assert.deepEqual(world.cancelled, ["mem_1"]);
     assert.equal(store.listWhopOffers()[0]?.state.kind, "switched-off");
     assert.deepEqual(cardTitles(), []);
+  });
+
+  it("stops a member who joined after the last read, once the next one finds them", async () => {
+    openShop({ every: "month" });
+    store.createProduct({ description: "the next idea", name: "Next" });
+    const world = fakeWhop([{ id: "pay_1", membership: "mem_late" }]);
+    world.memberships.push("mem_late");
+    await retireProduct("acme", "dud", null);
+    await switchOffRetiredLinks();
+    assert.deepEqual(world.cancelled, []);
+
+    await pumpOrders(NOW, "read");
+    await switchOffRetiredLinks();
+    assert.deepEqual(world.cancelled, ["mem_late"]);
+  });
+
+  it("leaves a live sale alone while this launch talks to the sandbox", async () => {
+    const world = await openSubscription();
+    stubEnv("IDLEBIZ_WHOP_SANDBOX", "1");
+    await retireProduct("acme", "dud", null);
+    await switchOffRetiredLinks();
+    assert.deepEqual([...world.closed, ...world.cancelled], []);
+    assert.equal(store.listWhopOffers()[0]?.state.kind, "selling");
+
+    restoreEnv();
+    await switchOffRetiredLinks();
+    assert.deepEqual([...world.closed, ...world.cancelled], ["plan_1", "mem_1"]);
   });
 
   it("hands the founder what Whop refuses to stop, naming Whop", async () => {

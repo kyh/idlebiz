@@ -1,5 +1,7 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
+import { z } from "zod";
+import { parseJson } from "@repo/domain/json";
 import type { WhopOffer } from "../whop/offer-record.ts";
 
 export const WHOP_KEY = "whop_founder_key_0000000wxyz";
@@ -14,6 +16,15 @@ export const connectWhop = (root: string) => {
     JSON.stringify({ id: WHOP_ACCOUNT, title: "Acme Guides" }),
   );
 };
+
+/** What Whop answers a price's change with: how much of it there is to sell once `body` is taken. */
+export const stockAfter = (body: RequestInit["body"]) =>
+  Response.json(
+    z
+      .object({ unlimited_stock: z.boolean() })
+      .transform(({ unlimited_stock: open }) => ({ stock: open ? null : 0, unlimited_stock: open }))
+      .parse(parseJson(z.string().parse(body))),
+  );
 
 /** The offer sell_on_whop keeps for "The guide" at $19 on Acme. */
 export const GUIDE_OFFER: WhopOffer = {

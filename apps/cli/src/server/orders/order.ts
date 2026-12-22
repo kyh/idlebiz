@@ -125,7 +125,6 @@ export const OrderSchema = z.discriminatedUnion("kind", [
     kind: z.literal("whop"),
     name: z.string(),
     offerId: z.string().min(1),
-    /** Absent when it was paid once. */
     subscription: OrderSubscriptionSchema.optional(),
   }),
 ]);
@@ -142,5 +141,8 @@ export type Sale = Extract<Order, { kind: "sale" }>;
  */
 export type LinkOrder = Extract<Order, { kind: "link" }>;
 
-/** A sale on Whop, which let the buyer in and mails them itself: `sessionId` is Whop's payment. */
+/**
+ * A sale on Whop, which let the buyer in and mails them itself: `sessionId` is Whop's payment, and
+ * `subscription` is absent when it was paid once.
+ */
 export type WhopOrder = Extract<Order, { kind: "whop" }>;

@@ -87,7 +87,10 @@ const saveWhopOffer = (offer: WhopOffer) => {
   writeJsonFile(whopOfferFile(offer.id), offer);
 };
 
-/** An offer Whop already sells, kept as `recordChargeLink` keeps a link. */
+/**
+ * An offer Whop has made but does not sell yet, so one whose save throws is not kept. It is kept
+ * even when its product retired meanwhile, as `recordChargeLink` keeps a link.
+ */
 export const recordWhopOffer = (offer: WhopOffer) => {
   requireMadeProduct(offer.productId);
   const { offers } = current();
@@ -96,8 +99,8 @@ export const recordWhopOffer = (offer: WhopOffer) => {
     throw new Error(`an offer ${offer.id} is already kept`);
   }
 
-  offers.push(offer);
   saveWhopOffer(offer);
+  offers.push(offer);
 };
 
 /** Every payment link the company made: a listing's, create_payment_link's and sell_on_whop's alike. */
