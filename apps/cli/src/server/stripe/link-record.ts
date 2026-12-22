@@ -63,17 +63,20 @@ export type LinkSubscription = z.infer<typeof LinkSubscriptionSchema>;
 
 /** links/<id>.json: a create_payment_link link, by Stripe's id, beside the products like a listing. */
 export const ChargeLinkSchema = LinkCoreSchema.extend({
-  /** The product's page each buyer lands on once they paid; absent when the link names none. */
   afterPayment: z.url().optional(),
   betId: z.string().nullable(),
   cents: z.number().int().positive(),
   createdAt: z.number(),
   /** What the founder hands each buyer, as the link's metadata carries it. */
   delivery: z.string().nullable(),
-  /** Absent when the link charges once. */
   subscription: LinkSubscriptionSchema.optional(),
 });
 
+/**
+ * A create_payment_link link as main keeps it. `afterPayment` is the product's page each buyer
+ * lands on once they paid, absent when the link names none; `subscription` is absent when it
+ * charges once.
+ */
 export type ChargeLink = z.infer<typeof ChargeLinkSchema>;
 
 /** How many products one page of Printful's catalog lists: enough to skim, few enough to read. */

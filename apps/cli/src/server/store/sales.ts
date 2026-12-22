@@ -197,14 +197,8 @@ export const updateLinkOrder = (
 
 const OrdersCursorSchema = z.object({
   byKey: z.record(z.string(), z.number().int()),
-  renewalsByKey: z.record(z.string(), z.number().int()).optional(),
 });
 
-/**
- * How far each key (`readerOf`) has read, in Stripe's seconds: every checkout made before `byKey`
- * is kept, and so is every renewal owed a delivery that was paid before `renewalsByKey`, which is
- * absent before the first renewals read.
- */
 export type OrdersCursor = z.infer<typeof OrdersCursorSchema>;
 
 /** Null before the first read. */

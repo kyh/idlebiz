@@ -284,13 +284,11 @@ Stripe, the product's site and Printful at `fetch` (`server/orders/pump.test.ts`
 - Once a subscription is sold, the 30-minute read also lists each subscription link's subscriptions
   by price (`readSubscribers` in `server/orders/subscribers.ts`), keeping on the order where it
   stands and telling the room when one is cancelled, and, where a live one owes a `delivery`, the
-  invoices made since the last such read, less 60 days, since a declined charge can be paid long
-  after its invoice was made, so a renewal paid while the app was closed for months is still owed.
-  They are read 30 days at a time, four such steps a read at most, so a long gap is caught up over
-  several reads and holds up no mail or print.
-  That place (`renewalsByKey` in `orders-cursor.json`) moves on after each step, only once its every
-  renewal is kept, and never past the checkouts already kept. Each renewal becomes a `link` order of its own, by the invoice's id,
-  carded like the first. A renewal wakes no lead and mails nobody.
+  invoices of each subscription that has a new one since it was last read (`invoicesReadTo`), from
+  its first, so a renewal paid while the app was closed for months is still owed. One whose invoice
+  is still unpaid, or whose renewal could not be kept, is read again each time. It comes last in
+  the read, so a long catch-up holds up no mail or print. Each renewal becomes a `link` order of
+  its own, by the invoice's id, carded like the first. A renewal wakes no lead and mails nobody.
 - What the pump cannot settle (a draft dearer than the payment less the fee, a refunded or
   disputed payment, a changed design, a refusal, a status of failed, canceled or onhold the first
   time any call reads it, a refused key once anything is sold) is an order card in the Inbox: a
