@@ -121,7 +121,7 @@ export const sessionsAfter = (
 export const sessionFor = (
   sessions: readonly RunSession[],
   task: { id: string; answers: string | null; workspace: string },
-) =>
+): RunSession | null =>
   sessions.find(
     (s) => s.workspace === task.workspace && (s.taskId === task.id || s.taskId === task.answers),
   ) ?? null;

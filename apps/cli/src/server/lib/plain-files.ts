@@ -23,7 +23,7 @@ const LISTED_MAX = 200;
  * `dir`, or null when it is missing or not a plain folder where it stands. Runs write these folders
  * and main reads them unsandboxed, so one swapped for a link leads nowhere.
  */
-export const plainFolder = (dir: string) => {
+export const plainFolder = (dir: string): string | null => {
   const stats = lstatSync(dir, { throwIfNoEntry: false });
 
   if (stats === undefined || !stats.isDirectory()) {
@@ -35,7 +35,7 @@ export const plainFolder = (dir: string) => {
     : null;
 };
 
-const realOf = (file: string) => {
+const realOf = (file: string): string | null => {
   try {
     return realpathSync(file);
   } catch {

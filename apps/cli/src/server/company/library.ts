@@ -9,7 +9,7 @@ import {
   noteFileName,
   planProgress,
 } from "@repo/domain/library";
-import type { LibraryNote, LibraryView } from "@repo/domain/library";
+import type { LibraryFile, LibraryNote, LibraryView } from "@repo/domain/library";
 import { atomicWrite } from "../lib/fs.ts";
 import {
   BRIEF_FILE_MAX_BYTES,
@@ -24,7 +24,7 @@ import { RefusalError } from "../refusal.ts";
 export const listLibrary = () => listPlainFiles(libraryDir());
 
 /** The text of the library file at `rel`, up to `maxBytes`, or null when there is none. */
-export const readLibraryFile = (rel: string, maxBytes?: number) =>
+export const readLibraryFile = (rel: string, maxBytes?: number): LibraryFile | null =>
   readPlainFile(libraryDir(), rel, maxBytes);
 
 /** The library as the page shows it: its files, and how far the plan has come. */
