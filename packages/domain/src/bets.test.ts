@@ -12,7 +12,7 @@ import {
   namedPathRefusal,
   productHasRoom,
 } from "./bets.ts";
-import type { Bet, BetState } from "./bets.ts";
+import type { Bet, BetState, FounderWait } from "./bets.ts";
 
 const HOUR = 3_600_000;
 
@@ -61,8 +61,9 @@ const ledger = (bets: Bet[], products = ["app", "site"]) => ({
   products,
   proposalIdle: false,
   proposalPending: false,
+  quietSince: new Map<string, number>(),
   runCostUsd: 1,
-  stalled: new Set<string>(),
+  waits: [] as const satisfies FounderWait[],
 });
 
 const measuring: BetState = { kind: "measuring", until: 10 };
@@ -254,13 +255,27 @@ describe("allocate", () => {
     assert.equal(pick.kind, "propose");
   });
 
-  it("sends nobody to a bet waiting on the founder", () => {
-    const pick = allocate(
-      { ...ledger([bet({ id: "blocked" })], ["app"]), stalled: new Set(["blocked"]) },
-      DEFAULT_POLICY,
-    );
+  const step = (askedAt: number): FounderWait => ({ askedAt, betId: "bet", step: true });
+  const question: FounderWait = { askedAt: 5, betId: "bet", step: false };
 
-    assert.equal(pick.kind, "propose");
+  for (const [what, waits, quietAt, kind] of [
+    ["sends nobody to a bet whose question waits on the founder", [question], null, "propose"],
+    ["works on beside a step only the founder can take", [step(5)], null, "work"],
+    ["stops once a run since that step asked for nothing", [step(5)], 6, "propose"],
+    ["goes on once a later run asked for another step", [step(5), step(9)], 6, "work"],
+    ["stops when a question waits beside the step", [step(5), question], null, "propose"],
+    ["stops at three steps waiting", [step(5), step(6), step(7)], null, "propose"],
+  ] satisfies [string, FounderWait[], number | null, string][]) {
+    it(what, () => {
+      const quietSince = new Map(quietAt === null ? [] : [["bet", quietAt]]);
+      const pick = allocate({ ...ledger([bet()], ["app"]), quietSince, waits }, DEFAULT_POLICY);
+      assert.equal(pick.kind, kind);
+    });
+  }
+
+  it("sends one run at a time to a bet whose step waits on the founder", () => {
+    const busy = { ...ledger([bet()], ["app"]), busy: new Map([["bet", 1]]), waits: [step(5)] };
+    assert.equal(allocate(busy, DEFAULT_POLICY).kind, "propose");
   });
 
   it("has the lead settle a spent-out bet before opening another", () => {
@@ -285,7 +300,7 @@ describe("allocate", () => {
   it("leaves a spent-out bet alone while its settle run is in flight or blocked", () => {
     const dry = [bet({ id: "dry", spentUsd: 5 })];
     const settling = { ...ledger(dry, ["app"]), busy: new Map([["dry", 1]]) };
-    const blocked = { ...ledger(dry, ["app"]), stalled: new Set(["dry"]) };
+    const blocked = { ...ledger(dry, ["app"]), waits: [{ askedAt: 5, betId: "dry", step: true }] };
     assert.notEqual(allocate(settling, DEFAULT_POLICY).kind, "settle");
     assert.notEqual(allocate(blocked, DEFAULT_POLICY).kind, "settle");
   });

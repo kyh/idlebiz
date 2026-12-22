@@ -62,9 +62,13 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
   nothing queued is filed one `event` run carrying every waiting event as its source worded it
   (`eventBrief`), once `wakeDue` allows: after a 10-minute cooldown and at most 4 wakes an hour.
   It funds no bet, as a routine does not, so its brief keeps it to what the events need.
-- **Waiting on the founder** is modelled in `allocate` once: a bet with a blocked task gets no
-  hands — settle runs carry their bet, so that covers them — and a lead whose last proposal is
-  blocked is not asked again. Nor is one whose last proposal ended done with no news on the
+- **Waiting on the founder** is modelled in `allocate` once. A question, an approval or a connection
+  holds its bet: no hands until it is answered. An action (a post to make, an account to open) is a
+  step only the founder can take, and leaves work around it, so its bet still gets hands, one run at
+  a time, until a run ends having asked for nothing new (`quietSince`, noted in
+  `state/quiet-bets.json` as the run ends) or three steps wait (`MAX_STEPS_WAITING`); the brief
+  lists the steps waiting, so no run asks again. Nothing settles a bet while anything of it waits. A
+  lead whose last proposal is blocked is not asked again. Nor is one whose last proposal ended done with no news on the
   ledger since it was briefed (`proposalIdle`: no bet opened or closed, no product started), the
   same brief getting the same answer, until it is `PROPOSAL_RETRY_MS` (15 minutes) old, since the
   room or a connection may have moved meanwhile. A proposal that ends done is noted in

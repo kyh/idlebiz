@@ -32,6 +32,7 @@ written (a product's own key included, by the founder's choice), or Can't, with 
 (`resolveAction`). That note lands in the continuation's TASK.md, which every run can read, and
 the card says so: sealing it elsewhere would narrow nothing while the runner's own transcript
 holds the prompt. Only a run's first ask reaches the founder; every tool that asks says so when
-its ask was dropped. The task blocks like a question's, so its bet gets no hands meanwhile.
+its ask was dropped. The task blocks like a question's, but its bet goes on beside it, one run at a
+time (Waiting on the founder, in [Bets](bets.md)), so a post nobody has made yet stops nothing else.
 TASK.md keeps an action behind `[action] ` as JSON, and escapes any question starting with `[` behind `[ask] `,
 so no agent's text reads back as an action, an approval or a connect ask.

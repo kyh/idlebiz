@@ -87,6 +87,8 @@ export {
   shippingLog,
   openTasksFor,
   lastProposalDone,
+  founderWaits,
+  betsQuietSince,
   listQueuedTasks,
   claimTask,
   lockTaskForRun,

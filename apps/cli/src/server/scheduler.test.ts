@@ -1422,7 +1422,7 @@ const blockedOn = async (ask: BlockedAsk, productId?: string | null) => {
   drain.start();
   drain.stop();
 
-  return { bet, founder: founderActions(drain), task };
+  return { bet, drain, founder: founderActions(drain), running, task };
 };
 
 const bindFor = (productId: string | null): BlockedAsk => ({
@@ -1504,10 +1504,31 @@ const workOn = (betId: string) =>
   store.listOpenTasks().filter((t) => t.betId === betId && t.state.kind !== "blocked");
 
 describe("an action only the founder can take", () => {
-  it("gives its bet no hands until the founder answers, then resumes with what they sent back", async () => {
-    const { bet, founder, task } = await blockedOn(POST);
+  it("gives its bet one run beside it, and once that asks for nothing none more, a restart included", async () => {
+    const { bet, drain, running } = await blockedOn(POST);
+    const [beside, ...others] = workOn(bet.id);
+    assert.deepEqual(others, []);
+    assert.match(beside?.description ?? "", /\n- Post the launch thread\n/u);
 
+    running.get(beside?.assigneeId ?? "")?.(done());
+    await waitFor(() => assert.deepEqual(workOn(bet.id), []));
+    drain.start();
+    drain.stop();
     assert.deepEqual(workOn(bet.id), []);
+
+    store.initStore();
+    drain.start();
+    drain.stop();
+    assert.deepEqual(workOn(bet.id), []);
+  });
+
+  it("gives its bet no hands while a question waits", async () => {
+    const { bet } = await blockedOn({ question: "Monthly or yearly?", type: "question" });
+    assert.deepEqual(workOn(bet.id), []);
+  });
+
+  it("resumes with what the founder sent back", async () => {
+    const { bet, founder, task } = await blockedOn(POST);
 
     const continuation = founder.resolveAction(task.id, {
       kind: "done",

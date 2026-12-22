@@ -8,6 +8,7 @@ import {
   roomTranscript,
 } from "./briefs.ts";
 import { RUN_COST_ESTIMATE_USD } from "@repo/domain/bets";
+import type { Bet } from "@repo/domain/bets";
 import type {
   BlockedAsk,
   Company,
@@ -238,6 +239,45 @@ describe("the brief that asks for the next bet", () => {
         "no open bet can take another run: each is spent out, waiting on the founder, or has what is left covered by runs already going.",
       ),
     );
+  });
+});
+
+describe("the brief that works on a bet", () => {
+  const bet: Bet = {
+    budgetUsd: 5,
+    claim: { landingPath: "/b/launch", metric: "users" },
+    createdAt: 0,
+    hypothesis: "a post brings visitors",
+    id: "launch",
+    productId: "app",
+    readAt: null,
+    reading: null,
+    spentUsd: 1,
+    state: { kind: "open" },
+    target: 50,
+    title: "Launch",
+    windowHours: 24,
+  };
+
+  const working = (waiting: readonly string[]) =>
+    autonomousBrief({
+      assignment: { bet, kind: "work", waiting },
+      bets: [bet],
+      company,
+      employee,
+      employees: [employee],
+      nameOf: () => "Priya",
+      problems: [],
+      products: [product],
+      room: [],
+      ships: [],
+      stripeTestMode: false,
+    }).description;
+
+  it("names the steps the founder already has, only when there are any", () => {
+    const text = working(["Post the launch thread"]);
+    assert.match(text, /The founder already has these steps[^\n]*\n- Post the launch thread\n/u);
+    assert.ok(!working([]).includes("The founder already has these steps"));
   });
 });
 

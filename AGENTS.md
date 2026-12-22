@@ -55,6 +55,8 @@ Paths are short: `server/…` and `commands/…` are under `apps/cli/src/`, `ren
 - **Idle hands only spend against a fundable bet.** `allocate` decides every run; the scheduler
   carries it out. Unfunded work is only routines (work that recurs by nature), founder pings and
   event wakes.
+- **A step only the founder can take never freezes its bet**: work goes on beside it, one run at a
+  time, until a run finds nothing left to do. A question, an approval or a connection does.
 - **Events wake the lead, not a clock**: a sale, a failed deploy or a mail waits on main's event
   feed and wakes a free lead at most every 10 minutes and 4 times an hour. No cron check-in.
 - **The policy is data, retuned by replay.** Steering goes in the policy, never into prompts as

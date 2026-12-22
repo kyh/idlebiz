@@ -245,14 +245,25 @@ export const MIN_BET_TARGET: Readonly<Record<BetClaim["metric"], number>> = {
 /** A run bills only when it ends, so runs in flight are counted at what one has typically cost; without it three hands start on a $2 bet and land it at $5. */
 export const RUN_COST_ESTIMATE_USD = 1;
 
+/** One ask of a bet's work still waiting on the founder. A `step` is one only they can take, which leaves work around it; any other ask holds the work itself. */
+export interface FounderWait {
+  betId: string;
+  step: boolean;
+  askedAt: number;
+}
+
+/** Past this many steps waiting on the founder a bet takes no more hands: another would only add to the pile. */
+export const MAX_STEPS_WAITING = 3;
+
 export interface Ledger {
   bets: readonly Bet[];
   /** Products still alive, by id. */
   products: readonly string[];
   /** Runs already in flight per bet, so idle hands spread out. */
   busy: ReadonlyMap<string, number>;
-  /** Bets with work waiting on the founder: more hands would only re-report the same blocker. */
-  stalled: ReadonlySet<string>;
+  waits: readonly FounderWait[];
+  /** When the latest run to end done on a bet beside a waiting ask did: with no ask since, it found nothing left to do without the founder. */
+  quietSince: ReadonlyMap<string, number>;
   /** What one more run is expected to cost, so runs in flight count against a budget before they bill. */
   runCostUsd: number;
   /** The lead's last call on what to open next is waiting on the founder: asking again would only repeat it. */
@@ -269,6 +280,11 @@ const productScore = (productId: string, closed: readonly MeasuredBet[], explore
 };
 
 const CROWDING = 0.5;
+
+const takesHandsBeside = (waits: readonly FounderWait[], quietSince: number) =>
+  waits.length < MAX_STEPS_WAITING &&
+  waits.every((w) => w.step) &&
+  waits.some((w) => w.askedAt > quietSince);
 
 const owesCharge = (productId: string, bets: readonly Bet[]) => {
   const own = bets.filter((b) => b.productId === productId);
@@ -297,19 +313,28 @@ export const allocate = (ledger: Ledger, params: PolicyParams): Allocation => {
   const busyOn = (bet: Bet) => ledger.busy.get(bet.id) ?? 0;
   const rank = (bet: Bet) => (scores.get(bet.productId) ?? 0) - CROWDING * busyOn(bet);
 
-  const open = ledger.bets.filter(
-    (b) => b.state.kind === "open" && scores.has(b.productId) && !ledger.stalled.has(b.id),
-  );
+  const waitsOn = Map.groupBy(ledger.waits, (w) => w.betId);
+
+  const takesHands = (bet: Bet) => {
+    const waits = waitsOn.get(bet.id);
+
+    return (
+      waits === undefined ||
+      (busyOn(bet) === 0 && takesHandsBeside(waits, ledger.quietSince.get(bet.id) ?? 0))
+    );
+  };
+
+  const open = ledger.bets.filter((b) => b.state.kind === "open" && scores.has(b.productId));
 
   const [best] = open
-    .filter((b) => hasRoomFor(b, busyOn(b), ledger.runCostUsd))
+    .filter((b) => takesHands(b) && hasRoomFor(b, busyOn(b), ledger.runCostUsd))
     .toSorted((a, b) => rank(b) - rank(a));
 
   if (best) {
     return { betId: best.id, kind: "work" };
   }
 
-  const spentOut = open.find((b) => isSpentOut(b) && busyOn(b) === 0);
+  const spentOut = open.find((b) => isSpentOut(b) && busyOn(b) === 0 && !waitsOn.has(b.id));
 
   if (spentOut) {
     return { betId: spentOut.id, kind: "settle" };
@@ -366,8 +391,9 @@ const replayScore = (params: PolicyParams, bets: readonly MeasuredBet[]) => {
         products,
         proposalIdle: false,
         proposalPending: false,
+        quietSince: new Map(),
         runCostUsd: 0,
-        stalled: new Set(),
+        waits: [],
       },
       params,
     );

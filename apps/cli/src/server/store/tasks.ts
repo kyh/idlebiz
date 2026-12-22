@@ -2,10 +2,18 @@ import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { moveDir, writeJsonFile } from "../lib/fs.ts";
 import { report } from "../lib/report.ts";
-import { lastProposalFile, tasksDir, shippedDir, productsDir, retiredDir } from "../paths.ts";
+import {
+  lastProposalFile,
+  quietBetsFile,
+  tasksDir,
+  shippedDir,
+  productsDir,
+  retiredDir,
+} from "../paths.ts";
 import { archiveTo, heldIn, uniqueSlug } from "./slugs.ts";
 import { continuationBrief } from "../prompts/briefs.ts";
 import { isClosed } from "@repo/domain/bets";
+import type { FounderWait } from "@repo/domain/bets";
 import { RefusalError } from "../refusal.ts";
 import type {
   ActionAsk,
@@ -146,6 +154,17 @@ export const lastProposalDone = (employeeId: string) => {
   return askedSince ? null : last;
 };
 
+/** Every ask of a bet's work still waiting on the founder. */
+export const founderWaits = () =>
+  current().tasks.flatMap(({ betId, completedAt, createdAt, state }): FounderWait[] =>
+    betId !== null && state.kind === "blocked"
+      ? [{ askedAt: completedAt ?? createdAt, betId, step: state.ask.type === "action" }]
+      : [],
+  );
+
+/** When the latest run to end done on a bet beside a waiting ask did, by bet. */
+export const betsQuietSince = () => current().quietBets;
+
 const TASK_PRIORITY_ORDER = { high: 0, low: 2, medium: 1 } satisfies Record<TaskPriority, number>;
 
 /** Queued tasks eligible to start now (a backoff retry waits for nextAttemptAt). */
@@ -205,6 +224,24 @@ const noteProposalDone = (t: Task, endedAt: number) => {
   }
 };
 
+const noteBetQuiet = ({ betId }: Task, endedAt: number) => {
+  const active = current();
+  const waiting = new Set(founderWaits().map((w) => w.betId));
+
+  if (betId === null || !waiting.has(betId)) {
+    return;
+  }
+
+  const stillWaiting = [...active.quietBets].filter(([id]) => waiting.has(id));
+  active.quietBets = new Map([...stillWaiting, [betId, endedAt]]);
+
+  try {
+    writeJsonFile(quietBetsFile(), Object.fromEntries(active.quietBets));
+  } catch (error) {
+    report("note a quiet bet", error);
+  }
+};
+
 const close = (
   taskId: string,
   state: SettledByRun | Extract<TaskState, { kind: "superseded" }>,
@@ -214,6 +251,7 @@ const close = (
 
   if (state.kind === "done") {
     noteProposalDone(t, now);
+    noteBetQuiet(t, now);
   }
 
   if (isHistory(t) && shelveClosed(t)) {

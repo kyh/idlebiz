@@ -12,6 +12,7 @@ import {
   recentShipsFile,
   sinceLastLookFile,
   lastProposalFile,
+  quietBetsFile,
   agentsDir,
   employeeFile,
   employeeMemoryDir,
@@ -61,6 +62,7 @@ import { employeeRecord, handOver } from "./employees.ts";
 import type { FoundingHire } from "./employees.ts";
 import {
   ProposalEndSchema,
+  QuietBetsSchema,
   c,
   current,
   emptyCompany,
@@ -284,6 +286,7 @@ const loadActiveCompany = (company: Company) => {
   active.sinceLastLook = readJsonFile(sinceLastLookFile(), DigestSchema);
   active.recentShips = readJsonFile(recentShipsFile(), RecentShipsSchema) ?? [];
   active.lastProposal = readJsonFile(lastProposalFile(), ProposalEndSchema);
+  active.quietBets = new Map(Object.entries(readJsonFile(quietBetsFile(), QuietBetsSchema) ?? {}));
 
   return active;
 };
