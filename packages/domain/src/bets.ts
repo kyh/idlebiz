@@ -186,8 +186,20 @@ type MeasuredBet = ClosedBet & { state: { moved: number } };
 
 const isMeasured = (bet: Bet): bet is MeasuredBet => isClosed(bet) && bet.state.moved !== null;
 
-const yieldOf = (bet: MeasuredBet) =>
-  Math.min(2, Math.max(0, bet.state.moved / Math.max(bet.target, 1)));
+/** What a users bet that hit its target is worth beside a revenue bet's 2 at most, 1 at break-even: visitors are only a step toward money. */
+const VISITORS_WORTH = 0.25;
+
+/**
+ * What a bet proved. Money is weighed against what it cost to bring in, never against the target
+ * its lead chose, so no low bar scores well; visitors against their target, worth little.
+ */
+const yieldOf = ({ claim, spentUsd, state, target }: MeasuredBet) => {
+  const moved = Math.max(0, state.moved);
+
+  return claim.metric === "revenue"
+    ? (2 * moved) / (moved + Math.max(spentUsd, RUN_COST_ESTIMATE_USD))
+    : VISITORS_WORTH * Math.min(1, moved / Math.max(target, 1));
+};
 
 export const PolicyParamsSchema = z.object({
   /** Weight of the bonus for products with little history. */
@@ -203,7 +215,14 @@ const PLATEAU = 3;
 type Allocation =
   | { kind: "work"; betId: string }
   | { kind: "settle"; betId: string }
-  | { kind: "propose"; productId: string | null; widen: boolean; newProduct: boolean }
+  | {
+      kind: "propose";
+      productId: string | null;
+      widen: boolean;
+      newProduct: boolean;
+      /** The product won visitors and has not asked anyone for money since, so its next bet is on revenue. */
+      charge: boolean;
+    }
   | { kind: "wait" };
 
 /** Past this many live products a new one has to replace a killed one. */
@@ -250,6 +269,20 @@ const productScore = (productId: string, closed: readonly MeasuredBet[], explore
 };
 
 const CROWDING = 0.5;
+
+const owesCharge = (productId: string, bets: readonly Bet[]) => {
+  const own = bets.filter((b) => b.productId === productId);
+  const charging = own.filter((b) => b.claim.metric === "revenue");
+  const lastCharged = Math.max(...charging.map((b) => b.createdAt), 0);
+
+  return (
+    charging.every(isClosed) &&
+    own.some(
+      ({ claim, state }) =>
+        claim.metric === "users" && state.kind === "won" && state.closedAt > lastCharged,
+    )
+  );
+};
 
 /** Where the next idle hour goes. Pure, so a candidate policy can be replayed against history. */
 export const allocate = (ledger: Ledger, params: PolicyParams): Allocation => {
@@ -300,6 +333,7 @@ export const allocate = (ledger: Ledger, params: PolicyParams): Allocation => {
   }
 
   return {
+    charge: !widen && proven !== undefined && owesCharge(proven, ledger.bets),
     kind: "propose",
     newProduct,
     productId: proven ?? null,
@@ -342,7 +376,7 @@ const replayScore = (params: PolicyParams, bets: readonly MeasuredBet[]) => {
       choice.kind === "work" ? available.find((b) => b.id === choice.betId) : undefined;
 
     if (picked) {
-      earned += yieldOf(picked) / Math.max(picked.spentUsd, RUN_COST_ESTIMATE_USD);
+      earned += yieldOf(picked);
       picks += 1;
     }
   }

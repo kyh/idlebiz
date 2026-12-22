@@ -49,6 +49,12 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
   let its work run unfunded. The portfolio's caps (5 live products, 3 live bets a product) are the
   store's: `createProduct` and `openBet` refuse past them, the founder's New product too, and a
   proposal offers new ground as a new product only while `portfolioHasRoom`.
+- **What a bet proved** (`yieldOf`). Dollars outrank visitors: a revenue bet scores what it kept
+  against what it cost, 0 to 2 with break-even at 1, and never against its own target, which its
+  lead picked and could pick low. A users bet scores its share of its target, 0.25 at most, since
+  visitors are only a step toward money. A product cannot win on visitors forever either: once one
+  of its users bets wins, its next proposal is for a revenue bet (`charge`), unless one is live or
+  was opened since that win. A revenue bet that then loses frees the next to be on either.
 - **Event wakes.** What happens to the company without anyone asking (a live sale from order
   intake, a product's failed production deploy, read every 5 minutes, and inbound mail) is noted
   once on the event feed (`server/company/events.ts`, `state/company-events.json`; the pure rules
@@ -83,7 +89,7 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
   and swaps only to a strictly better scorer, so the incumbent never loses to a tie. A bet closed
   unmeasured (`moved === null`: killed before any source reported its number, or left unsettled)
   says nothing about its hypothesis, so neither the replay nor `allocate` (product yield, the
-  plateau's run of losses) counts it. The replay scores only work picks and floors a pick's cost
-  at one run's, so a win nothing paid for cannot price itself at zero; the plateau (three straight
-  losses) only shapes a proposal, so it is a constant, not policy. It never retunes below eight
+  plateau's run of losses) counts it. The replay scores only work picks, each by the yield
+  `allocate` reads, whose cost is never under one run's, so money nothing was spent on cannot score
+  as free; the plateau (three straight losses) only shapes a proposal, so it is a constant, not policy. It never retunes below eight
   measured verdicts.

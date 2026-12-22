@@ -77,7 +77,13 @@ const briefFor = (
   stripeTestMode = false,
 ) =>
   autonomousBrief({
-    assignment: { kind: "propose", newProduct: true, product: products[0] ?? null, widen: false },
+    assignment: {
+      charge: false,
+      kind: "propose",
+      newProduct: true,
+      product: products[0] ?? null,
+      widen: false,
+    },
     bets: [],
     company: co,
     employee: { ...employee, lastRunMetrics },
@@ -172,9 +178,10 @@ const proposal = (
   newProduct: boolean,
   co: Company = company,
   focus: Product = product,
+  charge = false,
 ) =>
   autonomousBrief({
-    assignment: { kind: "propose", newProduct, product: focus, widen },
+    assignment: { charge, kind: "propose", newProduct, product: focus, widen },
     bets: [],
     company: co,
     employee,
@@ -214,6 +221,13 @@ describe("the brief that asks for the next bet", () => {
         `give ${product.name} (${product.id}) its name and a one-line description of it with name_product`,
       ),
     );
+  });
+
+  it("asks for a revenue bet, and no other, of a product that won visitors and charged nobody since", () => {
+    const text = proposal(false, true, company, product, true);
+    assert.ok(text.includes("THIS BET IS ON REVENUE: App won its visitors"));
+    assert.ok(text.includes('what it should bring in ("revenue")'));
+    assert.ok(!proposal(false, true).includes("THIS BET IS ON REVENUE"));
   });
 
   it("says why no open bet takes a run, rather than that none has budget left", () => {

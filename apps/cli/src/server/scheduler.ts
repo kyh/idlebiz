@@ -503,6 +503,7 @@ class Scheduler {
       const product = allocation.productId === null ? null : store.getProduct(allocation.productId);
 
       const assignment: Assignment = {
+        charge: allocation.charge,
         kind: "propose",
         newProduct: allocation.newProduct,
         product,

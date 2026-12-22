@@ -47,6 +47,8 @@ Paths are short: `server/…` and `commands/…` are under `apps/cli/src/`, `ren
   cap and a window.
 - **The evaluator judges, never the team**: no tool declares a win. A target has a floor, below
   which the founder's clicks or one charge would win it. Wins steer the allocator and the replay.
+- **Dollars outrank visitors**: money scores by what it cost to bring in, never by the target its
+  lead chose, and a product that won visitors has its next bet on revenue.
 - **A bet counts only what carries its mark** (a landing path, a payment's tag), so bets on one
   product never claim each other's results.
 - **Only money somebody paid counts**: test-mode money counts nowhere unless a developer opts in.

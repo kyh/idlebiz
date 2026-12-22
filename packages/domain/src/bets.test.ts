@@ -41,6 +41,11 @@ const verdict = (moved: number, closedAt: number): BetState =>
 const closed = (id: string, productId: string, at: number, moved: number, spentUsd = 1) =>
   bet({ createdAt: at, id, productId, spentUsd, state: verdict(moved, at + HOUR) });
 
+const sold = (id: string, productId: string, at: number, kept: number, spentUsd = 1) => ({
+  ...closed(id, productId, at, kept, spentUsd),
+  claim: { metric: "revenue" } as const,
+});
+
 const unread = (id: string, productId: string, at: number) =>
   bet({
     createdAt: at,
@@ -327,7 +332,8 @@ describe("allocate", () => {
   });
 
   it("proposes on the best proven product otherwise", () => {
-    assert.deepEqual(allocate(ledger([closed("a", "site", 0, 100)]), { explore: 0 }), {
+    assert.deepEqual(allocate(ledger([sold("a", "site", 0, 100)]), { explore: 0 }), {
+      charge: false,
       kind: "propose",
       newProduct: true,
       productId: "site",
@@ -335,9 +341,56 @@ describe("allocate", () => {
     });
   });
 
+  const next = [
+    bet({ id: "app-next", productId: "app" }),
+    bet({ id: "site-next", productId: "site" }),
+  ];
+
+  for (const [what, app, site] of [
+    ["money that covered its cost over visitors", sold("a", "app", 0, 5, 5), 5000],
+    ["money short of its target over visitors past theirs", sold("a", "app", 0, 40), 500],
+  ] as const) {
+    it(`scores ${what}`, () => {
+      const pick = allocate(ledger([app, closed("s", "site", 0, site), ...next]), { explore: 0 });
+      assert.deepEqual(pick, { betId: "app-next", kind: "work" });
+    });
+  }
+
+  it("scores money by what it cost to bring in, not by the target its lead chose", () => {
+    const cheap = sold("a", "app", 0, 60, 2);
+    const lowBar = { ...sold("s", "site", 0, 60, 90), target: 5 };
+    const pick = allocate(ledger([lowBar, cheap, ...next]), { explore: 0 });
+    assert.deepEqual(pick, { betId: "app-next", kind: "work" });
+  });
+
+  it("has a product that won visitors ask for money next, once per win", () => {
+    const won = closed("a", "app", 0, 100);
+    const chargeAfter = (...bets: Bet[]) => {
+      const pick = allocate(ledger([won, ...bets], ["app"]), DEFAULT_POLICY);
+
+      return pick.kind === "propose" ? pick.charge : null;
+    };
+
+    assert.equal(chargeAfter(), true);
+    assert.equal(chargeAfter(bet({ claim: { metric: "revenue" }, state: measuring })), false);
+    assert.equal(chargeAfter(sold("r", "app", 2 * HOUR, 0)), false);
+    assert.equal(
+      chargeAfter(sold("r", "app", 2 * HOUR, 0), closed("b", "app", 4 * HOUR, 100)),
+      true,
+    );
+  });
+
+  it("asks no charge of a product whose visitors never came", () => {
+    assert.partialDeepStrictEqual(
+      allocate(ledger([closed("a", "app", 0, 10)], ["app"]), DEFAULT_POLICY),
+      { charge: false },
+    );
+  });
+
   it("asks for a new product when the only one carries all the live bets it can", () => {
     const full = ["one", "two", "three"].map((id) => bet({ id, state: measuring }));
     assert.deepEqual(allocate(ledger(full, ["app"]), DEFAULT_POLICY), {
+      charge: false,
       kind: "propose",
       newProduct: true,
       productId: null,
@@ -349,6 +402,7 @@ describe("allocate", () => {
     const products = ["app", "b", "c", "d", "e"];
     const losses = [0, 1, 2].map((i) => closed(`l${i}`, "app", i * HOUR, 0));
     assert.deepEqual(allocate(ledger(losses, products), DEFAULT_POLICY), {
+      charge: false,
       kind: "propose",
       newProduct: false,
       productId: "b",
@@ -390,10 +444,11 @@ describe("dream", () => {
     assert.ok(next.explore <= DEFAULT_POLICY.explore);
   });
 
-  const early = ["e0", "e1", "e2", "e3"].map((id, i) => closed(id, "app", i * HOUR, 40));
+  const early = ["e0", "e1", "e2", "e3"].map((id, i) => sold(id, "app", i * HOUR, 1));
 
   const late = ["app", "app", "app", "site", "site", "site"].map((productId, i) =>
     bet({
+      claim: { metric: "revenue" },
       createdAt: 10 * HOUR + i,
       id: `l${i}`,
       productId,
