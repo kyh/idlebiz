@@ -78,6 +78,9 @@ action signed is `deploy <product> to production on Vercel project <name>` (or
   bound as soon as Vercel makes it; a name another project holds asks the founder to bind instead.
   So no file in the folder (`.vercel/project.json`, a `name` in vercel.json) picks which of the
   founder's projects is overwritten.
+- Vercel's free Hobby plan is for non-commercial use only (its terms), so a product that charges
+  needs Pro. The Setup window, the Vercel card and the run guide say so where the token is asked
+  for; nothing checks the plan or holds a deploy on it.
 - Every deploy turns the project's Web Analytics on (`countVisitors`), since a users bet is judged
   on it and Vercel leaves it off in a new project. Vercel serves the analytics script only from a
   deploy made after that, so a new project whose pages load the script is deployed twice in the one

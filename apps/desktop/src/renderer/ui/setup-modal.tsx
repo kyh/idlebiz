@@ -68,7 +68,7 @@ export const SetupModal = ({ onClose }: { onClose: () => void }) => {
         <Step
           done={progress.steps.vercel}
           title="Vercel · hosting"
-          why="Deploys each product to a public URL, counts its visitors and points domains at it. Make a token at vercel.com/account/tokens."
+          why="Deploys each product to a public URL, counts its visitors and points domains at it. Vercel's free Hobby plan is for non-commercial use only, so a company that charges needs its Pro plan ($20 a month). Make a token at vercel.com/account/tokens."
         >
           <VercelToken />
         </Step>
