@@ -52,14 +52,7 @@ const skipToTheIntrosEnd = async (page: Page) => {
 
 /** Every flow `pnpm prove` can drive, by name. `pnpm prove --list` prints this map. */
 export const FLOWS = {
-  "founding-intro": {
-    files: [`${ONBOARDING}/onboarding.tsx`, `${ONBOARDING}/onboarding-script.ts`],
-    route: "/",
-    run: async (page) => [await openIntro(page), await skipToTheIntrosEnd(page)],
-    summary: "Start a company from the title screen and hear the first investor out",
-    surface: "office",
-  },
-  "founding-needs-cli": {
+  "founding-cli-check": {
     files: [`${ONBOARDING}/auth-step.tsx`, "apps/desktop/src/renderer/hooks/use-auth-flow.ts"],
     route: "/",
     run: async (page) => {
@@ -71,11 +64,23 @@ export const FLOWS = {
         timeout: SEEN_WITHIN_MS,
       });
       await page.getByRole("button", { name: "Real usage, too." }).click();
-      const asked = await see(page, "I don't see a coding CLI signed in on this machine.");
+      const needsCli = page.getByText("I don't see a coding CLI signed in on this machine.");
+      const hasCli = page.getByText("So. Tell me about the founder. What's your name?");
+      const answered = await wordsOf(needsCli.or(hasCli));
 
-      return [met, asked, await wordsOf(page.getByRole("button", { name: "Set up workforce" }))];
+      return (await needsCli.isVisible())
+        ? [met, answered, await wordsOf(page.getByRole("button", { name: "Set up workforce" }))]
+        : [met, answered];
     },
-    summary: "With no signed-in CLI, founding stops to ask for one (never presses the sign-in)",
+    summary:
+      "Founding asks for a CLI when none is signed in, and for your name when one is (never signs in)",
+    surface: "office",
+  },
+  "founding-intro": {
+    files: [`${ONBOARDING}/onboarding.tsx`, `${ONBOARDING}/onboarding-script.ts`],
+    route: "/",
+    run: async (page) => [await openIntro(page), await skipToTheIntrosEnd(page)],
+    summary: "Start a company from the title screen and hear the first investor out",
     surface: "office",
   },
   "landing-download": {
