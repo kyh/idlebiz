@@ -490,10 +490,10 @@ describe("a subscription", () => {
       store.listOrders().map((o) => o.sessionId),
       ["cs_ada", "in_ada"],
     );
-    assert.ok(renewalsReadTo() > NOW_S + 200 * DAY_S);
+    assert.ok(renewalsReadTo() > NOW_S + 30 * DAY_S);
   });
 
-  it("catches up a stretch at a time, keeping what it read before one Stripe fails on", async () => {
+  it("catches up a few stretches a beat, keeping what it read before one Stripe fails on", async () => {
     openShop({ delivery: "Email the new issue", subscription: SUBSCRIPTION });
 
     const world = fakeWorld([
@@ -502,24 +502,31 @@ describe("a subscription", () => {
 
     await pumpOrders(NOW, "read");
 
-    for (const month of [1, 5]) {
+    for (const day of [10, 150]) {
       world.invoices.push({
-        created: NOW_S + month * 30 * DAY_S,
-        id: `in_${month}`,
+        created: NOW_S + day * DAY_S,
+        id: `in_${day}`,
         reason: "subscription_cycle",
         subscription: "sub_cs_ada",
       });
     }
 
-    world.invoicesDownAt = NOW_S + 100 * DAY_S;
-    await pumpOrders(NOW + 200 * DAY_S * 1000, "read");
-    assert.deepEqual(keptSessions(), ["cs_ada", "in_1"]);
-    assert.ok(renewalsReadTo() > NOW_S + 60 * DAY_S && renewalsReadTo() <= world.invoicesDownAt);
+    const reopened = NOW + 200 * DAY_S * 1000;
+    world.invoicesDownAt = NOW_S + 45 * DAY_S;
+    await pumpOrders(reopened, "read");
+    assert.deepEqual(keptSessions(), ["cs_ada", "in_10"]);
+    assert.ok(renewalsReadTo() > NOW_S + 20 * DAY_S && renewalsReadTo() <= world.invoicesDownAt);
 
     world.invoicesDownAt = -1;
-    await pumpOrders(NOW + 201 * DAY_S * 1000, "read");
-    assert.deepEqual(keptSessions(), ["cs_ada", "in_1", "in_5"]);
-    assert.ok(renewalsReadTo() > NOW_S + 200 * DAY_S);
+    await pumpOrders(reopened + CHECKOUTS_READ_MS, "read");
+    assert.deepEqual(keptSessions(), ["cs_ada", "in_10"]);
+
+    for (const beat of [2, 3, 4]) {
+      await pumpOrders(reopened + beat * CHECKOUTS_READ_MS, "read");
+    }
+
+    assert.deepEqual(keptSessions(), ["cs_ada", "in_10", "in_150"]);
+    assert.ok(renewalsReadTo() > NOW_S + 199 * DAY_S);
   });
 
   it("stops at the end of its period once its product retires", async () => {

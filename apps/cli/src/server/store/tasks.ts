@@ -163,7 +163,7 @@ export const founderWaits = (): FounderWait[] =>
   );
 
 /** When the latest-briefed run to end done on a bet beside a waiting ask was briefed, by bet. */
-export const betsQuietSince = () => current().quietBets;
+export const betsQuietSince = (): ReadonlyMap<string, number> => current().quietBets;
 
 const TASK_PRIORITY_ORDER = { high: 0, low: 2, medium: 1 } satisfies Record<TaskPriority, number>;
 
