@@ -221,7 +221,7 @@ founder did not read is never sent; a standing sign-off answers each. It sends p
 at most 10 people, and the company at most 50 a day whoever signed, counted from
 `company/mail/sent.jsonl`, the line main keeps of each. The idempotency key is a
 digest of the mail, so one repeated within a day, after a send Resend never answered, reaches nobody
-twice. Inbound mail is Resend's receiving API,
+twice; one main already keeps a line of is refused. Inbound mail is Resend's receiving API,
 read on the pulse (`server/pulse.ts`) every five minutes rather than by a webhook, since nothing of main's is
 reachable from the internet: each mail received since setup is kept once as
 `company/mail/inbox/<id>.json`, its HTML read down to text, and noted on the event feed, which

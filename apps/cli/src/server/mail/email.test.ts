@@ -185,7 +185,7 @@ describe("sending a mail again", () => {
     answerFetch((_url, init) => {
       keys.push(new Headers(init.headers).get("idempotency-key"));
 
-      return answered ? Response.json({ id: "sent-3" }) : Response.error();
+      return answered ? Response.json({ id: `sent-${keys.length}` }) : Response.error();
     });
 
     await assert.rejects(sendEmail(credential, MAIL, "priya"), /may not have been sent/u);
@@ -196,6 +196,18 @@ describe("sending a mail again", () => {
     assert.equal(keys.length, 3);
     assert.equal(keys[0], keys[1]);
     assert.notEqual(keys[1], keys[2]);
+  });
+});
+
+describe("a mail already sent", () => {
+  it("is refused rather than counted as sent again", async () => {
+    const credential = setUp();
+    const mail = { subject: "Hi", text: "Hi", to: ["a@b.co"] };
+    answerFetch(() => Response.json({ id: "sent-4" }));
+    await sendEmail(credential, mail, "priya");
+
+    await assert.rejects(sendEmail(credential, mail, "priya"), /already went out/u);
+    assert.equal(sentSince(0, 50), 1);
   });
 });
 

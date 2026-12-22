@@ -118,7 +118,9 @@ export const removeEmailSetup = async () => {
   rmSync(configFile(), { force: true });
 };
 
-const SentSchema = z.object({ at: z.number() });
+const SentSchema = z.object({ at: z.number(), id: z.string() });
+
+const RECENT_SENDS = 200;
 
 /** How many mails the company sent since `since`, counting no further back than the last `cap`. */
 export const sentSince = (since: number, cap: number) =>
@@ -137,7 +139,7 @@ const SentAnswerSchema = z.object({ id: z.string() });
 /**
  * Send `mail` as the company and keep a line of it; answers Resend's id for it. Its idempotency
  * key is the mail itself, so a send repeated after no answer reaches nobody twice: Resend holds a
- * key for a day.
+ * key for a day, answering a repeat with the first send's id, which is refused as already sent.
  */
 export const sendEmail = async (credential: EmailCredential, mail: OutgoingMail, by: string) => {
   const body = JSON.stringify({
@@ -168,6 +170,14 @@ export const sendEmail = async (credential: EmailCredential, mail: OutgoingMail,
 
   if (sent.kind !== "ok") {
     throw new RefusalError(`The mail was not sent: ${sent.reason}.`);
+  }
+
+  const kept = readJsonlTail(sentMailFile(), SentSchema, RECENT_SENDS);
+
+  if (kept.some((row) => row.id === sent.value.id)) {
+    throw new RefusalError(
+      "This exact mail already went out within the last day, so nothing was sent again. If they need another, write one that says why.",
+    );
   }
 
   const at = Date.now();
