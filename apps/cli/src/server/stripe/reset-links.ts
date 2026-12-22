@@ -56,9 +56,18 @@ const stillRenewing = async (link: ChargeLink, priceId: string, key: string | nu
     return [`every subscription to ${named}: ${sold.reason}`];
   }
 
+  const listed = new Set(sold.value.map(({ id }) => id));
+
+  const moved = store
+    .listOrders()
+    .flatMap((o) =>
+      o.kind === "link" && o.subscription?.linkId === link.id ? [o.subscription] : [],
+    )
+    .filter(({ id }) => !listed.has(id));
+
   const left: string[] = [];
 
-  for (const { id } of sold.value.filter(renews)) {
+  for (const { id } of [...sold.value, ...moved].filter(renews)) {
     const stopped = await cancelAtPeriodEnd(key, id);
 
     if (stopped.kind !== "ok") {

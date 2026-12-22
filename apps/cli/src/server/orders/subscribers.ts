@@ -6,6 +6,7 @@ import * as store from "../store/store.ts";
 import { isTestKey } from "../stripe/api.ts";
 import {
   cancelAtPeriodEnd,
+  readSubscription,
   readSubscriptions,
   subscriptionInvoices,
 } from "../stripe/subscriptions.ts";
@@ -171,11 +172,22 @@ const readSubscriber = async (key: string, standing: SubscriptionStanding) => {
   }
 };
 
+const readMoved = async (key: string, id: string) => {
+  const read = await readSubscription(key, id);
+
+  if (read.kind === "ok") {
+    await readSubscriber(key, read.value);
+  } else {
+    report("subscriptions", new Error(`${id} could not be read: ${read.reason}`));
+  }
+};
+
 /**
  * Read where each subscription the company sold stands, and hand the founder what they owe each
  * buyer whose subscription renewed. A subscription the product serves by itself needs nothing
  * here: its server asks Stripe. Its invoices are read only once it has a new one, from its first, so
- * no renewal is missed however long the app was closed. Reads nothing while the company has sold none.
+ * no renewal is missed however long the app was closed. One the founder moved to another price is
+ * listed under none of ours, so it is read by its id. Reads nothing while the company has sold none.
  */
 export const readSubscribers = async () => {
   const key = getSecret(STRIPE_SECRET_KEY);
@@ -185,6 +197,8 @@ export const readSubscribers = async () => {
   }
 
   const live = !isTestKey(key);
+  const listed = new Set<string>();
+  const unreadLinks = new Set<string>();
 
   for (const link of store.listChargeLinks()) {
     if (link.subscription === undefined || link.livemode !== live) {
@@ -195,11 +209,23 @@ export const readSubscribers = async () => {
 
     if (read.kind !== "ok") {
       report("subscriptions", new Error(`${link.id} could not be read: ${read.reason}`));
+      unreadLinks.add(link.id);
       continue;
     }
 
     for (const standing of read.value) {
+      listed.add(standing.id);
       await readSubscriber(key, standing);
+    }
+  }
+
+  for (const { livemode, subscription } of subscribers()) {
+    if (
+      livemode === live &&
+      !listed.has(subscription.id) &&
+      !unreadLinks.has(subscription.linkId)
+    ) {
+      await readMoved(key, subscription.id);
     }
   }
 };

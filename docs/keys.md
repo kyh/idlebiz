@@ -283,7 +283,8 @@ Stripe, the product's site and Printful at `fetch` (`server/orders/pump.test.ts`
   retrying.
 - Once a subscription is sold, the 30-minute read also lists each subscription link's subscriptions
   by price (`readSubscribers` in `server/orders/subscribers.ts`), keeping on the order where it
-  stands and telling the room when one is cancelled, and, where a live one owes a `delivery`, the
+  stands and telling the room when one is cancelled (one the founder moved to another price is
+  read by its id), and, where a live one owes a `delivery`, the
   invoices of each subscription that has a new one since it was last read (`invoicesReadTo`), from
   its first, so a renewal paid while the app was closed for months is still owed. One whose invoice
   is still unpaid, or whose renewal could not be kept, is read again each time. It comes last in
