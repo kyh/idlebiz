@@ -81,6 +81,7 @@ export const DEPLOYED: Extract<DeployResult, { kind: "deployed" }> = {
   kind: "deployed",
   project: VERCEL,
   url: "https://acme-1.vercel.app",
+  visitors: { kind: "counted" },
 };
 
 /** A run of Priya's on Acme whose deploys answer `result`, and what each deploy was asked. */

@@ -84,7 +84,7 @@ describe("deploy", () => {
 
     assert.equal(
       await answerText(ctx, "deploy", {}),
-      "Deployed Acme to production: https://acme-1.vercel.app\nAcme is now bound to the new Vercel project acme, which counts its visitors.",
+      "Deployed Acme to production: https://acme-1.vercel.app\nAcme is now bound to the new Vercel project acme.",
     );
     assert.deepEqual(
       deploys.map((d) => d.target),
@@ -92,6 +92,22 @@ describe("deploy", () => {
     );
     assert.deepEqual(store.getProduct("acme")?.vercel, NEW_PROJECT);
   });
+
+  for (const [visitors, said] of [
+    [{ kind: "no-script" }, /no file here loads Vercel's analytics script/u],
+    [{ kind: "next-deploy" }, /Deploy Acme once more/u],
+    [{ kind: "off", reason: "Not authorized" }, /for acme-site \(Not authorized\)[^\n]*ask_boss/u],
+  ] as const) {
+    it(`warns that a live deploy counts no visitor: ${visitors.kind}`, async () => {
+      connectVercel(root);
+      const { ctx } = deployingRun({ ...DEPLOYED, visitors });
+      store.setProductVercel("acme", VERCEL);
+      store.grantApproval(ctx.run.taskId, BOUND_ACTION);
+      const answer = await answerText(ctx, "deploy", {});
+      assert.match(answer, /^Deployed Acme to production/u);
+      assert.match(answer, said);
+    });
+  }
 
   it("binds a new project its failed deploy made, so the next deploy lands there too", async () => {
     connectVercel(root);
@@ -101,7 +117,7 @@ describe("deploy", () => {
 
     assert.equal(
       await answerText(ctx, "deploy", {}),
-      `The deploy of Acme failed: ${reason}\nAcme is now bound to the new Vercel project acme, which counts its visitors.`,
+      `The deploy of Acme failed: ${reason}\nAcme is now bound to the new Vercel project acme.`,
     );
     assert.deepEqual(store.getProduct("acme")?.vercel, NEW_PROJECT);
   });

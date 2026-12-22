@@ -6,7 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import ignore from "ignore";
 import { z } from "zod";
 import { HttpError } from "../lib/http.ts";
-import { vercelCall, vercelRefusalOf } from "./api.ts";
+import { vercelCall, vercelRefusalOf, vercelSays } from "./api.ts";
 import type { VercelCallOptions, VercelScope } from "./api.ts";
 import { MIN_SECRET_LENGTH } from "../vault/vault.ts";
 import type { HeldKey } from "../vault/vault.ts";
@@ -36,13 +36,29 @@ export interface DeployRequest {
 }
 
 /**
+ * Whether the deploy's visitors reach the count a users bet is judged on, which takes Web
+ * Analytics on in the project, a page that loads its script, and a deploy made after both.
+ */
+export type VisitorCount =
+  | { kind: "counted" }
+  | { kind: "next-deploy" }
+  | { kind: "no-script" }
+  | { kind: "off"; reason: string };
+
+/**
  * `project` is the one the deploy landed in; a failed one names it too once Vercel made
  * the deployment, since a new project exists from then on. `alias` is the production
  * domain Vercel pointed at it, if any. A reason is written for the agent, and holds
  * nothing but Vercel's own words and ours.
  */
 export type DeployResult =
-  | { kind: "deployed"; url: string; alias: string | null; project: VercelBinding }
+  | {
+      kind: "deployed";
+      url: string;
+      alias: string | null;
+      project: VercelBinding;
+      visitors: VisitorCount;
+    }
   | { kind: "failed"; reason: string; project: VercelBinding | null }
   | { kind: "name-taken"; name: string };
 
@@ -143,13 +159,26 @@ interface Leak {
   held: Unshippable;
 }
 
+interface Folder {
+  kind: "entries";
+  entries: Entry[];
+  loadsAnalytics: boolean;
+}
+
+const NAMES_WITHOUT_LOADING = /\.(?:json|lock|lockb|md|txt|ya?ml)$/iu;
+const ANALYTICS_SCRIPTS = ["@vercel/analytics", "/_vercel/insights/"];
+
+const loadsAnalyticsScript = (file: string, data: Buffer) =>
+  !NAMES_WITHOUT_LOADING.test(file) && ANALYTICS_SCRIPTS.some((name) => data.includes(name));
+
 const entriesOf = async (
   root: string,
   unshippable: readonly Unshippable[],
-): Promise<{ kind: "entries"; entries: Entry[] } | Leak> => {
+): Promise<Folder | Leak> => {
   const rules = await ignoreRulesOf(root);
   const guarded = unshippable.filter((held) => held.value.length >= MIN_SECRET_LENGTH);
   const entries: Entry[] = [];
+  let loadsAnalytics = false;
 
   const visit: (dir: string) => Promise<Leak | null> = async (dir): Promise<Leak | null> => {
     for (const item of await readdir(path.join(root, dir), { withFileTypes: true })) {
@@ -172,6 +201,7 @@ const entriesOf = async (
             return { file, held, kind: "leak" };
           }
 
+          loadsAnalytics ||= loadsAnalyticsScript(file, data);
           entries.push({ file, mode, sha: sha1(data), size: data.length });
         }
       }
@@ -184,6 +214,7 @@ const entriesOf = async (
     (await visit("")) ?? {
       entries: entries.toSorted((a, b) => (a.file < b.file ? -1 : 1)),
       kind: "entries",
+      loadsAnalytics,
     }
   );
 };
@@ -377,48 +408,42 @@ const projectOf = (target: DeployTarget, d: Deployment): VercelBinding =>
         teamId: d.ownerId?.startsWith("team_") ? d.ownerId : null,
       };
 
-const deployed = (target: DeployTarget, d: Deployment): DeployResult => ({
+const deployed = (target: DeployTarget, d: Deployment, visitors: VisitorCount): DeployResult => ({
   alias: d.aliasAssigned && d.alias?.[0] !== undefined ? `https://${d.alias[0]}` : null,
   kind: "deployed",
   project: projectOf(target, d),
   url: `https://${d.url}`,
+  visitors,
 });
 
-const refusalReason = (error: HttpError) => {
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a caught value has no narrower honest type
+const failureReason = (error: unknown, deadline: AbortSignal) => {
+  if (deadline.aborted) {
+    return `Vercel had not finished after ${DEPLOY_TIMEOUT_MS / 60_000} minutes. IdleBiz stopped waiting, but the deploy may still go live: check the product's URL before deploying again.`;
+  }
+
+  if (!(error instanceof HttpError)) {
+    return errorMessage(error);
+  }
+
   const why = vercelRefusalOf(error)?.message;
 
   return `Vercel turned the deploy down (${error.status})${why === undefined ? "" : `: ${why}`}`;
 };
 
-/**
- * A production deploy through Vercel's API, run here in main so an employee's process
- * never holds the token. Main reads the folder and Vercel builds it on its own machines:
- * nothing in the folder runs here, where the token is, whatever the files say.
- */
-export const deployToVercel: Deployer = async ({ cwd, target, token, unshippable }) => {
-  const deadline = AbortSignal.timeout(DEPLOY_TIMEOUT_MS);
+type Shipped = { kind: "live"; deployment: Deployment } | Extract<DeployResult, { kind: "failed" }>;
 
-  const call = callerFor(
-    { teamId: target.kind === "bound" ? target.binding.teamId : null, token },
-    deadline,
-  );
-
+const ship = async (
+  call: VercelCall,
+  root: string,
+  entries: readonly Entry[],
+  target: DeployTarget,
+  deadline: AbortSignal,
+): Promise<Shipped> => {
   let latest: Deployment | null = null;
 
   try {
-    const read = await entriesOf(cwd, unshippable);
-
-    if (read.kind === "leak") {
-      return { kind: "failed", project: null, reason: leakReason(read) };
-    }
-
-    const { entries } = read;
-
-    if (target.kind === "new" && (await hasProjectNamed(call, target.name))) {
-      return { kind: "name-taken", name: target.name };
-    }
-
-    latest = await createDeployment(call, cwd, entries, target);
+    latest = await createDeployment(call, root, entries, target);
     const started = Date.now();
 
     while (!isLive(latest) && failureOf(latest) === null) {
@@ -430,23 +455,103 @@ export const deployToVercel: Deployer = async ({ cwd, target, token, unshippable
     const failed = failureOf(latest);
 
     return failed === null
-      ? deployed(target, latest)
+      ? { deployment: latest, kind: "live" }
       : { kind: "failed", project: projectOf(target, latest), reason: failed };
   } catch (error) {
-    const project = latest === null ? null : projectOf(target, latest);
-
-    if (deadline.aborted) {
-      if (latest?.readyState === "READY") {
-        return deployed(target, latest);
-      }
-
-      const reason = `Vercel had not finished after ${DEPLOY_TIMEOUT_MS / 60_000} minutes. IdleBiz stopped waiting, but the deploy may still go live: check the product's URL before deploying again.`;
-
-      return { kind: "failed", project, reason };
+    if (deadline.aborted && latest?.readyState === "READY") {
+      return { deployment: latest, kind: "live" };
     }
 
-    const reason = error instanceof HttpError ? refusalReason(error) : errorMessage(error);
+    const project = latest === null ? null : projectOf(target, latest);
 
-    return { kind: "failed", project, reason };
+    return { kind: "failed", project, reason: failureReason(error, deadline) };
+  }
+};
+
+const ToggledSchema = z.object({ value: z.literal(true) });
+
+const countVisitors = async (
+  call: VercelCall,
+  projectId: string,
+  loadsAnalytics: boolean,
+): Promise<VisitorCount> => {
+  try {
+    const res = await call(
+      "/web/insights/toggle",
+      {
+        body: JSON.stringify({ value: true }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      },
+      { projectId },
+    );
+
+    ToggledSchema.parse(await res.json());
+
+    return { kind: loadsAnalytics ? "counted" : "no-script" };
+  } catch (error) {
+    const said = error instanceof HttpError ? vercelRefusalOf(error) : null;
+
+    return { kind: "off", reason: said === null ? errorMessage(error) : vercelSays(said) };
+  }
+};
+
+/**
+ * A production deploy through Vercel's API, run here in main so an employee's process
+ * never holds the token. Main reads the folder and Vercel builds it on its own machines:
+ * nothing in the folder runs here, where the token is, whatever the files say. It turns the
+ * project's Web Analytics on, and deploys a new project a second time when its pages load the
+ * script, which Vercel serves only from a deploy made with analytics already on.
+ */
+export const deployToVercel: Deployer = async ({ cwd, target, token, unshippable }) => {
+  const deadline = AbortSignal.timeout(DEPLOY_TIMEOUT_MS);
+  const callIn = (teamId: string | null) => callerFor({ teamId, token }, deadline);
+
+  try {
+    const read = await entriesOf(cwd, unshippable);
+
+    if (read.kind === "leak") {
+      return { kind: "failed", project: null, reason: leakReason(read) };
+    }
+
+    const { entries, loadsAnalytics } = read;
+
+    if (target.kind === "bound") {
+      const { projectId, teamId } = target.binding;
+      const call = callIn(teamId);
+      const visitors = await countVisitors(call, projectId, loadsAnalytics);
+      const shipped = await ship(call, cwd, entries, target, deadline);
+
+      return shipped.kind === "failed" ? shipped : deployed(target, shipped.deployment, visitors);
+    }
+
+    const call = callIn(null);
+
+    if (await hasProjectNamed(call, target.name)) {
+      return { kind: "name-taken", name: target.name };
+    }
+
+    const first = await ship(call, cwd, entries, target, deadline);
+
+    if (first.kind === "failed") {
+      return first;
+    }
+
+    const binding = projectOf(target, first.deployment);
+    const callTeam = callIn(binding.teamId);
+    const visitors = await countVisitors(callTeam, binding.projectId, loadsAnalytics);
+
+    if (visitors.kind !== "counted") {
+      return deployed(target, first.deployment, visitors);
+    }
+
+    const made: DeployTarget = { binding, kind: "bound" };
+    const second = await ship(callTeam, cwd, entries, made, deadline);
+
+    return second.kind === "failed"
+      ? deployed(target, first.deployment, { kind: "next-deploy" })
+      : deployed(made, second.deployment, visitors);
+  } catch (error) {
+    return { kind: "failed", project: null, reason: failureReason(error, deadline) };
   }
 };
