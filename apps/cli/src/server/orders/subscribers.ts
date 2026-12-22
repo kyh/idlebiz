@@ -29,7 +29,13 @@ const subscribers = (): Subscriber[] =>
 const subscriberOf = (id: string): Subscriber | undefined =>
   subscribers().find(({ subscription }) => subscription.id === id);
 
-const NO_KEY = { kind: "refused", reason: "IdleBiz has no Stripe key it can use" } as const;
+const NO_KEY = {
+  kind: "refused",
+  reason: "IdleBiz has no Stripe key it can use for them",
+} as const;
+
+const inMode = (key: string | null, live: boolean) =>
+  key !== null && isTestKey(key) !== live ? key : null;
 
 interface SoldSubscriptions {
   read: { name: string; standing: SubscriptionStanding }[];
@@ -40,12 +46,14 @@ interface SoldSubscriptions {
  * Every subscription the company sold, of one product when it is named, as Stripe has it now,
  * never as an order last kept it: each link's are listed by price, which finds one no order holds
  * yet, and one the founder moved to another price is read by its id. `unread` names what Stripe
- * did not answer for.
+ * did not answer for, everything when `saved` is a key of the other mode, whose empty answer would
+ * say nothing about these.
  */
 export const soldSubscriptions = async (
-  key: string | null,
+  saved: string | null,
   { live, productId }: { live: boolean; productId: string | null },
 ): Promise<SoldSubscriptions> => {
+  const key = inMode(saved, live);
   const sold: SoldSubscriptions = { read: [], unread: [] };
   const answered = new Set<string>();
   const unreadLinks = new Set<string>();

@@ -13,6 +13,7 @@ import { switchOffBeforeReset } from "../stripe/reset-links.ts";
 import { switchOffRetiredLinks } from "../stripe/retired-links.ts";
 import { MAX_MAIL_TRIES } from "./buyer-mail.ts";
 import { CHECKOUTS_READ_MS } from "./intake.ts";
+import type { LinkOrder } from "./order.ts";
 import { pumpOrders } from "./pump.ts";
 import { tasksDir } from "../paths.ts";
 import { refuseWritesUnder } from "../test-support/refused-writes.ts";
@@ -194,7 +195,7 @@ const paid = (id: string, over: Partial<CheckoutSession> = {}): CheckoutSession 
   ...over,
 });
 
-const subscribed = (id: string, over: Partial<CheckoutSession> = {}) =>
+const subscribed = (id: string, over: Partial<CheckoutSession> = {}): CheckoutSession =>
   paid(id, { payment_intent: null, subscription: `sub_${id}`, ...over });
 
 const saveVault = (email: boolean) => {
@@ -235,7 +236,7 @@ const openShop = (over: Partial<ChargeLink> = {}, email = true) => {
   });
 };
 
-const onlyOrder = () => {
+const onlyOrder = (): LinkOrder => {
   const [order] = store.listOrders();
 
   if (order?.kind !== "link") {
