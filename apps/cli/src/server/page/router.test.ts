@@ -26,18 +26,26 @@ const page = () =>
     }),
   );
 
+const acceptingWhop = (meanwhile: () => void = () => {}) => {
+  answerFetch((url) => {
+    if (!url.includes("/permissions")) {
+      return Response.json({ id: WHOP_ACCOUNT, title: "Acme Guides" });
+    }
+
+    meanwhile();
+
+    return Response.json({
+      data: WHOP_PERMISSIONS.map((action) => ({ action, granted: true })),
+    });
+  });
+};
+
 describe("adding a Whop key", () => {
   it("takes back a yes to payments given before it covered Whop, once", async () => {
     foundAcme();
     store.setStandingSignOff("payments", true);
     store.setStandingSignOff("deploy", true);
-    answerFetch((url) =>
-      Response.json(
-        url.includes("/permissions")
-          ? { data: WHOP_PERMISSIONS.map((action) => ({ action, granted: true })) }
-          : { id: WHOP_ACCOUNT, title: "Acme Guides" },
-      ),
-    );
+    acceptingWhop();
 
     await page().whop.saveKey({ key: WHOP_KEY });
     assert.deepEqual(store.requireCompany().standingSignOffs, ["deploy"]);
@@ -52,9 +60,17 @@ describe("a Whop key for another account", () => {
   it("is refused while the company sells on the first", async () => {
     foundAcme();
     store.recordWhopOffer({ ...GUIDE_OFFER, accountId: "biz_first" });
-    answerFetch(() => Response.json({ id: WHOP_ACCOUNT, title: "Acme Guides" }));
+    acceptingWhop();
     await assert.rejects(page().whop.saveKey({ key: WHOP_KEY }), /paste a key made there/u);
     assert.deepEqual(await page().whop.keyStatus(), { state: "unset" });
+  });
+
+  it("is refused when the first offer is kept while the key is checked", async () => {
+    foundAcme();
+    acceptingWhop(() => {
+      store.recordWhopOffer({ ...GUIDE_OFFER, accountId: "biz_first" });
+    });
+    await assert.rejects(page().whop.saveKey({ key: WHOP_KEY }), /paste a key made there/u);
   });
 });
 

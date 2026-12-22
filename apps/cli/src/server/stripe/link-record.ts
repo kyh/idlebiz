@@ -82,7 +82,9 @@ export const ChargeLinkSchema = LinkCoreSchema.extend({
 export type ChargeLink = z.infer<typeof ChargeLinkSchema>;
 
 /** Who takes a link's money, in the words the founder reads. */
-export type LinkVendor = "Stripe" | "Whop";
+export const LINK_VENDORS = ["Stripe", "Whop"] as const;
+
+export type LinkVendor = (typeof LINK_VENDORS)[number];
 
 export const linkVendor = ({ kind }: Pick<CompanyLink, "kind">): LinkVendor =>
   kind === "whop" ? "Whop" : "Stripe";

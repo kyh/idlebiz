@@ -103,6 +103,11 @@ export const recordWhopOffer = (offer: WhopOffer) => {
   offers.push(offer);
 };
 
+/** Whop has put the offer `id` on sale. */
+export const noteWhopOpened = (id: string) => {
+  recordIn(current().offers, id, { opened: true }, saveWhopOffer);
+};
+
 /** Every payment link the company made: a listing's, create_payment_link's and sell_on_whop's alike. */
 export const paymentLinks = (): CompanyLink[] => {
   const { links, listings, offers } = current();

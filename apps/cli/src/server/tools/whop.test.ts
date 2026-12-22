@@ -4,7 +4,6 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { z } from "zod";
-import type { JsonValue } from "@repo/domain/json";
 import * as store from "../store/store.ts";
 import { retireProduct } from "../company/actions.ts";
 import { whopOfferFile } from "../paths.ts";
@@ -70,22 +69,11 @@ const sellingRun = (result: OfferResult = MADE) => {
   return { ...run, ctx, guide, offers };
 };
 
-const UNOPENED = { stock: 0, unlimited_stock: false, visibility: "hidden" };
-
-const fakeStock = (
-  refuse: (open: boolean) => boolean = () => false,
-  stands: JsonValue = UNOPENED,
-) => {
+const fakeStock = (refuse: (open: boolean) => boolean = () => false) => {
   const asked: string[] = [];
 
   answerFetch((url, init) => {
     assert.ok(url.endsWith("/variants/plan_1"));
-
-    if (init.method !== "PATCH") {
-      asked.push("read");
-
-      return Response.json(stands);
-    }
 
     const open = z.string().parse(init.body).includes('"unlimited_stock":true');
     asked.push(open ? "open" : "close");
@@ -209,38 +197,48 @@ describe("sell_on_whop", () => {
     fakeStock();
     await callTool(ctx, "sell_on_whop", SALE);
 
-    const stock = fakeStock(() => false, { unlimited_stock: true, visibility: "visible" });
+    const stock = fakeStock();
     const again = await answerText(ctx, "sell_on_whop", SALE);
     assert.ok(again.includes(`already sells "The guide" at $19.00 on Whop: ${WHOP_URL}`));
     assert.equal(offers.length, 1);
-    assert.deepEqual(stock, ["read"]);
+    assert.deepEqual(stock, []);
   });
 
   it("opens one a quit left kept but never on sale, when asked for it again", async () => {
     connectWhop(root);
     const { ctx, offers } = sellingRun();
-    store.recordWhopOffer(GUIDE_OFFER);
+    store.recordWhopOffer({ ...GUIDE_OFFER, opened: false });
     const stock = fakeStock();
 
     const answer = await answerText(ctx, "sell_on_whop", SALE);
     assert.ok(answer.includes(`already sells "The guide" at $19.00 on Whop: ${WHOP_URL}`));
-    assert.deepEqual(stock, ["read", "open"]);
+    assert.deepEqual(stock, ["open"]);
     assert.deepEqual(offers, []);
+    assert.equal(store.listWhopOffers()[0]?.opened, true);
   });
 
-  it("does not reopen one the founder archived at Whop", async () => {
+  it("opens nothing once the key is another account's", async () => {
     connectWhop(root);
     const { ctx } = sellingRun();
-    store.recordWhopOffer(GUIDE_OFFER);
+    store.grantApproval(ctx.run.taskId, action());
+    const stock = fakeStock();
 
-    const stock = fakeStock(() => false, {
-      stock: 0,
-      unlimited_stock: false,
-      visibility: "archived",
-    });
+    const answer = await answerText(
+      {
+        ...ctx,
+        sellOnWhop: () => {
+          connectWhop(root, "biz_other");
 
-    await answerText(ctx, "sell_on_whop", SALE);
-    assert.deepEqual(stock, ["read"]);
+          return Promise.resolve(MADE);
+        },
+      },
+      "sell_on_whop",
+      SALE,
+    );
+
+    assert.ok(answer.startsWith("Nothing is for sale: the founder changed the Whop key"));
+    assert.deepEqual(stock, []);
+    assert.deepEqual(store.listWhopOffers(), []);
   });
 
   it("keeps nothing Whop did not make, naming what is left there", async () => {

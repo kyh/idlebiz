@@ -147,7 +147,6 @@ export const saveWhopKey = async (key: string) => {
     );
   }
 
-  refuseOtherAccount(read.value);
   const missing = await missingPermissions({ accountId: read.value.id, key });
 
   if (missing.kind !== "ok") {
@@ -160,6 +159,7 @@ export const saveWhopKey = async (key: string) => {
     );
   }
 
+  refuseOtherAccount(read.value);
   const before = savedAccount();
   keepAccount({ id: read.value.id, title: read.value.title });
 

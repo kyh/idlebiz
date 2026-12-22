@@ -262,17 +262,6 @@ export const sellOnWhop: WhopOfferer = async ({
 };
 
 const StockSchema = z.object({ stock: z.number().nullish(), unlimited_stock: z.boolean() });
-const StandingSchema = StockSchema.extend({ visibility: z.string() });
-
-/** Whether a price still stands as `sellOnWhop` made it, never opened: one the founder hid or archived does not. */
-export const neverOpened = (key: string, variantId: string): Promise<VendorAnswer<boolean>> =>
-  answeringWhop("offer check", async () => {
-    const stands = StandingSchema.parse(
-      await whopGet(key, `/variants/${encodeURIComponent(variantId)}`),
-    );
-
-    return stands.visibility === "hidden" && !stands.unlimited_stock && stands.stock === 0;
-  });
 
 const setVariant = async (key: string, variantId: string, body: JsonValue) =>
   StockSchema.parse(await whopPatch(key, `/variants/${encodeURIComponent(variantId)}`, body));

@@ -15,7 +15,7 @@ import { whopCredential } from "../whop/key.ts";
 import { MAX_PAGE_BYTES, readLessonFile, refuseUnshippable } from "../whop/lesson-files.ts";
 import type { LessonFile } from "../whop/lesson-files.ts";
 import type { WhopOffer } from "../whop/offer-record.ts";
-import { closeWhopOffer, neverOpened, openWhopOffer } from "../whop/offers.ts";
+import { closeWhopOffer, openWhopOffer } from "../whop/offers.ts";
 import type { Lesson } from "../whop/offers.ts";
 import { define, needIntegration, post, requireSignOff } from "./define.ts";
 import type { RunContext, Tool } from "./define.ts";
@@ -130,6 +130,12 @@ const alreadySold = (product: Product, name: string, cents: number, every: WhopO
     );
 
 const keepOffer = (offer: WhopOffer) => {
+  if (whopCredential()?.accountId !== offer.accountId) {
+    throw new RefusalError(
+      `Nothing is for sale: the founder changed the Whop key while this was uploading. Ask them to delete ${offer.whopProductId} in the first account's Whop dashboard, then try again.`,
+    );
+  }
+
   try {
     store.recordWhopOffer(offer);
   } catch (error) {
@@ -145,6 +151,8 @@ const openOffer = async (key: string, offer: WhopOffer) => {
   const opened = await openWhopOffer(key, offer.id);
 
   if (opened.kind === "ok" && opened.value) {
+    store.noteWhopOpened(offer.id);
+
     return;
   }
 
@@ -170,24 +178,14 @@ const openOffer = async (key: string, offer: WhopOffer) => {
 const finishOpening = async (offer: WhopOffer) => {
   const credential = whopCredential();
 
-  if (credential === null) {
+  if (credential === null || offer.opened) {
     return;
   }
 
   const kept = makingPaymentLink();
 
   try {
-    const unopened = await neverOpened(credential.key, offer.id);
-
-    if (unopened.kind !== "ok") {
-      throw new RefusalError(
-        `${JSON.stringify(offer.name)} is already kept at ${offer.url}, but Whop did not say whether it is on sale (${unopened.reason}): try again before you share it.`,
-      );
-    }
-
-    if (unopened.value) {
-      await openOffer(credential.key, offer);
-    }
+    await openOffer(credential.key, offer);
   } finally {
     kept();
   }
@@ -271,6 +269,7 @@ export const WHOP_TOOLS = {
         id: made.variantId,
         livemode: !inWhopSandbox(),
         name,
+        opened: false,
         productId: product.id,
         state: { kind: "selling" },
         url: made.url,

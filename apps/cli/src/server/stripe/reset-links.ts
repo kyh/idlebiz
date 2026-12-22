@@ -1,5 +1,5 @@
 import { formatUsd } from "@repo/domain/format";
-import { linkVendor } from "./link-record.ts";
+import { LINK_VENDORS, linkVendor } from "./link-record.ts";
 import type { LinkVendor } from "./link-record.ts";
 import { renews } from "../orders/order.ts";
 import type { Order } from "../orders/order.ts";
@@ -69,10 +69,8 @@ const BY_HAND = {
   },
 } satisfies Record<LinkVendor, { links: string; subscriptions: string }>;
 
-const VENDORS = ["Stripe", "Whop"] as const satisfies readonly LinkVendor[];
-
 const told = (left: LeftAt, what: string, byHand: "links" | "subscriptions") =>
-  VENDORS.flatMap((vendor) =>
+  LINK_VENDORS.flatMap((vendor) =>
     left[vendor].length === 0
       ? []
       : [`${what}: ${BY_HAND[vendor][byHand]}. ${left[vendor].join("; ")}.`],

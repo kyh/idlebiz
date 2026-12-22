@@ -56,6 +56,7 @@ export {
   listOrders,
   recordOrder,
   listWhopOffers,
+  noteWhopOpened,
   recordWhopOffer,
   setOrderSubscription,
   updateLinkOrder,

@@ -211,9 +211,10 @@ edits a key's permissions in place.
   (`openWhopOffer`), so neither a lost answer nor a failed save leaves something selling that
   IdleBiz does not know of. One that fails partway is taken down, and what Whop would not delete is
   named to the run. One Whop would not open is closed again, and one a quit left kept but unopened
-  is opened when the team asks for it again (`neverOpened`).
+  is opened when the team asks for it again (`opened` on its record).
 - An offer keeps the account it is on. A key for another account is refused while the company has
-  one, since it could neither read its sales nor stop it.
+  one, since it could neither read its sales nor stop it, and one uploading while the key changes
+  is never opened.
 - Each write is sent again when Whop does not answer; one that makes something carries an
   idempotency key.
 - Affiliates are off unless the call names a share: Whop's own default is 30%.

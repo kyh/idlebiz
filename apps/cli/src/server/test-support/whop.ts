@@ -9,11 +9,11 @@ export const WHOP_ACCOUNT = "biz_acme";
 export const WHOP_URL = "https://whop.com/checkout/plan_1";
 
 /** Saves the founder's Whop key and its account on the save at `root`. */
-export const connectWhop = (root: string) => {
+export const connectWhop = (root: string, account = WHOP_ACCOUNT) => {
   writeFileSync(path.join(root, "vault.json"), JSON.stringify({ WHOP_API_KEY: WHOP_KEY }));
   writeFileSync(
     path.join(root, "whop-account.json"),
-    JSON.stringify({ id: WHOP_ACCOUNT, title: "Acme Guides" }),
+    JSON.stringify({ id: account, title: "Acme Guides" }),
   );
 };
 
@@ -36,6 +36,7 @@ export const GUIDE_OFFER: WhopOffer = {
   id: "plan_1",
   livemode: true,
   name: "The guide",
+  opened: true,
   productId: "acme",
   state: { kind: "selling" },
   url: WHOP_URL,
