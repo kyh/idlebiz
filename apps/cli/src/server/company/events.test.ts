@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { EVENT_WAKE_COOLDOWN_MS } from "@repo/domain/company-events";
-import { noteCompanyEvent, takeEventWake, waitingEvents, watchDeploys } from "./events.ts";
+import { noteCompanyEvent, waitingEvents, wakeForEvents, watchDeploys } from "./events.ts";
 import * as store from "../store/store.ts";
 import { answerFetch, interceptNetwork } from "../test-support/network.ts";
 import { foundAcme, freshSave } from "../test-support/save.ts";
@@ -21,6 +21,13 @@ const deploys = (state: string, createdAt = 1000) => {
 
 const room = () => store.recentTeamMessages(50).map((m) => m.text);
 
+const woken = (now: number) => {
+  const wakes: string[][] = [];
+  wakeForEvents(now, (events) => wakes.push(events.map((e) => e.id)));
+
+  return wakes;
+};
+
 describe("the event feed", () => {
   it("hears of nothing before a company is founded", () => {
     noteCompanyEvent({ at: 0, id: "x", kind: "sale", productId: null, text: "Sold" });
@@ -32,18 +39,12 @@ describe("the event feed", () => {
     foundAcme();
     noteCompanyEvent({ at: 0, id: "a", kind: "sale", productId: "acme", text: "Sold a" });
 
-    assert.deepEqual(
-      takeEventWake(1_000_000)?.map((e) => e.id),
-      ["a"],
-    );
+    assert.deepEqual(woken(1_000_000), [["a"]]);
     assert.equal(waitingEvents(), 0);
 
     noteCompanyEvent({ at: 0, id: "b", kind: "sale", productId: "acme", text: "Sold b" });
-    assert.equal(takeEventWake(1_000_001), null);
-    assert.deepEqual(
-      takeEventWake(1_000_000 + EVENT_WAKE_COOLDOWN_MS)?.map((e) => e.id),
-      ["b"],
-    );
+    assert.deepEqual(woken(1_000_001), []);
+    assert.deepEqual(woken(1_000_000 + EVENT_WAKE_COOLDOWN_MS), [["b"]]);
   });
 });
 
