@@ -1,6 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -17,6 +16,7 @@ import type { ToolAsk } from "@repo/agent-driver/tool-ask";
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { readTeamNotes } from "./team-notes.ts";
+import { bundledSkillsDir, layOutSkills } from "./bundled-skills.ts";
 import { acpAgentFor, codexSessionEnv } from "./session.ts";
 import { sandboxOf, sandboxRuns } from "./sandbox.ts";
 import { tempSave } from "../test-support/save.ts";
@@ -75,9 +75,7 @@ describe("codex inside the sandbox", { skip: !codexRuns }, () => {
     model.reset();
     base = mkdtempSync(path.join(tmpdir(), "idlebiz-codex-run-"));
     skills = path.join(base, "skills");
-    cpSync(path.resolve(import.meta.dirname, "../../../resources/skills"), skills, {
-      recursive: true,
-    });
+    layOutSkills(bundledSkillsDir(), skills);
     plantSkill(path.join(skills, ".agents", "skills"), "bundled-gate", "BUNDLED_SKILL_MARK");
     home = path.join(base, "home");
     codexHome = path.join(home, ".codex");

@@ -25,12 +25,17 @@ import { controlPlane } from "../control-plane.ts";
 import type { ToolCaller } from "../control-plane.ts";
 import { readJsonFile, writeJsonFile } from "../lib/fs.ts";
 import { report } from "../lib/report.ts";
-import { runnerRestFile, runBinDir, toolCacheDir, employeeMemoryDir } from "../paths.ts";
+import {
+  runnerRestFile,
+  runBinDir,
+  runSkillsDir,
+  toolCacheDir,
+  employeeMemoryDir,
+} from "../paths.ts";
 import { turnPrompt } from "../prompts/instructions.ts";
 import { RefusalError } from "../refusal.ts";
 import * as store from "../store/store.ts";
 import type { AskBox } from "./ask-box.ts";
-import { bundledSkillsDir } from "./bundled-skills.ts";
 import { refuseDeniedTools } from "./claude-denies.ts";
 import { runTmpdir, toolCacheEnv, ensureRepository, gitIdentity } from "./run-workspace.ts";
 import { sandboxedCommand, signInCommand } from "@repo/sandbox/profile";
@@ -621,7 +626,7 @@ export const createRunnerPool = (deps: Partial<RunnerPoolDeps> = {}): RunnerPool
     checkSandbox: sandboxRuns,
     resolveSandbox: sandboxOf,
     restFile: activeRestFile,
-    skills: bundledSkillsDir,
+    skills: runSkillsDir,
     ...deps,
   });
 

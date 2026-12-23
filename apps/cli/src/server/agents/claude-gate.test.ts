@@ -1,6 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -20,6 +19,7 @@ import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
 import { DEPLOY_TIMEOUT_MS } from "../tool-specs.ts";
+import { bundledSkillsDir, layOutSkills } from "./bundled-skills.ts";
 import { sessionAgent } from "./session.ts";
 import { realPathOf } from "@repo/sandbox/machine";
 import { sandboxOf, sandboxRuns } from "./sandbox.ts";
@@ -115,9 +115,7 @@ describe("claude inside the sandbox", { skip: !claudeRuns }, () => {
     model.reset();
     base = mkdtempSync(path.join(tmpdir(), "idlebiz-claude-run-"));
     skills = path.join(base, "skills");
-    cpSync(path.resolve(import.meta.dirname, "../../../resources/skills"), skills, {
-      recursive: true,
-    });
+    layOutSkills(bundledSkillsDir(), skills);
     plantSkill(path.join(skills, ".agents", "skills"), "bundled-gate", "BUNDLED_SKILL_MARK");
     home = path.join(base, "home");
     configDir = path.join(home, ".claude");

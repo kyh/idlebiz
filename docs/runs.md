@@ -123,13 +123,15 @@ Paths are short, as in [AGENTS.md](../AGENTS.md), which holds the decisions.
 
 ## Skills
 
-IdleBiz's skills live at `apps/cli/resources/skills/.agents/skills/<name>/SKILL.md` (Agent Skills format: frontmatter
+IdleBiz's skills live at `apps/cli/resources/skills/<name>/SKILL.md` (Agent Skills format: frontmatter
 `name` and `description`, then the body), shipped in the .app with the server
-(`apps/desktop/scripts/stage-server.ts` stages the `idlebiz` package, `resources/` and all) and
-found by `bundledSkillsDir` (`server/agents/bundled-skills.ts`) beside the server that runs. The
-hidden `.agents` is forced: codex-acp takes skills only from `<folder>/.agents/skills` of a folder
-a session is handed, and `.agents` is also the claude plugin `idlebiz`
-(`.agents/.claude-plugin/plugin.json`), whose skills folder is the same one; claude names each
+(`apps/desktop/scripts/stage-server.ts` stages the `idlebiz` package, `resources/` and all). At each
+boot main lays them out afresh in `~/.idlebiz/skills/` (`layOutSkills`,
+`server/agents/bundled-skills.ts`), which no run writes, so an update's skills replace the last
+version's and an edited one in a checkout is read from the next launch. The `.agents` folder there is
+the runners' doing: codex-acp takes skills only from `<folder>/.agents/skills` of a folder a session
+is handed, and `.agents` is also the claude plugin `idlebiz` (its manifest, written beside them, is
+`.agents/.claude-plugin/plugin.json`), whose skills folder is the same one; claude names each
 `idlebiz:<name>`. Adding one is adding its folder there, as the `adding-know-how` skill says; the gate
 tests prove both runners are offered each one shipped. Detail only some runs need goes in the skill's
 `references/`, which its body cites and a run opens by hand. No `allowed-tools` and no `!` shell lines in a SKILL.md

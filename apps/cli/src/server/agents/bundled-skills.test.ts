@@ -1,12 +1,21 @@
-import { readdirSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { parseDoc } from "../store/frontmatter.ts";
-import { bundledSkillsDir } from "./bundled-skills.ts";
+import { bundledSkillsDir, layOutSkills } from "./bundled-skills.ts";
 import { TOOL_NAMES } from "../tool-specs.ts";
 
-const SKILLS = path.join(bundledSkillsDir(), ".agents/skills");
+const SKILLS = bundledSkillsDir();
 
 const shipped = readdirSync(SKILLS, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
@@ -45,6 +54,52 @@ describe("IdleBiz's bundled skills", () => {
       assert.deepEqual(beside.toSorted(), cited.toSorted());
     });
   }
+});
+
+describe("the skills as runs are handed them", () => {
+  let base = "";
+
+  beforeEach(() => {
+    base = mkdtempSync(path.join(tmpdir(), "idlebiz-skills-"));
+  });
+
+  afterEach(() => {
+    rmSync(base, { force: true, recursive: true });
+  });
+
+  const write = (file: string, text: string) => {
+    mkdirSync(path.dirname(path.join(base, file)), { recursive: true });
+    writeFileSync(path.join(base, file), text);
+  };
+
+  const layOut = () => {
+    layOutSkills(path.join(base, "source"), path.join(base, "runs"));
+  };
+
+  const laidOut = (file: string) => path.join(base, "runs/.agents", file);
+
+  it("sit where codex looks, under a manifest claude takes as a plugin", () => {
+    write("source/pricing/SKILL.md", "price it");
+    write("source/pricing/references/fees.md", "fees");
+    layOut();
+    assert.equal(readFileSync(laidOut("skills/pricing/SKILL.md"), "utf-8"), "price it");
+    assert.equal(readFileSync(laidOut("skills/pricing/references/fees.md"), "utf-8"), "fees");
+    assert.match(
+      readFileSync(laidOut(".claude-plugin/plugin.json"), "utf-8"),
+      /"name": "idlebiz"/u,
+    );
+  });
+
+  it("are what this version ships, with nothing an earlier one left", () => {
+    write("source/pricing/SKILL.md", "old");
+    write("source/dropped/SKILL.md", "gone soon");
+    layOut();
+    write("source/pricing/SKILL.md", "new");
+    rmSync(path.join(base, "source/dropped"), { recursive: true });
+    layOut();
+    assert.equal(readFileSync(laidOut("skills/pricing/SKILL.md"), "utf-8"), "new");
+    assert.ok(!existsSync(laidOut("skills/dropped")));
+  });
 });
 
 describe("what the skills say of the tools", () => {

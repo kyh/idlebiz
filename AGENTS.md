@@ -34,8 +34,9 @@ Paths are short: `server/…` and `commands/…` are under `apps/cli/src/`, `ren
   spend.
 - **Single-player.** The replay sees only this company's bets; no ledger leaves the machine.
 - **IdleBiz is free.** No pricing, license or revenue share.
-- **Runs load IdleBiz's skills and none of the founder's.** A skill is a folder and nothing else: no
-  code names one. The `adding-know-how` skill says how to turn a find into one. No test renders a skill from
+- **Runs load IdleBiz's skills and none of the founder's.** A skill is a folder in
+  `apps/cli/resources/skills` and nothing else: no code names one, and main lays them out at each
+  boot the way both runners want. The `adding-know-how` skill says how to turn a find into one. No test renders a skill from
   `server/tool-specs.ts`, so a change to a tool or rule a skill cites changes it in the same commit.
 - **Character sheets and busts** are curated files at `apps/desktop/public/characters`, cut by
   `@repo/domain/character-frame` and picked by `@repo/domain/character-seed`: changing either

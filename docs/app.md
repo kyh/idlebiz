@@ -79,7 +79,7 @@ which only that run's sandbox reaches, and what it does is the run's.
   notification, the login item, the Mac kept awake, a relaunch, and an update checked or installed.
   The shell says hello first, with what only it knows: whether it is the packaged app, the dev
   server's address in dev, whether the login item launched it, the vault's keys; main
-  finds its own files beside itself (the skills in `resources/`, the built page in `dist/page`).
+  finds its own files beside itself (the skills in `resources/`, which it lays out for runs at each boot, the built page in `dist/page`).
   Every method is named once, with its zod schemas (`RELAY_METHODS` in `server/host.ts`), and the
   shell bundles them from `idlebiz/host` (`shell/host.ts`), so the two ends cannot disagree on a
   shape without failing to compile. Both ends refuse a field they do not know. A line from main the

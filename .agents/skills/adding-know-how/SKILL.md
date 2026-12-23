@@ -5,7 +5,7 @@ description: How to give IdleBiz's running employees new know-how, as a skill or
 
 # Adding know-how
 
-The employees' skills are markdown in `apps/cli/resources/skills/.agents/skills/<name>/`. Adding a
+The employees' skills are markdown in `apps/cli/resources/skills/<name>/`. Adding a
 folder is the whole change: both runners list every skill there to every run, with its description,
 and load the body only when a task fits. No code names a skill, and none should have to.
 
@@ -46,4 +46,5 @@ Prefer the first two. Two skills whose descriptions fit the same task compete, a
 - `node --test src/server/agents/bundled-skills.test.ts` from `apps/cli` holds the frontmatter, the
   sizes, that each reference is cited and there, and that every tool named exists.
 - Read the other skills' descriptions beside yours: for a task you have in mind, only one should fit.
+- Employees get it from the next launch: main lays the skills out for both runners as it starts.
 - `docs/runs.md` ("Skills") lists what each skill is for: add a new one there.
