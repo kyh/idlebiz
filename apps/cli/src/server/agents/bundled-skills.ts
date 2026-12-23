@@ -13,11 +13,12 @@ const PLUGIN = {
 
 /**
  * Lays the skills in `source` out in `dir` as `SessionSetup` says both runners take them, in place
- * of whatever `dir` held, so a skill dropped or renamed since is gone.
+ * of the last layout, so a skill dropped or renamed since is gone. Only `.agents` is replaced: a
+ * root the founder picked may hold a `skills` folder of theirs.
  */
 export const layOutSkills = (source: string, dir: string) => {
   const agents = path.join(dir, ".agents");
-  rmSync(dir, { force: true, recursive: true });
+  rmSync(agents, { force: true, recursive: true });
   cpSync(source, path.join(agents, "skills"), { recursive: true });
   writeJsonFile(path.join(agents, ".claude-plugin", "plugin.json"), PLUGIN);
 };

@@ -93,12 +93,14 @@ describe("the skills as runs are handed them", () => {
   it("are what this version ships, with nothing an earlier one left", () => {
     write("source/pricing/SKILL.md", "old");
     write("source/dropped/SKILL.md", "gone soon");
+    write("runs/theirs.md", "not IdleBiz's");
     layOut();
     write("source/pricing/SKILL.md", "new");
     rmSync(path.join(base, "source/dropped"), { recursive: true });
     layOut();
     assert.equal(readFileSync(laidOut("skills/pricing/SKILL.md"), "utf-8"), "new");
     assert.ok(!existsSync(laidOut("skills/dropped")));
+    assert.ok(existsSync(path.join(base, "runs/theirs.md")), "it clears only what it laid out");
   });
 });
 

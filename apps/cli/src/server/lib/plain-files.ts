@@ -66,7 +66,7 @@ const walk = (dir: string, prefix: string, depth: number, into: LibraryEntry[]) 
 };
 
 /** Every plain file under `dir`, by path: never one behind a link, which could lead outside it. */
-export const listPlainFiles = (dir: string) => {
+export const listPlainFiles = (dir: string): LibraryEntry[] => {
   const root = plainFolder(dir);
   const entries: LibraryEntry[] = [];
 
