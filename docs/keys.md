@@ -136,8 +136,8 @@ window; `server/neon/neon.ts`) makes one Neon project a product, named `idlebiz-
 calls `create_database` on a product with a bound Vercel project. Its pooled connection URL goes
 straight to that project as `DATABASE_URL` through `setEnv` and is kept as a set_env value, so no
 run is ever told it and a deploy refuses a folder holding it, as for any server-only value
-(see Vercel and `deploy` above). A product with a `DATABASE_URL` IdleBiz set
-is refused a second. It is unsigned, as `set_env` is: it spends nothing on Neon's free plan and
+(see Vercel and `deploy` above). A product with a `DATABASE_URL` IdleBiz set, or whose database
+another run is making, is refused a second. It is unsigned, as `set_env` is: it spends nothing on Neon's free plan and
 puts nothing live. A retired product's database stays on the founder's Neon account.
 
 **Stripe and `create_payment_link`.** `create_payment_link` prices in USD and makes a Stripe
