@@ -570,10 +570,15 @@ class Scheduler {
       return null;
     }
 
-    publishActivity({ employeeId, kind: "status", message: "queued", taskId });
+    return this.announce(claimed, employeeId);
+  }
+
+  /** Say a task already on the queue is there, and start it if there is room. */
+  announce(task: Task, employeeId: string) {
+    publishActivity({ employeeId, kind: "status", message: "queued", taskId: task.id });
     this.tick();
 
-    return store.getTask(taskId) ?? claimed;
+    return store.getTask(task.id) ?? task;
   }
 
   /**

@@ -236,7 +236,11 @@ const relockLost = (doc: FrontmatterDoc): FrontmatterDoc =>
 const isUnowned = (task: Task) =>
   task.assigneeId === null && (task.state.kind === "queued" || task.state.kind === "running");
 
-const recoveredAtBoot = (task: Task, now: number): Task | null => {
+const recoveredAtBoot = (task: Task, now: number, carriedBy?: string): Task | null => {
+  if (task.state.kind === "blocked" && carriedBy !== undefined) {
+    return { ...task, ...entering({ by: carriedBy, kind: "superseded" }, now) };
+  }
+
   if (isUnowned(task)) {
     return { ...task, state: { kind: "todo" } };
   }
@@ -246,9 +250,10 @@ const recoveredAtBoot = (task: Task, now: number): Task | null => {
 
 const recoverInterruptedRuns = (active: ActiveCompany) => {
   const now = Date.now();
+  const carriers = new Map(active.tasks.map((task) => [task.answers, task.id]));
 
   for (const [i, task] of active.tasks.entries()) {
-    const recovered = recoveredAtBoot(task, now);
+    const recovered = recoveredAtBoot(task, now, carriers.get(task.id));
 
     if (recovered) {
       active.tasks[i] = recovered;

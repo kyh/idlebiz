@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
@@ -9,6 +9,7 @@ import { waitFor } from "@repo/test-support/wait-for";
 import type { RunResult, RunTools } from "../agents/runner-pool.ts";
 import { createScheduler } from "../scheduler.ts";
 import type { EmployeeRunner } from "../scheduler.ts";
+import { approvalsFile, shippedDir, taskFile } from "../paths.ts";
 import * as store from "../store/store.ts";
 import { unaskedIntegrations } from "../test-support/integrations.ts";
 import { foundAcme, freshSave, hire } from "../test-support/save.ts";
@@ -232,5 +233,73 @@ describe("an integration connected while the run that asked for it goes on", () 
     main.founder.answerWaiting();
 
     assert.deepEqual(waiting(), []);
+  });
+});
+
+const awaitingSignOff = () => {
+  foundAcme([hire("Priya")]);
+  store.setAutopilot(false);
+
+  const task = store.createTask({
+    assigneeId: "priya",
+    origin: "founder",
+    productId: "acme",
+    title: "Ship the site",
+  });
+
+  store.claimTask(task.id, "priya");
+  store.lockTaskForRun(task.id, "r1");
+  store.settleTask(task.id, "r1", {
+    ask: { command: "deploy acme", rule: "deploy", type: "approval" },
+    kind: "blocked",
+    summary: null,
+  });
+
+  return task;
+};
+
+describe("an answer main does not finish carrying", () => {
+  it("runs at the next boot when main dies right after saving it", () => {
+    const task = awaitingSignOff();
+    store.resolveBlockedWithAnswer(task.id, "Approved.");
+
+    store.initStore();
+    const again = office();
+    again.scheduler.tick();
+
+    assert.deepEqual(
+      again.runs.map((r) => r.title),
+      ["Continue: Ship the site"],
+    );
+  });
+
+  it("is not asked for again when main dies before closing the ask it answers", () => {
+    const task = awaitingSignOff();
+    const asked = readFileSync(taskFile(task.id), "utf-8");
+    store.resolveBlockedWithAnswer(task.id, "Approved.");
+    mkdirSync(path.dirname(taskFile(task.id)), { recursive: true });
+    writeFileSync(taskFile(task.id), asked);
+    rmSync(path.join(shippedDir(), task.id), { recursive: true });
+
+    store.initStore();
+
+    assert.deepEqual(
+      store.listOpenTasks().map((t) => [t.title, t.state.kind]),
+      [["Continue: Ship the site", "queued"]],
+    );
+  });
+
+  it("runs with no restart when the sign-off itself cannot be written", () => {
+    const task = awaitingSignOff();
+    const main = office();
+    writeFileSync(approvalsFile(), "[{");
+
+    assert.throws(() => main.founder.resolveApproval(task.id, true), /will not be overwritten/u);
+    main.scheduler.tick();
+
+    assert.deepEqual(
+      main.runs.map((r) => r.title),
+      ["Continue: Ship the site"],
+    );
   });
 });

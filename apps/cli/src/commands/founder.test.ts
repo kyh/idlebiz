@@ -18,6 +18,11 @@ const enqueued: string[] = [];
 const rpc = new RPCHandler(
   createPageRouter({
     founder: founderActions({
+      announce: (task) => {
+        enqueued.push(task.id);
+
+        return task;
+      },
       enqueue: (taskId) => {
         enqueued.push(taskId);
 

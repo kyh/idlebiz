@@ -21,8 +21,8 @@ import { resolveMentions, taskIn } from "@repo/domain/domain";
 import type { HoldRuleId } from "@repo/domain/hold-rules";
 import type { ActionReply, IntegrationAsk, IntegrationKind } from "@repo/domain/domain";
 
-/** The scheduler's doors for new work: queue a task that exists, or file one and queue it. */
-type Queue = Pick<Scheduler, "enqueue" | "file">;
+/** The scheduler's doors for new work: queue a task that exists, file one and queue it, or announce one the store queued. */
+type Queue = Pick<Scheduler, "announce" | "enqueue" | "file">;
 
 export const founderActions = (queue: Queue) => {
   const assign = (taskId: string, employeeId: string) => {
@@ -88,7 +88,7 @@ export const founderActions = (queue: Queue) => {
       throw new RefusalError("could not resume the task");
     }
 
-    return assign(continuation.id, continuation.assigneeId);
+    return queue.announce(continuation, continuation.assigneeId);
   };
 
   const answerQuestion = (taskId: string, answer: string) => {
@@ -133,7 +133,7 @@ export const founderActions = (queue: Queue) => {
       store.grantApproval(continuation.id, ask.command);
     }
 
-    return assign(continuation.id, continuation.assigneeId);
+    return queue.announce(continuation, continuation.assigneeId);
   };
 
   const answerStanding = () => {
@@ -193,7 +193,7 @@ export const founderActions = (queue: Queue) => {
       );
 
       if (continuation?.assigneeId) {
-        queue.enqueue(continuation.id, continuation.assigneeId);
+        queue.announce(continuation, continuation.assigneeId);
       }
     }
   };
