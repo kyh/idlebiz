@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { unreachable } from "@repo/domain/errors";
-import type { IntegrationAsk } from "@repo/domain/domain";
+import type { IntegrationAsk, IntegrationKind } from "@repo/domain/domain";
 import { emailCredential } from "../mail/email.ts";
 import { printfulCredential } from "../printful/token.ts";
 import * as store from "../store/store.ts";
@@ -11,52 +11,28 @@ import { stripeCredential, stripeInTestMode } from "./metrics.ts";
 const digestOf = (credential: string) =>
   createHash("sha256").update(credential).digest("hex").slice(0, 16);
 
-const digests = (credential: string | null) => (credential === null ? [] : [digestOf(credential)]);
-
-const vercelHeld = (productId: string | null) => {
-  const token = getSecret(VERCEL_TOKEN);
-
-  if (token === null) {
-    return [];
-  }
-
-  const bound = store
-    .listProducts()
-    .filter((product) => productId === null || product.id === productId)
-    .flatMap(({ vercel }) => (vercel === null ? [] : [vercel.projectId]));
-
-  return [digestOf(token), ...bound];
-};
-
-/**
- * What IdleBiz holds now that could answer `ask`: each credential as a digest, since a task's file
- * keeps this, and each Vercel project bound. Empty while nothing does, a test-mode Stripe key too.
- */
-export const heldFor = ({
-  integration,
-  productId,
-}: Pick<IntegrationAsk, "integration" | "productId">): string[] => {
+const credentialOf = (integration: IntegrationKind): string | null => {
   switch (integration) {
     case "email": {
       const credential = emailCredential();
 
-      return digests(credential && JSON.stringify([credential.key, credential.from]));
+      return credential && JSON.stringify([credential.key, credential.from]);
     }
 
     case "neon": {
-      return digests(getSecret(NEON_API_KEY));
+      return getSecret(NEON_API_KEY);
     }
 
     case "printful": {
-      return digests(printfulCredential()?.token ?? null);
+      return printfulCredential()?.token ?? null;
     }
 
     case "stripe": {
-      return stripeInTestMode() ? [] : digests(stripeCredential());
+      return stripeInTestMode() ? null : stripeCredential();
     }
 
     case "vercel": {
-      return vercelHeld(productId);
+      return getSecret(VERCEL_TOKEN);
     }
 
     default: {
@@ -64,6 +40,25 @@ export const heldFor = ({
     }
   }
 };
+
+const boundProjects = (productId: string | null) =>
+  store
+    .listProducts()
+    .filter((product) => productId === null || product.id === productId)
+    .flatMap(({ vercel }) => (vercel === null ? [] : [vercel.projectId]));
+
+/**
+ * What IdleBiz holds now that could answer `ask`: its credential as a digest, since a task's file
+ * keeps this, and each Vercel project bound. Empty while nothing does, a test-mode Stripe key too.
+ * `credential` is the one its vendor turned away, for an ask over that: the vault may hold another.
+ */
+export const heldFor = (
+  { integration, productId }: Pick<IntegrationAsk, "integration" | "productId">,
+  credential = credentialOf(integration),
+): string[] =>
+  credential === null
+    ? []
+    : [digestOf(credential), ...(integration === "vercel" ? boundProjects(productId) : [])];
 
 /**
  * Whether what `ask` waits on came after it was asked. A key held all along answers nothing: the

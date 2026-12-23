@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { zeroUsage } from "@repo/agent-driver/events";
 import type { IntegrationKind, RunOutcome } from "@repo/domain/domain";
-import type { JsonRecord } from "@repo/domain/json";
+import type { JsonRecord, JsonValue } from "@repo/domain/json";
 import { waitFor } from "@repo/test-support/wait-for";
 import type { RunResult, RunTools } from "../agents/runner-pool.ts";
 import { createScheduler } from "../scheduler.ts";
@@ -12,6 +12,8 @@ import type { EmployeeRunner } from "../scheduler.ts";
 import { approvalsFile, shippedDir, taskFile } from "../paths.ts";
 import * as store from "../store/store.ts";
 import { unaskedIntegrations } from "../test-support/integrations.ts";
+import type { ToolName } from "../tool-specs.ts";
+import type { Integrations } from "../tools/define.ts";
 import { foundAcme, freshSave, hire } from "../test-support/save.ts";
 import { founderActions } from "./founder-actions.ts";
 
@@ -43,7 +45,7 @@ afterEach(() => {
   }
 });
 
-const office = () => {
+const office = (integrations: Integrations = unaskedIntegrations) => {
   const runs: Going[] = [];
 
   const driver: EmployeeRunner = {
@@ -59,7 +61,7 @@ const office = () => {
     signedIn: () => true,
   };
 
-  const scheduler = createScheduler(driver, { hold: () => {} }, unaskedIntegrations);
+  const scheduler = createScheduler(driver, { hold: () => {} }, integrations);
   ended.push(() => scheduler.stop());
 
   return { founder: founderActions(scheduler), runs, scheduler };
@@ -89,9 +91,7 @@ const endOnAsk = async (main: Office) => {
   await waitFor(() => assert.equal(store.getEmployee("priya")?.status, "idle"));
 };
 
-const asking = async (kind: IntegrationKind) => {
-  const main = office();
-
+const running = (main: Office) => {
   const task = store.createTask({
     assigneeId: "priya",
     origin: "founder",
@@ -100,6 +100,13 @@ const asking = async (kind: IntegrationKind) => {
   });
 
   main.scheduler.enqueue(task.id, "priya");
+
+  return task;
+};
+
+const asking = async (kind: IntegrationKind) => {
+  const main = office();
+  const task = running(main);
   await newest(main).tools.call("request_integration", { kind, reason: "Acme needs it" });
 
   return { main, task };
@@ -234,6 +241,118 @@ describe("an integration connected while the run that asked for it goes on", () 
 
     assert.deepEqual(waiting(), []);
   });
+});
+
+interface TurnedAway {
+  kind: IntegrationKind;
+  tool: ToolName;
+  body: JsonValue;
+  hold: (which: "first" | "second") => void;
+  refusing: (meanwhile: () => void) => Partial<Integrations>;
+}
+
+const VERCEL_TOKEN = "vercel_0000000000";
+
+const TURNED_AWAY: TurnedAway[] = [
+  {
+    body: {},
+    hold: (which) => keep("vault.json", { NEON_API_KEY: `napi_key_${which}`, VERCEL_TOKEN }),
+    kind: "neon",
+    refusing: (meanwhile) => ({
+      checkVercelToken: () => Promise.resolve({ account: "kai", kind: "valid" }),
+      createDatabase: () => {
+        meanwhile();
+
+        return Promise.resolve({ kind: "refused" });
+      },
+    }),
+    tool: "create_database",
+  },
+  {
+    body: {},
+    hold: (which) => keep("vault.json", { VERCEL_TOKEN: `vercel_token_${which}` }),
+    kind: "vercel",
+    refusing: (meanwhile) => ({
+      checkVercelToken: () => {
+        meanwhile();
+
+        return Promise.resolve({ kind: "refused" });
+      },
+    }),
+    tool: "deploy",
+  },
+  {
+    body: { amountUsd: 9, name: "Pro plan" },
+    hold: (which) => keep("vault.json", { STRIPE_SECRET_KEY: `sk_live_${which}` }),
+    kind: "stripe",
+    refusing: (meanwhile) => ({
+      stripeAccess: () => {
+        meanwhile();
+
+        return Promise.resolve({ kind: "refused", reason: "Stripe answered 403" });
+      },
+    }),
+    tool: "create_payment_link",
+  },
+  {
+    body: {},
+    hold: (which) => {
+      keep("vault.json", { PRINTFUL_TOKEN: `printful_token_${which}` });
+      keep("printful-store.json", { id: 7, name: "Acme" });
+    },
+    kind: "printful",
+    refusing: (meanwhile) => ({
+      printCatalog: () => {
+        meanwhile();
+
+        return Promise.resolve({ kind: "refused" });
+      },
+    }),
+    tool: "printful_catalog",
+  },
+];
+
+const turnedAway = async ({ body, hold, refusing, tool }: TurnedAway, meanwhile: () => void) => {
+  foundAcme([hire("Priya")]);
+  bindAcme("prj_acme");
+  hold("first");
+  const main = office({ ...unaskedIntegrations, ...refusing(meanwhile) });
+  running(main);
+  const { kind } = await newest(main).tools.call(tool, body);
+  assert.equal(kind, "held");
+
+  return main;
+};
+
+describe("a key its vendor turns away", () => {
+  for (const vendor of TURNED_AWAY) {
+    const { hold, kind } = vendor;
+
+    it(`resumes a ${kind} ask on the one saved while the refusal was on its way`, async () => {
+      const main = await turnedAway(vendor, () => hold("second"));
+      await endOnAsk(main);
+      main.founder.answerWaiting();
+
+      assert.deepEqual(waiting(), []);
+      assert.equal(newest(main).title, "Continue: Give Acme accounts");
+    });
+
+    it(`leaves a ${kind} ask waiting until another is saved, then and at boot`, async () => {
+      const main = await turnedAway(vendor, () => {});
+      await endOnAsk(main);
+      main.founder.answerWaiting();
+      store.initStore();
+      const again = office();
+      again.founder.answerWaiting();
+
+      assert.deepEqual(waiting(), ["Give Acme accounts"]);
+
+      hold("second");
+      again.founder.answerWaiting();
+
+      assert.deepEqual(waiting(), []);
+    });
+  }
 });
 
 const awaitingSignOff = () => {

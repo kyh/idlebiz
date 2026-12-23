@@ -126,13 +126,14 @@ const servedFiles = async (
   return served;
 };
 
-const printfulTurnedAway = (ctx: RunContext): never =>
+const printfulTurnedAway = (ctx: RunContext, { token }: PrintfulCredential): never =>
   needIntegration(
     ctx,
     "printful",
     "Printful turned IdleBiz's token away (tokens expire): paste a new one",
     "Printful turned IdleBiz's token away, which happens when it expires: the founder has a Printful card waiting to paste a new one. Continue with what you can — this task resumes automatically once it is saved.",
     "Printful turned IdleBiz's token away.",
+    token,
   );
 
 const quotePrint = async (ctx: RunContext, req: QuoteRequest) => {
@@ -144,7 +145,7 @@ const quotePrint = async (ctx: RunContext, req: QuoteRequest) => {
     }
 
     case "refused": {
-      return printfulTurnedAway(ctx);
+      return printfulTurnedAway(ctx, req.credential);
     }
 
     case "failed": {
@@ -225,7 +226,7 @@ export const PRINT_TOOLS = {
       }
 
       case "refused": {
-        return printfulTurnedAway(ctx);
+        return printfulTurnedAway(ctx, credential);
       }
 
       case "failed": {
@@ -310,7 +311,7 @@ export const PRINT_TOOLS = {
       });
 
       if (made.kind === "refused") {
-        return stripeTurnedAway(ctx, LISTING_GRANT, made.reason);
+        return stripeTurnedAway(ctx, keys.stripe, LISTING_GRANT, made.reason);
       }
 
       if (made.kind === "failed") {

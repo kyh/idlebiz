@@ -68,7 +68,8 @@ account with nobody looking.
 (`answerWaiting`, all in `server/page/founder-actions.ts`). An ask keeps what IdleBiz already held of
 its integration when it was raised (`held`, saved as the task's `askHeld`: a short digest of the key,
 and the Vercel projects bound), and only something new resumes it (`server/company/connections.ts`).
-So a key its vendor turned away waits for another, rather than bill a run that would ask again.
+So a key its vendor turned away waits for another, rather than bill a run that would ask again. Such
+an ask keeps the key that was turned away, so one saved before the refusal lands is new.
 
 **Vercel and `deploy`.** `deploy` uploads the product's folder through Vercel's API with the
 founder's `VERCEL_TOKEN` (`server/vercel/deploy.ts`), and Vercel builds it on its own machines. The

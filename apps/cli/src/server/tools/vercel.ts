@@ -37,8 +37,15 @@ const needVercel = (
   reason: string,
   sent: string,
   why: string,
+  refused?: string,
 ): never =>
-  holdOnFounder(ctx, { integration: "vercel", productId, reason, type: "integration" }, sent, why);
+  holdOnFounder(
+    ctx,
+    { integration: "vercel", productId, reason, type: "integration" },
+    sent,
+    why,
+    refused,
+  );
 
 /** The founder's Vercel token, or the call held on asking them for one for `productId`, saying `reason`. */
 export const requireVercelToken = (ctx: RunContext, productId: string, reason: string) =>
@@ -50,13 +57,14 @@ const deployAction = (productId: string, target: DeployTarget) =>
     ? `deploy ${productId} to production on Vercel project ${target.binding.projectName}`
     : `deploy ${productId} to production on a new Vercel project named ${target.name}`;
 
-const vercelTurnedAway = (ctx: RunContext, product: Product, doing: string): never =>
+const vercelTurnedAway = (ctx: RunContext, product: Product, token: string, doing: string): never =>
   needVercel(
     ctx,
     product.id,
     `Vercel turned IdleBiz's token away ${doing}`,
     "Vercel turned IdleBiz's token away: the founder has a Vercel card waiting to connect it again. Continue with what you can — this task resumes automatically once connected.",
     "Vercel turned IdleBiz's token away.",
+    token,
   );
 
 const vercelTakes = async (ctx: RunContext, token: string) => {
@@ -78,7 +86,7 @@ const requireLiveVercelToken = async (
   const check = await vercelTakes(ctx, token);
 
   if (check.kind === "refused") {
-    vercelTurnedAway(ctx, product, doing);
+    vercelTurnedAway(ctx, product, token, doing);
   }
 };
 
@@ -92,7 +100,7 @@ export const productHosts = async (
   const read = await ctx.productionHosts(binding, token);
 
   if (read.kind === "refused") {
-    return vercelTurnedAway(ctx, product, `while checking ${product.name}'s domains`);
+    return vercelTurnedAway(ctx, product, token, `while checking ${product.name}'s domains`);
   }
 
   if (read.kind === "unreachable") {
@@ -229,7 +237,7 @@ export const VERCEL_TOOLS = {
 
     for (const offer of offers) {
       if (offer.kind === "refused") {
-        return vercelTurnedAway(ctx, product, "while looking up domains");
+        return vercelTurnedAway(ctx, product, token, "while looking up domains");
       }
 
       lines.push(offerLine(offer));
@@ -259,7 +267,7 @@ export const VERCEL_TOOLS = {
 
     switch (attached.kind) {
       case "refused": {
-        return vercelTurnedAway(ctx, product, `while attaching ${domain}`);
+        return vercelTurnedAway(ctx, product, token, `while attaching ${domain}`);
       }
 
       case "failed": {
@@ -337,6 +345,7 @@ export const VERCEL_TOOLS = {
           "Neon turned IdleBiz's key away: paste a new one",
           "Neon turned IdleBiz's key away: the founder has a Neon card waiting to paste a new one. Continue with what you can — this task resumes automatically once it is saved.",
           "Neon turned IdleBiz's key away.",
+          key,
         );
       }
 
