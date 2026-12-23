@@ -272,9 +272,9 @@ Stripe, the product's site and Printful at `fetch` (`server/orders/pump.test.ts`
   company, live or retired, and it has no `metadata[listing]`) is kept as a `link` order and
   posted to the room, and a live one whose link names a `delivery` is carded to the founder with
   the buyer's email and that text: nothing else reaches a buyer. One tagged with a listing this
-  save no longer holds is kept as an unreadable order and carded. A card is raised before its
-  order is kept, since cards dedupe by subject and the kept order is what stops the next read
-  retrying.
+  save no longer holds is kept as an unreadable order and carded. A card is raised before what it
+  is about is saved (the order kept, or its new stage or status), since cards dedupe by subject and
+  that save is what stops the next read retrying.
 - What the pump cannot settle (a draft dearer than the payment less the fee, a refunded or
   disputed payment, a changed design, a refusal, a status of failed, canceled or onhold the first
   time any call reads it, a refused key once anything is sold) is an order card in the Inbox: a

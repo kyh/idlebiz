@@ -34,10 +34,11 @@ const SETTLED = new Set(["fulfilled", "canceled", "deleted"]);
 const ALARMING = new Set(["failed", "canceled", "onhold"]);
 
 const hold = (sale: Sale, printfulId: number | null, trouble: string, why: string) => {
-  store.updateSale(sale.id, { stage: { kind: "held", printfulId, why } });
+  const stage: Sale["stage"] = { kind: "held", printfulId, why };
   const where = printfulId === null ? "" : ` Printful order ${printfulId}.`;
 
   if (!sale.livemode) {
+    store.updateSale(sale.id, { stage });
     postToRoom({ kind: "office" }, `🧪 Test order ${sale.id.slice(0, 8)} stopped: ${why}${where}`);
 
     return;
@@ -51,6 +52,7 @@ const hold = (sale: Sale, printfulId: number | null, trouble: string, why: strin
       instructions: `${why}${where} ${REFUND}`,
     },
   );
+  store.updateSale(sale.id, { stage });
 };
 
 const printfulTokenCard = () => {
@@ -66,8 +68,6 @@ const printfulTokenCard = () => {
 };
 
 const noteStatus = (sale: Sale, printfulId: number, status: string, stage: Sale["stage"]) => {
-  store.updateSale(sale.id, { printfulStatus: status, stage });
-
   if (sale.livemode && ALARMING.has(status) && status !== sale.printfulStatus) {
     raiseOrderCard(
       { kind: "order", orderId: sale.id, trouble: `Printful marked it ${status}` },
@@ -78,6 +78,8 @@ const noteStatus = (sale: Sale, printfulId: number, status: string, stage: Sale[
       },
     );
   }
+
+  store.updateSale(sale.id, { printfulStatus: status, stage });
 };
 
 const adopt = (sale: Sale, order: PrintfulOrder) => {
