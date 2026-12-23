@@ -2,6 +2,7 @@ import * as store from "../store/store.ts";
 import { postToRoom } from "../company/room.ts";
 import { settleOrderCard } from "../orders/card.ts";
 import { refuseHeldKey } from "../vault/refuse-held-key.ts";
+import { connectedSince } from "../company/connections.ts";
 import { stripeInTestMode } from "../company/metrics.ts";
 import {
   actionAnswer,
@@ -12,7 +13,7 @@ import {
   standingSignOffNews,
 } from "../prompts/briefs.ts";
 import type { TaskBrief } from "../prompts/briefs.ts";
-import { report } from "../lib/report.ts";
+import { guarded, report } from "../lib/report.ts";
 import { RefusalError } from "../refusal.ts";
 import type { Scheduler } from "../scheduler.ts";
 import type { VercelConnection } from "../vercel/connect.ts";
@@ -197,6 +198,11 @@ export const founderActions = (queue: Queue) => {
     }
   };
 
+  const answerWaiting = () => {
+    guarded("standing sign-off", answerStanding);
+    guarded("resume connected asks", () => resumeAsks(connectedSince));
+  };
+
   const resumeIntegrationAsks = (kind: Exclude<IntegrationKind, "vercel">) => {
     if (kind === "stripe" && stripeInTestMode()) {
       return;
@@ -218,6 +224,7 @@ export const founderActions = (queue: Queue) => {
   return {
     answerQuestion,
     answerStanding,
+    answerWaiting,
     assign,
     directEmployee,
     founderMessage,

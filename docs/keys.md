@@ -63,6 +63,13 @@ a run writes, so no run grants itself one. Payments warns beside its switch: a r
 outside content (a page, `read_orders`' emails) can then open links on the founder's Stripe
 account with nobody looking.
 
+**A connection resumes the asks it answers**: at once for a task that waits (`resumeIntegrationAsks`,
+`resumeVercelAsks`), and when a run ends blocked or at boot for one connected while its run went on
+(`answerWaiting`, all in `server/page/founder-actions.ts`). An ask keeps what IdleBiz already held of
+its integration when it was raised (`held`, saved as the task's `askHeld`: a short digest of the key,
+and the Vercel projects bound), and only something new resumes it (`server/company/connections.ts`).
+So a key its vendor turned away waits for another, rather than bill a run that would ask again.
+
 **Vercel and `deploy`.** `deploy` uploads the product's folder through Vercel's API with the
 founder's `VERCEL_TOKEN` (`server/vercel/deploy.ts`), and Vercel builds it on its own machines. The
 action signed is `deploy <product> to production on Vercel project <name>` (or
@@ -82,7 +89,7 @@ action signed is `deploy <product> to production on Vercel project <name>` (or
   new one. Each product binds a project of its own (a project another product holds is refused).
   The first token saved, through any product, resumes every Vercel ask, since it is what each
   product's deploy lacked; after that a binding resumes only the Vercel asks about that product or
-  about none: an ask names the product it is about (`productId`, saved as the task's
+  about none, though a run's end or a boot counts any new token: an ask names the product it is about (`productId`, saved as the task's
   `askProduct`), which a run may name other than its own, and its Inbox card opens that product's
   binding. A refused token shows on each bound product as "vercel refused".
 

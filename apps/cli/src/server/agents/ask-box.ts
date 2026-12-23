@@ -1,4 +1,5 @@
 import type { BlockedAsk } from "@repo/domain/domain";
+import { heldFor } from "../company/connections.ts";
 
 /** The first thing a run asks the founder is the one they answer; later asks in the same run are dropped. */
 export interface AskBox {
@@ -17,7 +18,7 @@ export const askBox = (onFirst: (ask: BlockedAsk) => void): AskBox => {
         return false;
       }
 
-      first = ask;
+      first = ask.type === "integration" ? { ...ask, held: heldFor(ask) } : ask;
       onFirst(ask);
 
       return true;
