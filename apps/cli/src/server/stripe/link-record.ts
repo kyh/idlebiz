@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { WhopOffer } from "../whop/offer-record.ts";
 
 /** Stripe's id for a payment link, which also names its file, so it holds nothing a path reads. */
 export const StripeLinkIdSchema = z.string().regex(/^plink_\w+$/u);
@@ -19,15 +20,16 @@ const LinkStateSchema = z.discriminatedUnion("kind", [
 ]);
 
 /**
- * `selling` until its product retires. Then main switches it off at Stripe; while Stripe does not
- * answer (busy, failing, out of reach) it is `retrying`, `tries` sweeps so far. When Stripe
- * refuses, or never answers, it is `left-on`, `why` in the founder's card (or, for a test-mode
+ * `selling` until its product retires. Then main switches it off where it was made, Stripe or Whop;
+ * while they do not answer (busy, failing, out of reach) it is `retrying`, `tries` sweeps so far. When they
+ * refuse, or never answer, it is `left-on`, `why` in the founder's card (or, for a test-mode
  * link that takes no real money, the room's line) naming it to switch off by hand, and the
  * founder's Done on that card records it `switched-off` by them.
  */
 export type LinkState = z.infer<typeof LinkStateSchema>;
 
-const LinkCoreSchema = z.object({
+/** The fields every payment link's record shares, whoever takes its money. */
+export const LinkCoreSchema = z.object({
   id: StripeLinkIdSchema,
   livemode: z.boolean(),
   name: z.string().min(1),
@@ -78,6 +80,14 @@ export const ChargeLinkSchema = LinkCoreSchema.extend({
  * charges once.
  */
 export type ChargeLink = z.infer<typeof ChargeLinkSchema>;
+
+/** Who takes a link's money, in the words the founder reads. */
+export const LINK_VENDORS = ["Stripe", "Whop"] as const;
+
+export type LinkVendor = (typeof LINK_VENDORS)[number];
+
+export const linkVendor = ({ kind }: Pick<CompanyLink, "kind">): LinkVendor =>
+  kind === "whop" ? "Whop" : "Stripe";
 
 /** How many products one page of Printful's catalog lists: enough to skim, few enough to read. */
 export const CATALOG_PAGE = 50;
@@ -136,8 +146,9 @@ export type Listing = z.infer<typeof ListingSchema>;
 /**
  * Any payment link the company made, by the record that keeps it: a listing keeps its link inside
  * it, beside the name, product and mode the link sells under, and each order paid through it goes
- * to Printful.
+ * to Printful; a `whop` one is an offer on Whop, which takes its money and lets its buyers in.
  */
 export type CompanyLink =
   | { kind: "charge"; link: ChargeLink }
+  | { kind: "whop"; link: WhopOffer }
   | { kind: "print"; link: LinkCore; listing: Listing };

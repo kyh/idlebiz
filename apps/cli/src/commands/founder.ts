@@ -155,18 +155,19 @@ const status = async (io: FounderIo) => {
     return;
   }
 
-  const [tasks, stripe, email, vercel, neon, printful] = await Promise.all([
+  const [tasks, stripe, email, vercel, neon, printful, whop] = await Promise.all([
     api.tasks.list({}),
     api.stripe.keyStatus(),
     api.email.status(),
     api.vercel.tokenStatus(),
     api.neon.keyStatus(),
     api.printful.tokenStatus(),
+    api.whop.keyStatus(),
   ]);
 
   const held = waitingOn(tasks);
 
-  const keys = { email, neon, printful, stripe, vercel } satisfies Record<
+  const keys = { email, neon, printful, stripe, vercel, whop } satisfies Record<
     IntegrationKind,
     { state: string }
   >;
@@ -287,6 +288,11 @@ const connect = async (
 
     case "printful": {
       await api.printful.saveToken({ token: key });
+      break;
+    }
+
+    case "whop": {
+      await api.whop.saveKey({ key });
       break;
     }
 

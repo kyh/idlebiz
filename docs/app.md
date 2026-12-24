@@ -96,7 +96,7 @@ which only that run's sandbox reaches, and what it does is the run's.
   packaged app takes it from its `--root=` argument alone, which launchd cannot set, or a test
   pack from the save `package.ts` baked into it), a
   developer's switches (`CLAUDE_BIN`, `CODEX_BIN`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
-  `IDLEBIZ_COUNT_TEST_MONEY`, `IDLEBIZ_STAND_IN`), a runner's model address (a `*_BASE_URL`
+  `IDLEBIZ_COUNT_TEST_MONEY`, `IDLEBIZ_WHOP_SANDBOX`, `IDLEBIZ_STAND_IN`), a runner's model address (a `*_BASE_URL`
   under a runner's prefix: the founder's own route is claude's settings `env` or codex's
   `config.toml`), a CA to trust under the names tools share (`SSL_CERT_*`, `*CA_BUNDLE*`,
   `*CA_CERT*`; each tool's own trust switches and registries still pass, [What stays

@@ -24,6 +24,7 @@ import {
   linksDir,
   listingsDir,
   ordersDir,
+  whopOffersDir,
   betsDir,
   betFile,
   policyFile,
@@ -51,6 +52,7 @@ import { docToEmployee, employeeToDoc } from "./employee-codec.ts";
 import { docToRoutine, routineToDoc } from "./routine-codec.ts";
 import { DEFAULT_POLICY, PolicyParamsSchema } from "@repo/domain/bets";
 import { ChargeLinkSchema, ListingSchema } from "../stripe/link-record.ts";
+import { WhopOfferSchema } from "../whop/offer-record.ts";
 import { OrderSchema } from "../orders/order.ts";
 import { RefusalError } from "../refusal.ts";
 import { emptyDigest, foldDigest } from "./digest.ts";
@@ -293,6 +295,7 @@ const loadActiveCompany = (company: Company) => {
   );
   active.listings = loadRecords("listing", listingsDir(), ListingSchema);
   active.links = loadRecords("link", linksDir(), ChargeLinkSchema);
+  active.offers = loadRecords("offer", whopOffersDir(), WhopOfferSchema);
   active.orders = loadRecords("order", ordersDir(), OrderSchema);
   active.policy = readJsonFile(policyFile(), PolicyParamsSchema) ?? DEFAULT_POLICY;
   active.grants = readGrants();

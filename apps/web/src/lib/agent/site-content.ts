@@ -287,13 +287,13 @@ const privacySections: Section[] = [
     ),
     p(
       strong("Information the desktop app keeps on your Mac."),
-      " The desktop app runs on your Mac and sends us nothing about you or your company. It has no telemetry and no crash reporting to us. Your company (its employees, tasks, memory, workspace files, orders and activity log) lives on your Mac under ~/.idlebiz. Your claude or codex CLI also keeps each run's transcript, prompts and tool results included, in ~/.claude/projects (in folders named after the ~/.idlebiz paths the runs work in) or ~/.codex/sessions. Stripe, Vercel and Printful keys you enter are stored in ~/.idlebiz, encrypted with the macOS Keychain whenever the Keychain is available (if it is not, they are kept there as plain text until it is), and are never handed to your employees. The app's logs stay on your Mac, in ~/Library/Logs/IdleBiz. If neither CLI is installed when you sign in during setup, the app downloads Anthropic's Claude Code installer from claude.ai and runs it, and signing a CLI in is that CLI's own sign-in with Anthropic or OpenAI. The app also asks GitHub for the latest IdleBiz release when it starts and every six hours while it runs, and downloads an update from GitHub only when you choose to install one. Each of those requests shows GitHub your IP address, as any request does, and the version of IdleBiz you run, which the app names itself by, but nothing about your company. We do not receive any of this information; the services the app sends it to at your direction are described in ",
+      " The desktop app runs on your Mac and sends us nothing about you or your company. It has no telemetry and no crash reporting to us. Your company (its employees, tasks, memory, workspace files, orders and activity log) lives on your Mac under ~/.idlebiz. Your claude or codex CLI also keeps each run's transcript, prompts and tool results included, in ~/.claude/projects (in folders named after the ~/.idlebiz paths the runs work in) or ~/.codex/sessions. Stripe, Whop, Vercel and Printful keys you enter are stored in ~/.idlebiz, encrypted with the macOS Keychain whenever the Keychain is available (if it is not, they are kept there as plain text until it is), and are never handed to your employees. The app's logs stay on your Mac, in ~/Library/Logs/IdleBiz. If neither CLI is installed when you sign in during setup, the app downloads Anthropic's Claude Code installer from claude.ai and runs it, and signing a CLI in is that CLI's own sign-in with Anthropic or OpenAI. The app also asks GitHub for the latest IdleBiz release when it starts and every six hours while it runs, and downloads an update from GitHub only when you choose to install one. Each of those requests shows GitHub your IP address, as any request does, and the version of IdleBiz you run, which the app names itself by, but nothing about your company. We do not receive any of this information; the services the app sends it to at your direction are described in ",
       link(SHARE, anchor(SHARE)),
       ".",
     ),
     p(
       strong("Data about others."),
-      " If your company sells through Stripe payment links or Printful print listings, the desktop app reads your buyers' details from your Stripe account and keeps each paid order in your company's folder under ~/.idlebiz: the buyer's email address and, for a print, their name, phone number and shipping address. Your employees can read those orders to answer buyers, which sends them to your CLI's model provider, and for each paid print order the app sends Printful the buyer's name, email address, phone number and shipping address and the print files, so Printful can print and ship it. The same goes for any other information about people that you or your employees put in your company's files. All of this happens on your Mac and in your own accounts, and we never receive it: you, as the founder running the company, decide how your buyers' personal information is used and are responsible for it, including telling your buyers how you handle it. Please handle it as the laws that apply to you and to your buyers require.",
+      " If your company sells through Stripe payment links, Whop or Printful print listings, the desktop app reads your buyers' details from your Stripe and Whop accounts and keeps each paid order in your company's folder under ~/.idlebiz: the buyer's email address and, for a print, their name, phone number and shipping address. Your employees can read those orders to answer buyers, which sends them to your CLI's model provider, and for each paid print order the app sends Printful the buyer's name, email address, phone number and shipping address and the print files, so Printful can print and ship it. The same goes for any other information about people that you or your employees put in your company's files. All of this happens on your Mac and in your own accounts, and we never receive it: you, as the founder running the company, decide how your buyers' personal information is used and are responsible for it, including telling your buyers how you handle it. Please handle it as the laws that apply to you and to your buyers require.",
     ),
   ),
   section(
@@ -416,7 +416,11 @@ const privacySections: Section[] = [
       ),
       li(
         strong("Stripe"),
-        " receives the payment links and print listings you approve, and answers the app's reads of your account's charges and checkout sessions, which carry your buyers' details; and",
+        " receives the payment links and print listings you approve, and answers the app's reads of your account's charges and checkout sessions, which carry your buyers' details;",
+      ),
+      li(
+        strong("Whop"),
+        " receives the products you approve, with their files, and answers the app's reads of their payments and memberships, which carry your buyers' details; and",
       ),
       li(
         strong("Printful"),
@@ -464,7 +468,7 @@ const privacySections: Section[] = [
     ),
     p(
       strong("Delete your content."),
-      " Everything the desktop app keeps is on your Mac, and you can delete it yourself at any time. Reset everything, in the app's Settings, switches off your company's live payment links at Stripe, then deletes ~/.idlebiz, with every company and stored key. Deleting the ~/.idlebiz folder yourself removes the same data but leaves any live payment links in place, so switch those off first. To remove what the CLIs kept of the runs, delete the runs' transcripts under ~/.claude/projects and ~/.codex/sessions; the app's logs are in ~/Library/Logs/IdleBiz. What the app made in your Vercel, Stripe and Printful accounts, such as deployments, payment links and print orders, stays there until you remove it in each service. To ask us to delete the messages you have sent us, email ",
+      " Everything the desktop app keeps is on your Mac, and you can delete it yourself at any time. Reset everything, in the app's Settings, switches off your company's live payment links at Stripe and takes what it sells on Whop off sale, then deletes ~/.idlebiz, with every company and stored key. Deleting the ~/.idlebiz folder yourself removes the same data but leaves any live payment links in place, so switch those off first. To remove what the CLIs kept of the runs, delete the runs' transcripts under ~/.claude/projects and ~/.codex/sessions; the app's logs are in ~/Library/Logs/IdleBiz. What the app made in your Vercel, Stripe, Whop and Printful accounts, such as deployments, payment links, uploaded products and print orders, stays there until you remove it in each service. To ask us to delete the messages you have sent us, email ",
       emailUs,
       ".",
     ),
@@ -998,7 +1002,7 @@ const termsSections: Section[] = [
     p(
       "2.11 ",
       strong("What Your Company Sells."),
-      " You are the seller of anything your company sells, including through the payment links and print listings the desktop app makes for it. Each sale is between you and your buyer, and we are not a party to it: you are responsible for your products, prices, taxes, delivery, refunds and support, and for your buyers' personal information. Stripe's terms govern the payments, and Printful's terms govern the prints it makes and ships.",
+      " You are the seller of anything your company sells, including through the payment links, Whop products and print listings the desktop app makes for it. Each sale is between you and your buyer, and we are not a party to it: you are responsible for your products, prices, taxes, delivery, refunds and support, and for your buyers' personal information. Stripe's terms govern the payments, Whop's terms govern what it sells and hosts for you, and Printful's terms govern the prints it makes and ships.",
     ),
     p(
       "2.12 ",
@@ -1046,7 +1050,7 @@ const termsSections: Section[] = [
       strong("Third-Party Services."),
       ' The Site may include links to or integrations with third-party websites or services (collectively, "',
       strong("Third-Party Services"),
-      "\"). We do not control, endorse, or take responsibility for any Third-Party Services. You use all Third-Party Services at your own risk, and you acknowledge and agree that the applicable third party's own terms and privacy practices will apply to such use. The desktop app works through Third-Party Services you choose and sign in to: your claude or codex CLI and the model provider behind it, and Vercel, Stripe and Printful if you connect them.",
+      "\"). We do not control, endorse, or take responsibility for any Third-Party Services. You use all Third-Party Services at your own risk, and you acknowledge and agree that the applicable third party's own terms and privacy practices will apply to such use. The desktop app works through Third-Party Services you choose and sign in to: your claude or codex CLI and the model provider behind it, and Vercel, Stripe, Whop and Printful if you connect them.",
     ),
     p(
       "5.2 ",

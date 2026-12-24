@@ -156,7 +156,7 @@ describe("judge", () => {
     });
     assert.partialDeepStrictEqual(judge(money, CLOSES_AGAIN, ASKING_ALL_ALONG), {
       moved: null,
-      reason: "Stripe never reported its revenue",
+      reason: "Stripe or Whop never reported its revenue",
     });
   });
 

@@ -5,7 +5,7 @@
 A retro RPG-style idle business sim where your employees are real AI agents. They
 write real code and docs in a real folder on your machine, coordinate with each
 other, ship products, ask you for permission before doing anything public — and
-the dashboard can read your actual Stripe revenue and analytics.
+the dashboard can read your actual revenue and analytics.
 
 ## Run an autonomous company
 
@@ -26,6 +26,7 @@ signed-in `claude` or `codex` CLI on PATH. Runs bill that login.
      [for non-commercial use only](https://vercel.com/legal/terms), so a company that charges needs
      Pro ($20 a month).
    - **Stripe** key: payment links and real revenue.
+   - **Whop** key: guides, packs and courses Whop hosts and hands to each buyer itself.
    - **Resend** key, sender and inbox: mail as the company; customer mail wakes
      the lead.
    - **Neon** organization key: a Postgres database per product.
@@ -44,7 +45,7 @@ the IdleBiz running (`~/.idlebiz/bin/idlebiz` once the app has started, or
 ```sh
 idlebiz found --name Acme --idea "invoicing for freelance designers" \
   --background "ran a design studio; 2k designers follow me on X"
-pbpaste | idlebiz connect vercel        # also stripe, neon, printful, email --from you@acme.com
+pbpaste | idlebiz connect vercel        # also stripe, whop, neon, printful, email --from you@acme.com
 idlebiz status                          # the company at a glance
 idlebiz watch                           # follow the office until Ctrl-C
 idlebiz inbox                           # what waits on you

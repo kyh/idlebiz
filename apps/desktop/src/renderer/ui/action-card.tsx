@@ -64,7 +64,7 @@ export const ActionCard = ({ t, by, ask }: { t: Task; by: string; ask: ActionAsk
         <span className="text-xs text-fg-dim">
           {t.origin === "order"
             ? "What you type goes to the team room, where whoever answers the buyer reads it."
-            : `${by}'s run gets what you type, as written, and it stays in the task, where any teammate can read it. IdleBiz's own Stripe, Printful and Vercel keys are refused: it uses them itself.`}
+            : `${by}'s run gets what you type, as written, and it stays in the task, where any teammate can read it. IdleBiz's own Stripe, Whop, Printful and Vercel keys are refused: it uses them itself.`}
         </span>
         <span className="flex gap-2">
           <button

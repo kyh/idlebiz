@@ -224,7 +224,7 @@ describe("create_payment_link", () => {
     });
     assert.ok(
       answer.includes(
-        `Side was retired while Stripe made its payment link. Its link "Pro plan" ${PAID_URL} is switched off at Stripe `,
+        `Side was retired while its payment link was being made. Its link "Pro plan" ${PAID_URL} is switched off at Stripe `,
       ),
     );
   });

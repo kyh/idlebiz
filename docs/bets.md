@@ -19,8 +19,9 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
 - **The window.** Only the lead starts one (`measure_bet`): spending out the budget stops the
   work but not the clock, because the step that moves the number may still be waiting on the
   founder and a window over nothing shipped is a false verdict. Nor does it start one over a
-  number no source reads (`measureRefusal`: the company's Stripe key, live unless test money
-  counts, and the product's Vercel project). A spent-out bet gets the lead a "settle" run:
+  number no source reads (`measureRefusal`: for money, a key for each of Stripe and Whop that sells
+  for the bet, or for either while neither does yet, live unless test money counts; for visitors, the
+  product's Vercel project). A spent-out bet gets the lead a "settle" run:
   measure or kill. One that ends done with neither closes the bet unmeasured
   (`closeUnsettledBet`): no window ran, and briefing the lead again would bill the bet a run
   every tick. A window is at most 28 days for visitors, since Vercel's free plan reports only the last
@@ -29,7 +30,8 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
 - **The mark** (`Bet.claim`). A users bet owns a landing path (`/b/<slug>` unless it names one)
   and reads visitors under it since it opened; a revenue bet reads captured live-mode USD charges
   tagged `metadata[bet]=<slug>`, the tag `create_payment_link` and `sell_print` set on every
-  payment of a link made for that bet. A named path over the whole site or `/b` is refused
+  payment of a link made for that bet, and what buyers paid for an offer `sell_on_whop` made for it.
+  A named path over the whole site or `/b` is refused
   (`namedPathRefusal`), and so is one overlapping a path a live bet covers or a closed one named
   (`holdsItsPath`): each counts visitors the bet did not bring. The team's own visits never count;
   the standing instructions say how to check a path without recording one. Readings arrive with
@@ -38,7 +40,10 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
   in OData; path filters are free, utm ones are a paid add-on — which is why the mark is a path.
 - **Revenue.** Per-product revenue reads the same charges over the account's whole history, tagged
   `metadata[product]`, while bets read only charges since the oldest live revenue bet opened;
-  untagged money counts for the company only. A subscription's charges carry no tag, so once the
+  untagged money counts for the company only. Whop's payments carry no tag: each is counted for the
+  product and bet on the offer it paid for (`server/company/whop-revenue.ts`), less sales tax and
+  refunds, read at most every 10 minutes. A source that does not answer leaves revenue unread, never
+  short, but holds up only the bets that sell through it (`moneyOf` in `server/company/metrics.ts`). A subscription's charges carry no tag, so once the
   company sells one its paid invoices are read too, and lend each charge their subscription's
   (`subscriptionTags` in `server/company/metrics.ts`). While those invoices can't be read, the
   company's total still counts, but while a charge has no tag of its own, no product gets a reading, nor a

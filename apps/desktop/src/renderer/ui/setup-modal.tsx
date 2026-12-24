@@ -7,10 +7,11 @@ import {
   useCompany,
   useStripeKey,
   vercelTokenQuery,
+  whopKeyQuery,
 } from "#/renderer/state/queries.ts";
 import { EmailSetup } from "#/renderer/ui/email-setup.tsx";
 import { Modal } from "#/renderer/ui/modal.tsx";
-import { NeonKey, PrintfulToken, StripeKey, VercelToken } from "#/renderer/ui/keys.tsx";
+import { NeonKey, PrintfulToken, StripeKey, VercelToken, WhopKey } from "#/renderer/ui/keys.tsx";
 import { StandingSignOffs } from "#/renderer/ui/settings.tsx";
 import { setupProgress } from "#/renderer/ui/setup-progress.ts";
 
@@ -44,6 +45,7 @@ export const SetupModal = ({ onClose }: { onClose: () => void }) => {
   const email = useQuery(emailStatusQuery).data;
   const neon = useQuery(neonKeyQuery).data;
   const printful = useQuery(printfulTokenQuery).data;
+  const whop = useQuery(whopKeyQuery).data;
 
   const progress = setupProgress({
     email: email?.state === "set",
@@ -99,6 +101,13 @@ export const SetupModal = ({ onClose }: { onClose: () => void }) => {
           why="Only for printed goods: the team lists them and Printful prints and ships each order, billed to your Printful account. Make a private token at developers.printful.com/tokens for one store, with View and manage orders."
         >
           <PrintfulToken />
+        </Step>
+        <Step
+          done={whop?.state === "set"}
+          title="Whop · optional"
+          why="A second way to sell guides, courses and memberships: the team uploads them, and Whop hosts them, lets each buyer in and emails them. Finish Whop's seller setup so it can pay you out, then make an Account API key at whop.com/dashboard/developer with the Admin role. Adding it sets payments back to asking you first."
+        >
+          <WhopKey />
         </Step>
         {company ? <StandingSignOffs company={company} /> : null}
         <div className="flex justify-end">

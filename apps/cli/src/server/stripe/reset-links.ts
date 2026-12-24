@@ -1,14 +1,12 @@
 import { formatUsd } from "@repo/domain/format";
-import type { LinkCore } from "./link-record.ts";
+import { LINK_VENDORS, linkVendor } from "./link-record.ts";
+import type { LinkVendor } from "./link-record.ts";
 import { renews } from "../orders/order.ts";
 import type { Order } from "../orders/order.ts";
 import { soldSubscriptions } from "../orders/subscribers.ts";
 import { RefusalError } from "../refusal.ts";
-import { STRIPE_SECRET_KEY } from "../vault/names.ts";
-import { getSecret } from "../vault/vault.ts";
 import * as store from "../store/store.ts";
-import { switchOffPaymentLink } from "./links.ts";
-import { cancelAtPeriodEnd } from "./subscriptions.ts";
+import { stopRenewing, switchOffLink } from "./switch-off.ts";
 
 let resetting = false;
 const linksInMaking = new Set<Promise<void>>();
@@ -34,37 +32,52 @@ export const makingPaymentLink = (): (() => void) => {
   };
 };
 
-const switchedOffForReset = async (link: LinkCore, key: string | null) => {
-  if (key === null) {
-    return "IdleBiz has no Stripe key it can use";
+type LeftAt = Readonly<Record<LinkVendor, string[]>>;
+
+const stillRenewing = async (): Promise<LeftAt> => {
+  const left: LeftAt = { Stripe: [], Whop: [] };
+  const sold = await soldSubscriptions(({ livemode }) => livemode);
+
+  for (const { vendor, what, why } of sold.unread) {
+    left[vendor].push(`${what}: ${why}`);
   }
 
-  const done = await switchOffPaymentLink(key, link.id);
-
-  return done.kind === "off" ? null : done.reason;
-};
-
-const stillRenewing = async (key: string | null) => {
-  const sold = await soldSubscriptions(key, { live: true, productId: null });
-  const left = sold.unread.map(({ what, why }) => `${what}: ${why}`);
-
-  for (const { name, standing } of sold.read) {
-    if (key === null || !renews(standing)) {
+  for (const { name, standing, vendor } of sold.read) {
+    if (!renews(standing)) {
       continue;
     }
 
-    const stopped = await cancelAtPeriodEnd(key, standing.id);
+    const stopped = await stopRenewing(vendor, standing.id);
 
     if (stopped.kind !== "ok") {
-      left.push(`${standing.id} to ${name}: ${stopped.reason}`);
+      left[vendor].push(`${standing.id} to ${name}: ${stopped.reason}`);
     }
   }
 
   return left;
 };
 
+const BY_HAND = {
+  Stripe: {
+    links: "in Stripe's dashboard, open Payment links and deactivate each",
+    subscriptions:
+      "in Stripe's dashboard, open Subscriptions and cancel each at the end of its period",
+  },
+  Whop: {
+    links: "in Whop's dashboard, open Products and archive each one's price",
+    subscriptions: "in Whop's dashboard, open Memberships and cancel each at the end of its period",
+  },
+} satisfies Record<LinkVendor, { links: string; subscriptions: string }>;
+
+const told = (left: LeftAt, what: string, byHand: "links" | "subscriptions") =>
+  LINK_VENDORS.flatMap((vendor) =>
+    left[vendor].length === 0
+      ? []
+      : [`${what}: ${BY_HAND[vendor][byHand]}. ${left[vendor].join("; ")}.`],
+  );
+
 /**
- * Before a reset deletes the save, switch off with the founder's key every live payment link the
+ * Before a reset deletes the save, switch off with the founder's keys every live payment link the
  * company still sells through, one at a time as the sweep does: once the save is gone nothing
  * records a link, ships its prints or hands its buyers what they paid for, so it first waits for
  * each link still in the making (`makingPaymentLink`). Each subscription stops at the end of the
@@ -80,22 +93,25 @@ export const switchOffBeforeReset = async () => {
     return null;
   }
 
-  const key = getSecret(STRIPE_SECRET_KEY);
-  const leftOn: string[] = [];
+  const leftOn: LeftAt = { Stripe: [], Whop: [] };
 
-  for (const { link } of store.paymentLinks()) {
+  for (const held of store.paymentLinks()) {
+    const { link } = held;
+
     if (!link.livemode || link.state.kind === "switched-off") {
       continue;
     }
 
-    const why = await switchedOffForReset(link, key);
+    const done = await switchOffLink(held);
 
-    if (why !== null) {
-      leftOn.push(`${JSON.stringify(link.name)} ${link.url} (${link.id}): ${why}`);
+    if (done.kind !== "off") {
+      leftOn[linkVendor(held)].push(
+        `${JSON.stringify(link.name)} ${link.url} (${link.id}): ${done.reason}`,
+      );
     }
   }
 
-  const renewing = await stillRenewing(key);
+  const renewing = await stillRenewing();
   const paid = store.listOrders().filter((o) => o.livemode);
 
   const openCards = store
@@ -122,7 +138,7 @@ export const switchOffBeforeReset = async () => {
       return [];
     }
 
-    const what = o.kind === "link" ? `${JSON.stringify(o.name)}, ` : "";
+    const what = o.kind === "link" || o.kind === "whop" ? `${JSON.stringify(o.name)}, ` : "";
     const owed = o.kind === "link" && o.delivery !== null ? `, owed: ${o.delivery}` : "";
 
     return [
@@ -131,16 +147,8 @@ export const switchOffBeforeReset = async () => {
   });
 
   const left = [
-    ...(leftOn.length === 0
-      ? []
-      : [
-          `These payment links still take money: in Stripe's dashboard, open Payment links and deactivate each. ${leftOn.join("; ")}.`,
-        ]),
-    ...(renewing.length === 0
-      ? []
-      : [
-          `These subscriptions still charge their buyers: in Stripe's dashboard, open Subscriptions and cancel each at the end of its period. ${renewing.join("; ")}.`,
-        ]),
+    ...told(leftOn, "These payment links still take money", "links"),
+    ...told(renewing, "These subscriptions still charge their buyers", "subscriptions"),
     ...(unsent.length === 0
       ? []
       : [
@@ -149,7 +157,7 @@ export const switchOffBeforeReset = async () => {
     ...(waiting.length === 0
       ? []
       : [
-          `These paid orders still wait on you, as their cards said: deliver or settle each one, or refund it in Stripe. ${waiting.join("; ")}.`,
+          `These paid orders still wait on you, as their cards said: deliver or settle each one, or refund it where it was paid. ${waiting.join("; ")}.`,
         ]),
   ];
 

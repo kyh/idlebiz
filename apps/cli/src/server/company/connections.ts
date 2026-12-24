@@ -6,6 +6,7 @@ import { printfulCredential } from "../printful/token.ts";
 import * as store from "../store/store.ts";
 import { NEON_API_KEY, VERCEL_TOKEN } from "../vault/names.ts";
 import { getSecret } from "../vault/vault.ts";
+import { whopCredential } from "../whop/key.ts";
 import { stripeCredential, stripeInTestMode } from "./metrics.ts";
 
 const digestOf = (credential: string) =>
@@ -33,6 +34,10 @@ const credentialOf = (integration: IntegrationKind): string | null => {
 
     case "vercel": {
       return getSecret(VERCEL_TOKEN);
+    }
+
+    case "whop": {
+      return whopCredential()?.key ?? null;
     }
 
     default: {

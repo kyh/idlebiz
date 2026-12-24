@@ -171,6 +171,12 @@ export const founderActions = (queue: Queue) => {
     return company;
   };
 
+  const askPaymentsAgain = () => {
+    if (store.getCompany()?.standingSignOffs.includes("payments") === true) {
+      setStandingSignOff("payments", false);
+    }
+  };
+
   const resumeAsks = (answers: (ask: IntegrationAsk) => boolean) => {
     if (!store.getCompany()) {
       return;
@@ -222,6 +228,7 @@ export const founderActions = (queue: Queue) => {
   };
 
   return {
+    askPaymentsAgain,
     answerQuestion,
     answerStanding,
     answerWaiting,

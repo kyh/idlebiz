@@ -89,7 +89,12 @@ const revenueBet = (id: string, createdAt: number): Bet => ({
 });
 
 const readSubscribed = () =>
-  fetchRealMetrics("no invoices", [APP], [revenueBet("pricing", 0)], [SUBSCRIPTION_LINK]);
+  fetchRealMetrics(
+    "no invoices",
+    [APP],
+    [revenueBet("pricing", 0)],
+    [{ kind: "charge", link: SUBSCRIPTION_LINK }],
+  );
 
 const stripe = (answer: (endpoint: string) => Response) => {
   const asked: string[] = [];
@@ -285,7 +290,9 @@ describe("stripeCredential", () => {
     writeFileSync(secretsFile, '{"STRIPE_SECRET_KEY":""}');
 
     assert.equal(stripeCredential(), null);
-    assert.ok(measureRefusal(revenueBet("pricing", 0), null)?.includes("No source reads revenue"));
+    assert.ok(
+      measureRefusal(revenueBet("pricing", 0), null, [])?.includes("No source reads revenue"),
+    );
   });
 });
 
@@ -301,7 +308,7 @@ describe("stripeInTestMode", () => {
     assert.equal(stripeInTestMode(), false);
     writeFileSync(secretsFile, '{"STRIPE_SECRET_KEY":"sk_test_1"}');
     assert.equal(stripeInTestMode(), true);
-    assert.ok(measureRefusal(revenueBet("pricing", 0), null)?.includes("test mode"));
+    assert.ok(measureRefusal(revenueBet("pricing", 0), null, [])?.includes("test mode"));
     writeFileSync(secretsFile, '{"STRIPE_SECRET_KEY":"rk_test_1"}');
     assert.equal(stripeInTestMode(), true);
   });
@@ -372,11 +379,17 @@ describe("fetchRealMetrics reading Stripe", () => {
     });
 
     const bets = [revenueBet("pricing", 0)];
-    const once = await fetchRealMetrics("subscribed", [APP], bets, [PRO_LINK]);
+
+    const once = await fetchRealMetrics("subscribed", [APP], bets, [
+      { kind: "charge", link: PRO_LINK },
+    ]);
+
     assert.equal(once.productRevenue.get("app"), 0);
     assert.ok(!asked.some((endpoint) => endpoint.startsWith("/v1/invoices")));
 
-    const snap = await fetchRealMetrics("subscribed too", [APP], bets, [SUBSCRIPTION_LINK]);
+    const snap = await fetchRealMetrics("subscribed too", [APP], bets, [
+      { kind: "charge", link: SUBSCRIPTION_LINK },
+    ]);
 
     assert.equal(snap.revenue, 23);
     assert.equal(snap.productRevenue.get("app"), 18);
@@ -425,7 +438,13 @@ describe("fetchRealMetrics reading Stripe", () => {
     };
 
     const open = revenueBet("later", 0);
-    const snap = await fetchRealMetrics("rk_live_x", [APP], [over, open], [SUBSCRIPTION_LINK]);
+
+    const snap = await fetchRealMetrics(
+      "rk_live_x",
+      [APP],
+      [over, open],
+      [{ kind: "charge", link: SUBSCRIPTION_LINK }],
+    );
 
     assert.equal(snap.stripe, "no-invoices");
     assert.equal(snap.revenue, 14);
@@ -645,7 +664,7 @@ describe("fetchRealMetrics reading Stripe", () => {
     assert.partialDeepStrictEqual(judge(held, Date.now(), 0), {
       kind: "killed",
       moved: null,
-      reason: "Stripe never reported its revenue",
+      reason: "Stripe or Whop never reported its revenue",
     });
   });
 });

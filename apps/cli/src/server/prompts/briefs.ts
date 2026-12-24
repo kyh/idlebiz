@@ -79,12 +79,12 @@ const movedBy = (now: number, then: number | null | undefined, money: boolean) =
 
 const revenueLine = (company: Company, since: RunMetrics | null, stripeTestMode: boolean) => {
   if (stripeTestMode) {
-    return '- Revenue: Stripe is in test mode — no charge counts; request_integration "stripe" for the founder to swap the Stripe key IdleBiz charges with for a live one so revenue can be counted.';
+    return '- Revenue: Stripe is in test mode — no Stripe charge counts; request_integration "stripe" for the founder to swap the Stripe key IdleBiz charges with for a live one so revenue can be counted.';
   }
 
   return company.revenueUsd === null
-    ? '- Revenue: no source connected (no Stripe key) — nothing is being charged yet; request_integration "stripe" so revenue can be counted.'
-    : `- Revenue: ${formatUsd(company.revenueUsd)} lifetime (Stripe, live${movedBy(company.revenueUsd, since?.revenueUsd, true)}).`;
+    ? '- Revenue: no source connected (no Stripe or Whop key) — nothing is being charged yet; request_integration "stripe" (or "whop" for what sell_on_whop sells) so revenue can be counted.'
+    : `- Revenue: ${formatUsd(company.revenueUsd)} lifetime (Stripe and Whop, live${movedBy(company.revenueUsd, since?.revenueUsd, true)}).`;
 };
 
 const realNumbers = (
@@ -163,7 +163,7 @@ const betLine = (bet: Bet) => {
 export const betMark = (bet: Bet) =>
   bet.claim.metric === "users"
     ? `It counts only visitors who land on ${bet.claim.landingPath} (or a page under it) of ${bet.productId}'s deploy: every link this bet places anywhere must point there, and the path must serve a real page — see "Marking a bet's traffic" in your instructions.`
-    : `It counts only captured USD charges tagged metadata[bet]=${bet.id}: charge for it only with create_payment_link or sell_print and "bet":"${bet.id}", which set that tag on every payment.`;
+    : `It counts only captured USD charges made for it: charge only with create_payment_link, sell_on_whop or sell_print and "bet":"${bet.id}", which marks every payment as this bet's.`;
 
 const STANDING_NAMES = {
   deploy: "deploys",

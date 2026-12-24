@@ -99,7 +99,7 @@ const DAY_HOURS = 24;
 
 /**
  * The longest window a bet may ask for, in hours. Visitors stop at four weeks, since Vercel's free
- * plan reports only the last month of them; money is read from Stripe however long ago it came.
+ * plan reports only the last month of them; money is read from Stripe and Whop however long ago it came.
  */
 export const MAX_WINDOW_HOURS: Readonly<Record<BetClaim["metric"], number>> = {
   revenue: 60 * DAY_HOURS,
@@ -143,7 +143,7 @@ export const ledgerOrder = (bets: readonly Bet[], verdicts = Infinity): Bet[] =>
 /** How long the pulse must have asked without a break before a source that sent nothing counts as dead: at boot or on waking, nothing has asked it yet. */
 export const KILL_GRACE_MS = 20 * 60_000;
 
-const sourceOf = (claim: BetClaim) => (claim.metric === "revenue" ? "Stripe" : "Vercel");
+const sourceOf = (claim: BetClaim) => (claim.metric === "revenue" ? "Stripe or Whop" : "Vercel");
 
 /**
  * The verdict is the evaluator's, never the team's: a bet wins when what it

@@ -117,6 +117,11 @@ const waiting = () =>
 const bindAcme = (projectId: string) =>
   store.setProductVercel("acme", { projectId, projectName: "acme-site", teamId: null });
 
+const holdWhop = (key: string) => {
+  keep("vault.json", { WHOP_API_KEY: key });
+  keep("whop-account.json", { id: "biz_acme", title: "Acme" });
+};
+
 const CONNECTIONS = [
   {
     connect: () => keep("vault.json", { NEON_API_KEY: "napi_key_0000000000000000" }),
@@ -149,6 +154,7 @@ const CONNECTIONS = [
     how: "a token",
     kind: "vercel",
   },
+  { connect: () => holdWhop("whop_key_00000000000000"), how: "a key", kind: "whop" },
 ] as const;
 
 const answerConnected = (main: Office, kind: IntegrationKind) => {
@@ -308,6 +314,28 @@ const TURNED_AWAY: TurnedAway[] = [
       },
     }),
     tool: "printful_catalog",
+  },
+  {
+    body: {
+      amountUsd: 19,
+      lessons: [{ page: "start.md", title: "Start here" }],
+      name: "The guide",
+    },
+    hold: (which) => {
+      holdWhop(`whop_key_${which}`);
+      const workspace = store.getProduct("acme")?.workspaceDir ?? "";
+      mkdirSync(workspace, { recursive: true });
+      writeFileSync(path.join(workspace, "start.md"), "# Start here");
+    },
+    kind: "whop",
+    refusing: (meanwhile) => ({
+      whopMissing: () => {
+        meanwhile();
+
+        return Promise.resolve({ kind: "refused", reason: "Whop answered 401", status: 401 });
+      },
+    }),
+    tool: "sell_on_whop",
   },
 ];
 

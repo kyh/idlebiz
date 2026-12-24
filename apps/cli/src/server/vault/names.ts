@@ -3,6 +3,7 @@ export const VERCEL_TOKEN = "VERCEL_TOKEN";
 export const PRINTFUL_TOKEN = "PRINTFUL_TOKEN";
 export const RESEND_API_KEY = "RESEND_API_KEY";
 export const NEON_API_KEY = "NEON_API_KEY";
+export const WHOP_API_KEY = "WHOP_API_KEY";
 
 /** Every key IdleBiz itself uses, by name: a misspelt one would read as no key and quietly turn its feature off. */
 export const SECRET_NAMES = [
@@ -11,6 +12,7 @@ export const SECRET_NAMES = [
   PRINTFUL_TOKEN,
   RESEND_API_KEY,
   NEON_API_KEY,
+  WHOP_API_KEY,
 ] as const;
 
 type SecretName = (typeof SECRET_NAMES)[number];

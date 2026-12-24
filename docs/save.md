@@ -13,7 +13,7 @@ packages, laid out file by file at the top of `server/paths.ts`. Beyond the layo
 - Every product has a package, the first included, with its code in
   `products/<slug>/workspace/` (placed by the slug alone, so retiring it moves one folder), whose
   root `AGENTS.md` is the team's notes on it.
-- `listings/`, `links/` and `orders/` sit outside every product's package, so all outlive its
+- `listings/`, `links/`, `offers/` (what sells on Whop) and `orders/` sit outside every product's package, so all outlive its
   retirement: its links are switched off from them, and each order still ships or is still owed.
   Runs read them, never write them.
 
@@ -27,7 +27,7 @@ deletes the whole root and the vault's keys; to start over otherwise, move `comp
 
 Every file main rewrites lands whole, a tmp file renamed over it (`lib/fs.ts`), so no reader sees
 half of one; the activity log and the room are appended to, a line at a time. COMPANY.md,
-`approvals.json`, a development launch's `vault.json`, the Printful store its token sells with, and every file founding
+`approvals.json`, a development launch's `vault.json`, the Printful store its token sells with, `whop-account.json` (the account its key sells for), and every file founding
 stages are also on the disk before the rename (`durable`), so an OS crash or a power cut leaves
 the old file or the new one, never an empty one; any other file a crash empties is a package the
 load report names, or state its next write replaces.

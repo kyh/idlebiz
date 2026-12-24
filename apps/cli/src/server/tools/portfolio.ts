@@ -40,7 +40,7 @@ export const PORTFOLIO_TOOLS = {
 
     if (owed.kind === "unread") {
       throw new RefusalError(
-        `Nothing was retired: ${slug} sells a subscription, and Stripe did not say who still pays for it: ${owed.why}. Try again later, or make the case to the founder with ask_boss: they can retire it with its retire button.`,
+        `Nothing was retired: ${slug} sells a subscription, and who still pays for it could not be read: ${owed.why}. Try again later, or make the case to the founder with ask_boss: they can retire it with its retire button.`,
       );
     }
 
@@ -52,10 +52,7 @@ export const PORTFOLIO_TOOLS = {
 
     const retired = await retireProduct(slug, reason, ctx.employee.id);
 
-    const links = store
-      .paymentLinks()
-      .map(({ link }) => link)
-      .filter((l) => l.productId === slug);
+    const links = store.paymentLinks().filter(({ link }) => link.productId === slug);
 
     const told =
       links.length === 0
@@ -82,7 +79,7 @@ export const PORTFOLIO_TOOLS = {
 
     const refusal =
       named?.state.kind === "open"
-        ? measureRefusal(named, store.getProduct(named.productId))
+        ? measureRefusal(named, store.getProduct(named.productId), store.paymentLinks())
         : null;
 
     if (refusal !== null) {

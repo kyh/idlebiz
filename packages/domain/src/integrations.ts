@@ -20,6 +20,11 @@ export type EmailStatus =
 /** The founder's Neon key as the renderer sees it: its last four, never the key. */
 export type NeonKeyStatus = { state: "unset" } | { state: "set"; last4: string };
 
+/** The founder's Whop key as the renderer sees it: its last four, the account it sells as and whether that is in Whop's sandbox, never the key. */
+export type WhopKeyStatus =
+  | { state: "unset" }
+  | { state: "set" | "refused"; last4: string; account: string; sandbox: boolean };
+
 /** The founder's Vercel token as the renderer sees it: its last four, never the token. */
 export type VercelTokenStatus = { state: "unset" } | { state: "set"; last4: string };
 

@@ -53,7 +53,7 @@ describe("portfolio tools", () => {
     const answer = await answerText(ctx, "open_bet", { ...BET, metric: "revenue" });
     const [bet] = store.listBets();
     assert.deepEqual(bet?.claim, { metric: "revenue" });
-    assert.ok(answer.includes(`metadata[bet]=${bet?.id}`));
+    assert.ok(answer.includes(`"bet":"${bet?.id}"`));
   });
 
   it("turns a product or a bet past the portfolio's caps away as an answer, not a fault", async (t) => {
@@ -96,7 +96,7 @@ describe("portfolio tools", () => {
 
     assert.equal(
       await measure(money.id),
-      'No source reads revenue yet — request_integration "stripe" for the founder to add the Stripe key IdleBiz charges with in the Setup window. Then measure_bet again.',
+      'No source reads revenue yet — request_integration "stripe" for the founder to add the Stripe key IdleBiz charges with in the Setup window, or "whop" to sell there. Then measure_bet again.',
     );
     assert.match(await measure(visits.id), /No source reads users of/u);
     assert.deepEqual(

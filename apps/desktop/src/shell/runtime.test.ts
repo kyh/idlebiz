@@ -17,6 +17,7 @@ import type { Packaged } from "./runtime.ts";
 const LAUNCHD_SET = [
   "IDLEBIZ_ROOT_DIR",
   "IDLEBIZ_COUNT_TEST_MONEY",
+  "IDLEBIZ_WHOP_SANDBOX",
   "IDLEBIZ_STAND_IN",
   "CLAUDE_BIN",
   "CODEX_BIN",

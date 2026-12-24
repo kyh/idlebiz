@@ -43,7 +43,7 @@ const Paid = {
   sessionId: z.string().min(1),
 };
 
-const ENDED = new Set(["canceled", "incomplete_expired"]);
+const ENDED = new Set(["canceled", "completed", "expired", "incomplete_expired"]);
 
 const OrderSubscriptionSchema = z.object({
   endsAt: z.number().nullable(),
@@ -55,12 +55,13 @@ const OrderSubscriptionSchema = z.object({
 });
 
 /**
- * The subscription an order began. `status` is Stripe's own word (active, past_due, canceled…);
+ * The subscription an order began, at Stripe or, for a `whop` order, a membership at Whop.
+ * `status` is their own word (active, past_due, canceled…);
  * `endsAt` is when it stops, or stopped, once someone cancelled it, null while it goes on renewing;
  * `linkId` is the payment link it was bought through, which keeps its price and period;
- * `invoicesReadTo` is its newest invoice once every one up to it is settled and its renewals are
- * kept, absent until then; and `handedOver` says its product retired and a card asks the founder to stop it, since Stripe would
- * not for IdleBiz.
+ * `invoicesReadTo` is its newest Stripe invoice once every one up to it is settled and its renewals
+ * are kept, absent until then; and `handedOver` says its product retired and a card asks the
+ * founder to stop it, since they would not for IdleBiz.
  */
 export type OrderSubscription = z.infer<typeof OrderSubscriptionSchema>;
 
@@ -119,6 +120,13 @@ export const OrderSchema = z.discriminatedUnion("kind", [
     name: z.string(),
     subscription: OrderSubscriptionSchema.optional(),
   }),
+  z.object({
+    ...Paid,
+    kind: z.literal("whop"),
+    name: z.string(),
+    offerId: z.string().min(1),
+    subscription: OrderSubscriptionSchema.optional(),
+  }),
 ]);
 
 export type Order = z.infer<typeof OrderSchema>;
@@ -132,3 +140,9 @@ export type Sale = Extract<Order, { kind: "sale" }>;
  * when it was paid once, or is a renewal, whose first order carries it.
  */
 export type LinkOrder = Extract<Order, { kind: "link" }>;
+
+/**
+ * A sale on Whop, which let the buyer in and mails them itself: `sessionId` is Whop's payment, and
+ * `subscription` is absent when it was paid once.
+ */
+export type WhopOrder = Extract<Order, { kind: "whop" }>;

@@ -87,6 +87,9 @@ elsewhere in this repo wins.
   `plan.md` and `lessons.md` open every task, with the employee's `MEMORY.md`; the rest is listed.
   Plain files runs write, not a tool, and main reads only plain files there.
 - **Every closed bet leaves a lesson**: the lead writes what it taught before opening the next.
+- **Whop sits beside Stripe, never instead of it**: it hosts files and lessons and lets buyers in
+  while the Mac sleeps, so nothing sold there needs an unlock page or a founder to deliver it. An
+  app's own unlock stays Stripe's. It lists nothing in a marketplace, so it brings no buyers.
 - **What only a human can do is an action card**: agents propose the step rather than stall.
 - **Everyone who pays gets what they paid for**: no link sells what nothing delivers, main opens
   the unlock page before it is sold through and before each buyer is mailed their way back in, and
@@ -363,6 +366,8 @@ Nothing is required; each missing key disables one feature.
 - `CLAUDE_BIN` / `CODEX_BIN`: CLI paths, for a dev main and the gate suites.
 - `IDLEBIZ_COUNT_TEST_MONEY=1`: counts test-mode Stripe charges, for an end-to-end revenue bet on
   a test key (`server/company/metrics.ts`).
+- `IDLEBIZ_WHOP_SANDBOX=1`: talks to Whop's sandbox, whose money counts only with
+  `IDLEBIZ_COUNT_TEST_MONEY` (a sandbox key and a live one look alike, so nothing else tells them apart).
 - `IDLEBIZ_ROOT_DIR`: the save root (default `~/.idlebiz`); the packaged app takes `--root=`.
 - `IDLEBIZ_STAND_IN=1`: `pnpm dev:browser` only, never on `~/.idlebiz`.
 - The root `.env` (`.env.example`) is release-only ([Packaging](docs/packaging.md)).
@@ -381,7 +386,7 @@ scripts/        e2e (end-to-end tests of what a player sees)
 ```
 
 `apps/cli/src/server/` groups main by concern: `store/`, `agents/`, `prompts/`, `tools/`,
-`company/`, `page/`, `app/`, `mail/`, `orders/`, `stripe/`, `vercel/`, `neon/`, `printful/`,
+`company/`, `page/`, `app/`, `mail/`, `orders/`, `stripe/`, `whop/`, `vercel/`, `neon/`, `printful/`,
 `vault/`, `relay/`, `lib/`. File by file: [docs/map.md](docs/map.md).
 
 ## How it works
@@ -391,7 +396,7 @@ scripts/        e2e (end-to-end tests of what a player sees)
 - [How a product earns](docs/earning.md): business models, checking who paid, action cards.
 - [Runs](docs/runs.md): env, login, team notes, failures and rests, IdleBiz's skills.
 - [The sandbox](docs/sandbox.md): what a run reads, writes and reaches; what stays open.
-- [Keys and what spends them](docs/keys.md): signed tools, Vercel, Stripe, Printful, reset.
+- [Keys and what spends them](docs/keys.md): signed tools, Vercel, Stripe, Whop, Printful, reset.
 - [The app](docs/app.md): page, shell and main, the siblings, renderer state, the budget.
 - [Packaging and release](docs/packaging.md): pack, sign, notarize, release, smokes.
 - [Map](docs/map.md): every folder, file by file.

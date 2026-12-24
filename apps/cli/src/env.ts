@@ -24,5 +24,11 @@ export const startedShell = () => process.env.SHELL;
 /** Whether test-mode Stripe charges count, which only an exact `1` opts in to. */
 export const countsTestMoney = () => process.env.IDLEBIZ_COUNT_TEST_MONEY === "1";
 
+/**
+ * Whether this launch talks to Whop's sandbox, where no money moves. Whop's keys look the same in
+ * both, so a developer's launch names it with an exact `1`; an offer made there is never live.
+ */
+export const inWhopSandbox = () => process.env.IDLEBIZ_WHOP_SANDBOX === "1";
+
 /** The save the update smoke asks `seed-save.seed.ts` to found, or undefined when unset or blank. */
 export const seedRoot = () => text(process.env.IDLEBIZ_SEED_ROOT);

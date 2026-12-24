@@ -6,13 +6,18 @@ import { postToRoom } from "../company/room.ts";
 import { RefusalError } from "../refusal.ts";
 import * as store from "../store/store.ts";
 import { holdsStripeKey } from "../stripe/api.ts";
+import type { LinkVendor } from "../stripe/link-record.ts";
 import { refuseHeldKey } from "../vault/refuse-held-key.ts";
 import type { LinkOrder, Order } from "./order.ts";
 
-/** How a card names an order: the buyer, what they bought, and where to find it in Stripe. */
+/** Who took an order's money, and holds the subscription it began. */
+export const orderVendor = ({ kind }: Pick<Order, "kind">): LinkVendor =>
+  kind === "whop" ? "Whop" : "Stripe";
+
+/** How a card names an order: the buyer, what they bought, and where to find its payment. */
 export const describeOrder = (order: Order) => {
   const what =
-    order.kind === "link"
+    order.kind === "link" || order.kind === "whop"
       ? JSON.stringify(order.name)
       : (store.getListing(order.listingId)?.name ?? order.listingId);
 
@@ -22,7 +27,7 @@ export const describeOrder = (order: Order) => {
   const email = order.email === null ? "" : `, ${order.email}`;
   const payment = order.paymentIntent ?? order.sessionId;
 
-  return `${who}${email}: paid ${formatCents(order.collectedCents)} on ${order.productId}, Stripe payment ${payment}`;
+  return `${who}${email}: paid ${formatCents(order.collectedCents)} on ${order.productId}, ${orderVendor(order)} payment ${payment}`;
 };
 
 export const REFUND = "If it can't ship, refund the buyer in Stripe.";
