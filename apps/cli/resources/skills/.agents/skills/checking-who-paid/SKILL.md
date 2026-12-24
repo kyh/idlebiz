@@ -14,6 +14,8 @@ from them: every tool named here is described there.
 Make the link with create_payment_link's `afterPaymentUrl` set to a server route of the product's
 own on its production domain (`https://<its domain>/unlock`), deployed first. Each buyer who pays lands there with `session_id`, their checkout session's id, and the route asks Stripe about that session with the product's own key: only `payment_status` `"paid"` on the id create_payment_link answered with unlocks, since anyone can type a `session_id`. That key is the founder's to make: hand them an ask_boss action to create it (Stripe dashboard → Developers → API keys → Create restricted key, in live mode unless create_payment_link said Stripe is in test mode; start from no permissions, set only Checkout Sessions to Read, then Create key) and send it back, then keep it with set_env as `STRIPE_CHECKOUT_READ_KEY`. set_env refuses IdleBiz's own Stripe key and any secret key (`sk_`). Make `UNLOCK_SIGNING_SECRET` yourself (`openssl rand -base64 32`) and keep it with set_env too. Only server code reads either: never a page, the browser or a file. Ask Stripe once per purchase: its reads count against the founder's whole account (about 500 per sale, 10,000 a month at least) alongside the app's own revenue count, so the route signs a cookie once Stripe says paid and each later request checks that signature on the server alone. A bank debit can take days to clear: Stripe then answers `"unpaid"` on a complete session, so the route keeps that session in a signed `processing` cookie and the game tells the buyer their payment is clearing and to open `/unlock` again later. A Stripe 429 or 5xx means ask again later, never "not paid". A static site needs one server route for this (a Next.js route handler, or a Vercel Function in `api/`). In Next.js:
 
+**Reopening.** IdleBiz mails each buyer that same address with their own `session_id`: it is how they get back in from another device, or after closing the tab. So the route lets a paid session in however often it comes, and never refuses one for having been used. Before the link is made IdleBiz opens the route with a made-up session, and before each buyer is mailed it opens that buyer's own link: a route that is missing, answers 401, 404 or 5xx, or lands on `?unlock=retry`, and one that refuses a paid session, stops the mail and comes back to you as a note that buyers can't get in. The commonest cause is a route still holding another link's id: put the new link's id in and deploy before anyone sees the buy button.
+
 ## The route, in Next.js
 
 ```ts
@@ -92,4 +94,28 @@ export async function GET(req: NextRequest) {
 }
 ```
 
-Whatever serves the paid part asks `unlocked()` on the server; hiding it in the browser alone unlocks it for anyone who looks. The home page reads `?unlock=`: `processing` says the payment is clearing, `retry` that Stripe was busy (open `/unlock` again either way), `refused` that no purchase on this link was found. A paid `session_id`, and the cookie, are keys to that purchase: anyone who has one unlocks, which is why the route redirects at once, taking the id out of the address bar, and nothing may show, log or link it. Where the product has sign-in or a database of its own, tie each purchase to one buyer: record a session id when it is first claimed and refuse it for anyone else, or check the session's `customer_details.email` against the signed-in user's.
+Whatever serves the paid part asks `unlocked()` on the server; hiding it in the browser alone unlocks it for anyone who looks. The home page reads `?unlock=`: `processing` says the payment is clearing, `retry` that Stripe was busy (open `/unlock` again either way), `refused` that no purchase on this link was found. A paid `session_id`, and the cookie, are keys to that purchase: anyone who has one unlocks, which is why the route redirects at once, taking the id out of the address bar, and nothing of the product's may show, log or link it. Where the product has sign-in, tie each purchase to one buyer: check the session's `customer_details.email` against the signed-in user's, and ask a visitor who is not signed in to do that first, never answer them `refused`.
+
+## A subscription
+
+A link made with `every` sells a subscription, and its session stays `"paid"` after the buyer cancels, so the route asks about the subscription too, and asks again each day. The founder's restricted key then needs Subscriptions: Read beside Checkout Sessions: Read. Change four things in the route above:
+
+```ts
+// lib/purchase.ts: Stripe retries a failed renewal for a while, so past_due stays open
+const OPEN = new Set(["active", "trialing", "past_due"]);
+export const paidToday = () => "paid-" + Math.floor(Date.now() / 86_400_000);
+
+// 1. checkout(): add "?expand[]=subscription" to the URL, and answer a paid session with
+if (session.payment_status === "paid") return OPEN.has(session.subscription?.status) ? "paid" : "refused";
+
+// 2. sandbox() takes any state: (state: string, sessionId: string)
+
+// 3. unlocked(): the cookie counts for the day it was checked
+return opened((await cookies()).get(COOKIE)?.value)?.state === paidToday();
+
+// 4. app/unlock/route.ts: write and compare paidToday() wherever it says "paid" about the cookie
+if (held?.state === paidToday() || !sessionId) return NextResponse.redirect(new URL("/", req.url));
+res.cookies.set(COOKIE, sandbox(found === "paid" ? paidToday() : "processing", sessionId), { ... });
+```
+
+A paid page that finds a signed cookie from an earlier day sends the visitor to `/unlock`, which checks again and brings them back, so a subscriber never has to find their mail. Link the page create_payment_link answered with, where subscribers change their card or cancel, from somewhere a subscriber sees: hiding it brings disputes, and disputes can close the founder's Stripe account.

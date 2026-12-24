@@ -318,7 +318,114 @@ describe("name_product", () => {
   });
 });
 
+describe("open_bet", () => {
+  it("lets visitors take four weeks to come and money sixty days, and no longer", async () => {
+    const { ctx } = runAs("mae");
+    const wager = { ...BET, product: "acme" };
+    const longest = { revenue: 1440, users: 672 };
+
+    for (const [metric, windowHours] of Object.entries(longest)) {
+      await answerText(ctx, "open_bet", { ...wager, metric, title: metric, windowHours });
+      await assert.rejects(
+        answerText(ctx, "open_bet", { ...wager, metric, windowHours: windowHours + 1 }),
+        BadRequestError,
+      );
+    }
+
+    assert.deepEqual(
+      store.listBets().map((bet) => bet.windowHours),
+      [1440, 672],
+    );
+  });
+});
+
 describe("kill_product", () => {
+  it("leaves a product people still subscribe to for the founder to retire", async () => {
+    const { ctx } = runAs("mae");
+    const side = store.createProduct({ description: "a side bet", name: "Side" });
+    store.recordOrder({
+      collectedCents: 900,
+      createdAt: 1,
+      delivery: null,
+      email: "ada@example.com",
+      id: "order-ada",
+      kind: "link",
+      livemode: true,
+      name: "Pro plan",
+      paymentIntent: null,
+      productId: side.id,
+      sessionId: "cs_ada",
+      subscription: {
+        endsAt: null,
+        handedOver: false,
+        id: "sub_ada",
+        linkId: PRO_LINK.id,
+        status: "active",
+      },
+    });
+    writeFileSync(
+      path.join(root, "vault.json"),
+      JSON.stringify({ STRIPE_SECRET_KEY: "sk_live_founder" }),
+    );
+    answerFetch((url: string) =>
+      url.endsWith("/v1/subscriptions/sub_ada")
+        ? Response.json({ cancel_at: null, id: "sub_ada", status: "active" })
+        : undefined,
+    );
+
+    const answer = await answerText(ctx, "kill_product", { reason: "dud", slug: side.id });
+    assert.ok(
+      answer.startsWith(
+        `1 subscriber has paid for time on ${side.id} that has not run out, so only the founder can retire it`,
+      ),
+    );
+    assert.notEqual(store.getProduct(side.id), null);
+  });
+
+  it("asks Stripe who still pays, counting a new buyer and one who cancelled with time left", async () => {
+    writeFileSync(
+      path.join(root, "vault.json"),
+      JSON.stringify({ STRIPE_SECRET_KEY: "sk_live_founder" }),
+    );
+    const { ctx } = runAs("mae");
+    const side = store.createProduct({ description: "a side bet", name: "Side" });
+    store.recordChargeLink({
+      ...PRO_LINK,
+      productId: side.id,
+      subscription: {
+        every: "month",
+        manageUrl: "https://billing.stripe.com/p/login/acme",
+        priceId: "price_pro",
+      },
+    });
+    const soon = Math.floor(Date.now() / 1000) + 86_400;
+    answerFetch(() =>
+      Response.json({
+        data: [
+          { cancel_at: null, id: "sub_new", status: "active" },
+          { cancel_at: soon, id: "sub_leaving", status: "active" },
+          { cancel_at: null, ended_at: 1, id: "sub_over", status: "canceled" },
+        ],
+        has_more: false,
+      }),
+    );
+    const answer = await answerText(ctx, "kill_product", { reason: "dud", slug: side.id });
+    assert.ok(answer.startsWith(`2 subscribers have paid for time on ${side.id}`));
+
+    answerFetch(() => Response.json({}, { status: 500 }));
+    const unread = await answerText(ctx, "kill_product", { reason: "dud", slug: side.id });
+    assert.ok(unread.startsWith("Nothing was retired: "));
+
+    writeFileSync(
+      path.join(root, "vault.json"),
+      JSON.stringify({ STRIPE_SECRET_KEY: "sk_test_founder" }),
+    );
+    answerFetch(() => Response.json({ data: [], has_more: false }));
+    const testKey = await answerText(ctx, "kill_product", { reason: "dud", slug: side.id });
+    assert.ok(testKey.includes("IdleBiz has no Stripe key it can use for them"));
+    assert.notEqual(store.getProduct(side.id), null);
+  });
+
   it("retires the product and says which of its payment links Stripe switched off", async () => {
     writeFileSync(
       path.join(root, "vault.json"),

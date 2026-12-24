@@ -14,6 +14,7 @@ export const STEP_ORDER = [
   "company",
   "biztype",
   "pitch",
+  "background",
   "team",
   "budget",
   "finalize",
@@ -53,6 +54,8 @@ export interface Draft {
   companyName: string;
   biz: BusinessTypeId | null;
   pitch: string;
+  /** Who they can already reach, their accounts and what they know. */
+  background: string;
   capIndex: number;
 }
 
@@ -64,6 +67,7 @@ export interface Founding {
 
 export const START: Founding = {
   draft: {
+    background: "",
     biz: null,
     capIndex: DEFAULT_CAP_INDEX,
     companyName: "",
@@ -94,6 +98,7 @@ export type FoundingEvent =
  *  that the office is on disk. */
 export const BACK_STEP = {
   auth: null,
+  background: "pitch",
   biztype: "company",
   budget: null,
   company: "look",
@@ -139,6 +144,10 @@ const onward = (flow: Flow, auth: Auth["phase"], draft: Draft): Flow => {
     }
 
     case "pitch": {
+      return { step: "background" };
+    }
+
+    case "background": {
       return CASTING;
     }
 
@@ -249,6 +258,7 @@ export const foundingAsk = (draft: Draft, hires: HireProposal[]) => {
   const budget: Budget = capUsd === null ? { mode: "infinite" } : { capUsd, mode: "capped" };
 
   return {
+    background: draft.background.trim() || null,
     budget,
     businessType: draft.biz ?? "custom",
     founderName: draft.founderName.trim(),

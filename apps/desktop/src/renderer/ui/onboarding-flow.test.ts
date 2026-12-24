@@ -60,6 +60,7 @@ describe("the founding flow", () => {
       forward(),
       forward(),
       forward(),
+      forward(),
       { hires, kind: "cast" },
       forward(),
       forward(),
@@ -105,6 +106,7 @@ describe("the founding flow", () => {
     }
 
     assert.deepEqual(nextFlow({ step: "pitch" }, { kind: "back" }), { step: "biztype" });
+    assert.deepEqual(nextFlow({ step: "background" }, { kind: "back" }), { step: "pitch" });
   });
 
   it("clears the team and goes back to the pitch on a rewrite", () => {
@@ -191,6 +193,11 @@ describe("the founding flow", () => {
     const ask = foundingAsk(draft, hires);
     assert.deepEqual(ask.budget, { mode: "infinite" });
     assert.equal(ask.founderName, "Ada");
+    assert.equal(ask.background, null);
+    assert.equal(
+      foundingAsk({ ...draft, background: " Runs a Discord " }, hires).background,
+      "Runs a Discord",
+    );
     assert.equal(ask.founderSpriteSeed, LOOKS[0]);
     assert.deepEqual(foundingAsk({ ...draft, capIndex: 0 }, hires).budget, {
       capUsd: CAPS[0],

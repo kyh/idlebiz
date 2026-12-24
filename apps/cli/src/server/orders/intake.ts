@@ -5,7 +5,7 @@ import { postToRoom } from "../company/room.ts";
 import { noteCompanyEvent } from "../company/events.ts";
 import { touchContact } from "../mail/contacts.ts";
 import { report } from "../lib/report.ts";
-import { VARIANT_FIELD } from "../stripe/links.ts";
+import { VARIANT_FIELD, withCheckoutSession } from "../stripe/links.ts";
 import { STRIPE_SECRET_KEY } from "../vault/names.ts";
 import { getSecret } from "../vault/vault.ts";
 import { isTestKey } from "../stripe/api.ts";
@@ -13,10 +13,11 @@ import { CHECKOUT_READ_LIMIT, readCheckouts } from "../stripe/checkouts.ts";
 import type { CheckoutSession } from "../stripe/checkouts.ts";
 import type { OrdersCursor } from "../store/store.ts";
 import { formatCents } from "@repo/domain/format";
-import type { LinkState, Listing } from "../stripe/link-record.ts";
+import type { ChargeLink, LinkState, Listing } from "../stripe/link-record.ts";
 import { orderIdOf } from "./order.ts";
-import type { Order, Recipient } from "./order.ts";
-import { REFUND, describeOrder, raiseOrderCard } from "./card.ts";
+import type { LinkOrder, Order, Recipient } from "./order.ts";
+import { cardUnlessEmail } from "./buyer-mail.ts";
+import { REFUND, describeOrder, raiseDelivery, raiseOrderCard } from "./card.ts";
 
 /** How often Stripe's checkouts are read for new paid orders. */
 export const CHECKOUTS_READ_MS = 30 * 60_000;
@@ -175,27 +176,57 @@ const take = (session: CheckoutSession, listing: Listing) => {
   }
 };
 
-const takeLinkSale = (session: CheckoutSession, productId: string) => {
-  const order: Order = {
-    ...paidOn(session, productId),
-    delivery: session.metadata?.delivery ?? null,
+const linkOrderOf = (
+  session: CheckoutSession,
+  productId: string,
+  link: ChargeLink | null,
+): LinkOrder => {
+  const paid = paidOn(session, productId);
+  const delivery = session.metadata?.delivery ?? null;
+  const page = link?.afterPayment;
+
+  const order: LinkOrder = {
+    ...paid,
+    delivery,
     kind: "link",
     name: session.line_items?.data[0]?.description ?? "a payment link's item",
   };
 
+  if (page !== undefined) {
+    order.access = withCheckoutSession(page, session.id);
+  }
+
+  if (paid.livemode && paid.email !== null && (page !== undefined || delivery !== null)) {
+    order.mail = { kind: "due", opened: false, tries: 0 };
+  }
+
+  if (session.subscription) {
+    order.subscription = {
+      endsAt: null,
+      handedOver: false,
+      id: session.subscription,
+      linkId: session.payment_link ?? "",
+      status: "active",
+    };
+  }
+
+  return order;
+};
+
+const takeLinkSale = (session: CheckoutSession, productId: string) => {
+  const link = store.getChargeLink(session.payment_link ?? "");
+  const order = linkOrderOf(session, productId, link);
+
   if (order.livemode && order.delivery !== null) {
-    raiseOrderCard(
-      { kind: "order", orderId: order.id, trouble: "deliver it" },
-      {
-        action: `Send ${order.email ?? "the buyer"} what ${JSON.stringify(order.name)} promised`,
-        draft: null,
-        instructions: `${describeOrder(order)}. The team says to send: ${order.delivery} Press Done once it is sent. If you can't deliver it, refund the buyer in Stripe.`,
-      },
-    );
+    raiseDelivery(order, order.delivery);
   }
 
   store.recordOrder(order);
-  const link = store.getChargeLink(session.payment_link ?? "");
+
+  if (order.mail !== undefined) {
+    cardUnlessEmail();
+  }
+
   const sold = `💵 Sold ${JSON.stringify(order.name)} for ${formatCents(order.collectedCents)} on ${productId}${link === null ? "" : sinceOff(link.state)}`;
 
   if (!order.livemode) {
@@ -285,6 +316,9 @@ const startOf = (cursor: OrdersCursor, reader: string, foundedAt: number) => {
 
 const stillSelling = (state: LinkState) => state.kind !== "switched-off";
 
+const owesBuyers = (link: ChargeLink) =>
+  link.livemode && (link.delivery !== null || link.afterPayment !== undefined);
+
 const cardUnlessLive = (key: string | null) => {
   if (key !== null && !isTestKey(key)) {
     return;
@@ -294,7 +328,9 @@ const cardUnlessLive = (key: string | null) => {
     store.listListings().some((l) => l.livemode && stillSelling(l.paymentLink.state)) ||
     store
       .listChargeLinks()
-      .some((link) => link.livemode && link.delivery !== null && stillSelling(link.state));
+      .some(
+        (link) => owesBuyers(link) && (stillSelling(link.state) || link.subscription !== undefined),
+      );
 
   if (!owed) {
     return;
@@ -306,7 +342,7 @@ const cardUnlessLive = (key: string | null) => {
     {
       action: "Save a live Stripe key in the Setup window",
       draft: null,
-      instructions: `IdleBiz reads paid orders with the Stripe key in the Setup window (⚙ Settings), and ${why}, while the company's live payment links still take real money. Nobody's paid print reaches Printful and no card tells you what a buyer is owed until a live key whose restricted permissions include Read on Checkout Sessions, or your secret key, is saved. Press Done once it is saved: the orders paid meanwhile are read then.`,
+      instructions: `IdleBiz reads paid orders with the Stripe key in the Setup window (⚙ Settings), and ${why}, while the company's live payment links still take real money. Nobody's paid print reaches Printful, no buyer is mailed their way in and no card tells you what one is owed until a live key whose restricted permissions include Read on Checkout Sessions, or your secret key, is saved. Press Done once it is saved: the orders paid meanwhile are read then.`,
     },
   );
 };
@@ -341,7 +377,7 @@ export const takePaidCheckouts = async (now: number) => {
     const owed =
       store.listListings().length > 0 ||
       store.listOrders().length > 0 ||
-      store.listChargeLinks().some((link) => link.livemode && link.delivery !== null);
+      store.listChargeLinks().some(owesBuyers);
 
     if (!owed) {
       return;
@@ -352,7 +388,7 @@ export const takePaidCheckouts = async (now: number) => {
       {
         action: "Let IdleBiz's Stripe key read checkouts",
         draft: null,
-        instructions: `Stripe turned IdleBiz's key away when it read checkout sessions (${read.reason}), so no paid print reaches Printful and no card tells you what a buyer is owed. In the Setup window (⚙ Settings), paste over it a key whose restricted permissions include Read on Checkout Sessions, or your secret key. Press Done once it is saved: the waiting orders go out on their own.`,
+        instructions: `Stripe turned IdleBiz's key away when it read checkout sessions (${read.reason}), so no paid print reaches Printful, no buyer is mailed their way in and no card tells you what one is owed. In the Setup window (⚙ Settings), paste over it a key whose restricted permissions include Read on Checkout Sessions, or your secret key. Press Done once it is saved: the waiting orders go out on their own.`,
       },
     );
 

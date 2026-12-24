@@ -43,15 +43,40 @@ const LinkCoreSchema = z.object({
  */
 export type LinkCore = z.infer<typeof LinkCoreSchema>;
 
+/** How often a subscription charges its buyer again. */
+export const BillingPeriodSchema = z.enum(["month", "year"]);
+
+export type BillingPeriod = z.infer<typeof BillingPeriodSchema>;
+
+const LinkSubscriptionSchema = z.object({
+  every: BillingPeriodSchema,
+  manageUrl: z.url(),
+  priceId: z.string().min(1),
+});
+
+/**
+ * What a link that charges its buyers again each period keeps, beside what any link does:
+ * `priceId` is the recurring price every subscription it sells is on, and `manageUrl` Stripe's
+ * page where a subscriber signs in with their email to change their card or cancel.
+ */
+export type LinkSubscription = z.infer<typeof LinkSubscriptionSchema>;
+
 /** links/<id>.json: a create_payment_link link, by Stripe's id, beside the products like a listing. */
 export const ChargeLinkSchema = LinkCoreSchema.extend({
+  afterPayment: z.url().optional(),
   betId: z.string().nullable(),
   cents: z.number().int().positive(),
   createdAt: z.number(),
   /** What the founder hands each buyer, as the link's metadata carries it. */
   delivery: z.string().nullable(),
+  subscription: LinkSubscriptionSchema.optional(),
 });
 
+/**
+ * A create_payment_link link as main keeps it. `afterPayment` is the product's page each buyer
+ * lands on once they paid, absent when the link names none; `subscription` is absent when it
+ * charges once.
+ */
 export type ChargeLink = z.infer<typeof ChargeLinkSchema>;
 
 /** How many products one page of Printful's catalog lists: enough to skim, few enough to read. */

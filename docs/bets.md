@@ -11,7 +11,7 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
   the close (the pulse reads at boot and re-reads Stripe past its cache for it), since a cached
   read can miss the money that decides it. A measuring bet's reading stops at its close — visits
   up to `until`, charges made by it — so however late that read comes, nothing after the window
-  counts. Without one, the verdict holds for a second window (`windowHours` past the close), then
+  counts. Without one, the verdict holds as long again (`windowHours` past the close, two weeks at most), then
   the bet dies on its last reading with a reason naming the source that sent nothing — but only
   once the pulse has asked for `KILL_GRACE_MS` without a break (`pulsingSince`), so a window that
   closed while the app was quit or asleep waits on a read, not the wall clock. The founder or the
@@ -23,7 +23,9 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
   counts, and the product's Vercel project). A spent-out bet gets the lead a "settle" run:
   measure or kill. One that ends done with neither closes the bet unmeasured
   (`closeUnsettledBet`): no window ran, and briefing the lead again would bill the bet a run
-  every tick.
+  every tick. A window is at most 28 days for visitors, since Vercel's free plan reports only the last
+  month of them, and 60 days for money (`MAX_WINDOW_HOURS`), long enough for search pages and a
+  subscription's first renewal; `open_bet` tells the lead to keep one that long at a time.
 - **The mark** (`Bet.claim`). A users bet owns a landing path (`/b/<slug>` unless it names one)
   and reads visitors under it since it opened; a revenue bet reads captured live-mode USD charges
   tagged `metadata[bet]=<slug>`, the tag `create_payment_link` and `sell_print` set on every
@@ -36,7 +38,11 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
   in OData; path filters are free, utm ones are a paid add-on — which is why the mark is a path.
 - **Revenue.** Per-product revenue reads the same charges over the account's whole history, tagged
   `metadata[product]`, while bets read only charges since the oldest live revenue bet opened;
-  untagged money counts for the company only. Test-mode money counts nowhere unless a development
+  untagged money counts for the company only. A subscription's charges carry no tag, so once the
+  company sells one its paid invoices are read too, and lend each charge their subscription's
+  (`subscriptionTags` in `server/company/metrics.ts`). While those invoices can't be read, the
+  company's total still counts, but while a charge has no tag of its own, no product gets a reading, nor a
+  bet whose window it falls in, rather than one that leaves a subscriber out. Test-mode money counts nowhere unless a development
   launch sets `IDLEBIZ_COUNT_TEST_MONEY=1` ([Configuration](../AGENTS.md#configuration); the
   packaged app drops it, [Main's env](app.md#the-page-the-shell-and-main)); without it a test-mode
   key gives a bet no reading, not a zero, so a bet only it could read closes unmeasured, never as a
@@ -49,6 +55,12 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
   let its work run unfunded. The portfolio's caps (5 live products, 3 live bets a product) are the
   store's: `createProduct` and `openBet` refuse past them, the founder's New product too, and a
   proposal offers new ground as a new product only while `portfolioHasRoom`.
+- **What a bet proved** (`yieldOf`). Dollars outrank visitors: a revenue bet scores what it kept
+  against what it cost, 0 to 2 with break-even at 1, and never against its own target, which its
+  lead picked and could pick low. A users bet scores its share of its target, 0.25 at most, since
+  visitors are only a step toward money. A product cannot win on visitors forever either: once one
+  of its users bets wins, its next proposal is for a revenue bet (`charge`), unless one is live or
+  was opened since that win. A revenue bet that then loses frees the next to be on either.
 - **Event wakes.** What happens to the company without anyone asking (a live sale from order
   intake, a product's failed production deploy, read every 5 minutes, and inbound mail) is noted
   once on the event feed (`server/company/events.ts`, `state/company-events.json`; the pure rules
@@ -57,9 +69,13 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
   (`eventBrief`), once `wakeDue` allows: after a 10-minute cooldown and at most 4 wakes an hour.
   They leave the feed once that run is filed, so a crash between tells the lead twice, never not at
   all. It funds no bet, as a routine does not, so its brief keeps it to what the events need.
-- **Waiting on the founder** is modelled in `allocate` once: a bet with a blocked task gets no
-  hands — settle runs carry their bet, so that covers them — and a lead whose last proposal is
-  blocked is not asked again. Nor is one whose last proposal ended done with no news on the
+- **Waiting on the founder** is modelled in `allocate` once. A question, an approval or a connection
+  holds its bet: no hands until it is answered. An action (a post to make, an account to open) is a
+  step only the founder can take, and leaves work around it, so its bet still gets hands, one run at
+  a time, until a run briefed after the last ask ends having asked for nothing new (`quietSince`,
+  noted in `state/quiet-bets.json` as the run ends) or three steps wait (`MAX_STEPS_WAITING`); the brief
+  lists the steps waiting, so no run asks again. Nothing settles a bet while anything of it waits. A
+  lead whose last proposal is blocked is not asked again. Nor is one whose last proposal ended done with no news on the
   ledger since it was briefed (`proposalIdle`: no bet opened or closed, no product started), the
   same brief getting the same answer, until it is `PROPOSAL_RETRY_MS` (15 minutes) old, since the
   room or a connection may have moved meanwhile. A proposal that ends done is noted in
@@ -84,7 +100,7 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
   and swaps only to a strictly better scorer, so the incumbent never loses to a tie. A bet closed
   unmeasured (`moved === null`: killed before any source reported its number, or left unsettled)
   says nothing about its hypothesis, so neither the replay nor `allocate` (product yield, the
-  plateau's run of losses) counts it. The replay scores only work picks and floors a pick's cost
-  at one run's, so a win nothing paid for cannot price itself at zero; the plateau (three straight
-  losses) only shapes a proposal, so it is a constant, not policy. It never retunes below eight
+  plateau's run of losses) counts it. The replay scores only work picks, each by the yield
+  `allocate` reads, whose cost is never under one run's, so money nothing was spent on cannot score
+  as free; the plateau (three straight losses) only shapes a proposal, so it is a constant, not policy. It never retunes below eight
   measured verdicts.

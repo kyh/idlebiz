@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parseDoc } from "../store/frontmatter.ts";
 import { bundledSkillsDir } from "./bundled-skills.ts";
+import { TOOL_NAMES } from "../tool-specs.ts";
 
 const SKILLS = path.join(bundledSkillsDir(), ".agents/skills");
 
@@ -21,6 +22,27 @@ describe("IdleBiz's bundled skills", () => {
       assert.ok(!body.includes("!`"));
     });
   }
+});
+
+describe("what the skills say of the tools", () => {
+  const prose = shipped
+    .map((name) => readFileSync(path.join(SKILLS, name, "SKILL.md"), "utf-8"))
+    .join("\n");
+
+  it("names only tools there are", () => {
+    const words = new Set(prose.match(/\b(?:[a-z]+_)+[a-z]+\b/gu));
+
+    const verbs = new Set(
+      "read send open measure kill create set sell ask note find attach".split(" "),
+    );
+
+    const calls = [...words].filter((w) => verbs.has(w.split("_")[0] ?? ""));
+
+    assert.deepEqual(
+      calls.filter((w) => !TOOL_NAMES.some((name) => name === w)),
+      [],
+    );
+  });
 });
 
 describe("checking-who-paid", () => {
@@ -54,7 +76,14 @@ describe("checking-who-paid", () => {
 
   it("says a paid session id unlocks for whoever holds it, and how to tie a purchase to one buyer", () => {
     assert.ok(text.includes("anyone who has one unlocks"));
-    assert.ok(text.includes("nothing may show, log or link it"));
+    assert.ok(text.includes("nothing of the product's may show, log or link it"));
     assert.ok(text.includes("`customer_details.email`"));
+  });
+
+  it("lets a paid session in however often it comes, since IdleBiz mails it, and rechecks a subscription each day", () => {
+    assert.ok(text.includes("never refuses one for having been used"));
+    assert.ok(text.includes("`?unlock=retry`"));
+    assert.ok(text.includes('const OPEN = new Set(["active", "trialing", "past_due"]);'));
+    assert.ok(text.includes("needs Subscriptions: Read beside Checkout Sessions: Read"));
   });
 });

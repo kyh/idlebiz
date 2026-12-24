@@ -282,7 +282,7 @@ const TURNED_AWAY: TurnedAway[] = [
     tool: "deploy",
   },
   {
-    body: { amountUsd: 9, name: "Pro plan" },
+    body: { amountUsd: 9, delivery: "Send the login by email.", name: "Pro plan" },
     hold: (which) => keep("vault.json", { STRIPE_SECRET_KEY: `sk_live_${which}` }),
     kind: "stripe",
     refusing: (meanwhile) => ({

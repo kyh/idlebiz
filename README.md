@@ -15,13 +15,16 @@ signed-in `claude` or `codex` CLI on PATH. Runs bill that login.
 1. **Launch.** Install the app from [idlebiz.com](https://idlebiz.com), or from a clone run
    `pnpm install && pnpm dev:desktop` (a development launch keeps its keys in
    `~/.idlebiz/vault.json` instead of the Keychain).
-2. **Found the company.** Name it and say what it should do; it casts a team, and the lead writes
+2. **Found the company.** Name it, say what it should do and what you bring (who you can already
+   reach, your accounts, what you know well: the first customers usually come from there); it casts a team, and the lead writes
    `brand.md` and `plan.md` into the library (💼 Company panel), opens bets and starts working.
    Autopilot is on from the start.
 3. **Give it reach.** Founding ends on the Setup window (reopen it from ⚙ Settings), which takes
    every key at once. Each is optional, and the team asks for a missing one with a card. In
    order of value:
-   - **Vercel** token: deploys, traffic, domains.
+   - **Vercel** token: deploys, traffic, domains. Vercel's free Hobby plan is
+     [for non-commercial use only](https://vercel.com/legal/terms), so a company that charges needs
+     Pro ($20 a month).
    - **Stripe** key: payment links and real revenue.
    - **Resend** key, sender and inbox: mail as the company; customer mail wakes
      the lead.
@@ -39,7 +42,8 @@ the IdleBiz running (`~/.idlebiz/bin/idlebiz` once the app has started, or
 `node apps/cli/dist/index.js` from a clone; `IDLEBIZ_ROOT_DIR` picks the save):
 
 ```sh
-idlebiz found --name Acme --idea "invoicing for freelance designers"
+idlebiz found --name Acme --idea "invoicing for freelance designers" \
+  --background "ran a design studio; 2k designers follow me on X"
 pbpaste | idlebiz connect vercel        # also stripe, neon, printful, email --from you@acme.com
 idlebiz status                          # the company at a glance
 idlebiz watch                           # follow the office until Ctrl-C

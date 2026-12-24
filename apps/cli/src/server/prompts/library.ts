@@ -1,4 +1,4 @@
-import { BRAND_FILE, PLAN_FILE } from "@repo/domain/library";
+import { BRAND_FILE, FOUNDER_FILE, PLAN_FILE } from "@repo/domain/library";
 import type { LibraryBrief } from "../company/library.ts";
 
 const LISTED_IN_BRIEF = 40;
@@ -12,8 +12,8 @@ const kept = (name: string, file: LibraryBrief["brand"], missing: string) => {
 };
 
 /**
- * The company library as a run's task opens with it: who the company is, its plan, and what else
- * the team keeps there. Teammates write every file, so it is framed as their notes, never the
+ * The company library as a run's task opens with it: what the founder brings, who the company is,
+ * its plan, and what else the team keeps there. Any teammate can write every file, so it is framed as their notes, never the
  * founder's word.
  */
 export const libraryPreamble = (libraryDir: string, brief: LibraryBrief) => {
@@ -25,6 +25,11 @@ export const libraryPreamble = (libraryDir: string, brief: LibraryBrief) => {
 
   return [
     `COMPANY LIBRARY (${libraryDir}, the team's shared knowledge; read what bears on this task, and save what the next teammate should know): ${files}`,
+    kept(
+      FOUNDER_FILE,
+      brief.founder,
+      "The founder named nobody they can reach, no account and no expertise of theirs, so assume none.",
+    ),
     kept(
       BRAND_FILE,
       brief.brand,

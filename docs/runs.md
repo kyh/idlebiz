@@ -122,8 +122,10 @@ a session is handed, and `.agents` is also the claude plugin `idlebiz`
 (`.agents/.claude-plugin/plugin.json`), whose skills folder is the same one; claude names each
 `idlebiz:<name>`. Adding one is adding its folder there; the gate tests prove both runners are
 offered each one shipped. No `allowed-tools` and no `!` shell lines in a SKILL.md
-(`bundled-skills.test.ts` holds each to that, and to a `name` matching its folder). The first,
-`digital-product`, is the playbook for selling a guide, template or unlock direct, through the
-product's own page and create_payment_link, so a bet counts each sale; `checking-who-paid` is the
-server route that unlocks a purchase, kept out of the standing instructions since only a run
-building an unlock needs it.
+(`bundled-skills.test.ts` holds each to that, and to a `name` matching its folder). They follow a product to
+its first dollar, each loaded only by the run that needs it: `picking-what-to-sell` (four ways to
+an idea, defaulting to a market already making money, and the tests and brief before any code),
+`offer-and-pricing` (the page, the price, why visitors did not buy), `first-customers` (one
+playbook a channel, warmest first, with the founder's part as action cards), `digital-product`
+(what a guide, template or unlock adds) and `checking-who-paid` (the server route that unlocks a
+purchase). What is common to anything sold lives in the first three, and the others point there.

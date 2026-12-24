@@ -1,37 +1,29 @@
 ---
 name: digital-product
-description: How to research, make and sell a digital product (a guide, ebook, template, checklist, course, deal memo or paid unlock) straight from the product's own site, where a bet can count every sale. Use it whenever a bet or task is about picking, writing, packaging, pricing, launching or selling something digital that is bought once through create_payment_link, whatever the business type.
+description: How to make and sell a digital product (a guide, ebook, template, checklist, course, deal memo or paid unlock) straight from the product's own site, where a bet can count every sale. Use it whenever a bet or task is about writing, packaging or selling something digital that is bought once through create_payment_link, whatever the business type.
 ---
 
 # Digital product playbook
 
-Find a specific buyer with a proven, lasting problem; write the thing that solves it better
-than what they can already buy; sell it from the product's own page through
-create_payment_link, so the app can count every sale against a bet. Your standing
-instructions win wherever this differs from them: every tool named here is described there.
+Write the thing that solves one buyer's problem better than what they can already buy, and sell it
+from the product's own page through create_payment_link, so the app can count every sale against a
+bet. Three skills hold what is common to anything the company sells: picking-what-to-sell (the
+idea, the research and the brief), offer-and-pricing (the page and the price) and first-customers
+(the launch). This one is what a digital product adds. Your standing instructions win wherever this
+differs from them: every tool named here is described there.
 
 ## When to use it
 
 - Any business type selling something digital once: a guide or ebook, a template or
   checklist, a course, a deal memo or teardown pack, a paid unlock of a web page or game.
-- Picking what to sell next, or why one is not selling (the research below usually says).
-- Not for physical goods (sell_print) or anything that needs a subscription: no tool makes one.
+- Not for physical goods (sell_print) or a file bought once and never added to, which nobody should
+  pay for every month. A guide or library that keeps growing can be: `every` on the link.
 
 ## Ground rules
 
 - **Sell direct.** A revenue bet counts only captured USD charges tagged
   `metadata[bet]=<bet slug>`, which create_payment_link sets when you pass `"bet":"<slug>"`.
   A sale made anywhere else (a marketplace, a store, a DM) is real but no bet can see it.
-- **Read, never scrape.** Research is a person reading pages: your own web tools, `curl`, or
-  `agent-browser open` plus `snapshot`/`screenshot`. A handful of pages per source, notes by
-  hand. No crawling, no paging through listings in a loop, no sign-in, no disguising the
-  browser. The team has no API for Google Trends or Amazon, and both turn automated reading
-  away: if either shows a captcha, asks you to sign in or refuses, stop there and work from
-  what you have.
-- **Filters by URL, never by click.** Clicking, typing or choosing on a page that is not your
-  own build is held for the founder. Open a sorted or filtered view by its URL
-  (`agent-browser open`, `curl`), as the Trends link below does; where a filter has no URL,
-  read what the page shows.
 - **Honest.** No income or results claims ("make $X", "guaranteed"), no invented credentials,
   experience, case studies or testimonials, no fake, bought, solicited or incentivised reviews,
   no copied text, structure or art.
@@ -39,65 +31,16 @@ instructions win wherever this differs from them: every tool named here is descr
   Each deploy and each payment link waits on the founder's sign-off. Only a run's first ask
   reaches the founder, so plan the sequence across runs and do everything else in between.
 
-## 1. Research
+## 1. The brief
 
-Keep the notes in the company workspace (shared across products), one file per niche, so the
-next product in it starts from them.
+Start from the brief picking-what-to-sell leaves in the library. For a digital product, add:
 
-### Demand that lasts: five years, not five weeks
-
-- [ ] Open Google Trends over five years for two to four phrasings of the problem at once:
-      `https://trends.google.com/trends/explore?date=today%205-y&q=<term>,<term>`.
-      Screenshot it and read the lines.
-- [ ] Keep: a flat or rising line, or a season that repeats every year.
-      Drop: one spike that fades (a fad), or a line near zero (nobody searches for it).
-- [ ] Note the date and what each line did. A trend says people look; it does not say they pay.
-
-### Proof that people pay
-
-- [ ] Find where this kind of thing already sells: the category's best-seller list in the
-      Kindle store, Etsy, Gumroad, Udemy, a niche marketplace.
-- [ ] For the top three to five competitors note title, price, sales rank and review count.
-      Several titles with many reviews means proven demand. No competitors at all usually
-      means no buyers, not an open field.
-- [ ] Find where the buyers talk (subreddits, forums, Q&A sites, groups) and the question
-      they keep asking. That place is also the launch channel (section 4).
-
-### Niche down
-
-- [ ] Write one line: a specific person, in a specific situation, who wants one outcome.
-      "First-time landlords writing their first lease", not "real estate".
-- [ ] Test it: you can name where that person spends time online, a title can say it in a few
-      words, and the top competitors serve them only in passing.
-- [ ] Too broad means the big titles already own it. Too narrow means no trend line and no
-      competitors. Move one step at a time and read again.
-
-### Mine the three-star reviews
-
-- [ ] For each top competitor, read its three-star reviews. Those buyers wanted the thing
-      and say exactly what was missing. One-star reviews are mostly delivery and format
-      complaints; five-star ones say little.
-- [ ] On Amazon, read only the reviews on the product page itself: its full review list and
-      star filters ask you to sign in. Pick the three-star ones out of what that page shows.
-      Where the same kind of product sells somewhere whose reviews open signed out (check with
-      one `curl -I` or `agent-browser open`), read more there, through a URL filter if it has
-      one.
-- [ ] Note, per competitor: what readers wanted and did not get, what felt padded, dated,
-      generic or too advanced, and complaints about the format.
-- [ ] Reviews are research. Never quote a reviewer in public copy.
-- [ ] Write the brief in the product's workspace:
-
-```md
-# <working title>
-
-Buyer: <the one line from "Niche down">
-Demand: <Trends reading, dated> · <competitors: title, price, rank, reviews>
-Gaps: <what three-star reviewers missed, one bullet each, with its competitor>
-Promise: <what the buyer can do after reading that they could not before>
-Format: <web guide behind the unlock | PDF | template | course pages>
-Price: <USD, and the competitor prices it sits among>
-Channel: <the one place the launch goes, and its rules on self-promotion>
-```
+- [ ] Where it already sells: the Kindle store's category best sellers, Etsy, Gumroad, Udemy, a
+      niche marketplace. Several titles with many reviews means proven demand.
+- [ ] What three-star readers of the top competitors found padded, dated, generic or too advanced,
+      and what they say about the format.
+- [ ] **Promise**: what the buyer can do after reading that they could not before.
+- [ ] **Format**: a web guide behind the unlock, a PDF, a template or course pages.
 
 ## 2. Make it
 
@@ -129,8 +72,8 @@ Channel: <the one place the launch goes, and its rules on self-promotion>
 - [ ] **Bet shape** (the lead opens it): usually `revenue`, target at least $5 and roughly
       price × the sales you expect the channel to bring in the window. A `users` bet (at
       least 10) fits a free sample meant to test a channel before the paid version exists.
-- [ ] **Landing page** on the product's deploy: who it is for, the problem, what is inside,
-      the free section, the price, one buy button, what happens after paying.
+- [ ] **Landing page** on the product's deploy, as offer-and-pricing lays it out, with the free
+      section on it.
   - `users` bet: every link anyone places points at its landing path, `/b/<bet slug>`, or the
     new section the lead named as `landingPath` when the bet is this page. `/b/<bet slug>` must
     serve this page, but the one rewrite in "Marking a bet's traffic" serves the home page
@@ -160,24 +103,15 @@ Channel: <the one place the launch goes, and its rules on self-promotion>
 - [ ] **Check** before the lead calls it live: `curl -I` the landing page and `/unlock` (with
       no `session_id` it sends the visitor home), and the paid part refuses without the
       cookie. Never load a users bet's path in a way the analytics would record.
-- [ ] **Price** among what competitors charge for the same depth. A narrower promise can ask
-      more than a broad one; never discount against an invented "regular price".
 
 ## 4. Launch
 
-- [ ] One channel per bet, from the brief, so the verdict says something about it.
-- [ ] Read the community's rules before drafting: self-promotion, flair, links, disclosure.
-      If it bans promotion, pick another place, or share only the free section if the rules
-      allow that.
-- [ ] Draft a post that is useful with no click: the substance first, then one link to the
-      landing page (a users bet's path for a users bet). It says the founder made it.
-- [ ] Hand it over as an ask_boss action: `action` names it ("Post the lease guide in
-      r/<community>"), `instructions` say where, which rules apply and what to send back (the
-      post's URL), `draft` is the text, ready to paste.
-- [ ] Never: extra accounts, vote rings, the same post across many communities, mass DMs,
-      reviews asked for or traded (a free copy for a review counts), friends posing as buyers.
-- [ ] A buyer who praises it unprompted may be quoted only with their permission, which is
-      the founder's to ask for.
+first-customers has the channels. For a digital product:
+
+- [ ] Post the free section's substance itself, useful with no click, then one link to the landing
+      page (a users bet's path for a users bet).
+- [ ] No reviews asked for or traded: a free copy for a review counts. A buyer who praises it
+      unprompted may be quoted only with their permission, which is the founder's to ask for.
 - [ ] Once the page, the link and the post are all out, the lead calls measure_bet. Not
       before: a window over nothing shipped is a false verdict.
 

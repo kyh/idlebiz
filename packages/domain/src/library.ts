@@ -9,6 +9,9 @@ export const BRAND_FILE = "brand.md";
 /** The company's plan: milestones as a checklist, kept by the lead and shown to the founder. */
 export const PLAN_FILE = "plan.md";
 
+/** What the founder brings: who they can already reach, their accounts and what they know. Given at the founding and handed to every run. */
+export const FOUNDER_FILE = "founder.md";
+
 /** How deep the library's folders go: a file sits at most this many folders down. */
 export const LIBRARY_DEPTH = 2;
 
@@ -53,6 +56,10 @@ export const LibraryNoteSchema = z.strictObject({
 });
 
 export type LibraryNote = z.infer<typeof LibraryNoteSchema>;
+
+/** A founder's note as the library keeps it. */
+export const founderNoteText = ({ text, title }: LibraryNote) =>
+  `# ${title}\n\n_From the founder._\n\n${text}\n`;
 
 /** How far the plan has come: its checklist's ticked items over all of them. */
 export interface PlanProgress {

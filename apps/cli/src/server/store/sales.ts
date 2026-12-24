@@ -5,7 +5,7 @@ import { linkFile, listingFile, orderFile, ordersCursorFile } from "../paths.ts"
 import { uniqueSlug } from "./slugs.ts";
 import { z } from "zod";
 import type { ChargeLink, CompanyLink, LinkState, Listing } from "../stripe/link-record.ts";
-import type { Order, Sale } from "../orders/order.ts";
+import type { LinkOrder, Order, Sale } from "../orders/order.ts";
 import { current, maybeCurrent, recordIn } from "./state.ts";
 import { requireMadeProduct } from "./products.ts";
 
@@ -169,6 +169,26 @@ export const updateSale = (
   }
 
   const next: Sale = { ...sale, ...patch };
+  orders[idx] = next;
+  saveOrder(next);
+
+  return next;
+};
+
+/** What became of an order paid through a create_payment_link link. It happened, so the cache keeps it even when the save throws. */
+export const updateLinkOrder = (
+  id: string,
+  patch: Partial<Pick<LinkOrder, "mail" | "subscription">>,
+): LinkOrder => {
+  const { orders } = current();
+  const idx = orders.findIndex((o) => o.id === id);
+  const order = orders[idx];
+
+  if (order?.kind !== "link") {
+    throw new Error(`no payment link order ${id} is kept`);
+  }
+
+  const next: LinkOrder = { ...order, ...patch };
   orders[idx] = next;
   saveOrder(next);
 

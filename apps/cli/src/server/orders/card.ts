@@ -7,7 +7,7 @@ import { RefusalError } from "../refusal.ts";
 import * as store from "../store/store.ts";
 import { holdsStripeKey } from "../stripe/api.ts";
 import { refuseHeldKey } from "../vault/refuse-held-key.ts";
-import type { Order } from "./order.ts";
+import type { LinkOrder, Order } from "./order.ts";
 
 /** How a card names an order: the buyer, what they bought, and where to find it in Stripe. */
 export const describeOrder = (order: Order) => {
@@ -29,6 +29,7 @@ export const REFUND = "If it can't ship, refund the buyer in Stripe.";
 
 const PUMP_CARD_TITLES = {
   missed: "Paid orders may have been missed",
+  "no-email": "Buyers wait for the company's email",
   "no-live-key": "Paid orders wait for a live Stripe key",
   "no-printful-token": "Paid orders wait for a Printful token",
   "unreadable-checkouts": "Paid orders can't be read from Stripe",
@@ -42,6 +43,10 @@ const orderCardTitle = (subject: OrderCardSubject) => {
 
     case "link-left-on": {
       return `Switch off payment link ${subject.linkId}`;
+    }
+
+    case "subscription-left-on": {
+      return `Cancel subscription ${subject.subscriptionId}`;
     }
 
     case "pump": {
@@ -71,6 +76,18 @@ export const raiseOrderCard = (subject: OrderCardSubject, ask: Omit<ActionAsk, "
   }
 
   return card;
+};
+
+/** Hand the founder what a payment link's buyer is owed, in the words the link was signed with. */
+export const raiseDelivery = (order: LinkOrder, delivery: string) => {
+  raiseOrderCard(
+    { kind: "order", orderId: order.id, trouble: "deliver it" },
+    {
+      action: `Send ${order.email ?? "the buyer"} what ${JSON.stringify(order.name)} promised`,
+      draft: null,
+      instructions: `${describeOrder(order)}. The team says to send: ${delivery} Press Done once it is sent. If you can't deliver it, refund the buyer in Stripe.`,
+    },
+  );
 };
 
 const replyText = (reply: ActionReply) => (reply.kind === "cant" ? reply.reason : reply.note);

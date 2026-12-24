@@ -45,6 +45,7 @@ export const sinceLastLookFile = () => path.join(stateDir(), "since-last-look.js
 
 /** When the lead's latest proposal to end done was briefed and ended, so allocating reads no history; deleted, the lead is asked once more. */
 export const lastProposalFile = () => path.join(stateDir(), "last-proposal.json");
+export const quietBetsFile = () => path.join(stateDir(), "quiet-bets.json");
 
 /** Where the next read of Stripe's checkouts starts; deleted, it reads again from the company's founding and finds each order already kept. */
 export const ordersCursorFile = () => path.join(stateDir(), "orders-cursor.json");

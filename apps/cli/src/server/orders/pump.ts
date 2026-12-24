@@ -15,15 +15,17 @@ import { formatCents } from "@repo/domain/format";
 import type { Listing } from "../stripe/link-record.ts";
 import type { Sale } from "./order.ts";
 import { REFUND, describeOrder, raiseOrderCard } from "./card.ts";
+import { mailBuyers } from "./buyer-mail.ts";
 import { takePaidCheckouts } from "./intake.ts";
+import { readSubscribers } from "./subscribers.ts";
 
 /** How often waiting orders are sent and sent ones' statuses read: Printful takes days to ship. */
 export const ORDER_TRACK_MS = 10 * 60_000;
 
 /**
- * What a pulse does for orders: `read` takes new paid checkouts from Stripe, then does what
- * `track` does; `track` sends what waits and reads sent orders' statuses; every beat prices
- * and confirms drafts.
+ * What a pulse does for orders: `read` takes new paid checkouts from Stripe, does what `track`
+ * does, then reads where each subscription stands, last so a long catch-up holds up no order; `track` mails buyers what they are owed, sends
+ * what waits and reads sent orders' statuses; every beat prices and confirms drafts.
  */
 export type OrderBeat = "read" | "track" | "price";
 
@@ -616,6 +618,10 @@ export const pumpOrders = async (now: number, beat: OrderBeat) => {
     await takePaidCheckouts(now);
   }
 
+  if (beat !== "price") {
+    await mailBuyers();
+  }
+
   const credential = printfulCredential();
 
   for (const order of store.listOrders()) {
@@ -639,5 +645,9 @@ export const pumpOrders = async (now: number, beat: OrderBeat) => {
     } catch (error) {
       report(`order ${order.id}`, error);
     }
+  }
+
+  if (beat === "read") {
+    await readSubscribers();
   }
 };

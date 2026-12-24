@@ -41,6 +41,7 @@ const SessionSchema = z.object({
   payment_link: z.string().nullish(),
   payment_status: z.enum(["paid", "unpaid", "no_payment_required"]),
   status: z.enum(["open", "complete", "expired"]).nullish(),
+  subscription: z.string().nullish(),
 });
 
 export type CheckoutSession = z.infer<typeof SessionSchema>;

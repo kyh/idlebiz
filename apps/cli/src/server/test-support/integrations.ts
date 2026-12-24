@@ -12,6 +12,7 @@ export const unaskedIntegrations: Integrations = {
   createPrintLink: unasked("listed a print"),
   deploy: unasked("deployed"),
   domainOffer: unasked("priced a domain"),
+  openUnlockPage: unasked("opened an unlock page"),
   printCatalog: unasked("read the catalog"),
   productionHosts: unasked("read domains"),
   quotePrint: unasked("priced a print"),

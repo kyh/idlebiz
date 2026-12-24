@@ -4,6 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 import type { emailSetupInput } from "@repo/contract/email-contract";
 import type { EmailStatus } from "@repo/domain/integrations";
+import { unreachable } from "@repo/domain/errors";
 import { jsonValueSchema } from "@repo/domain/json";
 import { noteCompanyEvent } from "../company/events.ts";
 import { touchContact } from "./contacts.ts";
@@ -134,12 +135,23 @@ export interface OutgoingMail {
 
 const SentAnswerSchema = z.object({ id: z.string() });
 
+type SendResult =
+  | { kind: "sent"; id: string }
+  | { kind: "repeat" }
+  | { kind: "down"; reason: string }
+  | { kind: "refused"; reason: string };
+
 /**
- * Send `mail` as the company and keep a line of it; answers Resend's id for it. Its idempotency
- * key is the mail itself, so a send repeated after no answer reaches nobody twice: Resend holds a
- * key for a day, answering a repeat with the first send's id, which is refused as already sent.
+ * Send `mail` as the company and keep a line of it. Its idempotency key is the mail itself, so a
+ * send repeated after no answer reaches nobody twice: Resend holds a key for a day, answering a
+ * repeat with the first send's id. Answers what became of it: `sent` now, a `repeat` of one out
+ * within the last day, `down` when it may not be out and asking again is safe, or `refused`.
  */
-export const sendEmail = async (credential: EmailCredential, mail: OutgoingMail, by: string) => {
+export const deliverEmail = async (
+  credential: EmailCredential,
+  mail: OutgoingMail,
+  by: string,
+): Promise<SendResult> => {
   const body = JSON.stringify({
     from: credential.from,
     reply_to: mail.replyTo ?? credential.inbox ?? undefined,
@@ -161,21 +173,17 @@ export const sendEmail = async (credential: EmailCredential, mail: OutgoingMail,
   );
 
   if (sent.kind === "down") {
-    throw new RefusalError(
-      `The mail may not have been sent: ${sent.reason}. Send the same mail again, word for word: within a day Resend delivers it once however often it is asked.`,
-    );
+    return { kind: "down", reason: sent.reason };
   }
 
   if (sent.kind !== "ok") {
-    throw new RefusalError(`The mail was not sent: ${sent.reason}.`);
+    return { kind: "refused", reason: sent.reason };
   }
 
   const kept = readJsonlTail(sentMailFile(), SentSchema, RECENT_SENDS);
 
   if (kept.some((row) => row.id === sent.value.id)) {
-    throw new RefusalError(
-      "This exact mail already went out within the last day, so nothing was sent again. If they need another, write one that says why.",
-    );
+    return { kind: "repeat" };
   }
 
   const at = Date.now();
@@ -197,7 +205,38 @@ export const sendEmail = async (credential: EmailCredential, mail: OutgoingMail,
     touchContact(to, "mailed", at);
   }
 
-  return sent.value.id;
+  return { id: sent.value.id, kind: "sent" };
+};
+
+/** `deliverEmail` for a teammate's call: answers Resend's id for the mail, and refuses the call when it did not go out now. */
+export const sendEmail = async (credential: EmailCredential, mail: OutgoingMail, by: string) => {
+  const sent = await deliverEmail(credential, mail, by);
+
+  switch (sent.kind) {
+    case "sent": {
+      return sent.id;
+    }
+
+    case "repeat": {
+      throw new RefusalError(
+        "This exact mail already went out within the last day, so nothing was sent again. If they need another, write one that says why.",
+      );
+    }
+
+    case "down": {
+      throw new RefusalError(
+        `The mail may not have been sent: ${sent.reason}. Send the same mail again, word for word: within a day Resend delivers it once however often it is asked.`,
+      );
+    }
+
+    case "refused": {
+      throw new RefusalError(`The mail was not sent: ${sent.reason}.`);
+    }
+
+    default: {
+      return unreachable(sent);
+    }
+  }
 };
 
 const InboundListSchema = z.object({

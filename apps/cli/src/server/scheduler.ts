@@ -13,7 +13,7 @@ import type { KeepAwake } from "./app/keep-awake.ts";
 import { callTool } from "./tools/index.ts";
 import type { Integrations, RunContext } from "./tools/define.ts";
 import { RUN_COST_ESTIMATE_USD, allocate, isClosed } from "@repo/domain/bets";
-import type { Bet } from "@repo/domain/bets";
+import type { Allocation, Bet } from "@repo/domain/bets";
 import { errorMessage, unreachable } from "@repo/domain/errors";
 import { verbOf } from "./tool-specs.ts";
 import { autonomousBrief, eventBrief, routineBrief, runPreamble } from "./prompts/briefs.ts";
@@ -134,15 +134,15 @@ const lastProposalIdle = (leaderId: string, now: number) => {
   );
 };
 
-const nextAllocation = (company: Company) => {
-  const stalled = new Set<string>();
+const stepsWaiting = (betId: string) =>
+  store
+    .listOpenTasks()
+    .filter(taskIn("blocked"))
+    .flatMap(({ betId: on, state: { ask } }) =>
+      on === betId && ask.type === "action" ? [ask.action] : [],
+    );
 
-  for (const t of store.listOpenTasks()) {
-    if (t.betId !== null && t.state.kind === "blocked") {
-      stalled.add(t.betId);
-    }
-  }
-
+const nextAllocation = (company: Company): Allocation => {
   const { leaderId } = company;
   const leadTasks = leaderId === null ? [] : store.openTasksFor(leaderId);
 
@@ -153,8 +153,9 @@ const nextAllocation = (company: Company) => {
       products: store.listProducts().map((p) => p.id),
       proposalIdle: leaderId !== null && lastProposalIdle(leaderId, Date.now()),
       proposalPending: leadTasks.some((t) => t.origin === "propose" && t.state.kind === "blocked"),
+      quietSince: store.betsQuietSince(),
       runCostUsd: RUN_COST_ESTIMATE_USD,
-      stalled,
+      waits: store.founderWaits(),
     },
     store.allocationPolicy(),
   );
@@ -499,6 +500,7 @@ class Scheduler {
       const product = allocation.productId === null ? null : store.getProduct(allocation.productId);
 
       const assignment: Assignment = {
+        charge: allocation.charge,
         kind: "propose",
         newProduct: allocation.newProduct,
         product,
@@ -516,7 +518,12 @@ class Scheduler {
     const bet = store.getBet(allocation.betId);
 
     if (bet) {
-      const brief = heartbeatBrief(company, emp, employees, { bet, kind: allocation.kind });
+      const assignment: Assignment =
+        allocation.kind === "work"
+          ? { bet, kind: "work", waiting: stepsWaiting(bet.id) }
+          : { bet, kind: "settle" };
+
+      const brief = heartbeatBrief(company, emp, employees, assignment);
       this.file(emp, brief, { betId: bet.id, origin: allocation.kind, productId: bet.productId });
     }
   }

@@ -10,7 +10,12 @@ import type { Contract } from "@repo/contract/contract";
 import { RPC_PREFIX } from "@repo/contract/routes";
 import type { ActivityEvent } from "@repo/domain/activity";
 import type { BlockedAsk, Company, IntegrationKind, Task } from "@repo/domain/domain";
-import { BUSINESS_TYPE_IDS, BudgetSchema, INTEGRATION_KINDS } from "@repo/domain/domain";
+import {
+  BUSINESS_TYPE_IDS,
+  BudgetSchema,
+  INTEGRATION_KINDS,
+  missionFromPitch,
+} from "@repo/domain/domain";
 import { unreachable } from "@repo/domain/errors";
 import { BusinessTypeSchema } from "@repo/domain/hire";
 import { defineCommand } from "citty";
@@ -336,16 +341,24 @@ const BudgetArg = z
 
 const found = async (
   io: FounderIo,
-  input: { name: string; idea: string | undefined; kind: string; founder: string; budget: string },
+  input: {
+    name: string;
+    idea: string | undefined;
+    background: string | undefined;
+    kind: string;
+    founder: string;
+    budget: string;
+  },
 ) => {
   const api = apiOf(io);
   const businessType = BusinessTypeSchema.parse(input.kind);
-  const idea = input.idea?.trim() ?? "";
-  const mission = idea === "" ? null : idea;
+  const mission = missionFromPitch(input.idea ?? "");
+  const background = input.background?.trim() ?? "";
   io.out("Casting the team (one run on your CLI)…");
   const hires = await api.onboarding.hires({ businessType, companyName: input.name, mission });
 
   const company = await api.onboarding.found({
+    background: background === "" ? null : background,
     budget: BudgetArg.parse(input.budget),
     businessType,
     founderName: input.founder,
@@ -422,6 +435,10 @@ export const founderCommands = () => ({
   }),
   found: defineCommand({
     args: {
+      background: {
+        description: "Who you can already reach, your accounts and what you know well",
+        type: "string",
+      },
       budget: {
         default: "none",
         description: "A cap in USD at API prices, or none",

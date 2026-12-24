@@ -12,7 +12,9 @@ import {
   stripeInTestMode,
   sumCharges,
 } from "./metrics.ts";
+import type { ChargeLink } from "../stripe/link-record.ts";
 import { tempSave } from "../test-support/save.ts";
+import { PRO_LINK } from "../test-support/tools.ts";
 import { answerFetch, interceptNetwork } from "../test-support/network.ts";
 import { restoreEnv, stubEnv } from "@repo/test-support/env";
 
@@ -36,6 +38,40 @@ const charge = (id: string, amount: number, metadata: Record<string, string> = {
   paid: true,
 });
 
+const invoice = (id: string, intent: string) => ({
+  amount_paid: 900,
+  created: 1_700_000_000,
+  currency: "usd",
+  id,
+  livemode: true,
+  parent: {
+    subscription_details: { metadata: { bet: "pricing", product: "app" }, subscription: "s" },
+  },
+  payments: { data: [{ payment: { payment_intent: intent } }] },
+});
+
+const APP: Product = {
+  createdAt: 0,
+  description: "the app",
+  id: "app",
+  lastShipAt: null,
+  name: "App",
+  revenueUsd: null,
+  ships: 0,
+  users: null,
+  vercel: null,
+  workspaceDir: "/tmp/app",
+};
+
+const SUBSCRIPTION_LINK: ChargeLink = {
+  ...PRO_LINK,
+  subscription: {
+    every: "month",
+    manageUrl: "https://billing.stripe.com/p/login/acme",
+    priceId: "price_1",
+  },
+};
+
 const revenueBet = (id: string, createdAt: number): Bet => ({
   budgetUsd: 5,
   claim: { metric: "revenue" },
@@ -51,6 +87,9 @@ const revenueBet = (id: string, createdAt: number): Bet => ({
   title: id,
   windowHours: 24,
 });
+
+const readSubscribed = () =>
+  fetchRealMetrics("no invoices", [APP], [revenueBet("pricing", 0)], [SUBSCRIPTION_LINK]);
 
 const stripe = (answer: (endpoint: string) => Response) => {
   const asked: string[] = [];
@@ -310,6 +349,88 @@ describe("fetchRealMetrics reading Stripe", () => {
 
     assert.equal(versions.length, 2);
     assert.deepEqual(new Set(versions), new Set(["2025-03-31.basil"]));
+  });
+
+  it("counts a subscription's charges, which carry no tag, by the tags on its paid invoices", async () => {
+    const asked = stripe((endpoint) => {
+      if (endpoint.startsWith("/v1/invoices")) {
+        return Response.json({
+          data: endpoint.includes("starting_after=in_1")
+            ? [invoice("in_2", "pi_renewed")]
+            : [invoice("in_1", "pi_first")],
+          has_more: !endpoint.includes("starting_after"),
+        });
+      }
+
+      return Response.json({
+        data: [
+          { ...charge("ch_1", 900), payment_intent: "pi_first" },
+          { ...charge("ch_2", 900), payment_intent: "pi_renewed" },
+          { ...charge("ch_3", 500), payment_intent: "pi_other" },
+        ],
+      });
+    });
+
+    const bets = [revenueBet("pricing", 0)];
+    const once = await fetchRealMetrics("subscribed", [APP], bets, [PRO_LINK]);
+    assert.equal(once.productRevenue.get("app"), 0);
+    assert.ok(!asked.some((endpoint) => endpoint.startsWith("/v1/invoices")));
+
+    const snap = await fetchRealMetrics("subscribed too", [APP], bets, [SUBSCRIPTION_LINK]);
+
+    assert.equal(snap.revenue, 23);
+    assert.equal(snap.productRevenue.get("app"), 18);
+    assert.equal(snap.betReadings.get("pricing")?.reading, 18);
+  });
+
+  it("still counts the total while invoices are unread, but no part an untagged charge may belong to", async () => {
+    let charges = [charge("ch_1", 500, { bet: "pricing", product: "app" })];
+
+    stripe((endpoint) =>
+      endpoint.startsWith("/v1/invoices")
+        ? new Response("{}", { status: 500 })
+        : Response.json({ data: charges }),
+    );
+
+    const tagged = await readSubscribed();
+    assert.equal(tagged.stripe, "invoices-unanswered");
+    assert.equal(tagged.revenue, 5);
+    assert.equal(tagged.productRevenue.get("app"), 5);
+    assert.equal(tagged.betReadings.get("pricing")?.reading, 5);
+
+    charges = [...charges, charge("ch_2", 900)];
+    const mixed = await readSubscribed();
+    assert.equal(mixed.revenue, 14);
+    assert.equal(mixed.productRevenue.get("app"), null);
+    assert.equal(mixed.betReadings.get("pricing")?.reading, null);
+  });
+
+  it("reads a bet whose window closed before the untraced charge, on a key that can't read invoices", async () => {
+    const closed = 1_700_000_000_000;
+
+    stripe((endpoint) =>
+      endpoint.startsWith("/v1/invoices")
+        ? new Response("{}", { status: 403 })
+        : Response.json({
+            data: [
+              charge("ch_1", 500, { bet: "pricing", product: "app" }),
+              { ...charge("ch_2", 900), created: closed / 1000 + 1 },
+            ],
+          }),
+    );
+
+    const over: Bet = {
+      ...revenueBet("pricing", 0),
+      state: { kind: "measuring", until: closed },
+    };
+
+    const open = revenueBet("later", 0);
+    const snap = await fetchRealMetrics("rk_live_x", [APP], [over, open], [SUBSCRIPTION_LINK]);
+
+    assert.equal(snap.stripe, "no-invoices");
+    assert.equal(snap.revenue, 14);
+    assert.equal(snap.betReadings.get("pricing")?.reading, 5);
+    assert.equal(snap.betReadings.get("later")?.reading, null);
   });
 
   it("reads no users from Stripe, whose customers are not visitors", async () => {

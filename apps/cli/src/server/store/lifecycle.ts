@@ -7,11 +7,13 @@ import {
   ensureAppDirs,
   companyDir,
   companyFile,
+  libraryDir,
   sharedDir,
   activityFile,
   recentShipsFile,
   sinceLastLookFile,
   lastProposalFile,
+  quietBetsFile,
   agentsDir,
   employeeFile,
   employeeMemoryDir,
@@ -57,10 +59,12 @@ import type { Digest } from "@repo/domain/digest";
 import type { Budget, BusinessTypeId, Company, Task } from "@repo/domain/domain";
 import { DEFAULT_MAX_AGENTS, entering, leadOf } from "@repo/domain/domain";
 import type { ActivityEvent, PersistedActivity } from "@repo/domain/activity";
+import { FOUNDER_FILE, founderNoteText } from "@repo/domain/library";
 import { employeeRecord, handOver } from "./employees.ts";
 import type { FoundingHire } from "./employees.ts";
 import {
   ProposalEndSchema,
+  QuietBetsSchema,
   c,
   current,
   emptyCompany,
@@ -89,6 +93,7 @@ export const foundCompany = (input: {
   businessType: BusinessTypeId;
   founderName: string;
   founderSpriteSeed: string;
+  background: string | null;
   budget: Budget;
   hires: readonly FoundingHire[];
 }) => {
@@ -173,6 +178,13 @@ export const foundCompany = (input: {
 
     for (const routine of active.routines) {
       stage(routineFile(routine.id), serializeDoc(routineToDoc(routine)));
+    }
+
+    if (input.background !== null) {
+      stage(
+        path.join(libraryDir(), FOUNDER_FILE),
+        founderNoteText({ text: input.background, title: input.founderName }),
+      );
     }
 
     stage(companyFile(), serializeDoc(companyToDoc(co)));
@@ -289,6 +301,7 @@ const loadActiveCompany = (company: Company) => {
   active.sinceLastLook = readJsonFile(sinceLastLookFile(), DigestSchema);
   active.recentShips = readJsonFile(recentShipsFile(), RecentShipsSchema) ?? [];
   active.lastProposal = readJsonFile(lastProposalFile(), ProposalEndSchema);
+  active.quietBets = new Map(Object.entries(readJsonFile(quietBetsFile(), QuietBetsSchema) ?? {}));
 
   return active;
 };

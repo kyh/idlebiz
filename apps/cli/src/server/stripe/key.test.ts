@@ -150,6 +150,11 @@ describe("a charging key that can't read", () => {
 
     noteStripeRead("rk_live_chargesonly1234", "unanswered");
     assert.equal(stripeKeyStatus().state, "refused");
+    noteStripeRead("rk_live_chargesonly1234", "invoices-unanswered");
+    assert.equal(stripeKeyStatus().state, "set");
+    noteStripeRead("rk_live_chargesonly1234", "no-invoices");
+    noteStripeRead("rk_live_chargesonly1234", "invoices-unanswered");
+    assert.equal(stripeKeyStatus().state, "no-invoices");
     noteStripeRead("rk_live_chargesonly1234", "accepted");
     assert.deepEqual(stripeKeyStatus(), { last4: "1234", livemode: true, state: "set" });
   });

@@ -6,7 +6,7 @@ import { queryClient } from "#/renderer/state/queries.ts";
 import { Failure } from "#/renderer/ui/failure.tsx";
 import { RichText } from "#/renderer/ui/linkify.tsx";
 import { Modal } from "#/renderer/ui/modal.tsx";
-import { BRAND_FILE, PLAN_FILE } from "@repo/domain/library";
+import { BRAND_FILE, FOUNDER_FILE, PLAN_FILE } from "@repo/domain/library";
 import type { LibraryEntry, PlanProgress } from "@repo/domain/library";
 import type { Contact } from "@repo/domain/contacts";
 import { errorMessage } from "@repo/domain/errors";
@@ -128,6 +128,8 @@ const FileText = ({ path }: { path: string }) => {
   );
 };
 
+const PINNED: ReadonlySet<string> = new Set([FOUNDER_FILE, BRAND_FILE, PLAN_FILE]);
+
 const FileRow = ({
   entry,
   open,
@@ -137,7 +139,7 @@ const FileRow = ({
   open: boolean;
   onToggle: () => void;
 }) => {
-  const pinned = entry.path === BRAND_FILE || entry.path === PLAN_FILE;
+  const pinned = PINNED.has(entry.path);
 
   return (
     <div className="px-inset p-2.5">

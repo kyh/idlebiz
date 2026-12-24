@@ -131,6 +131,20 @@ describe("standingInstructions", () => {
     assert.ok(text.includes("never ask_boss them to deliver"));
   });
 
+  it("says how a page comes to be counted, before it says how a bet's traffic is", () => {
+    const text = instructionsFor("software");
+    assert.match(text, /- Counting visitors:[^\n]*@vercel\/analytics\/next[^\n]*script\.js/u);
+    assert.ok(text.indexOf("- Counting visitors:") < text.indexOf("- Marking a bet's traffic:"));
+  });
+
+  it("points a run at each skill on the way to a first dollar", () => {
+    const text = instructionsFor("software");
+
+    for (const skill of ["picking-what-to-sell", "offer-and-pricing", "first-customers"]) {
+      assert.ok(text.includes(`\`${skill}\``), skill);
+    }
+  });
+
   it("lists the print tools only to a business that sells prints", () => {
     assert.ok(instructionsFor("ecommerce").includes("**sell_print**"));
     assert.ok(instructionsFor("custom").includes("**printful_catalog**"));

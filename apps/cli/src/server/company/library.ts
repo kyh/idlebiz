@@ -12,10 +12,12 @@ import {
 import path from "node:path";
 import {
   BRAND_FILE,
+  FOUNDER_FILE,
   LIBRARY_DEPTH,
   LIBRARY_FOLDER,
   LibraryPathSchema,
   PLAN_FILE,
+  founderNoteText,
   noteFileName,
   planProgress,
 } from "@repo/domain/library";
@@ -26,7 +28,7 @@ import { RefusalError } from "../refusal.ts";
 
 const FILE_MAX_BYTES = 256 * 1024;
 
-/** The most of brand.md and plan.md every run is handed. */
+/** The most of each file in full every run is handed. */
 export const BRIEF_FILE_MAX_BYTES = 4 * 1024;
 
 const LISTED_MAX = 200;
@@ -142,10 +144,11 @@ export const libraryView = (): LibraryView => {
   };
 };
 
-/** Who the company is and where it is going, as every run is handed them: brand.md and plan.md. */
+/** Who the company is, where it is going and what its founder brings, as every run is handed them. */
 export const libraryBrief = () => ({
   brand: readLibraryFile(BRAND_FILE, BRIEF_FILE_MAX_BYTES),
   entries: listLibrary().map((e) => e.path),
+  founder: readLibraryFile(FOUNDER_FILE, BRIEF_FILE_MAX_BYTES),
   plan: readLibraryFile(PLAN_FILE, BRIEF_FILE_MAX_BYTES),
 });
 
@@ -174,7 +177,7 @@ export const addFounderNote = (note: LibraryNote) => {
     rel = `${stem}-${n}.md`;
   }
 
-  atomicWrite(path.join(root, rel), `# ${note.title}\n\n_From the founder._\n\n${note.text}\n`);
+  atomicWrite(path.join(root, rel), founderNoteText(note));
 
   return rel;
 };

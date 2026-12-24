@@ -5,10 +5,11 @@ import { HttpError } from "../lib/http.ts";
 import type { VendorAnswer } from "../lib/vendor-call.ts";
 import { answeringStripe, stripeGet, stripePost } from "./api.ts";
 import type { JsonValue } from "@repo/domain/json";
-import type { ListingVariant } from "./link-record.ts";
+import type { BillingPeriod, LinkSubscription, ListingVariant } from "./link-record.ts";
 import { StripeLinkIdSchema } from "./link-record.ts";
+import { subscriberPage } from "./subscriptions.ts";
 
-/** One price in USD, sold once through a link whose every payment carries the product's tag and, when named, the bet's. */
+/** One price in USD, sold through a link whose every payment, or subscription, carries the product's tag and, when named, the bet's. */
 interface PaymentLinkRequest {
   key: string;
   name: string;
@@ -19,6 +20,8 @@ interface PaymentLinkRequest {
   delivery: string | null;
   /** The product's own page a buyer lands on once they have paid, in place of Stripe's receipt. */
   afterPayment: string | null;
+  /** How often each buyer is charged again, or null to charge once. */
+  every: BillingPeriod | null;
 }
 
 /**
@@ -26,7 +29,7 @@ interface PaymentLinkRequest {
  * link may stand on Stripe that nothing records.
  */
 type LinkResult =
-  | { kind: "made"; id: string; url: string }
+  | { kind: "made"; id: string; url: string; subscription: LinkSubscription | null }
   | { kind: "refused"; reason: string }
   | { kind: "failed"; reason: string }
   | { kind: "unrecorded" };
@@ -36,35 +39,44 @@ export type PaymentLinker = (req: PaymentLinkRequest) => Promise<LinkResult>;
 const Created = z.object({ id: z.string() });
 const LinkWithId = z.object({ id: StripeLinkIdSchema, url: z.url() });
 
-const linkOf = async (created: VendorAnswer<JsonValue>, what: string): Promise<LinkResult> => {
+const linkOf = async (
+  created: VendorAnswer<{ body: JsonValue; subscription: LinkSubscription | null }>,
+  what: string,
+): Promise<LinkResult> => {
   if (created.kind !== "ok") {
     return created.kind === "refused"
       ? { kind: "refused", reason: created.reason }
       : { kind: "failed", reason: created.reason };
   }
 
-  const link = await answeringStripe(what, () => LinkWithId.parse(created.value));
+  const link = await answeringStripe(what, () => LinkWithId.parse(created.value.body));
 
   return link.kind === "ok"
-    ? { id: link.value.id, kind: "made", url: link.value.url }
+    ? {
+        id: link.value.id,
+        kind: "made",
+        subscription: created.value.subscription,
+        url: link.value.url,
+      }
     : { kind: "unrecorded" };
 };
 
 /** The query parameter a buyer lands back on the product with, naming their checkout session. */
 export const CHECKOUT_SESSION_PARAM = "session_id";
 
-const withCheckoutSession = (page: string) => {
+/** `page` as the buyer of checkout `sessionId` opens it. */
+export const withCheckoutSession = (page: string, sessionId: string) => {
   const url = new URL(page);
   const query = url.search === "" ? "?" : `${url.search}&`;
 
-  return `${url.origin}${url.pathname}${query}${CHECKOUT_SESSION_PARAM}={CHECKOUT_SESSION_ID}${url.hash}`;
+  return `${url.origin}${url.pathname}${query}${CHECKOUT_SESSION_PARAM}=${sessionId}${url.hash}`;
 };
 
 const afterCompletion = (page: string | null): Record<string, string> =>
   page === null
     ? {}
     : {
-        "after_completion[redirect][url]": withCheckoutSession(page),
+        "after_completion[redirect][url]": withCheckoutSession(page, "{CHECKOUT_SESSION_ID}"),
         "after_completion[type]": "redirect",
       };
 
@@ -136,31 +148,45 @@ export const stripePaymentLink: PaymentLinker = async ({
   product,
   bet,
   delivery,
+  every,
 }) => {
   const post = idempotentPost(key, [product]);
   const tags: Record<string, string> = bet === null ? { product } : { bet, product };
   const onSessions = delivery === null ? tags : { ...tags, delivery };
 
   const created = await answeringStripe("payment link", async () => {
+    const manageUrl = every === null ? null : await subscriberPage(key);
+
+    const once = {
+      currency: "usd",
+      "product_data[name]": name,
+      unit_amount: String(cents),
+    };
+
     const price = Created.parse(
-      await post("/v1/prices", {
-        currency: "usd",
-        "product_data[name]": name,
-        unit_amount: String(cents),
-      }),
+      await post("/v1/prices", every === null ? once : { ...once, "recurring[interval]": every }),
     );
 
-    return await post(
+    const body = await post(
       "/v1/payment_links",
       {
         "line_items[0][price]": price.id,
         "line_items[0][quantity]": "1",
         ...afterCompletion(afterPayment),
         ...underKey("metadata", onSessions),
-        ...underKey("payment_intent_data[metadata]", tags),
+        ...underKey(
+          every === null ? "payment_intent_data[metadata]" : "subscription_data[metadata]",
+          tags,
+        ),
       },
       switchedOffSince(key),
     );
+
+    return {
+      body,
+      subscription:
+        every === null || manageUrl === null ? null : { every, manageUrl, priceId: price.id },
+    };
   });
 
   return await linkOf(created, "payment link");
@@ -231,17 +257,24 @@ const CHECKOUTS = "/v1/checkout/sessions?limit=1";
  * key with the write has: one granted Read alone gets past it.
  *
  * - `link`: payment links.
- * - `checkout`: checkout sessions, which is how each buyer a link owes a delivery is found.
+ * - `checkout`: checkout sessions, which is how each buyer owed something is found.
+ * - `subscription`: what charging again each period takes: the subscriptions, their paid invoices,
+ *   which carry the tags a renewal's charge does not, and the page a subscriber cancels on.
  * - `listing`: what a print sells through: the shipping rates a listing makes, the checkout
  *   sessions each order is found by, and the charges that show its payment still stands before
  *   Printful is paid.
  */
-export type StripeNeed = "link" | "checkout" | "listing";
+export type StripeNeed = "link" | "checkout" | "subscription" | "listing";
 
 const READS = {
   checkout: [CHECKOUTS],
   link: ["/v1/payment_links?limit=1"],
   listing: ["/v1/shipping_rates?limit=1", CHECKOUTS, "/v1/charges?limit=1"],
+  subscription: [
+    "/v1/subscriptions?limit=1",
+    "/v1/invoices?limit=1",
+    "/v1/billing_portal/configurations?limit=1",
+  ],
 } satisfies Record<StripeNeed, readonly string[]>;
 
 /** Whether `key` reaches what `need` names. */
@@ -277,7 +310,7 @@ export const stripeShippedLink: ShippedLinker = async (req) => {
       }),
     );
 
-    return await post(
+    const body = await post(
       "/v1/payment_links",
       {
         "line_items[0][price]": price.id,
@@ -291,6 +324,8 @@ export const stripeShippedLink: ShippedLinker = async (req) => {
       },
       switchedOffSince(key),
     );
+
+    return { body, subscription: null };
   });
 
   return await linkOf(created, "print payment link");

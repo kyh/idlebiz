@@ -6,6 +6,7 @@ import { BusinessTypeSchema, HireProposalSchema } from "@repo/domain/hire";
 import type { HireProposal } from "@repo/domain/hire";
 
 const foundCompanyInput = z.object({
+  background: z.string().trim().min(1).nullable(),
   budget: BudgetSchema,
   businessType: BusinessTypeSchema,
   founderName: z.string(),

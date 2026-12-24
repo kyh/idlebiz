@@ -3,7 +3,7 @@ import { errorMessage, unreachable } from "@repo/domain/errors";
 import { formatUsd } from "@repo/domain/format";
 import type { DnsRecord, DomainOffer } from "../vercel/domains.ts";
 import { unshippableIn } from "../vercel/deploy.ts";
-import type { DeployTarget } from "../vercel/deploy.ts";
+import type { DeployTarget, VisitorCount } from "../vercel/deploy.ts";
 import { publicPrefixOf, publicValueRefusal } from "../vercel/env-name.ts";
 import { RefusalError } from "../refusal.ts";
 import { NEON_API_KEY, VERCEL_TOKEN } from "../vault/names.ts";
@@ -153,6 +153,30 @@ const offerLine = (offer: Exclude<DomainOffer, { kind: "refused" }>) => {
   }
 };
 
+const visitorNote = (product: Product, project: string, visitors: VisitorCount) => {
+  switch (visitors.kind) {
+    case "script-found": {
+      return `\nWeb Analytics is on and a file here names its script, which is no proof that a page loads it: check that every page of ${product.name} does, or its visits go uncounted.`;
+    }
+
+    case "next-deploy": {
+      return `\nVisitors are not counted yet: Web Analytics came on after this deploy was made. Deploy ${product.name} once more before you link to it.`;
+    }
+
+    case "no-script": {
+      return `\nVisitors may go uncounted: no file here names Vercel's analytics script, so a users bet on ${product.name} would read 0. Unless its pages load the script from the project's own path, add it to every page, then deploy again.`;
+    }
+
+    case "off": {
+      return `\nNo visitor is counted: Vercel would not turn Web Analytics on for ${project} (${visitors.reason}), so a users bet on ${product.name} would read 0. Ask the founder, with an ask_boss action, to press Enable in that project's Analytics tab on Vercel, then deploy again.`;
+    }
+
+    default: {
+      return unreachable(visitors);
+    }
+  }
+};
+
 const DATABASE_URL = "DATABASE_URL";
 
 const makingDatabase = new Set<string>();
@@ -215,7 +239,7 @@ export const VERCEL_TOOLS = {
     const bindNote =
       binds === null
         ? ""
-        : `\n${product.name} is now bound to the new Vercel project ${binds.projectName}, which counts its visitors.`;
+        : `\n${product.name} is now bound to the new Vercel project ${binds.projectName}.`;
 
     if (deployed.kind === "failed") {
       throw new RefusalError(`The deploy of ${product.name} failed: ${deployed.reason}${bindNote}`);
@@ -226,7 +250,9 @@ export const VERCEL_TOOLS = {
         ? deployed.url
         : `${deployed.alias} (this deployment: ${deployed.url})`;
 
-    return `Deployed ${product.name} to production: ${live}${bindNote}`;
+    const countNote = visitorNote(product, deployed.project.projectName, deployed.visitors);
+
+    return `Deployed ${product.name} to production: ${live}${bindNote}${countNote}`;
   }),
   find_domain: define(TOOL_SPECS.find_domain, async (ctx, { domains }) => {
     const product = productNamed(ctx, undefined);

@@ -57,6 +57,8 @@ export const ProposalEndSchema = z.object({
 
 export type ProposalEnd = z.infer<typeof ProposalEndSchema>;
 
+export const QuietBetsSchema = z.record(z.string(), z.number());
+
 export interface ActiveCompany {
   company: Company;
   employees: Employee[];
@@ -74,6 +76,7 @@ export interface ActiveCompany {
   chat: TeamMessage[];
   recentShips: string[];
   lastProposal: ProposalEnd | null;
+  quietBets: ReadonlyMap<string, number>;
   sinceLastLook: Digest | null;
 }
 
@@ -133,6 +136,7 @@ export const emptyCompany = (company: Company) => {
     pendingListings: new Set(),
     policy: DEFAULT_POLICY,
     products: [],
+    quietBets: new Map(),
     recentShips: [],
     routines: [],
     shipped: null,

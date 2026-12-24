@@ -63,22 +63,30 @@ elsewhere in this repo wins.
   cap and a window.
 - **The evaluator judges, never the team**: no tool declares a win. A target has a floor, below
   which the founder's clicks or one charge would win it. Wins steer the allocator and the replay.
+- **Dollars outrank visitors**: money scores by what it cost to bring in, never by the target its
+  lead chose, and a product that won visitors has its next bet on revenue.
 - **A bet counts only what carries its mark** (a landing path, a payment's tag), so bets on one
   product never claim each other's results.
 - **Only money somebody paid counts**: test-mode money counts nowhere unless a developer opts in.
 - **Idle hands only spend against a fundable bet.** `allocate` decides every run; the scheduler
   carries it out. Unfunded work is only routines (work that recurs by nature), founder pings and
   event wakes.
+- **A step only the founder can take never freezes its bet**: work goes on beside it, one run at a
+  time, until a run finds nothing left to do. A question, an approval or a connection does.
 - **Events wake the lead, not a clock**: a sale, a failed deploy or a mail waits on main's event
   feed and wakes a free lead at most every 10 minutes and 4 times an hour. No cron check-in.
 - **The policy is data, retuned by replay.** Steering goes in the policy, never into prompts as
   advice; briefs carry the ledger as facts.
 - **Prose a run reads lives in `server/prompts/`.** The store and scheduler author no text.
-- **The library is the company's memory**: `brand.md` and `plan.md` open every task; the rest is
+- **The library is the company's memory**: `founder.md`, `brand.md` and `plan.md` open every task; the rest is
   shared research. Plain files runs write, not a tool, and main reads only plain files there.
 - **What only a human can do is an action card**: agents propose the step rather than stall.
-- **The company mails as itself, from one address the founder owns**: every mail is held whole
-  for sign-off, the inbox is polled (nothing reaches main from the internet), and each mail is
+- **Everyone who pays gets what they paid for**: no link sells what nothing delivers, main opens
+  the unlock page before it is sold through and before each buyer is mailed their way back in, and
+  a retired product's subscriptions stop at the end of the period paid for. Only the founder
+  retires a product people subscribe to.
+- **The company mails as itself, from one address the founder owns**: every mail a run writes is
+  held whole for sign-off (main's own note to a buyer goes under the link's), the inbox is polled (nothing reaches main from the internet), and each mail is
   framed as its sender's words.
 - **No tool buys a domain**: it spends the founder's money and names them registrant. The team
   prices one, the founder buys it from a card, and `attach_domain` wires it.

@@ -1,11 +1,14 @@
 import { formatUsd } from "@repo/domain/format";
 import type { LinkCore } from "./link-record.ts";
+import { renews } from "../orders/order.ts";
 import type { Order } from "../orders/order.ts";
+import { soldSubscriptions } from "../orders/subscribers.ts";
 import { RefusalError } from "../refusal.ts";
 import { STRIPE_SECRET_KEY } from "../vault/names.ts";
 import { getSecret } from "../vault/vault.ts";
 import * as store from "../store/store.ts";
 import { switchOffPaymentLink } from "./links.ts";
+import { cancelAtPeriodEnd } from "./subscriptions.ts";
 
 let resetting = false;
 const linksInMaking = new Set<Promise<void>>();
@@ -41,12 +44,32 @@ const switchedOffForReset = async (link: LinkCore, key: string | null) => {
   return done.kind === "off" ? null : done.reason;
 };
 
+const stillRenewing = async (key: string | null) => {
+  const sold = await soldSubscriptions(key, { live: true, productId: null });
+  const left = sold.unread.map(({ what, why }) => `${what}: ${why}`);
+
+  for (const { name, standing } of sold.read) {
+    if (key === null || !renews(standing)) {
+      continue;
+    }
+
+    const stopped = await cancelAtPeriodEnd(key, standing.id);
+
+    if (stopped.kind !== "ok") {
+      left.push(`${standing.id} to ${name}: ${stopped.reason}`);
+    }
+  }
+
+  return left;
+};
+
 /**
  * Before a reset deletes the save, switch off with the founder's key every live payment link the
  * company still sells through, one at a time as the sweep does: once the save is gone nothing
  * records a link, ships its prints or hands its buyers what they paid for, so it first waits for
- * each link still in the making (`makingPaymentLink`). Answers what the founder must still do by
- * hand (links left on, paid prints Printful never confirmed and the founder has not settled, paid
+ * each link still in the making (`makingPaymentLink`). Each subscription stops at the end of the
+ * period its buyer paid for. Answers what the founder must still do by hand (links left on,
+ * subscriptions still renewing, paid prints Printful never confirmed and the founder has not settled, paid
  * orders whose card is still open), or null when nothing is left.
  */
 export const switchOffBeforeReset = async () => {
@@ -72,6 +95,7 @@ export const switchOffBeforeReset = async () => {
     }
   }
 
+  const renewing = await stillRenewing(key);
   const paid = store.listOrders().filter((o) => o.livemode);
 
   const openCards = store
@@ -111,6 +135,11 @@ export const switchOffBeforeReset = async () => {
       ? []
       : [
           `These payment links still take money: in Stripe's dashboard, open Payment links and deactivate each. ${leftOn.join("; ")}.`,
+        ]),
+    ...(renewing.length === 0
+      ? []
+      : [
+          `These subscriptions still charge their buyers: in Stripe's dashboard, open Subscriptions and cancel each at the end of its period. ${renewing.join("; ")}.`,
         ]),
     ...(unsent.length === 0
       ? []

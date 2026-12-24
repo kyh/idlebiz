@@ -8,6 +8,7 @@ import {
   roomTranscript,
 } from "./briefs.ts";
 import { RUN_COST_ESTIMATE_USD } from "@repo/domain/bets";
+import type { Bet } from "@repo/domain/bets";
 import type {
   BlockedAsk,
   Company,
@@ -77,7 +78,13 @@ const briefFor = (
   stripeTestMode = false,
 ) =>
   autonomousBrief({
-    assignment: { kind: "propose", newProduct: true, product: products[0] ?? null, widen: false },
+    assignment: {
+      charge: false,
+      kind: "propose",
+      newProduct: true,
+      product: products[0] ?? null,
+      widen: false,
+    },
     bets: [],
     company: co,
     employee: { ...employee, lastRunMetrics },
@@ -172,9 +179,10 @@ const proposal = (
   newProduct: boolean,
   co: Company = company,
   focus: Product = product,
+  charge = false,
 ) =>
   autonomousBrief({
-    assignment: { kind: "propose", newProduct, product: focus, widen },
+    assignment: { charge, kind: "propose", newProduct, product: focus, widen },
     bets: [],
     company: co,
     employee,
@@ -216,6 +224,13 @@ describe("the brief that asks for the next bet", () => {
     );
   });
 
+  it("asks for a revenue bet, and no other, of a product that won visitors and charged nobody since", () => {
+    const text = proposal(false, true, company, product, true);
+    assert.ok(text.includes("THIS BET IS ON REVENUE: App won its visitors"));
+    assert.ok(text.includes('what it should bring in ("revenue")'));
+    assert.ok(!proposal(false, true).includes("THIS BET IS ON REVENUE"));
+  });
+
   it("says why no open bet takes a run, rather than that none has budget left", () => {
     const text = proposal(false, true);
     assert.ok(!text.includes("no open bet has budget left"));
@@ -224,6 +239,45 @@ describe("the brief that asks for the next bet", () => {
         "no open bet can take another run: each is spent out, waiting on the founder, or has what is left covered by runs already going.",
       ),
     );
+  });
+});
+
+describe("the brief that works on a bet", () => {
+  const bet: Bet = {
+    budgetUsd: 5,
+    claim: { landingPath: "/b/launch", metric: "users" },
+    createdAt: 0,
+    hypothesis: "a post brings visitors",
+    id: "launch",
+    productId: "app",
+    readAt: null,
+    reading: null,
+    spentUsd: 1,
+    state: { kind: "open" },
+    target: 50,
+    title: "Launch",
+    windowHours: 24,
+  };
+
+  const working = (waiting: readonly string[]) =>
+    autonomousBrief({
+      assignment: { bet, kind: "work", waiting },
+      bets: [bet],
+      company,
+      employee,
+      employees: [employee],
+      nameOf: () => "Priya",
+      problems: [],
+      products: [product],
+      room: [],
+      ships: [],
+      stripeTestMode: false,
+    }).description;
+
+  it("names the steps the founder already has, only when there are any", () => {
+    const text = working(["Post the launch thread"]);
+    assert.match(text, /The founder already has these steps[^\n]*\n- Post the launch thread\n/u);
+    assert.ok(!working([]).includes("The founder already has these steps"));
   });
 });
 

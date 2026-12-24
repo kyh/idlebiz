@@ -117,9 +117,20 @@ const budgetLine = (company: Company) => {
 
 /** What the allocator decided this run is for: an `Allocation` with its ids resolved. */
 export type Assignment =
-  | { kind: "work"; bet: Bet }
+  | {
+      kind: "work";
+      bet: Bet;
+      /** The steps of this bet's already waiting on the founder, as each was asked. */
+      waiting: readonly string[];
+    }
   | { kind: "settle"; bet: Bet }
-  | { kind: "propose"; product: Product | null; widen: boolean; newProduct: boolean };
+  | {
+      kind: "propose";
+      product: Product | null;
+      widen: boolean;
+      newProduct: boolean;
+      charge: boolean;
+    };
 
 const betLine = (bet: Bet) => {
   const st = bet.state;
@@ -216,7 +227,7 @@ const noPitch = (company: Company, products: readonly Product[]) => {
     ? `, give ${unnamed.name} (${unnamed.id}) its name and a one-line description of it with name_product`
     : "";
 
-  return `The founder gave no pitch: what ${company.name} builds is your pick. Choose something its business type can sell with the tools here${naming}, say in the team room what the team will try and why, and keep it in the product's AGENTS.md. Bets whose number does not move get killed, so pick, bet small and move on.`;
+  return `The founder gave no pitch: what ${company.name} builds is your pick. Load the picking-what-to-sell skill, choose something its business type can sell with the tools here${naming}, say in the team room what the team will try and why, and keep it in the product's AGENTS.md. Bets whose number does not move get killed, so pick, bet small and move on.`;
 };
 
 const assignmentBrief = (
@@ -229,7 +240,7 @@ const assignmentBrief = (
 ): AssignmentBrief => {
   switch (assignment.kind) {
     case "work": {
-      const { bet } = assignment;
+      const { bet, waiting } = assignment;
 
       return {
         focus: products.find((p) => p.id === bet.productId) ?? null,
@@ -238,6 +249,11 @@ const assignmentBrief = (
           `Hypothesis: ${bet.hypothesis}`,
           `It wins only if it brings in ${betGoal(bet)} (so far: ${betProgress(bet)}) — the app judges that from the live number, not from what anyone reports. ${betMark(bet)}`,
           `${betMoney(bet)} of its budget is spent; when the budget runs out the work stops. Once the lead calls the work live, the number gets ${bet.windowHours}h to answer.`,
+          ...(waiting.length === 0
+            ? []
+            : [
+                `The founder already has these steps of this bet, not done yet, and each comes back as a task of its own:\n${waiting.map((step) => `- ${step}`).join("\n")}\nIf this run neither finds work beside them nor asks for another step, nobody works on the bet again until the founder answers.`,
+              ]),
           `If the next step is waiting on the founder (a connection, an approval, an action) and a teammate has already asked, do not ask again: do what can be done without it, or stop.`,
           `Do the one thing most likely to move that number. Shipping is not the goal; the number is.`,
           isLeader
@@ -264,7 +280,7 @@ const assignmentBrief = (
     }
 
     case "propose": {
-      const { product, widen, newProduct } = assignment;
+      const { charge, product, widen, newProduct } = assignment;
 
       const where = product
         ? `${product.name} (${product.id}) has room for one`
@@ -280,7 +296,12 @@ const assignmentBrief = (
           `NOTHING IS FUNDED RIGHT NOW: the team only spends against bets, and no open bet can take another run: each is spent out, waiting on the founder, or has what is left covered by runs already going. Opening the next one is your job this run.`,
           ...(company.mission === null ? [noPitch(company, products)] : []),
           widen ? newGround : `${where}.`,
-          `Call open_bet with a falsifiable hypothesis, what it should bring in ("users" or "revenue") and how much of it, a budget cap in USD small enough to lose, and how many hours the number gets to answer. One teammate run costs about ${formatUsd(RUN_COST_ESTIMATE_USD)}; spending it out stops the work but does not start the clock — you do, with measure_bet, once the work is really live. Then delegate the first pieces of work to it with "bet":"<slug>".`,
+          ...(charge && product !== null
+            ? [
+                `THIS BET IS ON REVENUE: ${product.name} won its visitors, and no bet since has asked any of them to pay. More visitors would prove nothing new.`,
+              ]
+            : []),
+          `Call open_bet with a falsifiable hypothesis, what it should bring in (${charge ? '"revenue"' : '"users" or "revenue"'}) and how much of it, a budget cap in USD small enough to lose, and how many hours the number gets to answer. One teammate run costs about ${formatUsd(RUN_COST_ESTIMATE_USD)}; spending it out stops the work but does not start the clock — you do, with measure_bet, once the work is really live. Then delegate the first pieces of work to it with "bet":"<slug>".`,
           `A product whose bets keep dying is a candidate for kill_product: its package is archived, its budget goes to the others.`,
         ],
         title: `Open the next bet for ${product?.name ?? company.name}`,

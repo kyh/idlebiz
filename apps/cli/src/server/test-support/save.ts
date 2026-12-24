@@ -52,6 +52,7 @@ export const foundAcme = (
   over: Partial<Omit<Founding, "hires">> = {},
 ) =>
   store.foundCompany({
+    background: null,
     budget: { mode: "infinite" },
     businessType: "software",
     founderName: "Kai",

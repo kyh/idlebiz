@@ -60,7 +60,11 @@ const PickProject = ({ product, onClose }: { product: Product; onClose: () => vo
       <div className="text-sm leading-snug text-fg">
         {saved
           ? "Users are REAL — they come from Vercel Web Analytics on your deployed product. Pick its project, seen with your saved Vercel token; a different token replaces it for every product."
-          : "Users are REAL — they come from Vercel Web Analytics on your deployed product. Paste a Vercel access token (vercel.com/account/tokens); your team also uses it to ship deploys."}
+          : "Users are REAL — they come from Vercel Web Analytics on your deployed product. Paste a Vercel access token (vercel.com/account/tokens); your team also uses it to ship deploys, and each deploy turns Web Analytics on."}
+      </div>
+      <div className="text-xs leading-snug text-fg-dim">
+        Vercel&apos;s free Hobby plan is for non-commercial use only: a product that charges needs
+        its Pro plan ($20 a month).
       </div>
       <div className="flex gap-2">
         <input

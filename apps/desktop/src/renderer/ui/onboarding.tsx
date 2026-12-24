@@ -125,7 +125,7 @@ const Textbox = ({
 
 type Prompt =
   | { kind: "text"; value: string; placeholder: string; onChange: (v: string) => void }
-  | { kind: "pitch"; value: string; placeholder: string; onChange: (v: string) => void }
+  | { kind: "long"; value: string; placeholder: string; onChange: (v: string) => void }
   | { kind: "auth" };
 
 const PromptField = ({
@@ -167,7 +167,7 @@ const PromptField = ({
       );
     }
 
-    case "pitch": {
+    case "long": {
       return (
         <textarea
           value={prompt.value}
@@ -257,10 +257,19 @@ const promptFor = (
 
     case "pitch": {
       return {
-        kind: "pitch",
+        kind: "long",
         onChange: (pitch) => edit({ pitch }),
         placeholder: businessTypeById(draft.biz ?? "custom").pitchPlaceholder,
         value: draft.pitch,
+      };
+    }
+
+    case "background": {
+      return {
+        kind: "long",
+        onChange: (background) => edit({ background }),
+        placeholder: "I run a woodworking Discord (2k people), post on X, did payroll for 10 years",
+        value: draft.background,
       };
     }
 
@@ -506,7 +515,8 @@ export const Onboarding = ({ onFounded }: { onFounded: () => void }) => {
       case "auth":
       case "founder":
       case "company":
-      case "pitch": {
+      case "pitch":
+      case "background": {
         return null;
       }
 

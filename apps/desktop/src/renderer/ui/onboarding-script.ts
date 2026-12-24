@@ -11,6 +11,7 @@ export const FOUNDING_STEPS: readonly Step[] = [
   "company",
   "biztype",
   "pitch",
+  "background",
   "team",
   "budget",
 ];
@@ -22,6 +23,7 @@ export const completedSteps = (step: Step) =>
 
 export const STEP_LABELS = {
   auth: "Connect your workforce",
+  background: "Your head start",
   biztype: "Your business",
   budget: "Your budget",
   company: "Your company",
@@ -133,6 +135,12 @@ export const scriptFor = (
       ];
     }
 
+    case "background": {
+      return [
+        "And what do you bring? People who'd open a message from you, accounts you post from, a trade you know cold. First customers usually come from there.",
+      ];
+    }
+
     case "team": {
       return teamScript(flow.team, pitched);
     }
@@ -163,6 +171,10 @@ export const hintFor = (step: Step, look: number, looks: number, capUsd: number 
 
     case "pitch": {
       return "Enter ↵ · blank lets the team pick · Shift+Enter for a new line";
+    }
+
+    case "background": {
+      return "Enter ↵ · blank if you're starting cold · Shift+Enter for a new line";
     }
 
     case "look": {

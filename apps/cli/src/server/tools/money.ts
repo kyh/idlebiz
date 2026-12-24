@@ -3,14 +3,15 @@ import type { Product } from "@repo/domain/domain";
 import { formatCents } from "@repo/domain/format";
 import { switchOffRetiredLinks } from "../stripe/retired-links.ts";
 import { makingPaymentLink } from "../stripe/reset-links.ts";
-import type { LinkCore, LinkState } from "../stripe/link-record.ts";
-import type { Order } from "../orders/order.ts";
+import type { BillingPeriod, ChargeLink, LinkCore, LinkState } from "../stripe/link-record.ts";
+import type { LinkOrder, Order, OrderSubscription } from "../orders/order.ts";
+import { emailCredential } from "../mail/email.ts";
 import { RefusalError } from "../refusal.ts";
 import { STRIPE_SECRET_KEY } from "../vault/names.ts";
 import { getSecret } from "../vault/vault.ts";
 import * as store from "../store/store.ts";
 import { isTestKey } from "../stripe/api.ts";
-import { CHECKOUT_SESSION_PARAM } from "../stripe/links.ts";
+import { CHECKOUT_SESSION_PARAM, withCheckoutSession } from "../stripe/links.ts";
 import type { StripeNeed } from "../stripe/links.ts";
 import { TOOL_SPECS } from "../tool-specs.ts";
 import type { ToolName } from "../tool-specs.ts";
@@ -71,6 +72,18 @@ const afterPaymentRefusal = (url: URL) => {
   return null;
 };
 
+const MADE_UP_SESSION = "cs_live_idlebizcheck";
+
+const requireOpenPage = async (ctx: RunContext, page: string) => {
+  const opened = await ctx.openUnlockPage(withCheckoutSession(page, MADE_UP_SESSION), false);
+
+  if (opened.kind === "broken") {
+    throw new RefusalError(
+      `${page} would not let a buyer in: opened with a made-up ${CHECKOUT_SESSION_PARAM}, ${opened.why}. Deploy it with the key its server asks Stripe with (see "Checking who paid"), have it answer a checkout it doesn't know with a page rather than a 404, then make the link.`,
+    );
+  }
+};
+
 const afterPaymentPage = async (ctx: RunContext, product: Product, page: string) => {
   const url = new URL(page);
   const refusal = afterPaymentRefusal(url);
@@ -99,8 +112,13 @@ const afterPaymentPage = async (ctx: RunContext, product: Product, page: string)
     );
   }
 
+  await requireOpenPage(ctx, url.href);
+
   return url.href;
 };
+
+const priceOf = (cents: number, every: BillingPeriod | null) =>
+  every === null ? formatCents(cents) : `${formatCents(cents)} every ${every}`;
 
 const chargeAction = (link: {
   name: string;
@@ -115,19 +133,31 @@ const chargeAction = (link: {
     link.bet === undefined ? "" : ` for bet ${link.bet}`,
     link.delivery === undefined ? "" : ` delivering ${JSON.stringify(link.delivery)}`,
     link.afterPayment === null ? "" : ` then send buyers to ${link.afterPayment}`,
+    " and email each buyer how to get it",
   ].join("");
 
-const afterSale = (id: string, delivery: string | undefined, afterPayment: string | null) => {
-  const card =
-    delivery === undefined
+const afterSale = ({ afterPayment, delivery, id, subscription }: ChargeLink) => {
+  const lands =
+    afterPayment === undefined
       ? ""
-      : " The founder gets a card for each paid checkout, with the buyer's email and your delivery.";
+      : ` Each buyer who pays lands on ${afterPayment} with a ${CHECKOUT_SESSION_PARAM} naming their checkout session: unlock only what the product's server reads there as paid on this link, ${id}. Deploy that id before you share the link, or every buyer is refused.`;
 
-  if (afterPayment === null) {
-    return card || " Nothing names a delivery, so a buyer gets only Stripe's receipt.";
-  }
+  const card =
+    delivery === null
+      ? ""
+      : ` The founder gets a card for each paid checkout${subscription === undefined ? "" : " and each renewal"}, with the buyer's email and your delivery.`;
 
-  return ` Each buyer who pays lands on ${afterPayment} with a ${CHECKOUT_SESSION_PARAM} naming their checkout session: unlock only what the product's server reads there as paid on this link, ${id}.${card}`;
+  const manage =
+    subscription === undefined
+      ? ""
+      : ` Subscribers change their card or cancel at ${subscription.manageUrl}, signing in with their email: link it from the product, where a subscriber can find it.`;
+
+  const mailed =
+    emailCredential() === null
+      ? " The company has no email yet, so no buyer is mailed their way back in: request_integration for email before you share the link."
+      : " IdleBiz mails each buyer how to get what they bought.";
+
+  return `${lands}${card}${manage}${mailed}`;
 };
 
 /** What a Stripe key must be granted for a tool, in the words the founder and the agent read. */
@@ -141,7 +171,7 @@ const GRANTS = {
   checkout: {
     can: "read checkouts",
     permissions: "Read on Checkout Sessions",
-    why: "which is how each buyer owed a delivery reaches the founder",
+    why: "which is how each buyer who paid is found and given what they bought",
   },
   link: {
     can: "make payment links",
@@ -152,6 +182,12 @@ const GRANTS = {
     can: "make shipping rates or read checkouts and charges",
     permissions: "Write on Shipping Rates, and Read on Checkout Sessions and Charges",
     why: "which selling a print needs",
+  },
+  subscription: {
+    can: "sell subscriptions",
+    permissions:
+      "Write on Payment Links, Prices, Products, Subscriptions and Customer portal, and Read on Invoices and Checkout Sessions",
+    why: "which charging a buyer again each period needs",
   },
 } satisfies Record<StripeNeed, StripeGrant>;
 
@@ -199,19 +235,63 @@ export const requireStripeAccess = async (ctx: RunContext, key: string, need: St
 
 const RECENT_ORDERS = 20;
 
+const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
+
+const subscriptionStanding = ({ endsAt, handedOver, status }: OrderSubscription) => {
+  if (endsAt !== null) {
+    return `subscription cancelled, ${endsAt > Date.now() ? "paid up until" : "ended"} ${dayOf(endsAt)}`;
+  }
+
+  return `subscription ${status}${handedOver ? ", for the founder to cancel in Stripe" : ""}`;
+};
+
+const mailStanding = ({ mail }: LinkOrder) => {
+  switch (mail?.kind) {
+    case "due": {
+      return "not mailed how to get it yet";
+    }
+
+    case "sent": {
+      return `mailed how to get it ${dayOf(mail.at)}`;
+    }
+
+    case "failed": {
+      return `could not be mailed how to get it (${mail.why}); the founder has a card`;
+    }
+
+    case undefined: {
+      return null;
+    }
+
+    default: {
+      return unreachable(mail);
+    }
+  }
+};
+
+const linkOrderStanding = (order: LinkOrder) => {
+  if (!order.livemode) {
+    return "paid in test mode, so nobody paid and nothing is owed";
+  }
+
+  return [
+    order.delivery === null
+      ? "paid through a payment link"
+      : `the founder delivers it: ${order.delivery}`,
+    order.subscription === undefined ? null : subscriptionStanding(order.subscription),
+    mailStanding(order),
+  ]
+    .filter((bit) => bit !== null)
+    .join("; ");
+};
+
 const orderStanding = (order: Order) => {
   if (order.kind === "unreadable") {
     return `not sent to Printful: ${order.why}; the founder handles it`;
   }
 
   if (order.kind === "link") {
-    if (!order.livemode) {
-      return "paid in test mode, so nobody paid and nothing is owed";
-    }
-
-    return order.delivery === null
-      ? "paid through a payment link that names no delivery"
-      : `the founder delivers it: ${order.delivery}`;
+    return linkOrderStanding(order);
   }
 
   const { stage } = order;
@@ -244,8 +324,6 @@ const orderStanding = (order: Order) => {
     }
   }
 };
-
-const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
 
 const linkStanding = (state: LinkState, retired: boolean) => {
   switch (state.kind) {
@@ -323,32 +401,55 @@ const orderEntry = (order: Order) => {
     lines.push(`  ${order.email}`);
   }
 
+  if (order.kind === "link" && order.access !== undefined) {
+    lines.push(`  Their own way in, for them alone: ${order.access}`);
+  }
+
   lines[0] += ` · paid ${formatCents(order.collectedCents)} · ${orderStanding(order)}`;
 
   return lines.join("\n");
 };
 
+const needsOf = (period: BillingPeriod | null): readonly StripeNeed[] =>
+  period === null ? ["link", "checkout"] : ["link", "checkout", "subscription"];
+
+const productToCharge = (
+  ctx: RunContext,
+  named: string | undefined,
+  bet: string | undefined,
+): Product => {
+  const productId = productFor(ctx, named);
+
+  if (productId === null) {
+    throw new RefusalError("There is no product to charge for — create_product first.");
+  }
+
+  const product = store.getProduct(productId);
+
+  if (!product) {
+    throw new RefusalError(store.noSuchProduct(productId));
+  }
+
+  const notTheBet = bet === undefined ? null : revenueBetRefusal(bet, product);
+
+  if (notTheBet !== null) {
+    throw new RefusalError(notTheBet);
+  }
+
+  return product;
+};
+
 export const MONEY_TOOLS = {
   create_payment_link: define(
     TOOL_SPECS.create_payment_link,
-    async (ctx, { afterPaymentUrl, amountUsd, bet, delivery, name, product: named }) => {
-      const productId = productFor(ctx, named);
-
-      if (productId === null) {
-        throw new RefusalError("There is no product to charge for — create_product first.");
+    async (ctx, { afterPaymentUrl, amountUsd, bet, delivery, every, name, product: named }) => {
+      if (afterPaymentUrl === undefined && delivery === undefined) {
+        throw new RefusalError(
+          "Nothing says how a buyer gets what they pay for, so they would get only Stripe's receipt. Name afterPaymentUrl, the product's page that unlocks or thanks them, or delivery, what the founder sends each one.",
+        );
       }
 
-      const product = store.getProduct(productId);
-
-      if (!product) {
-        throw new RefusalError(store.noSuchProduct(productId));
-      }
-
-      const notTheBet = bet === undefined ? null : revenueBetRefusal(bet, product);
-
-      if (notTheBet !== null) {
-        throw new RefusalError(notTheBet);
-      }
+      const product = productToCharge(ctx, named, bet);
 
       const afterPayment =
         afterPaymentUrl === undefined
@@ -356,17 +457,16 @@ export const MONEY_TOOLS = {
           : await afterPaymentPage(ctx, product, afterPaymentUrl);
 
       const cents = Math.round(amountUsd * 100);
-      const price = formatCents(cents);
+      const period = every ?? null;
+      const price = priceOf(cents, period);
 
       const key = requireStripeKey(
         ctx,
         `to sell ${JSON.stringify(name)} at ${price} through a payment link`,
       );
 
-      await requireStripeAccess(ctx, key, "link");
-
-      if (delivery !== undefined) {
-        await requireStripeAccess(ctx, key, "checkout");
+      for (const need of needsOf(period)) {
+        await requireStripeAccess(ctx, key, need);
       }
 
       requireSignOff(
@@ -382,13 +482,19 @@ export const MONEY_TOOLS = {
           bet: bet ?? null,
           cents,
           delivery: delivery ?? null,
+          every: period,
           key,
           name,
           product: product.id,
         });
 
         if (made.kind === "refused") {
-          return stripeTurnedAway(ctx, key, GRANTS.link, made.reason);
+          return stripeTurnedAway(
+            ctx,
+            key,
+            GRANTS[period === null ? "link" : "subscription"],
+            made.reason,
+          );
         }
 
         if (made.kind === "failed") {
@@ -403,7 +509,7 @@ export const MONEY_TOOLS = {
           return `Stripe gave back the payment link it made for this same request within the last day, so no second one was made: ${made.url}`;
         }
 
-        store.recordChargeLink({
+        const link: ChargeLink = {
           betId: bet ?? null,
           cents,
           createdAt: Date.now(),
@@ -414,7 +520,17 @@ export const MONEY_TOOLS = {
           productId: product.id,
           state: { kind: "selling" },
           url: made.url,
-        });
+        };
+
+        if (afterPayment !== null) {
+          link.afterPayment = afterPayment;
+        }
+
+        if (made.subscription !== null) {
+          link.subscription = made.subscription;
+        }
+
+        store.recordChargeLink(link);
         const retired = await madeWhileRetiring(product, made.id);
 
         if (retired !== null) {
@@ -423,7 +539,7 @@ export const MONEY_TOOLS = {
 
         const testMode = isTestKey(key) ? TEST_MODE : "";
 
-        return `Created a payment link for "${name}" at ${price} on ${product.name}: ${made.url}${afterSale(made.id, delivery, afterPayment)}${testMode}`;
+        return `Created a payment link for "${name}" at ${price} on ${product.name}: ${made.url}${afterSale(link)}${testMode}`;
       } finally {
         kept();
       }
