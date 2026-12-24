@@ -5,6 +5,7 @@ import {
   approvalAnswer,
   autonomousBrief,
   continuationBrief,
+  lessonsBrief,
   roomTranscript,
 } from "./briefs.ts";
 import { RUN_COST_ESTIMATE_USD } from "@repo/domain/bets";
@@ -45,14 +46,13 @@ const employee: Employee = {
   createdAt: 0,
   deskIndex: 0,
   id: "lead",
-  instructionsDigest: null,
   lastRunMetrics: null,
   lastShip: null,
   name: "Priya",
   persona: "",
   role: "engineer",
   runner: "claude",
-  session: null,
+  sessions: [],
   spriteSeed: "s",
   status: "idle",
   title: "Founding Engineer",
@@ -229,6 +229,33 @@ describe("the brief that asks for the next bet", () => {
     assert.ok(text.includes("THIS BET IS ON REVENUE: App won its visitors"));
     assert.ok(text.includes('what it should bring in ("revenue")'));
     assert.ok(!proposal(false, true).includes("THIS BET IS ON REVENUE"));
+  });
+
+  it("has the lead write what each bet closed since taught, before opening another", () => {
+    const closed = Array.from({ length: 9 }, (_, n): Bet => ({
+      budgetUsd: 5,
+      claim: { landingPath: "/b/launch", metric: "users" },
+      createdAt: 0,
+      hypothesis: `post ${n} brings visitors`,
+      id: `launch-${n}`,
+      productId: "app",
+      readAt: null,
+      reading: null,
+      spentUsd: 1,
+      state: { closedAt: n + 1, kind: "killed", moved: 3, reason: "the window closed short" },
+      target: 50,
+      title: "Launch",
+      windowHours: 24,
+    }));
+
+    const text = lessonsBrief(closed) ?? "";
+
+    assert.match(
+      text,
+      /Launch \(launch-0\)[^\n]*KILLED[^\n]*\n {2}Believed: post 0 brings visitors\n[^\n]*lessons\.md/u,
+    );
+    assert.ok(closed.every((bet) => text.includes(`Believed: ${bet.hypothesis}\n`)));
+    assert.equal(lessonsBrief([]), null);
   });
 
   it("says why no open bet takes a run, rather than that none has budget left", () => {

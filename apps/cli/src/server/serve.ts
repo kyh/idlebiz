@@ -9,6 +9,7 @@ import { RPC_PREFIX } from "@repo/contract/routes";
 import { inheritedEnv, startedShell } from "../env.ts";
 import { packageFile } from "../paths.ts";
 import { activityEvents } from "./company/activity.ts";
+import { bundledSkillsDir, layOutSkills } from "./agents/bundled-skills.ts";
 import { writeAgentLauncher } from "./app/agent-launcher.ts";
 import { runnerPool } from "./agents/runner-pool.ts";
 import { logRunDenials } from "./agents/sandbox.ts";
@@ -36,7 +37,7 @@ import { createPageRouter } from "./page/router.ts";
 import { devPageOrigin, startPageServer } from "./page/server.ts";
 import { closeFounderDoor, openFounderDoor } from "./page/founder-door.ts";
 import type { PageServer, PageSource } from "./page/server.ts";
-import { launchRoot, openSave, rootDir, runBinDir } from "./paths.ts";
+import { launchRoot, openSave, rootDir, runBinDir, runSkillsDir } from "./paths.ts";
 import { readPrintFile } from "./printful/listing.ts";
 import { printfulCatalog, printfulQuote } from "./printful/api.ts";
 import { stdioPeer } from "./relay/stdio.ts";
@@ -237,6 +238,7 @@ const boot = async (launch: Launch) => {
   runnerPool.init(adoptShellPath(launch.packaged));
   logRunDenials();
   writeAgentLauncher(runBinDir(), process.execPath, packageFile("dist/index.js"));
+  layOutSkills(bundledSkillsDir(), runSkillsDir());
   await controlPlane.start();
 
   const rpc = new RPCHandler(createPageRouter({ founder, resetGame }), {

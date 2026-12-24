@@ -406,13 +406,27 @@ You also OWN headcount (hard cap ${company.maxAgents} seats, ${employees.length}
   return { description, title };
 };
 
-export const runPreamble = (product: Product | null, company: Company, library: string) => {
+export const runPreamble = (product: Product | null, company: Company, known: string) => {
   if (!product) {
-    return `COMPANY-LEVEL WORK (not for one product). Working directory: ${company.workspaceDir}.\n\n${library}`;
+    return `COMPANY-LEVEL WORK (not for one product). Working directory: ${company.workspaceDir}.\n\n${known}`;
   }
 
-  return `PRODUCT: ${product.name} — ${product.description}\nWorking directory: ${product.workspaceDir}\nThe company workspace, shared across products, is at ${company.workspaceDir}.\n\n${library}`;
+  return `PRODUCT: ${product.name} — ${product.description}\nWorking directory: ${product.workspaceDir}\nThe company workspace, shared across products, is at ${company.workspaceDir}.\n\n${known}`;
 };
+
+/**
+ * What a run opening the next bet writes down first: the lesson of every bet `closed` since the lead
+ * last did, or null when there is none. Told as the run starts, not as it is filed, so a bet that
+ * closes while the proposal waits on the founder is in it.
+ */
+export const lessonsBrief = (closed: readonly Bet[]): string | null =>
+  closed.length === 0
+    ? null
+    : [
+        "BEFORE YOU OPEN THE NEXT BET, write down what the last ones taught. These have closed:",
+        ...ledgerOrder(closed).map((bet) => `${betLine(bet)}\n  Believed: ${bet.hypothesis}`),
+        "Add a line for each that has none yet at the top of lessons.md in the library: what was believed, what the number did, why, and what to do differently. Say so when nothing reached buyers, since then the idea is untested rather than wrong. Fold lines that say the same thing into one, and drop what a later bet disproved. The next bet should build on these lines, not repeat one.",
+      ].join("\n");
 
 const ROUTINE_NOTE = "\n\n(Recurring company routine — runs every ";
 

@@ -20,7 +20,7 @@
     "smoke": "pnpm -F idlebiz smoke",
     "smoke:desktop": "pnpm -F @repo/desktop package && pnpm -F @repo/desktop smoke",
     "smoke:update": "pnpm -F @repo/desktop smoke:update",
-    "typecheck": "tsc --noEmit -p scripts && turbo run typecheck",
+    "typecheck": "tsrs --noEmit -p scripts && turbo run typecheck",
     "test": "turbo run test --concurrency=${TEST_CONCURRENCY:-4}",
     "verify": "pnpm typecheck && pnpm lint && pnpm knip && pnpm format && pnpm test && pnpm build"
   },
@@ -31,8 +31,8 @@
     "knip": "^6.56.2",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
-    "oxlint-tsgolint": "^7.1.2000",
     "playwright": "catalog:",
+    "tsrs": "^7.1.0",
     "turbo": "^2.11.17",
     "typescript": "catalog:",
     "ultracite": "^8.3.2"

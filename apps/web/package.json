@@ -11,7 +11,7 @@
     "dev": "next dev",
     "generate": "next typegen",
     "start": "next start",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "clean": "rm -rf .next .cache",
     "test": "node --test \"src/**/*.test.ts\"",
     "og:video": "node scripts/og-video.ts"

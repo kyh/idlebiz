@@ -34,6 +34,10 @@ export const toolCacheDir = () => path.join(rootDir(), "cache");
 
 /** Where main writes the `idlebiz` command each run finds first on its PATH (app/agent-launcher.ts), which no run writes. */
 export const runBinDir = () => path.join(rootDir(), "bin");
+
+/** Where main lays out IdleBiz's skills for both runners (agents/bundled-skills.ts), which no run writes. */
+export const runSkillsDir = () => path.join(rootDir(), "skills");
+
 export const companyFile = () => path.join(companyDir(), "COMPANY.md");
 export const sharedDir = () => path.join(companyDir(), "shared");
 

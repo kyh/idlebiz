@@ -53,7 +53,7 @@ function sign(value: string): string {
 }
 
 // "<state>.<session id>.<signature>"
-export function sandbox(state: "paid" | "processing", sessionId: string): string {
+export function seal(state: "paid" | "processing", sessionId: string): string {
   return state + "." + sessionId + "." + sign(state + "." + sessionId);
 }
 
@@ -72,7 +72,7 @@ export async function unlocked(): Promise<boolean> {
 
 // app/unlock/route.ts
 import { NextResponse, type NextRequest } from "next/server";
-import { COOKIE, checkout, opened, sandbox } from "../../lib/purchase";
+import { COOKIE, checkout, opened, seal } from "../../lib/purchase";
 
 export async function GET(req: NextRequest) {
   const held = opened(req.cookies.get(COOKIE)?.value);
@@ -83,7 +83,7 @@ export async function GET(req: NextRequest) {
   if (found === "refused") {
     res.cookies.delete(COOKIE);
   } else {
-    res.cookies.set(COOKIE, sandbox(found === "paid" ? "paid" : "processing", sessionId), {
+    res.cookies.set(COOKIE, seal(found === "paid" ? "paid" : "processing", sessionId), {
       httpOnly: true,
       maxAge: 31_536_000,
       sameSite: "lax",
@@ -108,14 +108,14 @@ export const paidToday = () => "paid-" + Math.floor(Date.now() / 86_400_000);
 // 1. checkout(): add "?expand[]=subscription" to the URL, and answer a paid session with
 if (session.payment_status === "paid") return OPEN.has(session.subscription?.status) ? "paid" : "refused";
 
-// 2. sandbox() takes any state: (state: string, sessionId: string)
+// 2. seal() takes any state: (state: string, sessionId: string)
 
 // 3. unlocked(): the cookie counts for the day it was checked
 return opened((await cookies()).get(COOKIE)?.value)?.state === paidToday();
 
 // 4. app/unlock/route.ts: write and compare paidToday() wherever it says "paid" about the cookie
 if (held?.state === paidToday() || !sessionId) return NextResponse.redirect(new URL("/", req.url));
-res.cookies.set(COOKIE, sandbox(found === "paid" ? paidToday() : "processing", sessionId), { ... });
+res.cookies.set(COOKIE, seal(found === "paid" ? paidToday() : "processing", sessionId), { ... });
 ```
 
 A paid page that finds a signed cookie from an earlier day sends the visitor to `/unlock`, which checks again and brings them back, so a subscriber never has to find their mail. Link the page create_payment_link answered with, where subscribers change their card or cancel, from somewhere a subscriber sees: hiding it brings disputes, and disputes can close the founder's Stripe account.

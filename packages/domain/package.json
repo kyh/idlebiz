@@ -23,7 +23,7 @@
     "./runners": "./src/runners.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.src.json && tsc --noEmit -p tsconfig.test.json",
+    "typecheck": "tsrs --noEmit -p tsconfig.src.json && tsrs --noEmit -p tsconfig.test.json",
     "test": "node --test \"src/**/*.test.ts\"",
     "clean": "rm -rf .cache .turbo"
   },

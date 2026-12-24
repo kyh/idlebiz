@@ -1,32 +1,112 @@
-import { readdirSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { parseDoc } from "../store/frontmatter.ts";
-import { bundledSkillsDir } from "./bundled-skills.ts";
+import { bundledSkillsDir, layOutSkills } from "./bundled-skills.ts";
 import { TOOL_NAMES } from "../tool-specs.ts";
 
-const SKILLS = path.join(bundledSkillsDir(), ".agents/skills");
+const SKILLS = bundledSkillsDir();
 
 const shipped = readdirSync(SKILLS, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name);
 
+const textOf = (name: string, file = "SKILL.md") =>
+  readFileSync(path.join(SKILLS, name, file), "utf-8");
+
+const filesOf = (name: string) =>
+  readdirSync(path.join(SKILLS, name), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      path.relative(path.join(SKILLS, name), path.join(entry.parentPath, entry.name)),
+    );
+
+const MAX_DESCRIPTION = 500;
+
+const MAX_SKILL_BYTES = 12 * 1024;
+
 describe("IdleBiz's bundled skills", () => {
   for (const name of shipped) {
     it(`${name} is one both runners load as written`, () => {
-      const { body, fields } = parseDoc(readFileSync(path.join(SKILLS, name, "SKILL.md"), "utf-8"));
+      const { body, fields } = parseDoc(textOf(name));
       assert.equal(fields.name, name);
-      assert.match(String(fields.description ?? ""), /^.{1,1024}$/u);
+      assert.match(String(fields.description ?? ""), /\bUse it (?:when|whenever|before)\b/u);
+      assert.ok(String(fields.description).length <= MAX_DESCRIPTION, "every run pays for it");
       assert.ok(!("allowed-tools" in fields));
       assert.ok(!body.includes("!`"));
+    });
+
+    it(`${name} keeps its detail in references a run opens only when it needs one`, () => {
+      const text = textOf(name);
+      assert.ok(Buffer.byteLength(text) <= MAX_SKILL_BYTES, "move detail to references/");
+      const beside = filesOf(name).filter((file) => file !== "SKILL.md");
+      const cited = [...new Set(text.match(/\breferences\/[\w-]+\.md\b/gu))];
+      assert.deepEqual(beside.toSorted(), cited.toSorted());
     });
   }
 });
 
+describe("the skills as runs are handed them", () => {
+  let base = "";
+
+  beforeEach(() => {
+    base = mkdtempSync(path.join(tmpdir(), "idlebiz-skills-"));
+  });
+
+  afterEach(() => {
+    rmSync(base, { force: true, recursive: true });
+  });
+
+  const write = (file: string, text: string) => {
+    mkdirSync(path.dirname(path.join(base, file)), { recursive: true });
+    writeFileSync(path.join(base, file), text);
+  };
+
+  const layOut = () => {
+    layOutSkills(path.join(base, "source"), path.join(base, "runs"));
+  };
+
+  const laidOut = (file: string) => path.join(base, "runs/.agents", file);
+
+  it("sit where codex looks, under a manifest claude takes as a plugin", () => {
+    write("source/pricing/SKILL.md", "price it");
+    write("source/pricing/references/fees.md", "fees");
+    layOut();
+    assert.equal(readFileSync(laidOut("skills/pricing/SKILL.md"), "utf-8"), "price it");
+    assert.equal(readFileSync(laidOut("skills/pricing/references/fees.md"), "utf-8"), "fees");
+    assert.match(
+      readFileSync(laidOut(".claude-plugin/plugin.json"), "utf-8"),
+      /"name": "idlebiz"/u,
+    );
+  });
+
+  it("are what this version ships, with nothing an earlier one left", () => {
+    write("source/pricing/SKILL.md", "old");
+    write("source/dropped/SKILL.md", "gone soon");
+    write("runs/theirs.md", "not IdleBiz's");
+    layOut();
+    write("source/pricing/SKILL.md", "new");
+    rmSync(path.join(base, "source/dropped"), { recursive: true });
+    layOut();
+    assert.equal(readFileSync(laidOut("skills/pricing/SKILL.md"), "utf-8"), "new");
+    assert.ok(!existsSync(laidOut("skills/dropped")));
+    assert.ok(existsSync(path.join(base, "runs/theirs.md")), "it clears only what it laid out");
+  });
+});
+
 describe("what the skills say of the tools", () => {
   const prose = shipped
-    .map((name) => readFileSync(path.join(SKILLS, name, "SKILL.md"), "utf-8"))
+    .flatMap((name) => filesOf(name).map((file) => textOf(name, file)))
     .join("\n");
 
   it("names only tools there are", () => {
@@ -46,10 +126,7 @@ describe("what the skills say of the tools", () => {
 });
 
 describe("checking-who-paid", () => {
-  const text = readFileSync(path.join(SKILLS, "checking-who-paid", "SKILL.md"), "utf-8").replaceAll(
-    /\s+/gu,
-    " ",
-  );
+  const text = textOf("checking-who-paid").replaceAll(/\s+/gu, " ");
 
   it("has a key of the product's own the founder makes read a paid session on the link", () => {
     assert.ok(

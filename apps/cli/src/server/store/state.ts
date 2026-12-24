@@ -41,6 +41,7 @@ import {
   HISTORY_TASK_STATUSES,
   LastShipSchema,
   RunMetricsSchema,
+  RunSessionSchema,
   SpeakerSchema,
 } from "@repo/domain/domain";
 
@@ -196,20 +197,16 @@ export const recordIn = <T extends Owned>(
 };
 
 const RunStateSchema = z.object({
-  instructionsDigest: z.string().nullable(),
   lastRunMetrics: RunMetricsSchema.nullable(),
   lastShip: LastShipSchema.nullable(),
-  sessionId: z.string().nullable(),
-  sessionWorkspace: z.string().nullable(),
+  sessions: z.array(RunSessionSchema).readonly(),
 });
 
 export const saveRunState = (e: Employee) => {
   const state: z.infer<typeof RunStateSchema> = {
-    instructionsDigest: e.instructionsDigest,
     lastRunMetrics: e.lastRunMetrics,
     lastShip: e.lastShip,
-    sessionId: e.session?.id ?? null,
-    sessionWorkspace: e.session?.workspace ?? null,
+    sessions: e.sessions,
   };
 
   writeJsonFile(employeeRunStateFile(e.id), state);
@@ -218,18 +215,7 @@ export const saveRunState = (e: Employee) => {
 export const withRunState = (e: Employee): Employee => {
   const state = readJsonFile(employeeRunStateFile(e.id), RunStateSchema);
 
-  if (state === null) {
-    return e;
-  }
-
-  const { instructionsDigest, lastRunMetrics, lastShip, sessionId, sessionWorkspace } = state;
-
-  const session =
-    sessionId === null || sessionWorkspace === null
-      ? null
-      : { id: sessionId, workspace: sessionWorkspace };
-
-  return { ...e, instructionsDigest, lastRunMetrics, lastShip, session };
+  return state === null ? e : { ...e, ...state };
 };
 
 const readTextIfPresent = (file: string) => {

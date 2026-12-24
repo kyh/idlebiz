@@ -16,7 +16,7 @@ import { archiveTo, heldIn, uniqueSlug } from "./slugs.ts";
 import { docToTask } from "./task-codec.ts";
 import { employeeBody } from "./employee-codec.ts";
 import { RefusalError } from "../refusal.ts";
-import type { Employee, Product, Task } from "@repo/domain/domain";
+import type { Employee, Product, RunSession, Task } from "@repo/domain/domain";
 import type { RunnerId } from "@repo/domain/runners";
 import { entering } from "@repo/domain/domain";
 import {
@@ -47,14 +47,13 @@ export const employeeRecord = (input: EmployeeInput, id: string): Employee => ({
   createdAt: Date.now(),
   deskIndex: input.deskIndex,
   id,
-  instructionsDigest: null,
   lastRunMetrics: null,
   lastShip: null,
   name: input.name,
   persona: input.persona,
   role: input.role,
   runner: input.runner,
-  session: null,
+  sessions: [],
   spriteSeed: input.spriteSeed,
   status: "idle",
   title: input.title,
@@ -108,13 +107,10 @@ export const setEmployeeStatus = (id: string, status: Employee["status"]) => {
 };
 
 /**
- * A run ended: keep the session to resume, what it was told, and where the real numbers
- * stood, for the next brief to measure from.
+ * A run ended: keep the sessions of what is unfinished, and where the real numbers stood, for the
+ * next brief to measure from.
  */
-export const noteRunEnd = (
-  id: string,
-  session: Pick<Employee, "session" | "instructionsDigest">,
-) => {
+export const noteRunEnd = (id: string, sessions: readonly RunSession[]) => {
   const { active } = c();
 
   if (!active) {
@@ -123,7 +119,7 @@ export const noteRunEnd = (
 
   const { revenueUsd, users } = active.company;
   const lastRunMetrics = { at: Date.now(), revenueUsd, users };
-  recordIn(active.employees, id, { ...session, lastRunMetrics }, saveRunState);
+  recordIn(active.employees, id, { lastRunMetrics, sessions }, saveRunState);
 };
 
 export const newestFirst = (a: Task, b: Task) => b.createdAt - a.createdAt;

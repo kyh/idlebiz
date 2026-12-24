@@ -16,11 +16,19 @@ import { RUN_COST_ESTIMATE_USD, allocate, isClosed } from "@repo/domain/bets";
 import type { Allocation, Bet } from "@repo/domain/bets";
 import { errorMessage, unreachable } from "@repo/domain/errors";
 import { verbOf } from "./tool-specs.ts";
-import { autonomousBrief, eventBrief, routineBrief, runPreamble } from "./prompts/briefs.ts";
+import {
+  autonomousBrief,
+  eventBrief,
+  lessonsBrief,
+  routineBrief,
+  runPreamble,
+} from "./prompts/briefs.ts";
 import { wakeForEvents } from "./company/events.ts";
 import { libraryPreamble } from "./prompts/library.ts";
 import { libraryBrief } from "./company/library.ts";
-import { libraryDir } from "./paths.ts";
+import { memoryBrief } from "./company/memory.ts";
+import { memoryPreamble } from "./prompts/memory.ts";
+import { employeeMemoryDir, libraryDir } from "./paths.ts";
 import type { Assignment, TaskBrief } from "./prompts/briefs.ts";
 import {
   MAX_TASK_ATTEMPTS,
@@ -132,6 +140,12 @@ const lastProposalIdle = (leaderId: string, now: number) => {
   return (
     !store.listBets().some(betNews) && !store.listProducts().some((p) => p.createdAt > briefed)
   );
+};
+
+const closedSinceProposal = (): Bet[] => {
+  const since = store.lastProposalFiledAt() ?? 0;
+
+  return store.listBets().filter((bet) => isClosed(bet) && bet.state.closedAt > since);
 };
 
 const stepsWaiting = (betId: string) =>
@@ -293,7 +307,7 @@ const finish = (runId: string, task: Task, emp: Employee, r: RunResult) => {
     store.revokeApprovals(task.id);
   }
 
-  store.noteRunEnd(emp.id, { instructionsDigest: r.instructionsDigest, session: r.session });
+  store.noteRunEnd(emp.id, r.sessions);
   publishActivity({ ...at, kind: "status", message: status });
 
   return status;
@@ -708,9 +722,8 @@ class Scheduler {
       result = await this.execute(runId, task, employee, company, workspace, abort.signal);
     } catch (error) {
       result = {
-        instructionsDigest: employee.instructionsDigest,
         outcome: { error: errorMessage(error), kind: "failed" },
-        session: employee.session,
+        sessions: employee.sessions,
         summary: "",
         usage: zeroUsage(),
       };
@@ -751,12 +764,24 @@ class Scheduler {
   ) {
     const product = task.productId === null ? null : store.getProduct(task.productId);
 
+    const known = [
+      libraryPreamble(libraryDir(), libraryBrief()),
+      memoryPreamble(employeeMemoryDir(emp.id), memoryBrief(emp.id)),
+    ].join("\n\n");
+
+    const lessons = task.origin === "propose" ? lessonsBrief(closedSinceProposal()) : null;
+
+    const description = [runPreamble(product, company, known), lessons, task.description]
+      .filter((part) => part !== null)
+      .join("\n\n")
+      .trim();
+
     return this.runners.runTask(
       emp,
       company,
       {
-        description:
-          `${runPreamble(product, company, libraryPreamble(libraryDir(), libraryBrief()))}\n\n${task.description ?? ""}`.trim(),
+        answers: task.answers,
+        description,
         id: task.id,
         title: task.title,
         workspace,

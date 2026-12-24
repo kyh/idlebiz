@@ -50,7 +50,9 @@ elsewhere in this repo wins.
   spend.
 - **Single-player.** The replay sees only this company's bets; no ledger leaves the machine.
 - **IdleBiz is free.** No pricing, license or revenue share.
-- **Runs load IdleBiz's skills and none of the founder's.** No test renders a skill from
+- **Runs load IdleBiz's skills and none of the founder's.** A skill is a folder in
+  `apps/cli/resources/skills` and nothing else: no code names one, and main lays them out at each
+  boot the way both runners want. The `adding-know-how` skill says how to turn a find into one. No test renders a skill from
   `server/tool-specs.ts`, so a change to a tool or rule a skill cites changes it in the same commit.
 - **Character sheets and busts** are curated files at `apps/desktop/public/characters`, cut by
   `@repo/domain/character-frame` and picked by `@repo/domain/character-seed`: changing either
@@ -78,8 +80,13 @@ elsewhere in this repo wins.
 - **The policy is data, retuned by replay.** Steering goes in the policy, never into prompts as
   advice; briefs carry the ledger as facts.
 - **Prose a run reads lives in `server/prompts/`.** The store and scheduler author no text.
-- **The library is the company's memory**: `founder.md`, `brand.md` and `plan.md` open every task; the rest is
-  shared research. Plain files runs write, not a tool, and main reads only plain files there.
+- **A session is a task's; memory is what was written down.** A new task starts fresh and only an
+  unfinished one resumes, since a session carried on for good costs more each run, summarizes its
+  instructions away and hides what an employee knows from everyone, the founder included.
+- **The library is the company's memory, an employee's folder their own**: `founder.md`, `brand.md`,
+  `plan.md` and `lessons.md` open every task, with the employee's `MEMORY.md`; the rest is listed.
+  Plain files runs write, not a tool, and main reads only plain files there.
+- **Every closed bet leaves a lesson**: the lead writes what it taught before opening the next.
 - **Whop sits beside Stripe, never instead of it**: it hosts files and lessons and lets buyers in
   while the Mac sleeps, so nothing sold there needs an unlock page or a founder to deliver it. An
   app's own unlock stays Stripe's. It lists nothing in a marketplace, so it brings no buyers.
@@ -147,7 +154,7 @@ elsewhere in this repo wins.
 - **`process.env` is read only in an `env.ts`**, one per runtime (`node/no-process-env`), so what a
   process takes from its environment is a list to review. `inheritedEnv` is that environment whole:
   the callers that spawn a child still filter it.
-- **Aliases are `#/` subpath imports**, never tsconfig `paths`: one map Node, tsc, Turbopack and
+- **Aliases are `#/` subpath imports**, never tsconfig `paths`: one map Node, tsrs, Turbopack and
   Vite all read.
 - **No prose comments**: a comment is a directive, a one-line `// WARNING:` or TSDoc on an export;
   reasons live here, in `docs/` or in the commit.
@@ -374,7 +381,8 @@ apps/web/       landing page (Next.js on Vercel)
 packages/       domain (shared vocabulary), contract (page API), agent-driver (ACP runtime),
                 sandbox (Seatbelt), px-kit (pixel UI kit)
 scripts/        e2e (end-to-end tests of what a player sees)
-.agents/skills/ practices-* (the upstream practice behind each convention)
+.agents/skills/ practices-* (the upstream practice behind each convention), adding-know-how (new
+                skills for the employees)
 ```
 
 `apps/cli/src/server/` groups main by concern: `store/`, `agents/`, `prompts/`, `tools/`,
