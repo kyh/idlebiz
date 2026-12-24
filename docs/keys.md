@@ -3,8 +3,9 @@
 Paths are short, as in [AGENTS.md](../AGENTS.md), which holds the decisions.
 
 **The vault.** IdleBiz's keys are its own: main reads each where it uses it (`getSecret` in
-`server/vault/vault.ts`) and exports none into any env, so no employee `WHOP_API_KEY`. A key is named only by its constant in `server/vault/names.ts`, or by a set_env
-value's `ENV/` name, so a misspelt name fails typecheck rather than reading as no key.
+`server/vault/vault.ts`) and exports none into any env, so no employee ever holds one. A key is
+named only by its constant in `server/vault/names.ts`, or by a set_env value's `ENV/` name, so a
+misspelt name fails typecheck rather than reading as no key.
 
 - The installed app keeps each key as a generic-password item in the login keychain: service
   "IdleBiz", account the key's name (`apps/desktop/src/shell/vault.ts`), so the founder finds them in

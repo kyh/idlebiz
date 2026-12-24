@@ -29,6 +29,8 @@ const APPROVE_VERCEL = {
   details: { redirect_url: VERCEL_PAGE },
 };
 
+const SLOW_CLI_MS = 10_000;
+
 const founder = () => {
   const moves: Connecting[] = [];
   const opened: string[] = [];
@@ -51,7 +53,7 @@ const founder = () => {
         const { kind } = connections.status().connecting;
         assert.ok(kind === "idle" || kind === "failed");
       },
-      { timeout: 10_000 },
+      { timeout: SLOW_CLI_MS },
     );
 
   return { connected, connections, moves, opened, settled };
@@ -150,7 +152,9 @@ describe("connecting an account", () => {
 
     connections.connect("vercel");
     assert.throws(() => connections.connect("neon"), /finish or cancel it first/u);
-    await waitFor(() => assert.equal(connections.status().connecting.kind, "approval"));
+    await waitFor(() => assert.equal(connections.status().connecting.kind, "approval"), {
+      timeout: SLOW_CLI_MS,
+    });
     connections.cancel();
     await settled();
 

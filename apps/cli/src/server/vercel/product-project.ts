@@ -12,10 +12,11 @@ type ProductRef = Pick<Product, "id">;
 const resourceOf = ({ id }: ProductRef) => `site-${id}`;
 
 /** The token of the product's own Vercel project, which reaches no other; null while it has none. */
-export const vercelTokenOf = (productId: string) => getSecret(vercelTokenName(productId));
+export const vercelTokenOf = (productId: string): string | null =>
+  getSecret(vercelTokenName(productId));
 
 /** Every product's Vercel token, for what asks Vercel about none of them, such as a domain's price. */
-export const anyVercelToken = () =>
+export const anyVercelToken = (): string | null =>
   store.listProducts().flatMap(({ id }) => vercelTokenOf(id) ?? [])[0] ?? null;
 
 type Without = Exclude<Provisioned, { kind: "made" }>;

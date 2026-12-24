@@ -78,7 +78,7 @@ export const connectionView = (
 };
 
 /** What the founder has to do now to go on with connecting an account, or null while nothing waits on them. */
-export const waitingOnFounder = ({ connecting }: Connections) =>
+export const waitingOnFounder = ({ connecting }: Connections): string | null =>
   connecting.kind === "approval"
     ? `waiting for you to approve ${APPROVERS[connecting.at]} in your browser`
     : null;

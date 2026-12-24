@@ -79,14 +79,20 @@ const renewAgain = async (product: Product, spent: string) => {
   }
 };
 
-const renewing = new Map<string, Promise<void>>();
+const renewing = new Set<string>();
+let renewals: Promise<void> = Promise.resolve();
 
 const renewInBackground = (product: Product, spent: string) => {
   if (renewing.has(product.id)) {
     return;
   }
 
-  const renewal = async () => {
+  renewing.add(product.id);
+  const before = renewals;
+
+  renewals = (async () => {
+    await before;
+
     try {
       await renewAgain(product, spent);
     } catch (error) {
@@ -94,22 +100,19 @@ const renewInBackground = (product: Product, spent: string) => {
     } finally {
       renewing.delete(product.id);
     }
-  };
-
-  renewing.set(product.id, renewal());
+  })();
 };
 
 /** When every token renewal under way has ended: none saves a token after that. */
-export const tokenRenewalsEnded = async () => {
-  await Promise.all(renewing.values());
-};
+export const tokenRenewalsEnded = () => renewals;
 
 /**
  * Report each product's latest production deploy that failed, once, to the room and the feed. A
  * token Vercel turns away here is renewed, since every other read of the product goes quiet with
- * it, one renewal at a time and without the watch waiting on Stripe's CLI. A renewal that fails is tried again at the next watch. One that works is not repeated more
- * than twice (the token Stripe holds, then a new one) until Vercel takes one, so a project closed
- * to every token is not sent new ones for good.
+ * it. The watch does not wait for that, and products take turns, so what the founder asks of
+ * Stripe's CLI waits behind one call at most. A renewal that fails is tried again at the next
+ * watch. One that works is not repeated more than twice (the token Stripe holds, then a new one)
+ * until Vercel takes one, so a project closed to every token is not sent new ones for good.
  */
 export const watchDeploys = async () => {
   if (store.getCompany() === null) {
