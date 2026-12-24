@@ -16,7 +16,13 @@ import { RUN_COST_ESTIMATE_USD, allocate, isClosed } from "@repo/domain/bets";
 import type { Allocation, Bet } from "@repo/domain/bets";
 import { errorMessage, unreachable } from "@repo/domain/errors";
 import { verbOf } from "./tool-specs.ts";
-import { autonomousBrief, eventBrief, routineBrief, runPreamble } from "./prompts/briefs.ts";
+import {
+  autonomousBrief,
+  eventBrief,
+  lessonsBrief,
+  routineBrief,
+  runPreamble,
+} from "./prompts/briefs.ts";
 import { wakeForEvents } from "./company/events.ts";
 import { libraryPreamble } from "./prompts/library.ts";
 import { libraryBrief } from "./company/library.ts";
@@ -136,8 +142,8 @@ const lastProposalIdle = (leaderId: string, now: number) => {
   );
 };
 
-const closedSinceAsked = (leaderId: string) => {
-  const since = store.lastProposalDone(leaderId)?.briefedAt ?? 0;
+const closedSinceProposal = () => {
+  const since = store.lastProposalFiledAt() ?? 0;
 
   return store.listBets().filter((bet) => isClosed(bet) && bet.state.closedAt > since);
 };
@@ -509,7 +515,6 @@ class Scheduler {
 
       const assignment: Assignment = {
         charge: allocation.charge,
-        closed: closedSinceAsked(emp.id),
         kind: "propose",
         newProduct: allocation.newProduct,
         product,
@@ -764,12 +769,19 @@ class Scheduler {
       memoryPreamble(employeeMemoryDir(emp.id), memoryBrief(emp.id)),
     ].join("\n\n");
 
+    const lessons = task.origin === "propose" ? lessonsBrief(closedSinceProposal()) : null;
+
+    const description = [runPreamble(product, company, known), lessons, task.description]
+      .filter((part) => part !== null)
+      .join("\n\n")
+      .trim();
+
     return this.runners.runTask(
       emp,
       company,
       {
         answers: task.answers,
-        description: `${runPreamble(product, company, known)}\n\n${task.description ?? ""}`.trim(),
+        description,
         id: task.id,
         title: task.title,
         workspace,

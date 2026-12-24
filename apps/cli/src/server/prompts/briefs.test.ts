@@ -5,6 +5,7 @@ import {
   approvalAnswer,
   autonomousBrief,
   continuationBrief,
+  lessonsBrief,
   roomTranscript,
 } from "./briefs.ts";
 import { RUN_COST_ESTIMATE_USD } from "@repo/domain/bets";
@@ -79,7 +80,6 @@ const briefFor = (
   autonomousBrief({
     assignment: {
       charge: false,
-      closed: [],
       kind: "propose",
       newProduct: true,
       product: products[0] ?? null,
@@ -180,10 +180,9 @@ const proposal = (
   co: Company = company,
   focus: Product = product,
   charge = false,
-  closed: readonly Bet[] = [],
 ) =>
   autonomousBrief({
-    assignment: { charge, closed, kind: "propose", newProduct, product: focus, widen },
+    assignment: { charge, kind: "propose", newProduct, product: focus, widen },
     bets: [],
     company: co,
     employee,
@@ -233,30 +232,30 @@ describe("the brief that asks for the next bet", () => {
   });
 
   it("has the lead write what each bet closed since taught, before opening another", () => {
-    const text = proposal(false, true, company, product, false, [
-      {
-        budgetUsd: 5,
-        claim: { landingPath: "/b/launch", metric: "users" },
-        createdAt: 0,
-        hypothesis: "a post brings visitors",
-        id: "launch",
-        productId: "app",
-        readAt: null,
-        reading: null,
-        spentUsd: 1,
-        state: { closedAt: 1, kind: "killed", moved: 3, reason: "the window closed short" },
-        target: 50,
-        title: "Launch",
-        windowHours: 24,
-      },
-    ]);
+    const closed = Array.from({ length: 9 }, (_, n): Bet => ({
+      budgetUsd: 5,
+      claim: { landingPath: "/b/launch", metric: "users" },
+      createdAt: 0,
+      hypothesis: `post ${n} brings visitors`,
+      id: `launch-${n}`,
+      productId: "app",
+      readAt: null,
+      reading: null,
+      spentUsd: 1,
+      state: { closedAt: n + 1, kind: "killed", moved: 3, reason: "the window closed short" },
+      target: 50,
+      title: "Launch",
+      windowHours: 24,
+    }));
+
+    const text = lessonsBrief(closed) ?? "";
 
     assert.match(
       text,
-      /Launch \(launch\)[^\n]*KILLED[^\n]*\n {2}Believed: a post brings visitors\n[^\n]*lessons\.md/u,
+      /Launch \(launch-0\)[^\n]*KILLED[^\n]*\n {2}Believed: post 0 brings visitors\n[^\n]*lessons\.md/u,
     );
-    assert.ok(text.indexOf("lessons.md") < text.indexOf("Call open_bet"));
-    assert.ok(!proposal(false, true).includes("lessons.md"));
+    assert.ok(closed.every((bet) => text.includes(`Believed: ${bet.hypothesis}\n`)));
+    assert.equal(lessonsBrief([]), null);
   });
 
   it("says why no open bet takes a run, rather than that none has budget left", () => {

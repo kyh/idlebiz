@@ -83,24 +83,26 @@ const scripted = () => {
   const resting = new Set<string>();
   const signedOut = new Set<string>();
   const sandbox = { holds: true };
+  const told = new Map<string, string>();
   let started = 0;
 
   const driver: EmployeeRunner = {
     pickRunner: () => "claude",
     restingRunner: (runner) => (resting.has(runner) ? Date.now() + 60_000 : null),
-    runTask: (emp, _company, _task, _onEvent, runTools, signal) =>
+    runTask: (emp, _company, task, _onEvent, runTools, signal) =>
       // oxlint-disable-next-line promise/avoid-new -- the test resolves it by hand
       new Promise<RunResult>((resolve) => {
         started += 1;
         running.set(emp.id, resolve);
         tools.set(emp.id, runTools);
+        told.set(emp.id, task.description);
         signal.addEventListener("abort", () => resolve(interrupted), { once: true });
       }),
     runsSandboxed: () => sandbox.holds,
     signedIn: (runner) => !signedOut.has(runner),
   };
 
-  return { driver, resting, running, sandbox, signedOut, started: () => started, tools };
+  return { driver, resting, running, sandbox, signedOut, started: () => started, told, tools };
 };
 
 const queue = (employeeId: string, priority: Task["priority"] = "medium") => {
@@ -1050,17 +1052,53 @@ describe("asking the lead for the next bet", () => {
     });
   }
 
-  it("has the lead write down what a closed bet taught, once", async () => {
+  it("has the lead write down what each closed bet taught, one closed while the founder was asked too", async () => {
     mock.timers.enable({ apis: ["Date"], now: Date.now() });
 
     try {
-      const tick = await proposeNothing();
-      const taught = () => proposing()[0]?.description?.includes("lessons.md");
-      const lesson = store.killBet(openBet(5).id, "nobody came", Date.now());
+      found();
+      const { driver, running, told } = scripted();
+      const drain = createScheduler(driver, asleep, unaskedIntegrations);
 
-      tick();
-      assert.equal(taught(), true);
-      assert.ok(proposing()[0]?.description?.includes(`Believed: ${lesson.hypothesis}`));
+      const end = async (result: RunResult) => {
+        running.get("priya")?.(result);
+        await waitFor(() => assert.equal(store.getEmployee("priya")?.status, "idle"));
+        mock.timers.setTime(Date.now() + 16 * MINUTE);
+      };
+
+      const lessons = () => {
+        const text = told.get("priya") ?? "";
+        const [asked] = /BEFORE YOU OPEN THE NEXT BET.*?lessons\.md/su.exec(text) ?? [""];
+
+        return store
+          .listBets()
+          .filter((bet) => asked.includes(`(${bet.id}) on`))
+          .map((bet) => bet.id);
+      };
+
+      const first = store.killBet(openBet(5).id, "nobody came", Date.now());
+      mock.timers.setTime(Date.now() + MINUTE);
+      drain.start();
+      drain.stop();
+      assert.deepEqual(lessons(), [first.id]);
+      const [asked] = proposing();
+      await end({
+        ...done(),
+        outcome: { ask: { question: "Which way?", type: "question" }, kind: "blocked" },
+      });
+
+      const second = store.killBet(openBet(5).id, "nobody came", Date.now());
+      mock.timers.setTime(Date.now() + MINUTE);
+      store.resolveBlockedWithAnswer(asked?.id ?? "", "the first one");
+      drain.start();
+      drain.stop();
+      assert.deepEqual(lessons(), [first.id, second.id]);
+      await end(done());
+
+      drain.start();
+      drain.stop();
+      assert.equal(proposing().length, 1);
+      assert.deepEqual(lessons(), []);
     } finally {
       mock.timers.reset();
     }

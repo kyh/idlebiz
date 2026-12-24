@@ -75,9 +75,10 @@ files are the company's identity and direction: `brand.md` (offer, audience, voi
 (milestones as a `- [ ]` checklist), both the lead's to keep. A third, `founder.md`, is what the
 founder brings (who they can reach, their accounts, what they know), asked at the founding, where
 it may be left blank; a company founded without it gets it from a note titled "Founder". A fourth,
-`lessons.md`, is what each closed bet taught, newest first, the lead's too: a proposal's brief lists
-the bets closed since the lead was last asked for one, each with its hypothesis, and has the lead
-write their lessons before opening the next (`closedSinceAsked` in `server/scheduler.ts`). Every
+`lessons.md`, is what each closed bet taught, newest first, the lead's too: a run
+opening the next bet starts with every bet closed since the last proposal to end done was filed, each
+with its hypothesis, and writes their lessons first (`lessonsBrief` in `server/prompts/briefs.ts`,
+listed as the run starts, so one that closed while the proposal waited on the founder is there). Every
 run's task opens with the library's file list and those four in full, cut at 4 KiB each (`libraryPreamble` in
 `server/prompts/library.ts`), and the standing instructions say how the team uses it. The page's
 Company panel lists the files, shows one, tracks the plan's progress (`planProgress`) and adds the

@@ -154,6 +154,9 @@ export const lastProposalDone = (employeeId: string) => {
   return askedSince ? null : last;
 };
 
+/** When the last proposal to end done was filed, or null before one has. */
+export const lastProposalFiledAt = () => current().lastProposal?.briefedAt ?? null;
+
 /** Every ask of a bet's work still waiting on the founder. */
 export const founderWaits = (): FounderWait[] =>
   current().tasks.flatMap(({ betId, completedAt, createdAt, state }) =>
