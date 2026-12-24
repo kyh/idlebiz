@@ -19,17 +19,19 @@ signed-in `claude` or `codex` CLI on PATH. Runs bill that login.
    reach, your accounts, what you know well: the first customers usually come from there); it casts a team, and the lead writes
    `brand.md` and `plan.md` into the library (💼 Company panel), opens bets and starts working.
    Autopilot is on from the start.
-3. **Give it reach.** Founding ends on the Setup window (reopen it from ⚙ Settings), which takes
-   every key at once. Each is optional, and the team asks for a missing one with a card. In
-   order of value:
-   - **Vercel** token: deploys, traffic, domains. Vercel's free Hobby plan is
+3. **Give it reach.** Founding ends on the Setup window (reopen it from ⚙ Settings), which connects
+   every account at once. You sign in to Stripe once, with a live account that has finished setup,
+   then approve each of the next four in your browser; IdleBiz makes their keys itself, on free
+   plans, through [Stripe Projects](https://docs.stripe.com/projects). Each is optional, and the
+   team asks for a missing one with a card. In order of value:
+   - **Vercel**: deploys, traffic, domains. Vercel's free Hobby plan is
      [for non-commercial use only](https://vercel.com/legal/terms), so a company that charges needs
      Pro ($20 a month).
-   - **Stripe** key: payment links and real revenue.
+   - **Stripe**: payment links and real revenue.
    - **Whop** key: guides, packs and courses Whop hosts and hands to each buyer itself.
-   - **Resend** key, sender and inbox: mail as the company; customer mail wakes
+   - **Resend**, then a sender and an inbox: mail as the company; customer mail wakes
      the lead.
-   - **Neon** organization key: a Postgres database per product.
+   - **Neon**: a Postgres database per product.
    - **Printful** token: print-on-demand goods.
 4. **Decide how hands-off.** Deploys, payments and outgoing mail each wait on your Approve until
    you sign off on that rule in advance (Setup window or ⚙ Settings). Turn them on for a company that runs
@@ -45,7 +47,8 @@ the IdleBiz running (`~/.idlebiz/bin/idlebiz` once the app has started, or
 ```sh
 idlebiz found --name Acme --idea "invoicing for freelance designers" \
   --background "ran a design studio; 2k designers follow me on X"
-pbpaste | idlebiz connect vercel        # also stripe, whop, neon, printful, email --from you@acme.com
+idlebiz connect vercel                  # also stripe, neon, email --from you@acme.com
+pbpaste | idlebiz connect whop          # or printful, whose keys you paste
 idlebiz status                          # the company at a glance
 idlebiz watch                           # follow the office until Ctrl-C
 idlebiz inbox                           # what waits on you

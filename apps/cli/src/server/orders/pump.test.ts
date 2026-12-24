@@ -770,7 +770,7 @@ describe("the order pump", () => {
     await pumpOrders(NOW, "read");
     assert.deepEqual(
       orderCards().map((t) => t.title),
-      ["Paid orders wait for a live Stripe key"],
+      ["Paid orders wait for a live Stripe account"],
     );
 
     const [card] = orderCards();
@@ -784,7 +784,7 @@ describe("the order pump", () => {
     await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
     assert.deepEqual(
       orderCards().map((t) => t.title),
-      ["Paid orders wait for a live Stripe key"],
+      ["Paid orders wait for a live Stripe account"],
     );
     assert.deepEqual(
       store.listOrders().map((o) => o.sessionId),

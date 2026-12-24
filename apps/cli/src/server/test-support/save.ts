@@ -7,15 +7,20 @@ import type { RunnerId } from "@repo/domain/runners";
 import { openSave } from "../paths.ts";
 import * as store from "../store/store.ts";
 import type { FoundingHire } from "../store/store.ts";
+import { standInForStripeCli } from "../stripe-projects/cli.ts";
+
+const REFUSES_EVERY_CALL = "process.exitCode = 1";
 
 /**
  * Opens a save root of the calling test file's own for each of its tests, deleted after its last.
  * The folder is made before the first test, not when the file is collected: a file whose every
- * test skips runs no afterAll, and would leave one behind.
+ * test skips runs no afterAll, and would leave one behind. Stripe's CLI refuses every call, so no
+ * test reaches Stripe through it: one that connects an account stands `fakeStripeCli` in.
  */
 export const tempSave = () => {
   const root = path.join(tmpdir(), `idlebiz-test-${randomUUID()}`);
   openSave(root);
+  standInForStripeCli([process.execPath, "-e", REFUSES_EVERY_CALL]);
   before(() => {
     mkdirSync(root);
   });

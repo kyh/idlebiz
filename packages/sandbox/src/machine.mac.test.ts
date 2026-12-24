@@ -22,7 +22,7 @@ import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
 import type { RunnerId } from "@repo/domain/runners";
 import { FolderRefusedError, browserNamespace, sandboxFor } from "./machine.ts";
-import { sandboxedCommand, signInCommand } from "./profile.ts";
+import { sandboxedCommand, signInCommand, withoutKeychainHelper } from "./profile.ts";
 import type { Sandbox } from "./profile.ts";
 import { checkSandbox } from "./check.ts";
 import { watchDenials } from "./denials.ts";
@@ -134,7 +134,7 @@ describe("the profile, on canaries under a stand-in home", { skip: !onMac }, () 
       closedPorts: [],
       env: {},
       home,
-      hostOnly: [at(".idlebiz/vault.json")],
+      hostOnly: [at(".idlebiz/vault.json"), at(".idlebiz/stripe")],
       pathDirs: [],
       save: at(".idlebiz"),
       scratch: [at("tmp")],
@@ -239,6 +239,7 @@ describe("the profile, on canaries under a stand-in home", { skip: !onMac }, () 
     "Library/Application Support/discord/Local Storage/leveldb/x.ldb",
     "Library/Cookies/Cookies.binarycookies",
     ".idlebiz/vault.json",
+    ".idlebiz/stripe/home/.config/stripe/credentials.json",
   ];
 
   for (const runner of ["claude", "codex"] as const) {
@@ -1051,6 +1052,11 @@ describe("the profile, on canaries under a stand-in home", { skip: !onMac }, () 
     const script = ["/usr/bin/osascript", "-e", "return 1"];
     assert.notEqual(exitOf(sandboxedCommand(sandboxed, "codex", script)), 0);
     assert.equal(exitOf(signInCommand(sandboxed, "codex", script)), 0);
+  });
+
+  it("runs a CLI without macOS's Keychain helper, and every other program", () => {
+    assert.notEqual(exitOf(withoutKeychainHelper(["/bin/sh", "-c", "/usr/bin/security help"])), 0);
+    assert.equal(exitOf(withoutKeychainHelper(["/bin/sh", "-c", "/usr/bin/true"])), 0);
   });
 
   it("stops git's Keychain helper for every run", async () => {

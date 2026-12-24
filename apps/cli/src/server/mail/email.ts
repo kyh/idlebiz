@@ -12,6 +12,7 @@ import { appendJsonl, readJsonFile, readJsonlTail, writeJsonFile } from "../lib/
 import { HttpError, fetchOk } from "../lib/http.ts";
 import { report } from "../lib/report.ts";
 import { answering } from "../lib/vendor-call.ts";
+import type { KeyKept } from "../lib/vendor-call.ts";
 import { inboxDir, inboxMailFile, mailDir, rootDir, sentMailFile } from "../paths.ts";
 import { RefusalError } from "../refusal.ts";
 import * as store from "../store/store.ts";
@@ -20,7 +21,6 @@ import { deleteSecret, getSecret, setSecret } from "../vault/vault.ts";
 
 const RESEND_API = "https://api.resend.com";
 const CALL_TIMEOUT_MS = 15_000;
-const RESEND_KEY = /^re_[\w-]{8,200}$/u;
 const MAIL_ID = /^[\w-]{1,100}$/u;
 
 /** How often the company's inbox is read for new mail. */
@@ -51,16 +51,14 @@ export const emailCredential = () => {
 export type EmailCredential = EmailConfig & { key: string };
 
 export const emailStatus = (): EmailStatus => {
-  const credential = emailCredential();
+  const key = getSecret(RESEND_API_KEY);
+  const saved = config();
 
-  return credential
-    ? {
-        from: credential.from,
-        inbox: credential.inbox,
-        last4: credential.key.slice(-4),
-        state: "set",
-      }
-    : { state: "unset" };
+  if (!key) {
+    return { state: "unset" };
+  }
+
+  return saved ? { from: saved.from, inbox: saved.inbox, state: "set" } : { state: "no-sender" };
 };
 
 const resend = async (key: string, route: string, init: RequestInit = {}) => {
@@ -82,32 +80,32 @@ const resendSays = (error: HttpError) => {
 const answeringResend = <T>(what: string, call: () => Promise<T>) =>
   answering("Resend", what, call, resendSays);
 
-/** Keep the founder's Resend key once Resend takes it, with who the company sends as and where it is written to. */
-export const saveEmailSetup = async (setup: z.infer<typeof emailSetupInput>) => {
-  if (!RESEND_KEY.test(setup.key)) {
-    throw new RefusalError(
-      "That isn't a Resend API key: create one with full access at resend.com/api-keys and paste it whole (it starts re_).",
-    );
-  }
+/** Keep the Resend key once Resend takes it for reading mail as well as sending it. */
+export const keepResendKey = async (key: string): Promise<KeyKept> => {
+  const taken = await answeringResend("key check", () => resend(key, "/domains"));
 
-  const taken = await answeringResend("key check", () => resend(setup.key, "/domains"));
+  if (taken.kind === "refused") {
+    return { kind: "refused", reason: `Resend turned the key away: ${taken.reason}.` };
+  }
 
   if (taken.kind !== "ok") {
-    throw new RefusalError(
-      taken.kind === "refused"
-        ? "Resend doesn't take this key for reading mail: create one with Full access, not Sending access, and paste it."
-        : `Nothing was saved, try again: ${taken.reason}.`,
-    );
+    return { kind: "down", reason: `Nothing was saved, connect again: ${taken.reason}.` };
   }
 
-  await setSecret(RESEND_API_KEY, setup.key);
+  await setSecret(RESEND_API_KEY, key);
+
+  return { kind: "kept" };
+};
+
+/** Keep who the company sends as and where it is written to, once its Resend account is connected. */
+export const saveEmailSetup = (setup: z.infer<typeof emailSetupInput>) => {
+  if (getSecret(RESEND_API_KEY) === null) {
+    throw new RefusalError("Connect email first, then say who the company sends as.");
+  }
+
   writeJsonFile(
     configFile(),
-    {
-      from: setup.from,
-      inbox: setup.inbox,
-      since: config()?.since ?? Date.now(),
-    } satisfies EmailConfig,
+    { ...setup, since: config()?.since ?? Date.now() } satisfies EmailConfig,
     { durable: true },
   );
 };

@@ -7,6 +7,21 @@ export const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
 /** A command line: the program, then its arguments. */
 export type Command = readonly [program: string, ...args: string[]];
 
+const NO_KEYCHAIN_HELPER = `(version 1)
+(allow default)
+(deny process-exec (literal "/usr/bin/security"))`;
+
+/**
+ * `argv` with macOS's own `security` refused and nothing else: a CLI that keeps its login in the
+ * founder's Keychain through it, where a claude run could read it back, then keeps it in its HOME.
+ */
+export const withoutKeychainHelper = (argv: Command): Command => [
+  SANDBOX_EXEC,
+  "-p",
+  NO_KEYCHAIN_HELPER,
+  ...argv,
+];
+
 const OPENED_AS_FOUNDER = [
   String.raw`(require-all (regex #"/\.git/") (require-not (regex #"/\.git/((objects|refs|logs|rebase-merge|rebase-apply|sequencer|rr-cache)(/|$)|(index|index\.stash\.[0-9]+|next-index-[0-9]+|HEAD|ORIG_HEAD|FETCH_HEAD|MERGE_HEAD|MERGE_MSG|MERGE_MODE|MERGE_RR|AUTO_MERGE|CHERRY_PICK_HEAD|REVERT_HEAD|REBASE_HEAD|BISECT_[A-Z_]+|COMMIT_EDITMSG|SQUASH_MSG|TAG_EDITMSG|packed-refs(\.new)?|info/refs(_[A-Za-z0-9]+)?|shallow|gc\.pid|gc\.log)(\.lock)?$)")))`,
   String.raw`(regex #"/\.git/objects/info/(http-)?alternates")`,

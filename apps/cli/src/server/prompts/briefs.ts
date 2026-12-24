@@ -79,7 +79,7 @@ const movedBy = (now: number, then: number | null | undefined, money: boolean) =
 
 const revenueLine = (company: Company, since: RunMetrics | null, stripeTestMode: boolean) => {
   if (stripeTestMode) {
-    return '- Revenue: Stripe is in test mode — no Stripe charge counts; request_integration "stripe" for the founder to swap the Stripe key IdleBiz charges with for a live one so revenue can be counted.';
+    return '- Revenue: Stripe is in test mode — no Stripe charge counts; request_integration "stripe" for the founder to connect a live Stripe account so revenue can be counted.';
   }
 
   return company.revenueUsd === null
@@ -491,9 +491,7 @@ const askInWords = (ask: BlockedAsk) => {
     }
 
     case "integration": {
-      return ask.integration === "stripe"
-        ? `a Stripe key: ${ask.reason}`
-        : `a ${INTEGRATION_LABELS[ask.integration]} connection: ${ask.reason}`;
+      return `a ${INTEGRATION_LABELS[ask.integration]} connection: ${ask.reason}`;
     }
 
     default: {
@@ -520,9 +518,7 @@ export const continuationBrief = (task: Task, ask: BlockedAsk, answer: string): 
 });
 
 export const integrationConnectedAnswer = (kind: IntegrationKind) =>
-  kind === "stripe"
-    ? "The founder saved a Stripe key — IdleBiz holds it and charges with it for you. Continue where you left off."
-    : `${INTEGRATION_LABELS[kind]} is now connected — IdleBiz holds its key and uses it for you. Continue where you left off.`;
+  `${INTEGRATION_LABELS[kind]} is now connected — IdleBiz holds its key and uses it for you. Continue where you left off.`;
 
 export const actionAnswer = (reply: ActionReply) => {
   if (reply.kind === "cant") {

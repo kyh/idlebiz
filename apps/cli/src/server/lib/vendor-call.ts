@@ -18,6 +18,12 @@ export type VendorFault =
 
 export type VendorAnswer<T> = { kind: "ok"; value: T } | VendorFault;
 
+/** What became of a key its vendor was asked about: kept, turned away, or not kept as nobody could say. */
+export type KeyKept =
+  | { kind: "kept" }
+  | { kind: "refused"; reason: string }
+  | { kind: "down"; reason: string };
+
 const faultOf = (error: HttpError, reason: string): VendorFault => {
   if (error.refused) {
     return {

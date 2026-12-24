@@ -22,6 +22,8 @@ import {
   answers,
   authQuery,
   companyQuery,
+  connectionsQuery,
+  emailStatusQuery,
   employeesQuery,
   openTasksQuery,
   restingQuery,
@@ -63,18 +65,9 @@ export interface Store {
    * opens on all of them at once, and the office rebuilds around the same answers.
    */
   companyFounded: () => Promise<void>;
-  connectVercel: (input: {
-    productId: string;
-    /** Absent: keep the saved token. */
-    token?: string | undefined;
-    projectId: string;
-    projectName: string;
-    teamId?: string | undefined;
-  }) => Promise<void>;
   createProduct: (name: string, description: string) => Promise<void>;
   /** What happened since the founder last looked; asking is the look. */
   digest: () => Promise<Digest | null>;
-  disconnectVercel: (productId: string) => Promise<void>;
   initStore: () => void;
   /** Ask main again for what the window waits on to open, failing as the first of those reads fails. */
   refresh: () => Promise<void>;
@@ -259,16 +252,6 @@ export const createStore = ({ answers: cache, events, reportFault: report }: Sto
   const setStandingSignOff = (rule: HoldRuleId, on: boolean) =>
     updateCompany(() => api.company.setStandingSignOff({ on, rule }));
 
-  const connectVercel: Store["connectVercel"] = async (input) => {
-    await api.vercel.connect(input);
-    await productsMoved();
-  };
-
-  const disconnectVercel = async (productId: string) => {
-    await api.vercel.disconnect({ productId });
-    await productsMoved();
-  };
-
   const sendFounderChat = (text: string) =>
     withCompany(async () => {
       if (text.trim()) {
@@ -421,6 +404,14 @@ export const createStore = ({ answers: cache, events, reportFault: report }: Sto
         void signedIn();
       }
     });
+    listen("connections", (connections) => {
+      void setAnswer(connectionsQuery.queryKey, connections);
+
+      if (connections.connecting.kind === "idle") {
+        void queryClient.invalidateQueries({ queryKey: stripeKeyQuery.queryKey });
+        void queryClient.invalidateQueries({ queryKey: emailStatusQuery.queryKey });
+      }
+    });
     listen("update", (status) => {
       void setAnswer(updateQuery.queryKey, status);
     });
@@ -432,10 +423,8 @@ export const createStore = ({ answers: cache, events, reportFault: report }: Sto
   return {
     bootShown,
     companyFounded,
-    connectVercel,
     createProduct,
     digest,
-    disconnectVercel,
     initStore,
     refresh,
     resetSpend,
@@ -455,10 +444,8 @@ export const createStore = ({ answers: cache, events, reportFault: report }: Sto
 export const {
   bootShown,
   companyFounded,
-  connectVercel,
   createProduct,
   digest,
-  disconnectVercel,
   initStore,
   refresh,
   resetSpend,

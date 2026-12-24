@@ -121,7 +121,7 @@ export const TOOL_SPECS = {
             : undefined,
       },
     ),
-    doc: "hand the founder something only they can do, in one of two kinds. An **action** is a step only a human can take: post this draft somewhere, sign up for a service, buy a domain, verify an email. `action` names it in a line, `instructions` say exactly where to go, what to do and what to send back, and `draft` is the text to paste, if there is one. Actions are how the team gets anything done that needs a human: when the next step is one, propose it rather than stall. The founder answers Done, with whatever you asked them to send back (a URL, a value, a key of this product's own, never IdleBiz's Stripe, Whop, Vercel or Printful key, which the tools already use and IdleBiz refuses to pass on), or Can't, with why. A **question**, `{\"question\":\"...\"}`, is for a decision only the founder can make: use it sparingly and prefer making reasonable choices yourself. Either way the answer arrives in a later run, so continue with whatever you can still do. Only a run's first ask reaches the founder.",
+    doc: "hand the founder something only they can do, in one of two kinds. An **action** is a step only a human can take: post this draft somewhere, sign up for a service, buy a domain, verify an email. `action` names it in a line, `instructions` say exactly where to go, what to do and what to send back, and `draft` is the text to paste, if there is one. Actions are how the team gets anything done that needs a human: when the next step is one, propose it rather than stall. The founder answers Done, with whatever you asked them to send back (a URL, a value, a key of this product's own, never one of IdleBiz's keys, which the tools already use and IdleBiz refuses to pass on), or Can't, with why. A **question**, `{\"question\":\"...\"}`, is for a decision only the founder can make: use it sparingly and prefer making reasonable choices yourself. Either way the answer arrives in a later run, so continue with whatever you can still do. Only a run's first ask reaches the founder.",
     example: {
       action: "Post the launch thread on r/SideProject",
       draft: "...",
@@ -167,7 +167,7 @@ export const TOOL_SPECS = {
   }),
   request_integration: tool({
     body: z.strictObject({ kind: z.enum(INTEGRATION_KINDS), reason: z.string().trim().min(1) }),
-    doc: 'the business needs a real-world connection: `"vercel"` (hosting, deploys, traffic analytics), `"stripe"` (the Stripe key IdleBiz charges with and counts revenue with), `"printful"` (printing and shipping what sell_print lists), `"email"` (an address of the company, which send_email sends from and read_inbox reads), `"neon"` (the key create_database makes Postgres databases with) or `"whop"` (the key sell_on_whop sells with). The founder gets a card to connect it; this task resumes automatically once they connect, and for `"stripe"` only once the key is live: while it is in test mode it keeps waiting.',
+    doc: 'the business needs a real-world connection: `"vercel"` (hosting, deploys, traffic analytics), `"stripe"` (the Stripe account IdleBiz charges on and counts revenue from), `"printful"` (printing and shipping what sell_print lists), `"email"` (an address of the company, which send_email sends from and read_inbox reads), `"neon"` (the account create_database makes Postgres databases on) or `"whop"` (the key sell_on_whop sells with). The founder gets a card to connect it; this task resumes automatically once they connect, and for `"stripe"` only once it is a live account: while it is in test mode it keeps waiting.',
     example: { kind: "vercel", reason: "..." },
     leadOnly: null,
   }),
@@ -326,7 +326,7 @@ export const TOOL_SPECS = {
   }),
   create_database: tool({
     body: z.strictObject({ product: z.string().min(1).optional() }),
-    doc: 'give your run\'s product (name another with `"product":"<slug>"`) a Postgres database of its own: IdleBiz makes a Neon project with the founder\'s key and sets its pooled connection URL as `DATABASE_URL` on the product\'s Vercel project, server-only, for production and preview. The product must have deployed once. Nobody on the team sees the URL: server code reads `process.env.DATABASE_URL`, so create tables from code that runs on Vercel (a migration in the build command, or on first request), never by hand. One database a product: a second call is refused.',
+    doc: 'give your run\'s product (name another with `"product":"<slug>"`) a Postgres database of its own: IdleBiz makes a Neon project on the founder\'s account and sets its pooled connection URL as `DATABASE_URL` on the product\'s Vercel project, server-only, for production and preview. The product must have deployed once. Nobody on the team sees the URL: server code reads `process.env.DATABASE_URL`, so create tables from code that runs on Vercel (a migration in the build command, or on first request), never by hand. One database a product: a second call is refused.',
     example: {},
     leadOnly: null,
   }),

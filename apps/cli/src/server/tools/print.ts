@@ -24,7 +24,7 @@ import {
   stripeTurnedAway,
 } from "./money.ts";
 import type { StripeGrant } from "./money.ts";
-import { domainsLabel, productHosts, requireVercelToken } from "./vercel.ts";
+import { domainsLabel, productHosts, requireVercel } from "./vercel.ts";
 
 const NO_PRINTFUL_TOKEN =
   "IdleBiz has no Printful token: the founder has a Printful card waiting that takes them to the Setup window to add one. Continue with what you can — this task resumes automatically once the token is saved.";
@@ -69,11 +69,7 @@ const sellingKeys = (
   name: string,
   price: string,
 ): SellingKeys => {
-  const vercel = requireVercelToken(
-    ctx,
-    product.id,
-    `to check where ${product.name} serves its print files`,
-  );
+  const vercel = requireVercel(ctx, `to check where ${product.name} serves its print files`);
 
   const stripe = requireStripeKey(
     ctx,
@@ -97,10 +93,10 @@ const servedFiles = async (
   ctx: RunContext,
   product: Product,
   binding: VercelBinding,
-  token: string,
+  connection: string,
   placements: readonly PrintPlacement[],
 ) => {
-  const hosts = await productHosts(ctx, product, binding, token);
+  const hosts = await productHosts(ctx, product, binding, connection);
   const served: ListedPlacement[] = [];
 
   for (const placement of placements) {

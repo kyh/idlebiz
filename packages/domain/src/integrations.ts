@@ -12,40 +12,16 @@ export type PrintfulTokenStatus =
   | { state: "unset" }
   | { state: "set"; last4: string; store: string };
 
-/** The company's email as the renderer sees it: who it sends as and where customers write, never the key. */
+/** The company's email as the renderer sees it: who it sends as and where customers write; `no-sender` while its account is connected and neither is said. */
 export type EmailStatus =
   | { state: "unset" }
-  | { state: "set"; last4: string; from: string; inbox: string | null };
-
-/** The founder's Neon key as the renderer sees it: its last four, never the key. */
-export type NeonKeyStatus = { state: "unset" } | { state: "set"; last4: string };
+  | { state: "no-sender" }
+  | { state: "set"; from: string; inbox: string | null };
 
 /** The founder's Whop key as the renderer sees it: its last four, the account it sells as and whether that is in Whop's sandbox, never the key. */
 export type WhopKeyStatus =
   | { state: "unset" }
   | { state: "set" | "refused"; last4: string; account: string; sandbox: boolean };
-
-/** The founder's Vercel token as the renderer sees it: its last four, never the token. */
-export type VercelTokenStatus = { state: "unset" } | { state: "set"; last4: string };
-
-/** A Vercel project the founder can bind the company to. */
-export interface VercelProject {
-  id: string;
-  name: string;
-  teamId?: string;
-  /** Its team's name, which tells it from a same-named project elsewhere. */
-  teamName?: string | undefined;
-}
-
-/**
- * What listing a token's Vercel projects found. A token Vercel refuses, or none
- * at all, is told apart from Vercel being out of reach: only the first needs a
- * new token.
- */
-export type VercelListing =
-  | { kind: "loaded"; account: string | undefined; projects: VercelProject[] }
-  | { kind: "refused" }
-  | { kind: "unreachable"; reason: string };
 
 /** The latest production deployment of the bound Vercel project. */
 interface VercelDeployment {

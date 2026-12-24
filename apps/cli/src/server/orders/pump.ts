@@ -355,7 +355,7 @@ const paymentRefusal = (
   if (payment.kind === "refused") {
     return {
       trouble: "Stripe won't let IdleBiz read its payment",
-      why: `Stripe won't let IdleBiz's key read charges (${payment.reason}), which is how it checks the buyer's payment still stands before Printful charges you, so IdleBiz left Printful's ${formatCents(costCents)} draft unconfirmed. Give the key Read on Charges in Stripe's dashboard, or paste one that has it in the Setup window (⚙ Settings), so later orders go out on their own. For this one, check in Stripe that the payment still stands, then confirm the draft in Printful's dashboard, or delete it.`,
+      why: `Stripe won't let IdleBiz's key read charges (${payment.reason}), which is how it checks the buyer's payment still stands before Printful charges you, so IdleBiz left Printful's ${formatCents(costCents)} draft unconfirmed. Give the key Read on Charges in your Stripe Dashboard, under API keys, so later orders go out on their own. For this one, check in Stripe that the payment still stands, then confirm the draft in Printful's dashboard, or delete it.`,
     };
   }
 

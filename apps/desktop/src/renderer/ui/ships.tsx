@@ -17,7 +17,6 @@ import { Failure } from "#/renderer/ui/failure.tsx";
 import { employeeName } from "#/renderer/ui/employee-name.ts";
 import { RichText } from "#/renderer/ui/linkify.tsx";
 import { deploymentOf, productStateOf } from "#/renderer/ui/product-state.ts";
-import type { Overlay } from "#/renderer/ui/overlay.ts";
 import { Modal } from "#/renderer/ui/modal.tsx";
 import type { Employee, Product, ShipLine } from "@repo/domain/domain";
 import { errorMessage } from "@repo/domain/errors";
@@ -91,13 +90,11 @@ const ProductCard = ({
   selected,
   retirable,
   onSelect,
-  onOpen,
 }: {
   product: Product;
   selected: boolean;
   retirable: boolean;
   onSelect: () => void;
-  onOpen: (overlay: Overlay) => void;
 }) => {
   const status = useProductStatus(product.id);
   const state = productStateOf(status);
@@ -138,18 +135,6 @@ const ProductCard = ({
           className="px-chip"
         >
           ▶ Open
-        </button>
-        <button
-          type="button"
-          onClick={() => onOpen({ kind: "vercel", productId: product.id })}
-          className="px-chip"
-          title={
-            product.vercel
-              ? `Deploys to ${product.vercel.projectName}`
-              : "Bind a Vercel project: real deploys, real users"
-          }
-        >
-          {product.vercel ? "▲ Vercel ✓" : "▲ Vercel"}
         </button>
         {retirable ? (
           <ConfirmLink
@@ -228,13 +213,7 @@ const NewProduct = () => {
   );
 };
 
-export const Ships = ({
-  onOpen,
-  onClose,
-}: {
-  onOpen: (overlay: Overlay) => void;
-  onClose: () => void;
-}) => {
+export const Ships = ({ onClose }: { onClose: () => void }) => {
   const company = useCompany();
   const employees = useEmployees();
   const products = useProducts();
@@ -283,7 +262,6 @@ export const Ships = ({
               selected={selected === p.id}
               retirable={products.length > 1}
               onSelect={() => setPicked(selected === p.id ? null : p.id)}
-              onOpen={onOpen}
             />
           ))}
           <NewProduct />

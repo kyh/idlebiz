@@ -11,7 +11,7 @@ import type { FolderRefusal } from "@repo/sandbox/machine";
 import { SANDBOX_EXEC } from "@repo/sandbox/profile";
 import { founderDoorIn } from "../page/founder-door.ts";
 import { pagePorts } from "../page/server.ts";
-import { rootDir } from "../paths.ts";
+import { rootDir, stripeProjectsDir } from "../paths.ts";
 import { RefusalError } from "../refusal.ts";
 import { vaultFile } from "../vault/vault.ts";
 
@@ -39,7 +39,7 @@ export const sandboxOf = async (
       apiSocket,
       clis: RUNNER_IDS.map(runnerBin),
       closedPorts: closedPorts(),
-      hostOnly: [vaultFile(), founderDoorIn(rootDir())],
+      hostOnly: [vaultFile(), stripeProjectsDir(), founderDoorIn(rootDir())],
       label: label === null ? null : `${RUN_LABEL}${label}`,
       save: rootDir(),
       writable,

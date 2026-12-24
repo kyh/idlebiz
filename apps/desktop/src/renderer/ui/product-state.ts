@@ -5,7 +5,7 @@ export const deploymentOf = (status: ProductStatus | undefined) =>
 
 export const productStateOf = (status: ProductStatus | undefined) => {
   if (status?.deploy?.kind === "refused") {
-    return "vercel refused: reconnect";
+    return "vercel refused: see Setup";
   }
 
   const deploy = deploymentOf(status);

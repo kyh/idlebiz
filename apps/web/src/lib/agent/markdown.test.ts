@@ -128,7 +128,7 @@ describe("what the site claims the app does", () => {
     const markdown = renderProsePageMarkdown(privacyPage);
     assert.match(markdown, /Printful[^.]*(?:name|address)/iu);
     assert.match(markdown, /Whop[^.]*buyers' details/u);
-    assert.match(markdown, /Stripe, Whop, Vercel and Printful keys/u);
+    assert.match(markdown, /Whop and Printful keys you enter/u);
   });
 
   it("names where the CLIs keep each run's transcript, since deleting ~/.idlebiz leaves them", () => {

@@ -29,6 +29,9 @@ export const rootDir = () => {
 /** The save: a folder of its own, so founding publishes the whole company with one rename. */
 export const companyDir = () => path.join(rootDir(), "company");
 
+/** What Stripe's CLI keeps for IdleBiz, its sign-in and the keys it hands over among it, which no run reads or writes. */
+export const stripeProjectsDir = () => path.join(rootDir(), "stripe");
+
 /** The cache every run may write, beside the save. */
 export const toolCacheDir = () => path.join(rootDir(), "cache");
 

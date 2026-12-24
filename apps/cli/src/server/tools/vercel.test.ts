@@ -19,6 +19,7 @@ import {
   runAs,
 } from "../test-support/tools.ts";
 import { freshSave } from "../test-support/save.ts";
+import { noteConnected } from "../stripe-projects/connected.ts";
 import * as store from "../store/store.ts";
 import { callTool } from "./index.ts";
 
@@ -30,6 +31,26 @@ const SCRIPT_NOTE =
   "\nWeb Analytics is on and a file here names its script, which is no proof that a page loads it: check that every page of Acme does, or its visits go uncounted.";
 
 const NEW_PROJECT = { projectId: "prj_new", projectName: "acme", teamId: null };
+
+const SIGNED_OUT = {
+  renewVercelToken: () => Promise.resolve({ kind: "signed-out" }),
+  takesVercelToken: () => Promise.resolve(false),
+} satisfies Partial<RunContext>;
+
+const makingProject = (ctx: RunContext) => {
+  const made: string[] = [];
+
+  const making: RunContext = {
+    ...ctx,
+    makeVercelProject: ({ id }) => {
+      made.push(id);
+
+      return Promise.resolve({ binding: NEW_PROJECT, kind: "made", token: "new-token" });
+    },
+  };
+
+  return { ctx: making, made };
+};
 
 describe("deploy", () => {
   it("holds the first call for the founder's sign-off on the product and the project it lands in", async () => {
@@ -56,10 +77,10 @@ describe("deploy", () => {
     );
     assert.deepEqual(deploys, [
       {
+        binding: VERCEL,
         cwd: product.workspaceDir,
-        target: { binding: VERCEL, kind: "bound" },
         token: TOKEN,
-        unshippable: [{ kind: "held", name: "VERCEL_TOKEN", value: TOKEN }],
+        unshippable: [{ kind: "held", name: "VERCEL/acme", value: TOKEN }],
       },
     ]);
     assert.match(await answerText(ctx, "deploy", {}), /Held for the founder's sign-off/u);
@@ -78,29 +99,27 @@ describe("deploy", () => {
     );
   });
 
-  it("puts a product bound to nothing into a project named for it, and binds it there", async () => {
+  it("makes a product with no project one of its own, once signed off, and deploys there", async () => {
     connectVercel(root);
-    const { ctx, asked, deploys } = deployingRun({ ...DEPLOYED, project: NEW_PROJECT });
+    const { asked, deploys, ...run } = deployingRun(DEPLOYED);
+    const { ctx, made } = makingProject(run.ctx);
     const held = await answerText(ctx, "deploy", {});
     assert.ok(held.includes(`sign-off on "${NEW_ACTION}"`));
     assert.deepEqual(asked, [{ command: NEW_ACTION, rule: "deploy", type: "approval" }]);
+    assert.deepEqual(made, []);
     store.grantApproval(ctx.run.taskId, NEW_ACTION);
 
     assert.equal(
       await answerText(ctx, "deploy", {}),
-      `Deployed Acme to production: https://acme-1.vercel.app\nAcme is now bound to the new Vercel project acme.${SCRIPT_NOTE}`,
+      `Deployed Acme to production: https://acme-1.vercel.app\nAcme now has its own Vercel project, acme.${SCRIPT_NOTE}`,
     );
-    assert.deepEqual(
-      deploys.map((d) => d.target),
-      [{ kind: "new", name: "acme" }],
-    );
-    assert.deepEqual(store.getProduct("acme")?.vercel, NEW_PROJECT);
+    assert.deepEqual(made, ["acme"]);
+    assert.partialDeepStrictEqual(deploys, [{ binding: NEW_PROJECT, token: "new-token" }]);
   });
 
   for (const [visitors, said] of [
     [{ kind: "script-found" }, /no proof that a page loads it/u],
     [{ kind: "no-script" }, /no file here names Vercel's analytics script/u],
-    [{ kind: "next-deploy" }, /Deploy Acme once more/u],
     [{ kind: "off", reason: "Not authorized" }, /for acme-site \(Not authorized\)[^\n]*ask_boss/u],
   ] as const) {
     it(`says what a live deploy knows of its visitors: ${visitors.kind}`, async () => {
@@ -114,56 +133,35 @@ describe("deploy", () => {
     });
   }
 
-  it("binds a new project its failed deploy made, so the next deploy lands there too", async () => {
+  it("says which project a failed first deploy made, since the next lands there", async () => {
     connectVercel(root);
     const reason = 'Vercel\'s build failed: Command "npm run build" exited with 1.';
-    const { ctx } = deployingRun({ kind: "failed", project: NEW_PROJECT, reason });
+    const { ctx } = makingProject(deployingRun({ kind: "failed", reason }).ctx);
     store.grantApproval(ctx.run.taskId, NEW_ACTION);
 
     assert.equal(
       await answerText(ctx, "deploy", {}),
-      `The deploy of Acme failed: ${reason}\nAcme is now bound to the new Vercel project acme.`,
+      `The deploy of Acme failed: ${reason}\nAcme now has its own Vercel project, acme.`,
     );
-    assert.deepEqual(store.getProduct("acme")?.vercel, NEW_PROJECT);
   });
 
-  it("leaves a binding the founder made while the deploy ran", async () => {
+  it("deploys nothing when no project could be made, in Stripe's words", async () => {
     connectVercel(root);
-    const run = deployingRun(DEPLOYED);
-
-    const ctx: RunContext = {
-      ...run.ctx,
-      deploy: () => {
-        store.setProductVercel("acme", VERCEL);
-
-        return Promise.resolve({ ...DEPLOYED, project: NEW_PROJECT });
-      },
-    };
-
+    const { ctx, deploys } = deployingRun(DEPLOYED);
     store.grantApproval(ctx.run.taskId, NEW_ACTION);
 
     assert.equal(
-      await answerText(ctx, "deploy", {}),
-      `Deployed Acme to production: https://acme-1.vercel.app${SCRIPT_NOTE}`,
+      await answerText(
+        {
+          ...ctx,
+          makeVercelProject: () => Promise.resolve({ kind: "failed", reason: "Vercel is down" }),
+        },
+        "deploy",
+        {},
+      ),
+      "Nothing was deployed: Acme got no Vercel project (Vercel is down).",
     );
-    assert.deepEqual(store.getProduct("acme")?.vercel, VERCEL);
-  });
-
-  it("asks the founder to bind a product whose name another Vercel project holds", async () => {
-    connectVercel(root);
-    const { ctx, asked } = deployingRun({ kind: "name-taken", name: "acme" });
-    store.grantApproval(ctx.run.taskId, NEW_ACTION);
-
-    assert.match(await answerText(ctx, "deploy", {}), /Vercel already has a project named "acme"/u);
-    assert.deepEqual(asked, [
-      {
-        integration: "vercel",
-        productId: "acme",
-        reason: 'to bind Acme to its Vercel project: one named "acme" already exists',
-        type: "integration",
-      },
-    ]);
-    assert.equal(store.getProduct("acme")?.vercel, null);
+    assert.deepEqual(deploys, []);
   });
 
   it("deploys only its run's own product, the folder a signed run has to itself", async () => {
@@ -203,13 +201,7 @@ describe("deploy", () => {
     const { ctx, asked, deploys } = deployingRun(DEPLOYED);
     const product = store.setProductVercel("acme", VERCEL);
     const key = "sk-proj-acme-runtime";
-    writeFileSync(
-      path.join(root, "vault.json"),
-      JSON.stringify({
-        [`ENV/${product.id}/${VERCEL.projectId}/OPENAI_API_KEY`]: key,
-        VERCEL_TOKEN: TOKEN,
-      }),
-    );
+    connectVercel(root, { [`ENV/${product.id}/${VERCEL.projectId}/OPENAI_API_KEY`]: key });
     writeFileSync(path.join(product.workspaceDir, "ai.js"), `const key = "${key}";`);
 
     assert.equal(
@@ -223,10 +215,7 @@ describe("deploy", () => {
   it("refuses a folder holding a key IdleBiz itself uses, before the founder is asked", async () => {
     const { ctx, asked, deploys } = deployingRun(DEPLOYED);
     const product = store.setProductVercel("acme", VERCEL);
-    writeFileSync(
-      path.join(root, "vault.json"),
-      JSON.stringify({ STRIPE_SECRET_KEY: "sk_live_founders_own", VERCEL_TOKEN: TOKEN }),
-    );
+    connectVercel(root, { STRIPE_SECRET_KEY: "sk_live_founders_own" });
     writeFileSync(path.join(product.workspaceDir, "pay.js"), 'const key = "sk_live_founders_own";');
 
     const answer = await answerText(ctx, "deploy", {});
@@ -241,44 +230,56 @@ describe("deploy", () => {
     const { ctx, asked, deploys } = deployingRun(DEPLOYED);
     assert.match(await answerText(ctx, "deploy", {}), /Vercel is not connected/u);
     assert.deepEqual(asked, [
-      { integration: "vercel", productId: "acme", reason: "to deploy Acme", type: "integration" },
+      { integration: "vercel", reason: "to deploy Acme", type: "integration" },
     ]);
     assert.deepEqual(deploys, []);
   });
-  it("asks for Vercel anew, and spends no sign-off, while Vercel turns the saved token away", async () => {
+
+  it("deploys with another token once Vercel turns the saved one away", async () => {
+    connectVercel(root);
+    const { ctx, asked, deploys } = deployingRun(DEPLOYED);
+    store.setProductVercel("acme", VERCEL);
+    store.grantApproval(ctx.run.taskId, BOUND_ACTION);
+    const spent: (string | null)[] = [];
+
+    const renewing: RunContext = {
+      ...ctx,
+      renewVercelToken: (_product, token) => {
+        spent.push(token);
+
+        return Promise.resolve({ kind: "renewed", token: "another-token" });
+      },
+      takesVercelToken: () => Promise.resolve(false),
+    };
+
+    assert.match(await answerText(renewing, "deploy", {}), /Deployed Acme/u);
+    assert.deepEqual(spent, [TOKEN]);
+    assert.deepEqual(
+      deploys.map(({ token }) => token),
+      ["another-token"],
+    );
+    assert.deepEqual(asked, []);
+  });
+
+  it("asks for Vercel anew, and spends no sign-off, once Stripe signed IdleBiz out of it", async () => {
     connectVercel(root);
     const run = deployingRun(DEPLOYED);
     store.setProductVercel("acme", VERCEL);
     store.grantApproval(run.ctx.run.taskId, BOUND_ACTION);
-    const checked: string[] = [];
 
-    const ctx: RunContext = {
-      ...run.ctx,
-      checkVercelToken: (token) => {
-        checked.push(token);
-
-        return Promise.resolve({ kind: "refused" });
-      },
-    };
-
-    assert.match(
-      await answerText(ctx, "deploy", {}),
-      /Vercel turned IdleBiz's token away: the founder has a Vercel card waiting/u,
+    assert.equal(
+      await answerText({ ...run.ctx, ...SIGNED_OUT }, "deploy", {}),
+      "Stripe signed IdleBiz out of the founder's Vercel account. They have a card waiting to connect it again. Continue with what you can — this task resumes automatically once they connect it.",
     );
-    assert.deepEqual(checked, [TOKEN]);
     assert.deepEqual(run.asked, [
       {
         integration: "vercel",
-        productId: "acme",
-        reason: "Vercel turned IdleBiz's token away while deploying Acme",
+        reason: "to connect it again: Stripe signed IdleBiz out while deploying Acme",
         type: "integration",
       },
     ]);
     assert.deepEqual(run.deploys, []);
-    assert.equal(
-      await answerText(run.ctx, "deploy", {}),
-      `Deployed Acme to production: https://acme-1.vercel.app${SCRIPT_NOTE}`,
-    );
+    assert.match(await answerText(run.ctx, "deploy", {}), /Deployed Acme/u);
   });
 
   it("spends no sign-off while Vercel cannot be asked about the token", async (t) => {
@@ -290,7 +291,7 @@ describe("deploy", () => {
 
     const ctx: RunContext = {
       ...run.ctx,
-      checkVercelToken: () => Promise.reject(new TypeError("fetch failed")),
+      takesVercelToken: () => Promise.reject(new TypeError("fetch failed")),
     };
 
     assert.equal(
@@ -313,7 +314,7 @@ const settingRun = (result: EnvResult = SET) => {
 
   const ctx: RunContext = {
     ...run.ctx,
-    checkVercelToken: () => Promise.resolve({ account: "kai", kind: "valid" }),
+    takesVercelToken: () => Promise.resolve(true),
     run: { ...run.ctx.run, productId: "acme" },
     setEnv: (req) => {
       sets.push(req);
@@ -327,10 +328,7 @@ const settingRun = (result: EnvResult = SET) => {
 
 describe("set_env", () => {
   it("refuses to set a key IdleBiz itself uses, naming only the key", async () => {
-    writeFileSync(
-      path.join(root, "vault.json"),
-      JSON.stringify({ STRIPE_SECRET_KEY: "sk_live_founders_own", VERCEL_TOKEN: TOKEN }),
-    );
+    connectVercel(root, { STRIPE_SECRET_KEY: "sk_live_founders_own" });
     const { ctx, sets } = settingRun();
     store.setProductVercel("acme", VERCEL);
 
@@ -413,7 +411,7 @@ describe("set_env", () => {
 
     assert.match(await answerText(deploying, "deploy", {}), /Deployed Acme/u);
     assert.deepEqual(deploys[0]?.unshippable, [
-      { kind: "held", name: "VERCEL_TOKEN", value: TOKEN },
+      { kind: "held", name: "VERCEL/acme", value: TOKEN },
     ]);
   });
 
@@ -475,7 +473,7 @@ describe("set_env", () => {
     });
   }
 
-  it("sets the variable on the run's product's project with the founder's token, unsigned, and says when it takes effect", async () => {
+  it("sets the variable on the run's product's project with the product's token, unsigned, and says when it takes effect", async () => {
     connectVercel(root);
     const { ctx, asked, sets } = settingRun();
     store.setProductVercel("acme", VERCEL);
@@ -522,7 +520,7 @@ describe("set_env", () => {
     await answerText(deploying, "deploy", {});
     assert.deepEqual(deploys[0]?.unshippable, [
       { ...OPENAI, kind: "env", product: "acme" },
-      { kind: "held", name: "VERCEL_TOKEN", value: TOKEN },
+      { kind: "held", name: "VERCEL/acme", value: TOKEN },
     ]);
 
     const saved = readdirSync(root, { recursive: true, withFileTypes: true }).filter(
@@ -623,7 +621,6 @@ describe("set_env", () => {
     assert.deepEqual(asked, [
       {
         integration: "vercel",
-        productId: "acme",
         reason: "to set OPENAI_API_KEY on Acme",
         type: "integration",
       },
@@ -631,28 +628,14 @@ describe("set_env", () => {
     assert.deepEqual(sets, []);
   });
 
-  it("asks for Vercel anew while Vercel turns the saved token away", async () => {
+  it("sets nothing once Stripe signed IdleBiz out of Vercel", async () => {
     connectVercel(root);
     const run = settingRun();
     store.setProductVercel("acme", VERCEL);
 
-    const ctx: RunContext = {
-      ...run.ctx,
-      checkVercelToken: () => Promise.resolve({ kind: "refused" }),
-    };
+    await answerText({ ...run.ctx, ...SIGNED_OUT }, "set_env", OPENAI);
 
-    assert.match(
-      await answerText(ctx, "set_env", OPENAI),
-      /Vercel turned IdleBiz's token away: the founder has a Vercel card waiting/u,
-    );
-    assert.deepEqual(run.asked, [
-      {
-        integration: "vercel",
-        productId: "acme",
-        reason: "Vercel turned IdleBiz's token away while setting OPENAI_API_KEY on Acme",
-        type: "integration",
-      },
-    ]);
+    assert.partialDeepStrictEqual(run.asked, [{ integration: "vercel", type: "integration" }]);
     assert.deepEqual(run.sets, []);
   });
 
@@ -683,7 +666,7 @@ const domainRun = (attached: AttachResult = VERIFIED) => {
 
       return Promise.resolve(attached);
     },
-    checkVercelToken: () => Promise.resolve({ account: "kai", kind: "valid" }),
+    takesVercelToken: () => Promise.resolve(true),
     domainOffer: (scope, domain) => {
       offers.push(`${scope.teamId ?? "own"} ${domain}`);
 
@@ -715,12 +698,24 @@ describe("find_domain", () => {
     assert.ok(answer.includes("No tool buys a domain"));
   });
 
+  it("prices nothing before anything is deployed, which is when Vercel first gives a token", async () => {
+    noteConnected("vercel");
+    const { asked, ctx, offers } = domainRun();
+
+    assert.match(
+      await answerText(ctx, "find_domain", { domains: ["acme.dev"] }),
+      /deploy Acme first/u,
+    );
+    assert.deepEqual(asked, []);
+    assert.deepEqual(offers, []);
+  });
+
   it("leaves a Vercel card while Vercel is not connected", async () => {
     const { asked, ctx, offers } = domainRun();
 
     await answerText(ctx, "find_domain", { domains: ["acme.dev"] });
 
-    assert.partialDeepStrictEqual(asked, [{ integration: "vercel", productId: "acme" }]);
+    assert.partialDeepStrictEqual(asked, [{ integration: "vercel" }]);
     assert.deepEqual(offers, []);
   });
 });
@@ -769,7 +764,7 @@ describe("attach_domain", () => {
 
 const DB_URL = "postgresql://owner:secret@ep-x-pooler.neon.tech/neondb";
 
-const MADE: DatabaseResult = { kind: "created", projectId: "prj-neon", url: DB_URL };
+const MADE: DatabaseResult = { kind: "created", url: DB_URL };
 
 const databaseRun = (made: DatabaseResult = MADE) => {
   const run = settingRun();
@@ -777,8 +772,8 @@ const databaseRun = (made: DatabaseResult = MADE) => {
 
   const ctx: RunContext = {
     ...run.ctx,
-    createDatabase: (_key, name) => {
-      named.push(name);
+    createDatabase: ({ id }) => {
+      named.push(id);
 
       return Promise.resolve(made);
     },
@@ -787,14 +782,13 @@ const databaseRun = (made: DatabaseResult = MADE) => {
   return { ...run, ctx, named };
 };
 
-const connectNeon = () =>
-  writeFileSync(
-    path.join(root, "vault.json"),
-    JSON.stringify({ NEON_API_KEY: "napi_key_0000000000000000", VERCEL_TOKEN: TOKEN }),
-  );
+const connectNeon = () => {
+  connectVercel(root);
+  noteConnected("neon");
+};
 
 describe("create_database", () => {
-  it("leaves a Neon card while IdleBiz has no Neon key", async () => {
+  it("leaves a Neon card while Neon is not connected", async () => {
     connectVercel(root);
 
     const { asked, ctx, named } = databaseRun();
@@ -814,7 +808,7 @@ describe("create_database", () => {
 
     const answer = await answerText(ctx, "create_database", {});
 
-    assert.deepEqual(named, ["idlebiz-acme"]);
+    assert.deepEqual(named, ["acme"]);
     assert.partialDeepStrictEqual(sets, [{ name: "DATABASE_URL", replaces: false, value: DB_URL }]);
     assert.ok(answer.includes("process.env.DATABASE_URL"));
     assert.ok(!answer.includes(DB_URL));

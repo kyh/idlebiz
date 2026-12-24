@@ -3,39 +3,27 @@ import { it } from "node:test";
 import type { StripeKeyStatus } from "@repo/domain/integrations";
 import { connectAskCopy } from "./connect-ask.ts";
 
-const noKey: StripeKeyStatus = { state: "unset" };
 const testKey: StripeKeyStatus = { last4: "4242", livemode: false, state: "set" };
-const liveKey: StripeKeyStatus = { last4: "4242", livemode: true, state: "set" };
 
-it("says a connection resumes the task, and a Stripe ask once a key is saved", () => {
-  assert.deepEqual(connectAskCopy("vercel", testKey), {
-    button: "Connect Vercel",
-    resumes: "Their task resumes automatically once connected.",
-  });
-  assert.deepEqual(connectAskCopy("stripe", noKey), {
-    button: "Add Stripe key",
-    resumes: "Their task resumes automatically once the key is saved.",
-  });
-  assert.deepEqual(connectAskCopy("stripe", liveKey), {
-    button: "Replace Stripe key",
-    resumes: "Their task resumes automatically once a key with what it needs is saved.",
+it("says a connection resumes the task", () => {
+  const resumes = "Their task resumes automatically once connected.";
+
+  assert.deepEqual(connectAskCopy("vercel", testKey), { button: "Connect Vercel", resumes });
+  assert.deepEqual(connectAskCopy("stripe", { state: "unset" }), {
+    button: "Connect Stripe",
+    resumes,
   });
 });
 
-it("asks for a live key while the saved one is a test one, refused or not", () => {
-  const copy = {
-    button: "Replace Stripe key",
-    resumes:
-      "Stripe is in test mode, where no charge counts: their task resumes once a live key replaces the test one.",
-  };
-
-  assert.deepEqual(connectAskCopy("stripe", testKey), copy);
-  assert.deepEqual(connectAskCopy("stripe", { ...testKey, state: "refused" }), copy);
+it("asks for the live account while the key held is a test one, refused or not", () => {
+  for (const state of ["set", "refused"] as const) {
+    assert.match(connectAskCopy("stripe", { ...testKey, state }).resumes, /in test mode/u);
+  }
 });
 
-it("says Stripe turned away a live key it refused", () => {
-  assert.deepEqual(connectAskCopy("stripe", { ...liveKey, state: "refused" }), {
-    button: "Replace Stripe key",
-    resumes: "Stripe turned the saved key away: their task resumes once a key it takes is saved.",
-  });
+it("sends the founder to Stripe over a live key that falls short", () => {
+  const { button, resumes } = connectAskCopy("stripe", { ...testKey, livemode: true });
+
+  assert.equal(button, "Connect Stripe again");
+  assert.match(resumes, /in your Stripe Dashboard, under API keys/u);
 });

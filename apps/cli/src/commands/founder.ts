@@ -3,11 +3,13 @@ import { userInfo } from "node:os";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { text } from "node:stream/consumers";
+import { setTimeout as sleep } from "node:timers/promises";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
 import type { Contract } from "@repo/contract/contract";
 import { RPC_PREFIX } from "@repo/contract/routes";
+import type { Connecting, ConnectedService } from "@repo/domain/connections";
 import type { ActivityEvent } from "@repo/domain/activity";
 import type { BlockedAsk, Company, IntegrationKind, Task } from "@repo/domain/domain";
 import {
@@ -155,33 +157,33 @@ const status = async (io: FounderIo) => {
     return;
   }
 
-  const [tasks, stripe, email, vercel, neon, printful, whop] = await Promise.all([
+  const [tasks, { connected }, email, printful, whop] = await Promise.all([
     api.tasks.list({}),
-    api.stripe.keyStatus(),
+    api.connections.status(),
     api.email.status(),
-    api.vercel.tokenStatus(),
-    api.neon.keyStatus(),
     api.printful.tokenStatus(),
     api.whop.keyStatus(),
   ]);
 
   const held = waitingOn(tasks);
 
-  const keys = { email, neon, printful, stripe, vercel, whop } satisfies Record<
-    IntegrationKind,
-    { state: string }
-  >;
+  const ready = {
+    email: email.state === "set",
+    neon: connected.includes("neon"),
+    printful: printful.state === "set",
+    stripe: connected.includes("stripe"),
+    vercel: connected.includes("vercel"),
+    whop: whop.state === "set",
+  } satisfies Record<IntegrationKind, boolean>;
 
-  const connected = INTEGRATION_KINDS.map(
-    (kind) => `${kind} ${keys[kind].state === "set" ? "✓" : "✗"}`,
-  );
+  const accounts = INTEGRATION_KINDS.map((kind) => `${kind} ${ready[kind] ? "✓" : "✗"}`);
 
   io.out(
     `${company.name} · ${company.businessType} · autopilot ${company.autopilot ? "on" : "off"}`,
   );
   io.out(budgetLine(company));
   io.out(`Work: ${tasks.length === 0 ? "none open" : counts(tasks)}`);
-  io.out(`Keys: ${connected.join("  ")}`);
+  io.out(`Accounts: ${accounts.join("  ")}`);
   io.out(held.length === 0 ? "Nothing waits on you." : `${held.length} wait on you: idlebiz inbox`);
 };
 
@@ -246,7 +248,7 @@ const answer = async (io: FounderIo, taskId: string, reply: string) => {
   io.out(`Answered: ${task.title}`);
 };
 
-const secretOf = async (io: FounderIo, kind: IntegrationKind) => {
+const secretOf = async (io: FounderIo, kind: "printful" | "whop") => {
   const typed = io.terminal ? await io.ask(`Paste the ${kind} key: `, true) : await io.stdin();
   const key = typed.trim();
 
@@ -257,6 +259,71 @@ const secretOf = async (io: FounderIo, kind: IntegrationKind) => {
   return key;
 };
 
+const approvalLine = ({ at, code, url }: Extract<Connecting, { kind: "approval" }>) =>
+  `Approve it at ${at}, in your browser: ${url}${code === null ? "" : `\nIts page must show the code ${code}.`}`;
+
+const CHECK_MS = 1000;
+
+const connectAccount = async (io: FounderIo, api: Api, service: ConnectedService) => {
+  await api.connections.connect({ service });
+  io.out(`Connecting ${service}…`);
+  let shown = "";
+
+  for (;;) {
+    const { connecting } = await api.connections.status();
+
+    switch (connecting.kind) {
+      case "idle": {
+        return;
+      }
+
+      case "failed": {
+        throw new Error(`${service} was not connected: ${connecting.reason}`);
+      }
+
+      case "approval": {
+        const line = approvalLine(connecting);
+
+        if (line !== shown) {
+          shown = line;
+          io.out(line);
+        }
+
+        break;
+      }
+
+      case "finishing":
+      case "preparing": {
+        break;
+      }
+
+      default: {
+        return unreachable(connecting);
+      }
+    }
+
+    await sleep(CHECK_MS);
+  }
+};
+
+const connectEmail = async (
+  io: FounderIo,
+  api: Api,
+  { from, inbox: writtenTo }: { from: string | undefined; inbox: string | undefined },
+) => {
+  if (from === undefined) {
+    throw new Error("email needs --from, the address the company mails as");
+  }
+
+  const { connected } = await api.connections.status();
+
+  if (!connected.includes("email")) {
+    await connectAccount(io, api, "email");
+  }
+
+  await api.email.save({ from, inbox: writtenTo ?? null });
+};
+
 const connect = async (
   io: FounderIo,
   kind: IntegrationKind,
@@ -264,40 +331,26 @@ const connect = async (
 ) => {
   const api = apiOf(io);
 
-  if (kind === "email" && email.from === undefined) {
-    throw new Error("email needs --from, the address the company mails as");
-  }
-
-  const key = await secretOf(io, kind);
-
   switch (kind) {
-    case "stripe": {
-      await api.stripe.saveKey({ key });
-      break;
-    }
-
+    case "neon":
+    case "stripe":
     case "vercel": {
-      await api.vercel.saveCompanyToken({ token: key });
-      break;
-    }
-
-    case "neon": {
-      await api.neon.saveKey({ key });
-      break;
-    }
-
-    case "printful": {
-      await api.printful.saveToken({ token: key });
-      break;
-    }
-
-    case "whop": {
-      await api.whop.saveKey({ key });
+      await connectAccount(io, api, kind);
       break;
     }
 
     case "email": {
-      await api.email.save({ from: email.from ?? "", inbox: email.inbox ?? null, key });
+      await connectEmail(io, api, email);
+      break;
+    }
+
+    case "printful": {
+      await api.printful.saveToken({ token: await secretOf(io, kind) });
+      break;
+    }
+
+    case "whop": {
+      await api.whop.saveKey({ key: await secretOf(io, kind) });
       break;
     }
 
@@ -427,7 +480,11 @@ export const founderCommands = () => ({
       inbox: { description: "email: where customers write, if Resend receives it", type: "string" },
       kind: { description: INTEGRATION_KINDS.join(", "), required: true, type: "positional" },
     },
-    meta: { description: "Hand IdleBiz a key, pasted at the prompt or piped in", name: "connect" },
+    meta: {
+      description:
+        "Connect an account: approve it in your browser, or paste a printful or whop key",
+      name: "connect",
+    },
     run: ({ args }) =>
       connect(PROCESS_IO, z.enum(INTEGRATION_KINDS).parse(args.kind), {
         from: args.from,

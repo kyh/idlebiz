@@ -16,6 +16,7 @@ import {
   TOKEN,
   VERCEL,
   answerText,
+  connectVercel,
   replayingStripe,
   revenueBet,
   runAs,
@@ -84,13 +85,17 @@ const UNLOCK = "https://play.acme.dev/unlock";
 const PAID_PAGE = { amountUsd: 9, name: "Pro plan" };
 const UNLOCK_ACTION = `payment link "Pro plan" at $9.00 on acme then send buyers to ${UNLOCK} and email each buyer how to get it`;
 
-const landingRun = () => {
-  const run = chargingRun(null);
-  writeFileSync(
-    path.join(root, "vault.json"),
-    JSON.stringify({ STRIPE_SECRET_KEY: "sk_live_founder", VERCEL_TOKEN: TOKEN }),
-  );
-  store.setProductVercel("acme", VERCEL);
+const landingRun = (site: "deployed" | "undeployed" | "unconnected" = "deployed") => {
+  const run = chargingRun();
+
+  if (site !== "unconnected") {
+    connectVercel(root, { STRIPE_SECRET_KEY: "sk_live_founder" });
+  }
+
+  if (site !== "undeployed") {
+    store.setProductVercel("acme", VERCEL);
+  }
+
   const hostsAsked: string[] = [];
   const opened: string[] = [];
 
@@ -110,6 +115,7 @@ const landingRun = () => {
 
       return Promise.resolve({ hosts: ["acme-site.vercel.app", "play.acme.dev"], kind: "listed" });
     },
+    takesVercelToken: () => Promise.resolve(true),
   };
 
   return { ...run, ctx, hostsAsked, opened };
@@ -600,14 +606,13 @@ describe("create_payment_link", () => {
         "Stripe won't let IdleBiz's key make payment links: the founder has a Stripe card waiting",
       ),
     );
-    assert.ok(answer.includes("this task resumes automatically once a live key is saved"));
+    assert.ok(answer.includes("this task resumes automatically once they connect Stripe again"));
     assert.deepEqual(asked, ["/v1/payment_links"]);
     assert.deepEqual(run.asked, [
       {
         integration: "stripe",
-        productId: null,
         reason:
-          "Stripe won't let IdleBiz's key make payment links, which charging through one needs (Expired API Key provided: rk_live_*****y123): in the Setup window, paste over it a key whose restricted permissions include Write on Payment Links, Prices and Products, or your secret key",
+          "Stripe won't let IdleBiz's key make payment links, which charging through one needs (Expired API Key provided: rk_live_*****y123): in your Stripe Dashboard, under API keys, give the key IdleBiz uses Write on Payment Links, Prices and Products, then connect Stripe again in the Setup window",
         type: "integration",
       },
     ]);
@@ -675,11 +680,10 @@ describe("create_payment_link", () => {
     const { ctx, asked, stripe } = chargingRun(null);
     const answer = await answerText(ctx, "create_payment_link", LINK);
     assert.ok(answer.includes("a Stripe card waiting that takes them to the Setup window"));
-    assert.ok(answer.includes("this task resumes automatically once a live key is saved"));
+    assert.ok(answer.includes("this task resumes automatically once a live account is connected"));
     assert.deepEqual(asked, [
       {
         integration: "stripe",
-        productId: null,
         reason: 'to sell "Pro plan" at $9.00 through a payment link',
         type: "integration",
       },
@@ -852,8 +856,7 @@ describe("create_payment_link", () => {
   });
 
   it("tells a product with no Vercel project to deploy its landing page first", async () => {
-    const { ctx, hostsAsked, stripe } = landingRun();
-    store.setProductVercel("acme", null);
+    const { ctx, hostsAsked, stripe } = landingRun("undeployed");
     assert.equal(
       await answerText(ctx, "create_payment_link", { ...PAID_PAGE, afterPaymentUrl: UNLOCK }),
       "Acme has no Vercel project yet: deploy the page buyers land on, which makes one, then make the link.",
@@ -863,11 +866,7 @@ describe("create_payment_link", () => {
   });
 
   it("leaves a Vercel card while it cannot check where the product is served", async () => {
-    const { ctx, asked, hostsAsked, stripe } = landingRun();
-    writeFileSync(
-      path.join(root, "vault.json"),
-      JSON.stringify({ STRIPE_SECRET_KEY: "sk_live_founder" }),
-    );
+    const { ctx, asked, hostsAsked, stripe } = landingRun("unconnected");
     assert.match(
       await answerText(ctx, "create_payment_link", { ...PAID_PAGE, afterPaymentUrl: UNLOCK }),
       /Vercel is not connected/u,
@@ -875,7 +874,6 @@ describe("create_payment_link", () => {
     assert.deepEqual(asked, [
       {
         integration: "vercel",
-        productId: "acme",
         reason: "to check where Acme sends buyers who paid",
         type: "integration",
       },
@@ -914,23 +912,23 @@ describe("create_payment_link", () => {
     });
   });
 
-  it("leaves a Vercel card when Vercel turns the token away while checking the landing page", async () => {
+  it("leaves a Vercel card when Stripe signed IdleBiz out while it checked the landing page", async () => {
     const { ctx, asked, stripe } = landingRun();
 
     const refused: RunContext = {
       ...ctx,
-      productionHosts: () => Promise.resolve({ kind: "refused" }),
+      renewVercelToken: () => Promise.resolve({ kind: "signed-out" }),
+      takesVercelToken: () => Promise.resolve(false),
     };
 
     assert.match(
       await answerText(refused, "create_payment_link", { ...PAID_PAGE, afterPaymentUrl: UNLOCK }),
-      /Vercel turned IdleBiz's token away/u,
+      /Stripe signed IdleBiz out/u,
     );
     assert.deepEqual(asked, [
       {
         integration: "vercel",
-        productId: "acme",
-        reason: "Vercel turned IdleBiz's token away while checking Acme's domains",
+        reason: "to connect it again: Stripe signed IdleBiz out while checking Acme's domains",
         type: "integration",
       },
     ]);

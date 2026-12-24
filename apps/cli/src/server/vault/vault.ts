@@ -14,7 +14,7 @@ export const vaultFile = () => path.join(rootDir(), "vault.json");
 
 const KEYCHAIN = 'the login keychain, under "IdleBiz"';
 
-const README = `A development launch's keys (${SECRET_NAMES.join(", ")}), as plain text: the installed IdleBiz keeps them in the macOS Keychain instead. IdleBiz uses them itself for its reads, deploys, payment links, print listings, mail and databases; they are never given to your employees. Enter them in the app's Setup window (⚙ Settings), or paste one here. Each ENV/<product>/<project>/<NAME> is a value your team set on that product's Vercel project, kept so a deploy can refuse a folder that holds it.`;
+const README = `A development launch's keys (${SECRET_NAMES.join(", ")}), as plain text: the installed IdleBiz keeps them in the macOS Keychain instead. IdleBiz uses them itself for its reads, deploys, payment links, print listings and mail; they are never given to your employees. Connect them in the app's Setup window (⚙ Settings), or paste one here. Each VERCEL/<product> is the token of that product's own Vercel project. Each ENV/<product>/<project>/<NAME> is a value your team set on that product's Vercel project, kept so a deploy can refuse a folder that holds it.`;
 
 interface Store {
   read: () => ReadonlyMap<SecretKey, string>;

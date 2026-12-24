@@ -1463,7 +1463,7 @@ const POST: BlockedAsk = {
   type: "action",
 };
 
-const blockedOn = async (ask: BlockedAsk, productId?: string | null) => {
+const blockedOn = async (ask: BlockedAsk) => {
   found();
   const bet = openBet(5);
   const { driver, running } = scripted();
@@ -1473,7 +1473,7 @@ const blockedOn = async (ask: BlockedAsk, productId?: string | null) => {
     assigneeId: "mae",
     betId: bet.id,
     origin: "work",
-    productId: productId === undefined ? bet.productId : productId,
+    productId: bet.productId,
     title: "Launch",
   });
 
@@ -1486,17 +1486,9 @@ const blockedOn = async (ask: BlockedAsk, productId?: string | null) => {
   return { bet, drain, founder: founderActions(drain), running, task };
 };
 
-const bindFor = (productId: string | null): BlockedAsk => ({
-  integration: "vercel",
-  productId,
-  reason: "to bind the product so its users bet can be measured",
-  type: "integration",
-});
-
 describe("an integration the founder connects", () => {
   const KEY: BlockedAsk = {
     integration: "stripe",
-    productId: null,
     reason: "to sell a plan through a payment link",
     type: "integration",
   };
@@ -1513,50 +1505,13 @@ describe("an integration the founder connects", () => {
 
   it("resumes a Stripe ask once a live key is saved, and no other integration's", async () => {
     const { founder, task } = await blockedOn(KEY);
+    writeFileSync(
+      path.join(root, "vault.json"),
+      JSON.stringify({ STRIPE_SECRET_KEY: "sk_live_x" }),
+    );
     founder.resumeIntegrationAsks("printful");
     assert.equal(kindOf(task), "blocked");
     founder.resumeIntegrationAsks("stripe");
-    assert.notEqual(kindOf(task), "blocked");
-  });
-
-  it("resumes a product's Vercel ask only once that product is bound", async () => {
-    const { founder, task } = await blockedOn(bindFor("acme"));
-    const home = task.productId ?? "";
-    assert.equal(home, "acme");
-    const side = store.createProduct({ description: "a side project", name: "Side" }).id;
-    founder.resumeVercelAsks({ kind: "product", productId: side });
-    assert.equal(kindOf(task), "blocked");
-    founder.resumeVercelAsks({ kind: "product", productId: home });
-    assert.notEqual(kindOf(task), "blocked");
-  });
-
-  it("resumes every product's Vercel ask once the first token is saved, whichever product it came through", async () => {
-    const { founder, task } = await blockedOn({
-      integration: "vercel",
-      productId: "acme",
-      reason: "to deploy Acme",
-      type: "integration",
-    });
-
-    store.createProduct({ description: "a side project", name: "Side" });
-    founder.resumeVercelAsks({ kind: "token" });
-    assert.notEqual(kindOf(task), "blocked");
-  });
-
-  it("resumes a Vercel ask about another product once that product is bound, not the run's own", async () => {
-    const { founder, task } = await blockedOn(bindFor("side"));
-    const side = store.createProduct({ description: "a side project", name: "Side" }).id;
-    assert.equal(side, "side");
-    founder.resumeVercelAsks({ kind: "product", productId: task.productId ?? "" });
-    assert.equal(kindOf(task), "blocked");
-    founder.resumeVercelAsks({ kind: "product", productId: side });
-    assert.notEqual(kindOf(task), "blocked");
-  });
-
-  it("resumes a Vercel ask that named no product on any binding", async () => {
-    const { founder, task } = await blockedOn(bindFor(null), null);
-    const side = store.createProduct({ description: "a side project", name: "Side" }).id;
-    founder.resumeVercelAsks({ kind: "product", productId: side });
     assert.notEqual(kindOf(task), "blocked");
   });
 });

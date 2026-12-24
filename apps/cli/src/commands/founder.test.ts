@@ -9,14 +9,17 @@ import { startPageServer } from "../server/page/server.ts";
 import type { PageServer } from "../server/page/server.ts";
 import * as store from "../server/store/store.ts";
 import { foundAcme, freshSave, hire } from "../server/test-support/save.ts";
+import { fakeStripeCli, unheardConnections } from "../server/test-support/stripe-cli.ts";
 import { founderVerbs } from "./founder.ts";
 import type { FounderIo } from "./founder.ts";
 
 const root = freshSave();
+const cli = fakeStripeCli();
 const enqueued: string[] = [];
 
 const rpc = new RPCHandler(
   createPageRouter({
+    connections: unheardConnections(),
     founder: founderActions({
       announce: (task) => {
         enqueued.push(task.id);
@@ -180,8 +183,26 @@ describe("the founder's commands", () => {
   it("asks for a key rather than send an empty one", async () => {
     const { io } = founderAt(null, "  \n");
     await assert.rejects(
-      founderVerbs.connect(io, "neon", { from: undefined, inbox: undefined }),
-      /no neon key/u,
+      founderVerbs.connect(io, "whop", { from: undefined, inbox: undefined }),
+      /no whop key/u,
     );
+  });
+
+  it("connects an account through Stripe, saying where to approve it and the code its page shows", async () => {
+    cli.refuse("init", {
+      code: "BROWSER_AUTH_REQUIRED",
+      details: {
+        browser_url: "https://dashboard.stripe.com/sign-in",
+        verification_code: "calm-blue-sky",
+      },
+    });
+    const { io, lines } = founderAt(null);
+
+    await founderVerbs.connect(io, "vercel", { from: undefined, inbox: undefined });
+
+    assert.ok(lines.includes("Connected vercel."));
+
+    await founderVerbs.status(io);
+    assert.ok(lines.some((line) => line.startsWith("Accounts:") && line.includes("vercel ✓")));
   });
 });

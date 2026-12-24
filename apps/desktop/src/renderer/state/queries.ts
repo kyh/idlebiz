@@ -60,9 +60,10 @@ const roomQuery = orpc.team.messages.queryOptions({ input: { limit: FEED_LINES }
 export const stripeKeyQuery = orpc.stripe.keyStatus.queryOptions();
 export const printfulTokenQuery = orpc.printful.tokenStatus.queryOptions();
 export const emailStatusQuery = orpc.email.status.queryOptions();
-export const neonKeyQuery = orpc.neon.keyStatus.queryOptions();
 export const whopKeyQuery = orpc.whop.keyStatus.queryOptions();
-export const vercelTokenQuery = orpc.vercel.tokenStatus.queryOptions();
+
+/** The founder's accounts and how connecting one goes, which main's `connections` event moves. */
+export const connectionsQuery = orpc.connections.status.queryOptions();
 
 /** IdleBiz's own update status, which main's `update` event moves (Settings' Updates row). */
 export const updateQuery = orpc.app.update.queryOptions();

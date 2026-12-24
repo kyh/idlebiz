@@ -11,7 +11,7 @@ export const refuseHeldKey = (text: string) => {
 
   if (held !== null) {
     throw new RefusalError(
-      `Nothing was sent: that holds IdleBiz's own ${held}, which never leaves IdleBiz, and your team reads what you send. IdleBiz already uses it for them; a key goes in where IdleBiz asks for it (the Setup window, a product's Vercel button).`,
+      `Nothing was sent: that holds IdleBiz's own ${held}, which never leaves IdleBiz, and your team reads what you send. IdleBiz already uses it for them.`,
     );
   }
 

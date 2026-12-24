@@ -39,30 +39,30 @@ describe("a development launch's vault.json", () => {
   it("keeps the other keys and the notes when one is set or deleted", async () => {
     writeFileSync(vaultFile(), '{"STRIPE_SECRET_KEY":"1","_readme":"mine"}');
 
-    await setSecret("VERCEL_TOKEN", "2");
+    await setSecret("VERCEL/acme", "2");
     assert.equal(getSecret("STRIPE_SECRET_KEY"), "1");
-    assert.equal(getSecret("VERCEL_TOKEN"), "2");
+    assert.equal(getSecret("VERCEL/acme"), "2");
 
-    await deleteSecret("VERCEL_TOKEN");
+    await deleteSecret("VERCEL/acme");
     assert.equal(getSecret("STRIPE_SECRET_KEY"), "1");
-    assert.equal(getSecret("VERCEL_TOKEN"), null);
+    assert.equal(getSecret("VERCEL/acme"), null);
     assert.ok(readFileSync(vaultFile(), "utf-8").includes('"_readme": "mine"'));
   });
 
   it("uses a key pasted into it at once", () => {
-    writeFileSync(vaultFile(), '{"VERCEL_TOKEN":"pasted"}');
-    assert.equal(getSecret("VERCEL_TOKEN"), "pasted");
+    writeFileSync(vaultFile(), '{"VERCEL/acme":"pasted"}');
+    assert.equal(getSecret("VERCEL/acme"), "pasted");
   });
 
   it("forgets a key set blank", async () => {
-    await setSecret("VERCEL_TOKEN", "2");
-    await setSecret("VERCEL_TOKEN", "");
-    assert.equal(getSecret("VERCEL_TOKEN"), null);
-    assert.equal(hasSecret("VERCEL_TOKEN"), false);
+    await setSecret("VERCEL/acme", "2");
+    await setSecret("VERCEL/acme", "");
+    assert.equal(getSecret("VERCEL/acme"), null);
+    assert.equal(hasSecret("VERCEL/acme"), false);
   });
 
   it("reads only a name IdleBiz holds or set_env kept", () => {
-    writeFileSync(vaultFile(), '{"VERCEL_TOKEN":"1","ENV/acme/site/DATABASE_URL":"postgres://x"}');
+    writeFileSync(vaultFile(), '{"VERCEL/acme":"1","ENV/acme/site/DATABASE_URL":"postgres://x"}');
     // @ts-expect-error -- a misspelt name reads as no key, so it must not compile
     assert.equal(getSecret("VERCEL_TOKN"), null);
     assert.deepEqual(secretsUnder("ENV/acme/"), new Map([["site/DATABASE_URL", "postgres://x"]]));
@@ -70,12 +70,12 @@ describe("a development launch's vault.json", () => {
 
   it("keeps every key out of this process's env, and so every run's", async () => {
     stubEnv("PRINTFUL_TOKEN", "from the shell");
-    const before = inheritedEnv().VERCEL_TOKEN;
+    const before = inheritedEnv().STRIPE_SECRET_KEY;
 
-    await setSecret("VERCEL_TOKEN", "saved");
+    await setSecret("STRIPE_SECRET_KEY", "saved");
     await deleteSecret("PRINTFUL_TOKEN");
 
-    assert.equal(inheritedEnv().VERCEL_TOKEN, before);
+    assert.equal(inheritedEnv().STRIPE_SECRET_KEY, before);
     assert.equal(inheritedEnv().PRINTFUL_TOKEN, "from the shell");
   });
 
@@ -93,7 +93,7 @@ describe("a development launch's vault.json", () => {
     });
 
     it("refuses a change over it, as a sentence", async () => {
-      await assert.rejects(setSecret("VERCEL_TOKEN", "2"), RefusalError);
+      await assert.rejects(setSecret("VERCEL/acme", "2"), RefusalError);
       await assert.rejects(deleteSecret("STRIPE_SECRET_KEY"), /it will not be overwritten/u);
       assert.equal(readFileSync(vaultFile(), "utf-8"), broken);
     });
@@ -102,43 +102,43 @@ describe("a development launch's vault.json", () => {
 
 describe("a packaged launch's Keychain", () => {
   it("reads the keys the shell read at hello, and none of a dev file", () => {
-    writeFileSync(vaultFile(), '{"VERCEL_TOKEN":"from the file"}');
+    writeFileSync(vaultFile(), '{"VERCEL/acme":"from the file"}');
     keychainVault({ keys: { STRIPE_SECRET_KEY: "sk_live_founder1234" } });
 
     assert.equal(getSecret("STRIPE_SECRET_KEY"), "sk_live_founder1234");
-    assert.equal(getSecret("VERCEL_TOKEN"), null);
+    assert.equal(getSecret("VERCEL/acme"), null);
   });
 
   it("asks the shell to keep each change, and holds it once kept", async () => {
-    const { calls } = keychainVault({ keys: { VERCEL_TOKEN: "old_token_0000" } });
+    const { calls } = keychainVault({ keys: { "VERCEL/acme": "old_token_0000" } });
 
     await setSecret("STRIPE_SECRET_KEY", "sk_live_founder1234");
-    await setSecret("VERCEL_TOKEN", "");
+    await setSecret("VERCEL/acme", "");
 
     assert.deepEqual(calls, [
       ["STRIPE_SECRET_KEY", "sk_live_founder1234"],
-      ["VERCEL_TOKEN", null],
+      ["VERCEL/acme", null],
     ]);
     assert.equal(getSecret("STRIPE_SECRET_KEY"), "sk_live_founder1234");
-    assert.equal(getSecret("VERCEL_TOKEN"), null);
+    assert.equal(getSecret("VERCEL/acme"), null);
     assert.equal(existsSync(vaultFile()), true);
     assert.ok(!readFileSync(vaultFile(), "utf-8").includes("sk_live_founder1234"));
   });
 
   it("keeps what it held when the Keychain refuses a change, saying why", async () => {
     keychainVault({
-      keys: { VERCEL_TOKEN: "old_token_0000" },
+      keys: { "VERCEL/acme": "old_token_0000" },
       refusing: "User interaction is not allowed.",
     });
 
-    const setting = setSecret("VERCEL_TOKEN", "new_token_0000");
+    const setting = setSecret("VERCEL/acme", "new_token_0000");
 
     await assert.rejects(setting, RefusalError);
     await assert.rejects(
       setting,
-      /IdleBiz could not keep VERCEL_TOKEN: User interaction is not allowed\./u,
+      /IdleBiz could not keep VERCEL\/acme: User interaction is not allowed\./u,
     );
-    assert.equal(getSecret("VERCEL_TOKEN"), "old_token_0000");
+    assert.equal(getSecret("VERCEL/acme"), "old_token_0000");
   });
 
   it("names a key it would not give, which still counts as held until replaced", async () => {
@@ -166,7 +166,7 @@ describe("a packaged launch's Keychain", () => {
 
   it("forgets every key on a reset, a refused one too", async () => {
     const { calls } = keychainVault({
-      keys: { "ENV/acme/site/DATABASE_URL": "postgres://x", VERCEL_TOKEN: "old_token_0000" },
+      keys: { "ENV/acme/site/DATABASE_URL": "postgres://x", "VERCEL/acme": "old_token_0000" },
       refused: ["STRIPE_SECRET_KEY"],
     });
 
@@ -175,7 +175,7 @@ describe("a packaged launch's Keychain", () => {
     assert.deepEqual(calls.map(([name]) => name).toSorted(), [
       "ENV/acme/site/DATABASE_URL",
       "STRIPE_SECRET_KEY",
-      "VERCEL_TOKEN",
+      "VERCEL/acme",
     ]);
     assert.equal(hasSecret("STRIPE_SECRET_KEY"), false);
     assert.equal(heldKeyIn("old_token_0000"), null);

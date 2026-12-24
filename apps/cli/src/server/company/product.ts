@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { host } from "../host.ts";
-import { VERCEL_TOKEN } from "../vault/names.ts";
-import { getSecret } from "../vault/vault.ts";
 import * as store from "../store/store.ts";
+import { vercelTokenOf } from "../vercel/product-project.ts";
 import { latestDeployment } from "../vercel/projects.ts";
 import { judgeAgentPath, judgeOpening } from "./workspace-open.ts";
 import type { Opening } from "./workspace-open.ts";
@@ -49,10 +48,10 @@ export const openWorkspacePath = async (rel: string) => {
   await openTarget(opening);
 };
 
-const deployOf = async (binding: VercelBinding): Promise<DeployRead> => {
-  const token = getSecret(VERCEL_TOKEN);
+const deployOf = async (productId: string, binding: VercelBinding): Promise<DeployRead> => {
+  const token = vercelTokenOf(productId);
 
-  return token ? await latestDeployment(binding, token) : { kind: "none" };
+  return token === null ? { kind: "none" } : await latestDeployment(binding, token);
 };
 
 /** Where a product really is: its entry, and the latest deploy when it is bound to one. */
@@ -60,7 +59,7 @@ export const productStatus = async (productId: string): Promise<ProductStatus> =
   const { vercel } = store.requireProduct(productId);
 
   return {
-    deploy: vercel ? await deployOf(vercel) : null,
+    deploy: vercel ? await deployOf(productId, vercel) : null,
     entry: productEntry(productId),
   };
 };

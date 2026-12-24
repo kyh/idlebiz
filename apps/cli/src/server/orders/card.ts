@@ -35,7 +35,7 @@ export const REFUND = "If it can't ship, refund the buyer in Stripe.";
 const PUMP_CARD_TITLES = {
   missed: "Paid orders may have been missed",
   "no-email": "Buyers wait for the company's email",
-  "no-live-key": "Paid orders wait for a live Stripe key",
+  "no-live-key": "Paid orders wait for a live Stripe account",
   "no-printful-token": "Paid orders wait for a Printful token",
   "unreadable-checkouts": "Paid orders can't be read from Stripe",
 } satisfies Record<Extract<OrderCardSubject, { kind: "pump" }>["reason"], string>;
@@ -114,7 +114,7 @@ export const settleOrderCard = (taskId: string, reply: ActionReply) => {
 
   if (holdsStripeKey(said)) {
     throw new RefusalError(
-      "Nothing was sent: that holds a Stripe key, and what you type here goes to the team room. A key goes in the Setup window (⚙ Settings); press Done here with no key once it is saved.",
+      "Nothing was sent: that holds a Stripe key, and what you type here goes to the team room. IdleBiz takes its keys from the Setup window (⚙ Settings); press Done here with no key.",
     );
   }
 

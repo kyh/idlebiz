@@ -85,7 +85,7 @@ describe("what the founder would lose to an OS crash", () => {
         ),
       ),
     );
-    await setSecret("VERCEL_TOKEN", "vercel-token");
+    await setSecret("VERCEL/acme", "vercel-token");
     await savePrintfulToken("pf_founder_token_0000000000abcd");
 
     assert.equal(flushedBefore("vault.json"), true);

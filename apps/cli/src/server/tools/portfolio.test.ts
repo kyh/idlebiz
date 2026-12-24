@@ -96,7 +96,7 @@ describe("portfolio tools", () => {
 
     assert.equal(
       await measure(money.id),
-      'No source reads revenue yet — request_integration "stripe" for the founder to add the Stripe key IdleBiz charges with in the Setup window, or "whop" to sell there. Then measure_bet again.',
+      'No source reads revenue yet — request_integration "stripe" for the founder to connect Stripe in the Setup window, or "whop" to sell there. Then measure_bet again.',
     );
     assert.match(await measure(visits.id), /No source reads users of/u);
     assert.deepEqual(
@@ -106,10 +106,10 @@ describe("portfolio tools", () => {
 
     writeFileSync(
       path.join(root, "vault.json"),
-      '{"STRIPE_SECRET_KEY":"sk_live_1","VERCEL_TOKEN":"token"}',
+      '{"STRIPE_SECRET_KEY":"sk_live_1","VERCEL/acme":"token"}',
     );
     assert.match(await measure(money.id), /is measuring/u);
-    assert.match(await measure(visits.id), /bind Vercel/u);
+    assert.match(await measure(visits.id), /deploy it, which gives it/u);
     store.setProductVercel(visits.productId, {
       projectId: "prj",
       projectName: "App",

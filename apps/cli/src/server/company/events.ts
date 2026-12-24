@@ -7,13 +7,13 @@ import {
   woken,
 } from "@repo/domain/company-events";
 import type { CompanyEvent } from "@repo/domain/company-events";
+import type { Product } from "@repo/domain/domain";
 import { postToRoom } from "./room.ts";
 import { readJsonFile, writeJsonFile } from "../lib/fs.ts";
 import { report } from "../lib/report.ts";
 import { eventFeedFile } from "../paths.ts";
 import * as store from "../store/store.ts";
-import { VERCEL_TOKEN } from "../vault/names.ts";
-import { getSecret } from "../vault/vault.ts";
+import { renewVercelToken, vercelTokenOf } from "../vercel/product-project.ts";
 import { latestDeployment } from "../vercel/projects.ts";
 
 const FAILED_DEPLOY_STATES = new Set(["ERROR", "CANCELED"]);
@@ -57,21 +57,43 @@ export const wakeForEvents = (now: number, file: (events: readonly CompanyEvent[
 /** How many events wait on the team: the page shows it beside the plan. */
 export const waitingEvents = () => feed().pending.length;
 
-/** Report each product's latest production deploy that failed, once, to the room and the feed. */
-export const watchDeploys = async () => {
-  const token = getSecret(VERCEL_TOKEN);
+const renewedOver = new Set<string>();
 
-  if (token === null || store.getCompany() === null) {
+const renewOnce = async (product: Product, spent: string) => {
+  if (renewedOver.has(spent)) {
+    return;
+  }
+
+  renewedOver.add(spent);
+  const answer = await renewVercelToken(product, spent);
+
+  if (answer.kind === "failed") {
+    report(`Vercel token of ${product.id}`, new Error(answer.reason));
+  }
+};
+
+/**
+ * Report each product's latest production deploy that failed, once, to the room and the feed. A
+ * token Vercel turns away here is renewed, since every other read of the product goes quiet with it.
+ */
+export const watchDeploys = async () => {
+  if (store.getCompany() === null) {
     return;
   }
 
   for (const product of store.listProducts()) {
-    if (product.vercel === null) {
+    const token = vercelTokenOf(product.id);
+
+    if (product.vercel === null || token === null) {
       continue;
     }
 
     try {
       const read = await latestDeployment(product.vercel, token);
+
+      if (read.kind === "refused") {
+        await renewOnce(product, token);
+      }
 
       if (read.kind !== "deployed" || !FAILED_DEPLOY_STATES.has(read.deployment.state)) {
         continue;

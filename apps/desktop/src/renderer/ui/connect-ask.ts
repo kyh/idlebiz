@@ -8,29 +8,26 @@ export interface ConnectAskCopy {
   resumes: string;
 }
 
+const RESUMES = "Their task resumes automatically once connected.";
+
 const stripeAskCopy = (stripeKey: StripeKeyStatus): ConnectAskCopy => {
   if (stripeKey.state === "unset") {
-    return {
-      button: "Add Stripe key",
-      resumes: "Their task resumes automatically once the key is saved.",
-    };
+    return { button: "Connect Stripe", resumes: RESUMES };
   }
 
-  if (!stripeKey.livemode) {
-    return {
-      button: "Replace Stripe key",
-      resumes:
-        "Stripe is in test mode, where no charge counts: their task resumes once a live key replaces the test one.",
-    };
-  }
+  const button = "Connect Stripe again";
 
-  return {
-    button: "Replace Stripe key",
-    resumes:
-      stripeKey.state === "refused"
-        ? "Stripe turned the saved key away: their task resumes once a key it takes is saved."
-        : "Their task resumes automatically once a key with what it needs is saved.",
-  };
+  return stripeKey.livemode
+    ? {
+        button,
+        resumes:
+          "Their task resumes once the key can do what they need: give it that in your Stripe Dashboard, under API keys, then connect again.",
+      }
+    : {
+        button,
+        resumes:
+          "Stripe is in test mode, where no charge counts: their task resumes once you connect your live account.",
+      };
 };
 
 export const connectAskCopy = (
@@ -48,6 +45,6 @@ export const connectAskCopy = (
       }
     : {
         button: `Connect ${INTEGRATION_LABELS[integration]}`,
-        resumes: "Their task resumes automatically once connected.",
+        resumes: RESUMES,
       };
 };

@@ -131,14 +131,14 @@ export const nameProduct = (productId: string, named: ProductDraft) => {
 };
 
 /** One project per product: two on one would each count its visitors, and each deploy replace the other's site. */
-export const setProductVercel = (productId: string, vercel: VercelBinding | null) => {
-  const holder =
-    vercel &&
-    current().products.find((p) => p.id !== productId && p.vercel?.projectId === vercel.projectId);
+export const setProductVercel = (productId: string, vercel: VercelBinding) => {
+  const holder = current().products.find(
+    (p) => p.id !== productId && p.vercel?.projectId === vercel.projectId,
+  );
 
-  if (vercel && holder) {
+  if (holder) {
     throw new RefusalError(
-      `${holder.name} is already bound to the Vercel project ${vercel.projectName}; pick another project, or disconnect ${holder.name} from it first.`,
+      `${holder.name} already deploys to the Vercel project ${vercel.projectName}.`,
     );
   }
 

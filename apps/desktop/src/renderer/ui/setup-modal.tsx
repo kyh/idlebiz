@@ -1,17 +1,19 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { cn } from "cn";
 import {
+  connectionsQuery,
   emailStatusQuery,
-  neonKeyQuery,
   printfulTokenQuery,
   useCompany,
   useStripeKey,
-  vercelTokenQuery,
   whopKeyQuery,
 } from "#/renderer/state/queries.ts";
+import { waitingOnFounder } from "#/renderer/ui/connection.ts";
+import { Connection } from "#/renderer/ui/connection.tsx";
 import { EmailSetup } from "#/renderer/ui/email-setup.tsx";
 import { Modal } from "#/renderer/ui/modal.tsx";
-import { NeonKey, PrintfulToken, StripeKey, VercelToken, WhopKey } from "#/renderer/ui/keys.tsx";
+import { PrintfulToken, StripeKey, WhopKey } from "#/renderer/ui/keys.tsx";
 import { StandingSignOffs } from "#/renderer/ui/settings.tsx";
 import { setupProgress } from "#/renderer/ui/setup-progress.ts";
 
@@ -41,59 +43,64 @@ const Step = ({
 export const SetupModal = ({ onClose }: { onClose: () => void }) => {
   const company = useCompany();
   const stripeKey = useStripeKey();
-  const vercel = useQuery(vercelTokenQuery).data;
+  const connections = useQuery(connectionsQuery).data;
+  const connected = connections?.connected ?? [];
+  const waiting = connections === undefined ? null : waitingOnFounder(connections);
   const email = useQuery(emailStatusQuery).data;
-  const neon = useQuery(neonKeyQuery).data;
   const printful = useQuery(printfulTokenQuery).data;
   const whop = useQuery(whopKeyQuery).data;
 
   const progress = setupProgress({
     email: email?.state === "set",
-    neon: neon?.state === "set",
-    stripe: stripeKey.state === "set" && stripeKey.livemode,
-    vercel: vercel?.state === "set",
+    neon: connected.includes("neon"),
+    stripe: stripeKey.state !== "unset" && stripeKey.state !== "refused" && stripeKey.livemode,
+    vercel: connected.includes("vercel"),
   });
 
   return (
     <Modal
       title="Setup"
-      subtitle={`${progress.done} of ${progress.total} connected · ${progress.verdict}`}
+      subtitle={`${progress.done} of ${progress.total} connected · ${waiting ?? progress.verdict}`}
       width="2xl"
       onClose={onClose}
     >
       <div className="space-y-3">
         <div className="text-sm leading-snug text-fg">
-          Your team can ship, sell, write to customers and keep data only with these. Each key stays
-          on this Mac and no employee ever holds it. Skip any now: the team asks with a card when it
-          needs one.
+          Connect the accounts your team needs. Each opens a page in your browser to approve; no
+          account yet, and one is made for you there, on its free plan. IdleBiz keeps the keys on
+          this Mac, and no employee sees one. Skip any now: the team asks when it needs one.
         </div>
-        <Step
-          done={progress.steps.vercel}
-          title="Vercel · hosting"
-          why="Deploys each product to a public URL, counts its visitors and points domains at it. Vercel's free Hobby plan is for non-commercial use only, so a company that charges needs its Pro plan ($20 a month). Make a token at vercel.com/account/tokens."
-        >
-          <VercelToken />
-        </Step>
+        <div className="text-sm leading-snug text-fg">
+          <b>Before you start:</b> you need a live Stripe account that has finished setup, since the
+          first four all connect through Stripe.
+        </div>
         <Step
           done={progress.steps.stripe}
           title="Stripe · revenue"
-          why="Payment links the team makes, and the real revenue that judges its bets. A live key; a restricted one needs Write on Payment Links and Read on Charges and Checkout Sessions, Write on Shipping Rates to sell prints, and Write on Subscriptions and Customer portal with Read on Invoices to sell subscriptions."
+          why="Payment links the team makes, and the real revenue that judges its bets."
         >
           <StripeKey />
         </Step>
         <Step
+          done={progress.steps.vercel}
+          title="Vercel · hosting"
+          why="Deploys each product to a public URL, counts its visitors and points domains at it. It starts on Vercel's free Hobby plan, which is for non-commercial use only: once you charge customers you need Pro ($20 a month), which you upgrade to at Vercel."
+        >
+          <Connection service="vercel" />
+        </Step>
+        <Step
           done={progress.steps.email}
-          title="Email · Resend"
-          why="An address the company mails customers from and reads replies at, which wake the lead. Each buyer is also mailed the way back to what they paid for, so connect it before you sell. Verify your domain and turn on receiving at resend.com/domains, then make a Full access key at resend.com/api-keys."
+          title="Resend · email"
+          why="An address the company mails customers from and reads replies at, which wake the lead. Each buyer is also mailed the way back to what they paid for, so connect it before you sell."
         >
           <EmailSetup />
         </Step>
         <Step
           done={progress.steps.neon}
-          title="Databases · Neon"
-          why="A Postgres database for each product that keeps users or data. Make an organization API key in the Neon Console under Organization settings."
+          title="Neon · databases"
+          why="A Postgres database for each product that keeps users or data."
         >
-          <NeonKey />
+          <Connection service="neon" />
         </Step>
         <Step
           done={printful?.state === "set"}
@@ -111,7 +118,11 @@ export const SetupModal = ({ onClose }: { onClose: () => void }) => {
         </Step>
         {company ? <StandingSignOffs company={company} /> : null}
         <div className="flex justify-end">
-          <button type="button" onClick={onClose} className="px-btn-accent px-btn">
+          <button
+            type="button"
+            onClick={onClose}
+            className={cn("px-btn", progress.done === progress.total && "px-btn-accent")}
+          >
             {progress.done === progress.total ? "Start the company" : "Done for now"}
           </button>
         </div>

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { HttpError } from "../lib/http.ts";
 import type { VercelBinding } from "@repo/domain/domain";
 import { errorMessage } from "@repo/domain/errors";
-import type { DeployRead, VercelProject } from "@repo/domain/integrations";
+import type { DeployRead } from "@repo/domain/integrations";
 import { vercelGetJson } from "./api.ts";
 import type { VercelScope } from "./api.ts";
 
@@ -22,27 +22,9 @@ const getUnlessRefused = async (
   }
 };
 
-const UserSchema = z.object({
-  user: z.object({ name: z.string().nullish(), username: z.string().optional() }),
-});
-
-type TokenCheck = { kind: "refused" } | { kind: "valid"; account: string | undefined };
-
 /** Whether Vercel takes `token`; throws when Vercel cannot be asked. */
-export const validateToken = async (token: string): Promise<TokenCheck> => {
-  const answer = await getUnlessRefused("/v2/user", { teamId: null, token });
-
-  if (answer === null) {
-    return { kind: "refused" };
-  }
-
-  const parsed = UserSchema.safeParse(answer);
-
-  return {
-    account: parsed.success ? (parsed.data.user.name ?? parsed.data.user.username) : undefined,
-    kind: "valid",
-  };
-};
+export const takesToken = async (token: string) =>
+  (await getUnlessRefused("/v2/user", { teamId: null, token })) !== null;
 
 const DomainsSchema = z.object({
   domains: z.array(z.object({ name: z.string(), verified: z.boolean() })).default([]),
@@ -80,62 +62,6 @@ export const productionHosts = async (
   } catch (error) {
     return { kind: "unreachable", reason: errorMessage(error) };
   }
-};
-
-const ProjectsSchema = z.object({
-  projects: z.array(z.object({ id: z.string(), name: z.string() })).default([]),
-});
-
-const TeamsSchema = z.object({
-  teams: z
-    .array(z.object({ id: z.string(), name: z.string().nullish(), slug: z.string().optional() }))
-    .default([]),
-});
-
-/**
- * Projects across the personal account and every team the token can see. A
- * token scoped to some of them is refused the rest, which lists fewer projects;
- * any other failure throws, so one team being down never shortens the list.
- */
-export const listProjects = async (token: string): Promise<VercelProject[]> => {
-  const out: VercelProject[] = [];
-
-  const personal = ProjectsSchema.safeParse(
-    await getUnlessRefused("/v9/projects", { teamId: null, token }, { limit: "100" }),
-  );
-
-  if (personal.success) {
-    out.push(...personal.data.projects.map((p) => ({ id: p.id, name: p.name })));
-  }
-
-  const teams = TeamsSchema.safeParse(
-    await getUnlessRefused("/v2/teams", { teamId: null, token }, { limit: "20" }),
-  );
-
-  if (teams.success) {
-    const perTeam = await Promise.all(
-      teams.data.teams.map(async (team) => {
-        const projs = ProjectsSchema.safeParse(
-          await getUnlessRefused("/v9/projects", { teamId: team.id, token }, { limit: "100" }),
-        );
-
-        if (!projs.success) {
-          return [];
-        }
-
-        return projs.data.projects.map((p) => ({
-          id: p.id,
-          name: p.name,
-          teamId: team.id,
-          teamName: team.name ?? team.slug,
-        }));
-      }),
-    );
-
-    out.push(...perTeam.flat());
-  }
-
-  return [...new Map(out.map((p) => [p.id, p])).values()];
 };
 
 const VisitsCountSchema = z.object({

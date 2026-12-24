@@ -15,13 +15,25 @@ import { unaskedIntegrations } from "../test-support/integrations.ts";
 import type { ToolName } from "../tool-specs.ts";
 import type { Integrations } from "../tools/define.ts";
 import { foundAcme, freshSave, hire } from "../test-support/save.ts";
+import { noteConnected } from "../stripe-projects/connected.ts";
 import { founderActions } from "./founder-actions.ts";
 
 const root = freshSave();
 
 const keep = (file: string, value: JsonRecord) => {
-  writeFileSync(path.join(root, file), JSON.stringify(value));
+  const at = path.join(root, file);
+  mkdirSync(path.dirname(at), { recursive: true });
+  writeFileSync(at, JSON.stringify(value));
 };
+
+const ACME_SITE = { projectId: "prj_acme", projectName: "acme-site", teamId: null };
+
+const holdAccounts = (accounts: { neon?: number; vercel: number }) => {
+  keep("stripe/connected.json", accounts);
+  keep("vault.json", { "VERCEL/acme": "vercel_0000000000" });
+};
+
+const CONNECTION = { first: 1, second: 2 } as const;
 
 interface Going {
   title: string;
@@ -114,9 +126,6 @@ const asking = async (kind: IntegrationKind) => {
 const waiting = () =>
   store.listOpenTasks().flatMap((t) => (t.state.kind === "blocked" ? [t.title] : []));
 
-const bindAcme = (projectId: string) =>
-  store.setProductVercel("acme", { projectId, projectName: "acme-site", teamId: null });
-
 const holdWhop = (key: string) => {
   keep("vault.json", { WHOP_API_KEY: key });
   keep("whop-account.json", { id: "biz_acme", title: "Acme" });
@@ -124,8 +133,8 @@ const holdWhop = (key: string) => {
 
 const CONNECTIONS = [
   {
-    connect: () => keep("vault.json", { NEON_API_KEY: "napi_key_0000000000000000" }),
-    how: "a key",
+    connect: () => noteConnected("neon"),
+    how: "an account",
     kind: "neon",
   },
   {
@@ -150,20 +159,12 @@ const CONNECTIONS = [
     kind: "email",
   },
   {
-    connect: () => keep("vault.json", { VERCEL_TOKEN: "vercel_0000000000" }),
-    how: "a token",
+    connect: () => noteConnected("vercel"),
+    how: "an account",
     kind: "vercel",
   },
   { connect: () => holdWhop("whop_key_00000000000000"), how: "a key", kind: "whop" },
 ] as const;
-
-const answerConnected = (main: Office, kind: IntegrationKind) => {
-  if (kind === "vercel") {
-    main.founder.resumeVercelAsks({ kind: "token" });
-  } else {
-    main.founder.resumeIntegrationAsks(kind);
-  }
-};
 
 describe("an integration connected while the run that asked for it goes on", () => {
   for (const { connect, how, kind } of CONNECTIONS) {
@@ -171,7 +172,7 @@ describe("an integration connected while the run that asked for it goes on", () 
       foundAcme([hire("Priya")]);
       const { main } = await asking(kind);
       connect();
-      answerConnected(main, kind);
+      main.founder.resumeIntegrationAsks(kind);
       await endOnAsk(main);
       main.founder.answerWaiting();
 
@@ -207,11 +208,13 @@ describe("an integration connected while the run that asked for it goes on", () 
     });
   }
 
-  it("resumes an ask to replace a key once another is saved", async () => {
+  it("resumes an ask to connect an account again once it is", async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1000 });
     foundAcme([hire("Priya")]);
-    keep("vault.json", { NEON_API_KEY: "napi_key_0000000000000000" });
+    noteConnected("neon");
     const { main } = await asking("neon");
-    keep("vault.json", { NEON_API_KEY: "napi_key_1111111111111111" });
+    t.mock.timers.tick(1);
+    noteConnected("neon");
     main.founder.resumeIntegrationAsks("neon");
     await endOnAsk(main);
     main.founder.answerWaiting();
@@ -229,23 +232,6 @@ describe("an integration connected while the run that asked for it goes on", () 
 
     assert.deepEqual(waiting(), ["Give Acme accounts"]);
   });
-
-  it("resumes a Vercel ask on its own product's binding, and on no other's", async () => {
-    foundAcme([hire("Priya")]);
-    const side = store.createProduct({ description: "a side project", name: "Side" }).id;
-    keep("vault.json", { VERCEL_TOKEN: "vercel_0000000000" });
-    const { main } = await asking("vercel");
-    store.setProductVercel(side, { projectId: "prj_side", projectName: "side", teamId: null });
-    await endOnAsk(main);
-    main.founder.answerWaiting();
-
-    assert.deepEqual(waiting(), ["Give Acme accounts"]);
-
-    bindAcme("prj_acme");
-    main.founder.answerWaiting();
-
-    assert.deepEqual(waiting(), []);
-  });
 });
 
 interface TurnedAway {
@@ -256,33 +242,32 @@ interface TurnedAway {
   refusing: (meanwhile: () => void) => Partial<Integrations>;
 }
 
-const VERCEL_TOKEN = "vercel_0000000000";
-
 const TURNED_AWAY: TurnedAway[] = [
   {
     body: {},
-    hold: (which) => keep("vault.json", { NEON_API_KEY: `napi_key_${which}`, VERCEL_TOKEN }),
+    hold: (which) => holdAccounts({ neon: CONNECTION[which], vercel: 1 }),
     kind: "neon",
     refusing: (meanwhile) => ({
-      checkVercelToken: () => Promise.resolve({ account: "kai", kind: "valid" }),
       createDatabase: () => {
         meanwhile();
 
-        return Promise.resolve({ kind: "refused" });
+        return Promise.resolve({ kind: "signed-out" });
       },
+      takesVercelToken: () => Promise.resolve(true),
     }),
     tool: "create_database",
   },
   {
     body: {},
-    hold: (which) => keep("vault.json", { VERCEL_TOKEN: `vercel_token_${which}` }),
+    hold: (which) => holdAccounts({ vercel: CONNECTION[which] }),
     kind: "vercel",
     refusing: (meanwhile) => ({
-      checkVercelToken: () => {
+      renewVercelToken: () => {
         meanwhile();
 
-        return Promise.resolve({ kind: "refused" });
+        return Promise.resolve({ kind: "signed-out" });
       },
+      takesVercelToken: () => Promise.resolve(false),
     }),
     tool: "deploy",
   },
@@ -341,7 +326,7 @@ const TURNED_AWAY: TurnedAway[] = [
 
 const turnedAway = async ({ body, hold, refusing, tool }: TurnedAway, meanwhile: () => void) => {
   foundAcme([hire("Priya")]);
-  bindAcme("prj_acme");
+  store.setProductVercel("acme", ACME_SITE);
   hold("first");
   const main = office({ ...unaskedIntegrations, ...refusing(meanwhile) });
   running(main);

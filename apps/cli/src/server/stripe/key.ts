@@ -1,14 +1,11 @@
 import { unreachable } from "@repo/domain/errors";
-import type { VendorFault } from "../lib/vendor-call.ts";
+import type { KeyKept } from "../lib/vendor-call.ts";
 import { STRIPE_SECRET_KEY } from "../vault/names.ts";
 import { deleteSecret, getSecret, setSecret } from "../vault/vault.ts";
-import { answeringStripe, isTestKey, stripeGet } from "./api.ts";
+import { answeringStripe, isTestKey, stripeGet, stripePost } from "./api.ts";
 import type { StripeKeyStatus } from "@repo/domain/integrations";
 import { forgetStripeRead } from "../company/metrics.ts";
 import type { StripeAnswer } from "../company/metrics.ts";
-import { RefusalError } from "../refusal.ts";
-
-const SERVER_KEY = /^[rs]k_(?:live|test)_[0-9A-Za-z]+$/u;
 
 const PROBE = "/v1/payment_links?limit=1";
 
@@ -56,33 +53,57 @@ export const stripeKeyStatus = (): StripeKeyStatus => {
   return { last4, livemode, state: short?.key === key ? short.state : "set" };
 };
 
-const turnedAway = (fault: VendorFault) => {
-  if (fault.kind !== "refused") {
-    return `Stripe couldn't check this key (${fault.reason}) — nothing was saved; try again.`;
-  }
+const NEEDED_WRITES = {
+  "Payment Links": "/v1/payment_links",
+  Prices: "/v1/prices",
+  Products: "/v1/products",
+} as const;
 
-  return fault.status === 401
-    ? "Stripe doesn't recognise this key — copy it again from the API keys page of your Stripe Dashboard."
-    : "Stripe won't let this key make payment links — give the restricted key Write on Payment Links, Prices, Products and Shipping Rates and Read on Charges and Checkout Sessions, or use your secret key.";
+const cannotWrite = async (key: string, path: string) => {
+  const answer = await answeringStripe("key check", () => stripePost(key, path, {}));
+
+  return answer.kind === "refused";
 };
 
-/** Keep `key` once Stripe has taken it; refused, nothing is saved. */
-export const saveStripeKey = async (key: string) => {
-  if (!SERVER_KEY.test(key)) {
-    throw new RefusalError(
-      "That isn't a secret key — paste one that starts sk_ or rk_ from the API keys page of your Stripe Dashboard, not the publishable pk_ one.",
-    );
-  }
+const lacks = async (key: string) => {
+  const writes = await Promise.all(
+    Object.entries(NEEDED_WRITES).map(async ([name, path]) =>
+      (await cannotWrite(key, path)) ? [name] : [],
+    ),
+  );
 
+  return writes.flat();
+};
+
+/**
+ * Keep `key` once Stripe has taken it for reading and making payment links; else nothing is saved.
+ * Each write it is tried on names nothing to make, so Stripe turns it down either way and makes none.
+ */
+export const keepStripeKey = async (key: string): Promise<KeyKept> => {
   const probed = await answeringStripe("key check", () => stripeGet(key, PROBE));
 
+  if (probed.kind === "refused") {
+    return { kind: "refused", reason: `Stripe turned the key away: ${probed.reason}` };
+  }
+
   if (probed.kind !== "ok") {
-    throw new RefusalError(turnedAway(probed));
+    return { kind: "down", reason: `Nothing was saved, connect again: ${probed.reason}` };
+  }
+
+  const lacking = await lacks(key);
+
+  if (lacking.length > 0) {
+    return {
+      kind: "down",
+      reason: `The key Stripe made for IdleBiz can't make a payment link yet. In your Stripe Dashboard, under API keys, give it Write on ${lacking.join(", ")}, then connect again.`,
+    };
   }
 
   await setSecret(STRIPE_SECRET_KEY, key);
   short = null;
   forgetStripeRead();
+
+  return { kind: "kept" };
 };
 
 export const removeStripeKey = async () => {

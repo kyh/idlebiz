@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { commandPath, inheritedEnv, setCommandPath, startedShell } from "../../env.ts";
 import { launchdAgentOf, SYSTEM_PATH, unsandboxedEnv } from "./founder-env.ts";
+import { killGroup } from "./kill-group.ts";
 import { report } from "./report.ts";
 
 const SHELL_TIMEOUT_MS = 5000;
@@ -38,20 +39,6 @@ const markedPath = (stdout: string) => {
   const printed = parts[1]?.trim() ?? "";
 
   return printed === "" ? null : printed;
-};
-
-const killGroup = (pid: number | undefined) => {
-  if (pid === undefined) {
-    return false;
-  }
-
-  try {
-    process.kill(-pid, "SIGKILL");
-
-    return true;
-  } catch {
-    return false;
-  }
 };
 
 /**

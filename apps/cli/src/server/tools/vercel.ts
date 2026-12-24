@@ -3,11 +3,12 @@ import { errorMessage, unreachable } from "@repo/domain/errors";
 import { formatUsd } from "@repo/domain/format";
 import type { DnsRecord, DomainOffer } from "../vercel/domains.ts";
 import { unshippableIn } from "../vercel/deploy.ts";
-import type { DeployTarget, VisitorCount } from "../vercel/deploy.ts";
+import type { VisitorCount } from "../vercel/deploy.ts";
+import { anyVercelToken, vercelTokenOf } from "../vercel/product-project.ts";
 import { publicPrefixOf, publicValueRefusal } from "../vercel/env-name.ts";
 import { RefusalError } from "../refusal.ts";
-import { NEON_API_KEY, VERCEL_TOKEN } from "../vault/names.ts";
-import { getSecret, heldKeyIn, heldKeys } from "../vault/vault.ts";
+import { connectedAt } from "../stripe-projects/connected.ts";
+import { heldKeyIn, heldKeys } from "../vault/vault.ts";
 import * as store from "../store/store.ts";
 import { holdsStripeSecretKey } from "../stripe/api.ts";
 import { TOOL_SPECS } from "../tool-specs.ts";
@@ -18,58 +19,74 @@ import {
   teamSetEnv,
   unshippableEnvValues,
 } from "../vercel/env.ts";
-import {
-  define,
-  holdOnFounder,
-  needIntegration,
-  post,
-  productFor,
-  requireSignOff,
-} from "./define.ts";
+import { define, needIntegration, post, productFor, requireSignOff } from "./define.ts";
 import type { RunContext, Tool } from "./define.ts";
 
-const VERCEL_WAITING =
-  "Vercel is not connected: the founder has a Vercel connect card waiting. Continue with what you can — this task resumes automatically once connected.";
+const RESUMES =
+  "Continue with what you can — this task resumes automatically once they connect it.";
 
-const needVercel = (
+/** Which connection of the founder's Vercel account a call acts through, or the call held on asking them for one, saying `reason`. */
+export const requireVercel = (ctx: RunContext, reason: string): string =>
+  connectedAt("vercel")?.toString() ??
+  needIntegration(
+    ctx,
+    "vercel",
+    reason,
+    `Vercel is not connected: the founder has a Vercel card waiting. ${RESUMES}`,
+    "Vercel is not connected.",
+  );
+
+const reconnect = (
   ctx: RunContext,
-  productId: string,
-  reason: string,
-  sent: string,
-  why: string,
-  refused?: string,
-): never =>
-  holdOnFounder(
+  integration: "neon" | "vercel",
+  connection: string,
+  doing: string,
+): never => {
+  const why = `Stripe signed IdleBiz out of the founder's ${integration === "neon" ? "Neon" : "Vercel"} account.`;
+
+  return needIntegration(
     ctx,
-    { integration: "vercel", productId, reason, type: "integration" },
-    sent,
+    integration,
+    `to connect it again: Stripe signed IdleBiz out ${doing}`,
+    `${why} They have a card waiting to connect it again. ${RESUMES}`,
     why,
-    refused,
+    connection,
   );
+};
 
-/** The founder's Vercel token, or the call held on asking them for one for `productId`, saying `reason`. */
-export const requireVercelToken = (ctx: RunContext, productId: string, reason: string) =>
-  getSecret(VERCEL_TOKEN) ??
-  needVercel(ctx, productId, reason, VERCEL_WAITING, "Vercel is not connected.");
+const renewed = async (
+  ctx: RunContext,
+  product: Product,
+  connection: string,
+  spent: string | null,
+  doing: string,
+) => {
+  const answer = await ctx.renewVercelToken(product, spent);
 
-const deployAction = (productId: string, target: DeployTarget) =>
-  target.kind === "bound"
-    ? `deploy ${productId} to production on Vercel project ${target.binding.projectName}`
-    : `deploy ${productId} to production on a new Vercel project named ${target.name}`;
+  switch (answer.kind) {
+    case "renewed": {
+      return answer.token;
+    }
 
-const vercelTurnedAway = (ctx: RunContext, product: Product, token: string, doing: string): never =>
-  needVercel(
-    ctx,
-    product.id,
-    `Vercel turned IdleBiz's token away ${doing}`,
-    "Vercel turned IdleBiz's token away: the founder has a Vercel card waiting to connect it again. Continue with what you can — this task resumes automatically once connected.",
-    "Vercel turned IdleBiz's token away.",
-    token,
-  );
+    case "signed-out": {
+      return reconnect(ctx, "vercel", connection, doing);
+    }
+
+    case "failed": {
+      throw new RefusalError(
+        `Vercel no longer takes ${product.name}'s token and Stripe gave no other (${answer.reason}); try again.`,
+      );
+    }
+
+    default: {
+      return unreachable(answer);
+    }
+  }
+};
 
 const vercelTakes = async (ctx: RunContext, token: string) => {
   try {
-    return await ctx.checkVercelToken(token);
+    return await ctx.takesVercelToken(token);
   } catch (error) {
     throw new RefusalError(
       `Vercel could not be asked whether IdleBiz's token still works (${errorMessage(error)}); try again.`,
@@ -77,30 +94,32 @@ const vercelTakes = async (ctx: RunContext, token: string) => {
   }
 };
 
-const requireLiveVercelToken = async (
-  ctx: RunContext,
-  product: Product,
-  token: string,
-  doing: string,
-) => {
-  const check = await vercelTakes(ctx, token);
+const liveToken = async (ctx: RunContext, product: Product, connection: string, doing: string) => {
+  const token = vercelTokenOf(product.id);
 
-  if (check.kind === "refused") {
-    vercelTurnedAway(ctx, product, token, doing);
-  }
+  return token !== null && (await vercelTakes(ctx, token))
+    ? token
+    : await renewed(ctx, product, connection, token, doing);
 };
 
-/** The hosts `product` serves its production deploys on; a token Vercel turns away is asked for anew, which ends the call. */
+const turnedAway = (product: Product, doing: string) =>
+  new RefusalError(
+    `Vercel turned IdleBiz's token for ${product.name} away ${doing}; try again, which gets it another.`,
+  );
+
+/** The hosts `product` serves its production deploys on, read through the `connection` requireVercel answered. */
 export const productHosts = async (
   ctx: RunContext,
   product: Product,
   binding: VercelBinding,
-  token: string,
+  connection: string,
 ) => {
+  const doing = `while checking ${product.name}'s domains`;
+  const token = await liveToken(ctx, product, connection, doing);
   const read = await ctx.productionHosts(binding, token);
 
   if (read.kind === "refused") {
-    return vercelTurnedAway(ctx, product, token, `while checking ${product.name}'s domains`);
+    throw turnedAway(product, doing);
   }
 
   if (read.kind === "unreachable") {
@@ -159,10 +178,6 @@ const visitorNote = (product: Product, project: string, visitors: VisitorCount) 
       return `\nWeb Analytics is on and a file here names its script, which is no proof that a page loads it: check that every page of ${product.name} does, or its visits go uncounted.`;
     }
 
-    case "next-deploy": {
-      return `\nVisitors are not counted yet: Web Analytics came on after this deploy was made. Deploy ${product.name} once more before you link to it.`;
-    }
-
     case "no-script": {
       return `\nVisitors may go uncounted: no file here names Vercel's analytics script, so a users bet on ${product.name} would read 0. Unless its pages load the script from the project's own path, add it to every page, then deploy again.`;
     }
@@ -173,6 +188,35 @@ const visitorNote = (product: Product, project: string, visitors: VisitorCount) 
 
     default: {
       return unreachable(visitors);
+    }
+  }
+};
+
+const deployAction = ({ id, vercel }: Product) =>
+  vercel === null
+    ? `deploy ${id} to production on a new Vercel project named ${id}`
+    : `deploy ${id} to production on Vercel project ${vercel.projectName}`;
+
+const newProject = async (ctx: RunContext, product: Product, connection: string, doing: string) => {
+  const made = await ctx.makeVercelProject(product);
+
+  switch (made.kind) {
+    case "made": {
+      return made;
+    }
+
+    case "signed-out": {
+      return reconnect(ctx, "vercel", connection, doing);
+    }
+
+    case "failed": {
+      throw new RefusalError(
+        `Nothing was deployed: ${product.name} got no Vercel project (${made.reason}).`,
+      );
+    }
+
+    default: {
+      return unreachable(made);
     }
   }
 };
@@ -199,13 +243,7 @@ export const VERCEL_TOOLS = {
       throw new RefusalError(store.noSuchProduct(productId));
     }
 
-    const token = requireVercelToken(ctx, product.id, `to deploy ${product.name}`);
-
-    const target: DeployTarget =
-      product.vercel === null
-        ? { kind: "new", name: product.id }
-        : { binding: product.vercel, kind: "bound" };
-
+    const connection = requireVercel(ctx, `to deploy ${product.name}`);
     const unshippable = [...unshippableEnvValues(), ...heldKeys()];
     const leak = await unshippableIn(product.workspaceDir, unshippable);
 
@@ -213,33 +251,22 @@ export const VERCEL_TOOLS = {
       throw new RefusalError(leak);
     }
 
-    await requireLiveVercelToken(ctx, product, token, `while deploying ${product.name}`);
-    requireSignOff(ctx, deployAction(product.id, target), "deploy");
-    const deployed = await ctx.deploy({ cwd: product.workspaceDir, target, token, unshippable });
+    const doing = `while deploying ${product.name}`;
 
-    if (deployed.kind === "name-taken") {
-      const refused = `Nothing was deployed: Vercel already has a project named "${deployed.name}", and ${product.name} is not bound to it.`;
+    const bound =
+      product.vercel === null
+        ? null
+        : { binding: product.vercel, token: await liveToken(ctx, product, connection, doing) };
 
-      return needVercel(
-        ctx,
-        product.id,
-        `to bind ${product.name} to its Vercel project: one named "${deployed.name}" already exists`,
-        `${refused} The founder has a Vercel card waiting to bind ${product.name} to its project; this task resumes once they do. Continue with what you can.`,
-        refused,
-      );
-    }
-
-    const made = target.kind === "new" ? deployed.project : null;
-    const binds = made !== null && store.getProduct(product.id)?.vercel === null ? made : null;
-
-    if (binds !== null) {
-      store.setProductVercel(product.id, binds);
-    }
+    requireSignOff(ctx, deployAction(product), "deploy");
+    const { binding, token } = bound ?? (await newProject(ctx, product, connection, doing));
 
     const bindNote =
-      binds === null
-        ? ""
-        : `\n${product.name} is now bound to the new Vercel project ${binds.projectName}.`;
+      bound === null
+        ? `\n${product.name} now has its own Vercel project, ${binding.projectName}.`
+        : "";
+
+    const deployed = await ctx.deploy({ binding, cwd: product.workspaceDir, token, unshippable });
 
     if (deployed.kind === "failed") {
       throw new RefusalError(`The deploy of ${product.name} failed: ${deployed.reason}${bindNote}`);
@@ -250,20 +277,28 @@ export const VERCEL_TOOLS = {
         ? deployed.url
         : `${deployed.alias} (this deployment: ${deployed.url})`;
 
-    const countNote = visitorNote(product, deployed.project.projectName, deployed.visitors);
+    const countNote = visitorNote(product, binding.projectName, deployed.visitors);
 
     return `Deployed ${product.name} to production: ${live}${bindNote}${countNote}`;
   }),
   find_domain: define(TOOL_SPECS.find_domain, async (ctx, { domains }) => {
     const product = productNamed(ctx, undefined);
-    const token = requireVercelToken(ctx, product.id, `to look up domains for ${product.name}`);
+    requireVercel(ctx, `to look up domains for ${product.name}`);
+    const token = vercelTokenOf(product.id) ?? anyVercelToken();
+
+    if (token === null) {
+      throw new RefusalError(
+        `Vercel says what a domain costs only once a product is deployed: deploy ${product.name} first.`,
+      );
+    }
+
     const scope = { teamId: product.vercel?.teamId ?? null, token };
     const offers = await Promise.all(domains.map((domain) => ctx.domainOffer(scope, domain)));
     const lines: string[] = [];
 
     for (const offer of offers) {
       if (offer.kind === "refused") {
-        return vercelTurnedAway(ctx, product, token, "while looking up domains");
+        throw turnedAway(product, "while looking up domains");
       }
 
       lines.push(offerLine(offer));
@@ -281,8 +316,8 @@ export const VERCEL_TOOLS = {
     }
 
     const binding = product.vercel;
-    const token = requireVercelToken(ctx, product.id, `to attach ${domain} to ${product.name}`);
-    await requireLiveVercelToken(ctx, product, token, `while attaching ${domain}`);
+    const connection = requireVercel(ctx, `to attach ${domain} to ${product.name}`);
+    const token = await liveToken(ctx, product, connection, `while attaching ${domain}`);
     requireSignOff(
       ctx,
       `serve ${product.id} at ${domain} on Vercel project ${binding.projectName}`,
@@ -293,7 +328,7 @@ export const VERCEL_TOOLS = {
 
     switch (attached.kind) {
       case "refused": {
-        return vercelTurnedAway(ctx, product, token, `while attaching ${domain}`);
+        throw turnedAway(product, `while attaching ${domain}`);
       }
 
       case "failed": {
@@ -339,17 +374,17 @@ export const VERCEL_TOOLS = {
       );
     }
 
-    const key =
-      getSecret(NEON_API_KEY) ??
+    const neon =
+      connectedAt("neon")?.toString() ??
       needIntegration(
         ctx,
         "neon",
         `to give ${product.name} a Postgres database`,
-        "IdleBiz has no Neon key: the founder has a Neon card waiting that takes them to the Setup window to add one. Continue with what you can — this task resumes automatically once it is saved.",
-        "IdleBiz has no Neon key.",
+        `Neon is not connected: the founder has a Neon card waiting. ${RESUMES}`,
+        "Neon is not connected.",
       );
 
-    const token = requireVercelToken(ctx, product.id, `to set ${product.name}'s database URL`);
+    const vercel = requireVercel(ctx, `to set ${product.name}'s database URL`);
 
     if (makingDatabase.has(product.id)) {
       throw new RefusalError(
@@ -360,19 +395,12 @@ export const VERCEL_TOOLS = {
     makingDatabase.add(product.id);
 
     try {
-      await requireLiveVercelToken(ctx, product, token, `while giving ${product.name} a database`);
+      const doing = `while giving ${product.name} a database`;
+      const token = await liveToken(ctx, product, vercel, doing);
+      const made = await ctx.createDatabase(product);
 
-      const made = await ctx.createDatabase(key, `idlebiz-${product.id}`);
-
-      if (made.kind === "refused") {
-        return needIntegration(
-          ctx,
-          "neon",
-          "Neon turned IdleBiz's key away: paste a new one",
-          "Neon turned IdleBiz's key away: the founder has a Neon card waiting to paste a new one. Continue with what you can — this task resumes automatically once it is saved.",
-          "Neon turned IdleBiz's key away.",
-          key,
-        );
+      if (made.kind === "signed-out") {
+        return reconnect(ctx, "neon", neon, doing);
       }
 
       if (made.kind === "failed") {
@@ -389,14 +417,14 @@ export const VERCEL_TOOLS = {
 
       if (!set.ok) {
         throw new RefusalError(
-          `Neon made ${product.name}'s database (project ${made.projectId}), but Vercel did not take its URL: ${set.error}. Ask the founder, with an ask_boss action, to copy its pooled connection URL from the Neon Console into ${binding.projectName}'s ${DATABASE_URL} on Vercel.`,
+          `Neon made ${product.name}'s database, but Vercel did not take its URL: ${set.error}. Call create_database again, which sets the same database's.`,
         );
       }
 
       await keepEnvValue(product, binding.projectId, DATABASE_URL, made.url);
       post(ctx, `🗄️ ${product.name} has a Postgres database`);
 
-      return `${product.name} has a Postgres database (Neon project ${made.projectId}). ${DATABASE_URL} is set on ${binding.projectName} for production and preview and takes effect on the next deploy; server code reads process.env.${DATABASE_URL}. Create its tables from code that runs on Vercel, and never write the URL into a file: deploy refuses a folder that holds it.`;
+      return `${product.name} has a Postgres database on Neon. ${DATABASE_URL} is set on ${binding.projectName} for production and preview and takes effect on the next deploy; server code reads process.env.${DATABASE_URL}. Create its tables from code that runs on Vercel, and never write the URL into a file: deploy refuses a folder that holds it.`;
     } finally {
       makingDatabase.delete(product.id);
     }
@@ -420,8 +448,7 @@ export const VERCEL_TOOLS = {
       );
     }
 
-    const token = requireVercelToken(ctx, product.id, `to set ${name} on ${product.name}`);
-
+    const connection = requireVercel(ctx, `to set ${name} on ${product.name}`);
     const held = heldKeyIn(value);
 
     if (held !== null) {
@@ -451,7 +478,13 @@ export const VERCEL_TOOLS = {
       );
     }
 
-    await requireLiveVercelToken(ctx, product, token, `while setting ${name} on ${product.name}`);
+    const token = await liveToken(
+      ctx,
+      product,
+      connection,
+      `while setting ${name} on ${product.name}`,
+    );
+
     const replaces = teamSetEnv(product, product.vercel.projectId, name);
     const set = await ctx.setEnv({ binding: product.vercel, name, replaces, token, value });
 

@@ -12,6 +12,7 @@ import { unaskedIntegrations } from "./integrations.ts";
 import { foundAcme, hire } from "./save.ts";
 import type { ToolName } from "../tool-specs.ts";
 import type { RunContext } from "../tools/define.ts";
+import { noteConnected } from "../stripe-projects/connected.ts";
 import { callTool } from "../tools/index.ts";
 import { answerFetch } from "./network.ts";
 
@@ -79,7 +80,6 @@ export const BOUND_ACTION = "deploy acme to production on Vercel project acme-si
 export const DEPLOYED: Extract<DeployResult, { kind: "deployed" }> = {
   alias: null,
   kind: "deployed",
-  project: VERCEL,
   url: "https://acme-1.vercel.app",
   visitors: { kind: "script-found" },
 };
@@ -91,20 +91,23 @@ export const deployingRun = (result: DeployResult) => {
 
   const ctx: RunContext = {
     ...run.ctx,
-    checkVercelToken: () => Promise.resolve({ account: "kai", kind: "valid" }),
     deploy: (req) => {
       deploys.push(req);
 
       return Promise.resolve(result);
     },
     run: { ...run.ctx.run, productId: "acme" },
+    takesVercelToken: () => Promise.resolve(true),
   };
 
   return { ...run, ctx, deploys };
 };
 
-export const connectVercel = (root: string) =>
-  writeFileSync(path.join(root, "vault.json"), JSON.stringify({ VERCEL_TOKEN: TOKEN }));
+/** Vercel connected and Acme's project token in the vault, beside `keys`. */
+export const connectVercel = (root: string, keys: Readonly<Record<string, string>> = {}) => {
+  noteConnected("vercel");
+  writeFileSync(path.join(root, "vault.json"), JSON.stringify({ ...keys, "VERCEL/acme": TOKEN }));
+};
 
 export const PAID_URL = "https://buy.stripe.com/pro";
 
