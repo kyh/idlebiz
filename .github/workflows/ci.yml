@@ -39,14 +39,15 @@ jobs:
           cache: true
 
       # the newest run's turbo cache on this OS: a task whose inputs the commit left alone replays
-      # its last pass, but apps/cli's tests, which skip on the CLIs a machine has, always run
+      # its last pass, but apps/cli's tests, which skip on the CLIs a machine has, always run. The lockfile
+      # is in the key because turbo doesn't hash the Node version it pins
       - name: Turbo cache
         uses: actions/cache@v6.1.0
         with:
           path: .turbo
-          key: turbo-${{ runner.os }}-${{ github.sha }}
+          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
-            turbo-${{ runner.os }}-
+            turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
       - name: Typecheck
         run: pnpm typecheck
