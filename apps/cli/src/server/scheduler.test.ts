@@ -62,14 +62,18 @@ const found = (budget: Budget = UNCAPPED, businessType: BusinessTypeId = "softwa
   );
 
 const done = (costUsd = 0): RunResult => ({
-  instructionsDigest: null,
   outcome: { kind: "done" },
-  session: null,
+  sessions: [],
   summary: "shipped it",
   usage: { ...zeroUsage(), costUsd },
 });
 
-const SESSION = { id: "session-1", workspace: "/save/workspace" };
+const SESSION = {
+  id: "session-1",
+  instructionsDigest: "told",
+  taskId: "work",
+  workspace: "/save/workspace",
+};
 
 const interrupted: RunResult = { ...done(), outcome: { kind: "interrupted" } };
 
@@ -79,24 +83,26 @@ const scripted = () => {
   const resting = new Set<string>();
   const signedOut = new Set<string>();
   const sandbox = { holds: true };
+  const told = new Map<string, string>();
   let started = 0;
 
   const driver: EmployeeRunner = {
     pickRunner: () => "claude",
     restingRunner: (runner) => (resting.has(runner) ? Date.now() + 60_000 : null),
-    runTask: (emp, _company, _task, _onEvent, runTools, signal) =>
+    runTask: (emp, _company, task, _onEvent, runTools, signal) =>
       // oxlint-disable-next-line promise/avoid-new -- the test resolves it by hand
       new Promise<RunResult>((resolve) => {
         started += 1;
         running.set(emp.id, resolve);
         tools.set(emp.id, runTools);
+        told.set(emp.id, task.description);
         signal.addEventListener("abort", () => resolve(interrupted), { once: true });
       }),
     runsSandboxed: () => sandbox.holds,
     signedIn: (runner) => !signedOut.has(runner),
   };
 
-  return { driver, resting, running, sandbox, signedOut, started: () => started, tools };
+  return { driver, resting, running, sandbox, signedOut, started: () => started, told, tools };
 };
 
 const queue = (employeeId: string, priority: Task["priority"] = "medium") => {
@@ -722,17 +728,14 @@ describe("settling a run", () => {
     assert.equal(kindOf(task), "running");
   });
 
-  it("remembers the session and the instructions it now holds", async () => {
-    await runOne({ ...done(), instructionsDigest: "told", session: SESSION });
-    assert.partialDeepStrictEqual(store.getEmployee("priya"), {
-      instructionsDigest: "told",
-      session: SESSION,
-    });
+  it("remembers the sessions the run left", async () => {
+    await runOne({ ...done(), sessions: [SESSION] });
+    assert.deepEqual(store.getEmployee("priya")?.sessions, [SESSION]);
   });
 
-  it("keeps the session and what it was told when the runner throws", async () => {
+  it("keeps the sessions when the runner throws", async () => {
     found();
-    store.noteRunEnd("priya", { instructionsDigest: "told", session: SESSION });
+    store.noteRunEnd("priya", [SESSION]);
 
     const broken: EmployeeRunner = {
       ...scripted().driver,
@@ -742,10 +745,7 @@ describe("settling a run", () => {
     queue("priya");
     createScheduler(broken, asleep, unaskedIntegrations).tick();
     await waitFor(() => assert.equal(store.getEmployee("priya")?.status, "idle"));
-    assert.partialDeepStrictEqual(store.getEmployee("priya"), {
-      instructionsDigest: "told",
-      session: SESSION,
-    });
+    assert.deepEqual(store.getEmployee("priya")?.sessions, [SESSION]);
   });
 
   it("takes an unused sign-off away with the task", async () => {
@@ -1051,6 +1051,58 @@ describe("asking the lead for the next bet", () => {
       }
     });
   }
+
+  it("has the lead write down what each closed bet taught, one closed while the founder was asked too", async () => {
+    mock.timers.enable({ apis: ["Date"], now: Date.now() });
+
+    try {
+      found();
+      const { driver, running, told } = scripted();
+      const drain = createScheduler(driver, asleep, unaskedIntegrations);
+
+      const end = async (result: RunResult) => {
+        running.get("priya")?.(result);
+        await waitFor(() => assert.equal(store.getEmployee("priya")?.status, "idle"));
+        mock.timers.setTime(Date.now() + 16 * MINUTE);
+      };
+
+      const lessons = () => {
+        const text = told.get("priya") ?? "";
+        const [asked] = /BEFORE YOU OPEN THE NEXT BET.*?lessons\.md/su.exec(text) ?? [""];
+
+        return store
+          .listBets()
+          .filter((bet) => asked.includes(`(${bet.id}) on`))
+          .map((bet) => bet.id);
+      };
+
+      const first = store.killBet(openBet(5).id, "nobody came", Date.now());
+      mock.timers.setTime(Date.now() + MINUTE);
+      drain.start();
+      drain.stop();
+      assert.deepEqual(lessons(), [first.id]);
+      const [asked] = proposing();
+      await end({
+        ...done(),
+        outcome: { ask: { question: "Which way?", type: "question" }, kind: "blocked" },
+      });
+
+      const second = store.killBet(openBet(5).id, "nobody came", Date.now());
+      mock.timers.setTime(Date.now() + MINUTE);
+      store.resolveBlockedWithAnswer(asked?.id ?? "", "the first one");
+      drain.start();
+      drain.stop();
+      assert.deepEqual(lessons(), [first.id, second.id]);
+      await end(done());
+
+      drain.start();
+      drain.stop();
+      assert.equal(proposing().length, 1);
+      assert.deepEqual(lessons(), []);
+    } finally {
+      mock.timers.reset();
+    }
+  });
 
   it("files no second proposal after a restart either, and reads no history to know", async () => {
     mock.timers.enable({ apis: ["Date"], now: Date.now() });

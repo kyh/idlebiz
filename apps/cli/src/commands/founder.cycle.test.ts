@@ -49,9 +49,8 @@ const mailingEmployee: EmployeeRunner = {
     const ask = tools.asks.current();
 
     return {
-      instructionsDigest: null,
       outcome: ask === null ? { kind: "done" } : { ask, kind: "blocked" },
-      session: null,
+      sessions: [],
       summary: said.text,
       usage: zeroUsage(),
     };

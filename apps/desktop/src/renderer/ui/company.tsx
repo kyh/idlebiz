@@ -6,7 +6,7 @@ import { queryClient } from "#/renderer/state/queries.ts";
 import { Failure } from "#/renderer/ui/failure.tsx";
 import { RichText } from "#/renderer/ui/linkify.tsx";
 import { Modal } from "#/renderer/ui/modal.tsx";
-import { BRAND_FILE, FOUNDER_FILE, PLAN_FILE } from "@repo/domain/library";
+import { BRAND_FILE, FOUNDER_FILE, LESSONS_FILE, PLAN_FILE } from "@repo/domain/library";
 import type { LibraryEntry, PlanProgress } from "@repo/domain/library";
 import type { Contact } from "@repo/domain/contacts";
 import { errorMessage } from "@repo/domain/errors";
@@ -128,7 +128,7 @@ const FileText = ({ path }: { path: string }) => {
   );
 };
 
-const PINNED: ReadonlySet<string> = new Set([FOUNDER_FILE, BRAND_FILE, PLAN_FILE]);
+const PINNED: ReadonlySet<string> = new Set([FOUNDER_FILE, BRAND_FILE, PLAN_FILE, LESSONS_FILE]);
 
 const FileRow = ({
   entry,

@@ -544,15 +544,20 @@ describe("what a run leaves behind", () => {
     const before = readFileSync(instructions, "utf-8");
     store.setRealMetrics({ revenue: 12.5, users: null });
 
-    const session = { id: "session-1", workspace: company.workspaceDir };
-    store.noteRunEnd(emp.id, { instructionsDigest: "told-1", session });
+    const session = {
+      id: "session-1",
+      instructionsDigest: "told-1",
+      taskId: "launch",
+      workspace: company.workspaceDir,
+    };
+
+    store.noteRunEnd(emp.id, [session]);
 
     assert.equal(readFileSync(instructions, "utf-8"), before);
     store.initStore();
     assert.partialDeepStrictEqual(store.getEmployee(emp.id), {
-      instructionsDigest: "told-1",
       lastRunMetrics: { revenueUsd: 12.5, users: null },
-      session,
+      sessions: [session],
     });
   });
 

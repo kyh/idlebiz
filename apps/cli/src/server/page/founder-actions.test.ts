@@ -30,9 +30,8 @@ interface Going {
 }
 
 const endedOn = (outcome: RunOutcome): RunResult => ({
-  instructionsDigest: null,
   outcome,
-  session: null,
+  sessions: [],
   summary: "",
   usage: zeroUsage(),
 });

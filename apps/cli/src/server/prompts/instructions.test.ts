@@ -28,14 +28,13 @@ const employee: Employee = {
   createdAt: 0,
   deskIndex: 0,
   id: "lead",
-  instructionsDigest: null,
   lastRunMetrics: null,
   lastShip: null,
   name: "Priya",
   persona: "",
   role: "analyst",
   runner: "claude",
-  session: null,
+  sessions: [],
   spriteSeed: "s",
   status: "idle",
   title: "Analyst",
@@ -143,6 +142,13 @@ describe("standingInstructions", () => {
     for (const skill of ["picking-what-to-sell", "offer-and-pricing", "first-customers"]) {
       assert.ok(text.includes(`\`${skill}\``), skill);
     }
+  });
+
+  it("says a task starts with nothing but what was written down, and where each thing goes", () => {
+    const text = instructionsFor("software");
+    assert.match(text, /## What you remember\nEvery new task starts a fresh session\./u);
+    assert.ok(text.includes("`MEMORY.md` in your own memory folder /tmp/memory"));
+    assert.match(instructionsFor("software", true), /add the lesson of every bet that closes/u);
   });
 
   it("lists the print tools only to a business that sells prints", () => {
