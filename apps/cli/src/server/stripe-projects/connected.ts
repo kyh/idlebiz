@@ -14,7 +14,7 @@ const ConnectedSchema = z.object({
 export type Keyless = keyof z.infer<typeof ConnectedSchema>;
 
 /** When the founder last connected `service`, which tells that connection from the next; null while they have not. */
-export const connectedAt = (service: Keyless) =>
+export const connectedAt = (service: Keyless): number | null =>
   readJsonFile(connectedFile(), ConnectedSchema)?.[service] ?? null;
 
 export const noteConnected = (service: Keyless) => {

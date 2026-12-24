@@ -65,7 +65,7 @@ export const isLinked = async (provider: string, signal: AbortSignal) => {
   );
 };
 
-const resourceNamed = async (name: string) => {
+const resourceNamed = async (name: string): Promise<string | null> => {
   const { services } = await asked(StatusSchema, ["status"]);
 
   return services.find((held) => held.name === name)?.id ?? null;
@@ -121,7 +121,7 @@ const keysOf = async (id: string): Promise<ReadonlyMap<string, string>> => {
 };
 
 /** The key of `keys` whose name ends in `suffix`: Stripe puts the resource's name before it, or not. */
-export const keyEnding = (keys: ReadonlyMap<string, string>, suffix: string) =>
+export const keyEnding = (keys: ReadonlyMap<string, string>, suffix: string): string | null =>
   [...keys].find(([name]) => name.endsWith(suffix))?.[1] ?? null;
 
 const AddedSchema = z.object({ service: z.object({ key: z.string() }) });
