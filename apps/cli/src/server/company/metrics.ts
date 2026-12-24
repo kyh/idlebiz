@@ -60,6 +60,7 @@ interface Revenue {
   total: number;
   byProduct: ReadonlyMap<string, number>;
   byBet: ReadonlyMap<string, readonly KeptCharge[]>;
+  traced: boolean;
 }
 
 const credit = (bucket: Map<string, number>, tag: string | undefined, kept: number) => {
@@ -117,14 +118,16 @@ const subscriptionTags = (invoices: readonly PaidInvoice[]): ReadonlyMap<string,
  * unless `countTest`, since nobody paid it. Null when the read is
  * incomplete — a page that cannot be parsed, or more pages than the cap — so
  * half a total never overwrites the last good one. A charge with no tag of its own takes the one
- * `tagged` holds for its payment.
+ * `tagged` holds for its payment. While `tagged` is null, unread, such a charge may be a
+ * subscriber's, so the read is not `traced`: its total is whole, no product's or bet's part is.
  */
 export const sumCharges = async (
   fetchPage: (after: string | null) => Promise<JsonValue>,
   countTest: boolean,
-  tagged: ReadonlyMap<string, Tags> = NO_TAGS,
+  tagged: ReadonlyMap<string, Tags> | null = NO_TAGS,
 ): Promise<Revenue | null> => {
   let cents = 0;
+  let traced = true;
   const byProduct = new Map<string, number>();
   const byBet = new Map<string, KeptCharge[]>();
   let after: string | null = null;
@@ -144,8 +147,9 @@ export const sumCharges = async (
         (ch.livemode === true || countTest)
       ) {
         const kept = (ch.amount_captured ?? 0) - (ch.amount_refunded ?? 0);
-        const tags = { ...tagged.get(ch.payment_intent ?? ""), ...ch.metadata };
+        const tags = { ...tagged?.get(ch.payment_intent ?? ""), ...ch.metadata };
         cents += kept;
+        traced &&= tagged !== null || tags.product !== undefined;
         credit(byProduct, tags.product, kept);
         fileCharge(byBet, tags.bet, { cents: kept, created: ch.created * 1000 });
       }
@@ -154,23 +158,22 @@ export const sumCharges = async (
     after = page.data.has_more ? (page.data.data.at(-1)?.id ?? null) : null;
 
     if (after === null) {
-      return { byBet, byProduct, total: cents / 100 };
+      return { byBet, byProduct, total: cents / 100, traced };
     }
   }
 
   return null;
 };
 
-const stripeCharges = async (
+const stripeCharges = (
   key: string,
   since: number | null,
   countTest: boolean,
-  invoices: Promise<ReadonlyMap<string, Tags>>,
+  tagged: ReadonlyMap<string, Tags> | null,
 ) => {
-  const tagged = await invoices;
   const created = since === null ? "" : `&created[gte]=${Math.floor(since / 1000)}`;
 
-  return await sumCharges(
+  return sumCharges(
     (after) =>
       stripeGet(key, `/v1/charges?limit=100${created}${after ? `&starting_after=${after}` : ""}`),
     countTest,
@@ -284,7 +287,11 @@ const stripeSnapshot = async (
     return kept;
   }
 
-  const tagged = subscribed ? paidInvoices(key).then(subscriptionTags) : Promise.resolve(NO_TAGS);
+  const [invoices] = await Promise.allSettled([
+    subscribed ? paidInvoices(key).then(subscriptionTags) : NO_TAGS,
+  ]);
+
+  const tagged = settled(invoices);
 
   const reads = await Promise.allSettled([
     stripeCharges(key, null, countTest, tagged),
@@ -294,13 +301,13 @@ const stripeSnapshot = async (
   const [charges, bets] = reads;
 
   const snapshot: StripeSnapshot = {
-    answer: answerOf([charges]),
+    answer: refusedRead(invoices) ? "refused" : answerOf([charges]),
     at: now,
     bets: settled(bets),
     charges: settled(charges),
   };
 
-  if (reads.every((read) => read.status === "fulfilled" || refusedRead(read))) {
+  if ([invoices, ...reads].every((read) => read.status === "fulfilled" || refusedRead(read))) {
     stripeRead = { countTest, key, noMoney, since, snapshot };
   }
 
@@ -341,7 +348,7 @@ const betReading = async (
   if (bet.claim.metric === "revenue") {
     return {
       at: stripe.at,
-      reading: stripe.bets ? keptBy(stripe.bets, bet.id, closes) : null,
+      reading: stripe.bets?.traced ? keptBy(stripe.bets, bet.id, closes) : null,
     };
   }
 
@@ -405,7 +412,7 @@ export const fetchRealMetrics = async (
   return {
     betReadings: new Map(readings),
     productRevenue: new Map(
-      products.map((p) => [p.id, charges ? (charges.byProduct.get(p.id) ?? 0) : null]),
+      products.map((p) => [p.id, charges?.traced ? (charges.byProduct.get(p.id) ?? 0) : null]),
     ),
     productUsers: vercel.each,
     revenue: charges?.total ?? null,

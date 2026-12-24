@@ -53,6 +53,7 @@ describe("task codec", () => {
     ...TASK_ORIGINS.flatMap((origin) => (origin === "order" ? [] : [{ origin }])),
     { origin: "order", subject: { kind: "order", orderId: "abc", trouble: "deliver it" } },
     { origin: "order", subject: { kind: "link-left-on", linkId: "plink_1" } },
+    { origin: "order", subject: { kind: "subscription-left-on", subscriptionId: "sub_1" } },
     { origin: "order", subject: { kind: "pump", reason: "missed" } },
   ] satisfies TaskProvenance[]) {
     it(`round-trips why a task exists: ${JSON.stringify(provenance)}`, () => {

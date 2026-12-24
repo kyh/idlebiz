@@ -1,3 +1,4 @@
+import type { OrderCardSubject } from "@repo/domain/domain";
 import { unreachable } from "@repo/domain/errors";
 import { formatCents } from "@repo/domain/format";
 import { postToRoom } from "../company/room.ts";
@@ -37,15 +38,22 @@ const NO_KEY = {
 const inMode = (key: string | null, live: boolean) =>
   key !== null && isTestKey(key) !== live ? key : null;
 
+interface SoldSubscription {
+  name: string;
+  productId: string;
+  standing: SubscriptionStanding;
+}
+
 interface SoldSubscriptions {
-  read: { name: string; standing: SubscriptionStanding }[];
+  read: SoldSubscription[];
   unread: { what: string; why: string }[];
 }
 
 /**
  * Every subscription the company sold, of one product when it is named, as Stripe has it now,
  * never as an order last kept it: each link's are listed by price, which finds one no order holds
- * yet, and one the founder moved to another price is read by its id. `unread` names what Stripe
+ * yet, and one an order holds that no list named, since the founder moved it to another price or
+ * the list was not answered, is read by its id. `unread` names what Stripe
  * did not answer for, everything when `saved` is a key of the other mode, whose empty answer would
  * say nothing about these.
  */
@@ -77,14 +85,14 @@ export const soldSubscriptions = async (
 
     for (const standing of read.value) {
       answered.add(standing.id);
-      sold.read.push({ name, standing });
+      sold.read.push({ name, productId: link.productId, standing });
     }
   }
 
-  for (const { name: item, subscription } of subscribers().filter(asked)) {
+  for (const { name: item, productId: product, subscription } of subscribers().filter(asked)) {
     const { id, linkId } = subscription;
 
-    if (answered.has(id) || unreadLinks.has(linkId)) {
+    if (answered.has(id)) {
       continue;
     }
 
@@ -92,8 +100,8 @@ export const soldSubscriptions = async (
     const read = key === null ? NO_KEY : await readSubscription(key, id);
 
     if (read.kind === "ok") {
-      sold.read.push({ name, standing: read.value });
-    } else {
+      sold.read.push({ name, productId: product, standing: read.value });
+    } else if (!unreadLinks.has(linkId)) {
       sold.unread.push({ what: `${id} to ${name}`, why: read.reason });
     }
   }
@@ -201,14 +209,51 @@ const takeRenewals = async (
   }
 };
 
-const readSubscriber = async (key: string, standing: SubscriptionStanding) => {
-  const order = subscriberOf(standing.id);
+const cardToStop = (
+  subject: OrderCardSubject,
+  { buyer, id, name, productId }: { buyer: string; id: string; name: string; productId: string },
+  why: string,
+) => {
+  raiseOrderCard(subject, {
+    action: `Cancel ${buyer}'s subscription to ${name} in Stripe`,
+    draft: null,
+    instructions: `${productId} is retired, but Stripe would not stop subscription ${id} for IdleBiz: ${why}. Until it is cancelled, Stripe goes on charging them for a product nobody runs. In Stripe's dashboard, open Subscriptions, find ${id} and cancel it at the end of the period they paid for. Press Done once it is cancelled.`,
+  });
+};
 
-  if (order === undefined) {
+const stopUnkept = async (key: string, { name, productId, standing }: SoldSubscription) => {
+  if (!store.isRetiredProduct(productId) || !renews(standing)) {
     return;
   }
 
+  const { id } = standing;
+  const stopped = await cancelAtPeriodEnd(key, id);
+
+  if (stopped.kind === "ok") {
+    postToRoom(
+      { kind: "office" },
+      `🔌 Stopped subscription ${id} to ${name}, sold on retired ${productId}: it charges its buyer no more.`,
+    );
+  } else if (stopped.kind !== "down" && !isTestKey(key)) {
+    cardToStop(
+      { kind: "subscription-left-on", subscriptionId: id },
+      { buyer: "a buyer", id, name, productId },
+      stopped.reason,
+    );
+  }
+};
+
+const readSubscriber = async (key: string, sold: SoldSubscription) => {
+  const { standing } = sold;
+  const order = subscriberOf(standing.id);
+
   try {
+    if (order === undefined) {
+      await stopUnkept(key, sold);
+
+      return;
+    }
+
     await takeRenewals(key, noteStanding(order, standing), standing);
   } catch (error) {
     report(`subscription ${standing.id}`, error);
@@ -219,12 +264,13 @@ const readSubscriber = async (key: string, standing: SubscriptionStanding) => {
  * Read where each subscription the company sold stands, and hand the founder what they owe each
  * buyer whose subscription renewed. A subscription the product serves by itself needs nothing
  * here: its server asks Stripe. Its invoices are read only once it has a new one, from its first, so
- * no renewal is missed however long the app was closed. Reads nothing while the company has sold none.
+ * no renewal is missed however long the app was closed. One no order holds, as while Stripe refuses
+ * the checkouts, is stopped here once its product retired: `stopRetiredSubscriptions` walks orders.
  */
 export const readSubscribers = async () => {
   const key = getSecret(STRIPE_SECRET_KEY);
 
-  if (key === null || subscribers().length === 0) {
+  if (key === null) {
     return;
   }
 
@@ -234,25 +280,23 @@ export const readSubscribers = async () => {
     report("subscriptions", new Error(`${what} could not be read: ${why}`));
   }
 
-  for (const { standing } of sold.read) {
-    await readSubscriber(key, standing);
+  for (const subscription of sold.read) {
+    await readSubscriber(key, subscription);
   }
-};
-
-const cardToStop = (order: Subscriber, why: string) => {
-  raiseOrderCard(
-    { kind: "order", orderId: order.id, trouble: "stop its subscription" },
-    {
-      action: `Cancel ${order.email ?? "a buyer"}'s subscription to ${JSON.stringify(order.name)} in Stripe`,
-      draft: null,
-      instructions: `${order.productId} is retired, but Stripe would not stop subscription ${order.subscription.id} for IdleBiz: ${why}. Until it is cancelled, Stripe goes on charging them for a product nobody runs. In Stripe's dashboard, open Subscriptions, find ${order.subscription.id} and cancel it at the end of the period they paid for. Press Done once it is cancelled.`,
-    },
-  );
 };
 
 const handOver = (order: Subscriber, why: string) => {
   if (order.livemode) {
-    cardToStop(order, why);
+    cardToStop(
+      { kind: "order", orderId: order.id, trouble: "stop its subscription" },
+      {
+        buyer: order.email ?? "a buyer",
+        id: order.subscription.id,
+        name: JSON.stringify(order.name),
+        productId: order.productId,
+      },
+      why,
+    );
   }
 
   store.updateLinkOrder(order.id, {
