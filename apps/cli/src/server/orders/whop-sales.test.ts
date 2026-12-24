@@ -1,5 +1,8 @@
+import { writeFileSync } from "node:fs";
+import path from "node:path";
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
+import type { Bet } from "@repo/domain/bets";
 import type { JsonValue } from "@repo/domain/json";
 import { restoreEnv, stubEnv } from "@repo/test-support/env";
 import { retireProduct } from "../company/actions.ts";
@@ -132,6 +135,8 @@ const openShop = (over: Partial<WhopOffer> = {}) => {
 
 const cardTitles = () => store.listOpenTasks().map(({ title }) => title);
 
+const refusal = (bet: Bet) => measureRefusal(bet, null, store.paymentLinks());
+
 const wokenFor = () => {
   const kinds: string[] = [];
   wakeForEvents(NOW, (events) => kinds.push(...events.map(({ kind }) => kind)));
@@ -238,7 +243,30 @@ describe("the money from Whop", () => {
     assert.equal(snap.revenue, 29);
     assert.equal(snap.productRevenue.get("acme"), 29);
     assert.equal(snap.betReadings.get(bet.id)?.reading, 29);
-    assert.equal(measureRefusal(bet, null), null);
+    assert.equal(refusal(bet), null);
+  });
+
+  it("starts no bet's clock on a key for someone who does not sell for it", () => {
+    foundAcme();
+    const viaStripe = revenueBet();
+    const viaWhop = revenueBet();
+    const unsold = revenueBet();
+    store.recordChargeLink({ ...STRIPE_LINK, betId: viaStripe.id });
+    store.recordWhopOffer({ ...GUIDE_OFFER, betId: viaWhop.id });
+
+    connectWhop(root);
+    assert.ok(refusal(viaStripe)?.includes('request_integration "stripe"'));
+    assert.equal(refusal(viaWhop), null);
+    assert.equal(refusal(unsold), null);
+
+    writeFileSync(
+      path.join(root, "vault.json"),
+      JSON.stringify({ STRIPE_SECRET_KEY: "sk_live_founder1234" }),
+    );
+
+    assert.equal(refusal(viaStripe), null);
+    assert.ok(refusal(viaWhop)?.includes('request_integration "whop"'));
+    assert.equal(refusal(unsold), null);
   });
 
   it("holds up no bet that sells only through Stripe while Whop does not answer", async () => {

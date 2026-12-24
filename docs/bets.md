@@ -19,8 +19,9 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
 - **The window.** Only the lead starts one (`measure_bet`): spending out the budget stops the
   work but not the clock, because the step that moves the number may still be waiting on the
   founder and a window over nothing shipped is a false verdict. Nor does it start one over a
-  number no source reads (`measureRefusal`: a Stripe key, live unless test money counts, or a Whop key that sells
-  something, and the product's Vercel project). A spent-out bet gets the lead a "settle" run:
+  number no source reads (`measureRefusal`: for money, a key for each of Stripe and Whop that sells
+  for the bet, or for either while neither does yet, live unless test money counts; for visitors, the
+  product's Vercel project). A spent-out bet gets the lead a "settle" run:
   measure or kill. One that ends done with neither closes the bet unmeasured
   (`closeUnsettledBet`): no window ran, and briefing the lead again would bill the bet a run
   every tick. A window is at most 28 days for visitors, since Vercel's free plan reports only the last

@@ -79,7 +79,7 @@ export const PORTFOLIO_TOOLS = {
 
     const refusal =
       named?.state.kind === "open"
-        ? measureRefusal(named, store.getProduct(named.productId))
+        ? measureRefusal(named, store.getProduct(named.productId), store.paymentLinks())
         : null;
 
     if (refusal !== null) {

@@ -290,7 +290,9 @@ describe("stripeCredential", () => {
     writeFileSync(secretsFile, '{"STRIPE_SECRET_KEY":""}');
 
     assert.equal(stripeCredential(), null);
-    assert.ok(measureRefusal(revenueBet("pricing", 0), null)?.includes("No source reads revenue"));
+    assert.ok(
+      measureRefusal(revenueBet("pricing", 0), null, [])?.includes("No source reads revenue"),
+    );
   });
 });
 
@@ -306,7 +308,7 @@ describe("stripeInTestMode", () => {
     assert.equal(stripeInTestMode(), false);
     writeFileSync(secretsFile, '{"STRIPE_SECRET_KEY":"sk_test_1"}');
     assert.equal(stripeInTestMode(), true);
-    assert.ok(measureRefusal(revenueBet("pricing", 0), null)?.includes("test mode"));
+    assert.ok(measureRefusal(revenueBet("pricing", 0), null, [])?.includes("test mode"));
     writeFileSync(secretsFile, '{"STRIPE_SECRET_KEY":"rk_test_1"}');
     assert.equal(stripeInTestMode(), true);
   });

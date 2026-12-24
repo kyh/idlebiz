@@ -177,27 +177,51 @@ export const stripeInTestMode = () => {
   return key !== null && countsNoMoney(key);
 };
 
+const betOf = (held: CompanyLink) => (held.kind === "print" ? held.listing.betId : held.link.betId);
+
+const sellersOf = (bet: Bet, links: readonly CompanyLink[]): ReadonlySet<LinkVendor> =>
+  new Set(links.flatMap((held) => (betOf(held) === bet.id ? [linkVendor(held)] : [])));
+
+const stripeRefusal = () => {
+  const key = stripeCredential();
+
+  if (key === null) {
+    return 'No source reads revenue yet — request_integration "stripe" for the founder to add the Stripe key IdleBiz charges with in the Setup window, or "whop" to sell there. Then measure_bet again.';
+  }
+
+  return countsNoMoney(key)
+    ? 'Stripe is in test mode — no charge counts. Ask the founder to swap the Stripe key IdleBiz charges with for a live one in the Setup window (request_integration "stripe"), then measure_bet again.'
+    : null;
+};
+
+const whopRefusal = () =>
+  whopCounts()
+    ? null
+    : 'This bet sells on Whop, whose sales IdleBiz has no live key to read — request_integration "whop" for the founder to add one in the Setup window, then measure_bet again.';
+
+const moneyRefusal = (sellers: ReadonlySet<LinkVendor>) => {
+  if (sellers.size === 0) {
+    return whopCounts() ? null : stripeRefusal();
+  }
+
+  return (
+    (sellers.has("Stripe") ? stripeRefusal() : null) ?? (sellers.has("Whop") ? whopRefusal() : null)
+  );
+};
+
 /**
  * Why no source would read what `bet` claims, in the words the lead should act
- * on, or null when one can: the founder's Stripe key for money, its product's
- * Vercel project for visitors. A window over a number nothing reads could only
+ * on, or null when one can: for money, a key for each of who `links` say sells for it, or for
+ * either while nobody does yet; its product's Vercel project for visitors. A window over a number nothing reads could only
  * close on no reading at all.
  */
-export const measureRefusal = (bet: Bet, product: Product | null) => {
+export const measureRefusal = (
+  bet: Bet,
+  product: Product | null,
+  links: readonly CompanyLink[],
+) => {
   if (bet.claim.metric === "revenue") {
-    if (whopCounts()) {
-      return null;
-    }
-
-    const key = stripeCredential();
-
-    if (key === null) {
-      return 'No source reads revenue yet — request_integration "stripe" for the founder to add the Stripe key IdleBiz charges with in the Setup window, or "whop" to sell there. Then measure_bet again.';
-    }
-
-    return countsNoMoney(key)
-      ? 'Stripe is in test mode — no charge counts. Ask the founder to swap the Stripe key IdleBiz charges with for a live one in the Setup window (request_integration "stripe"), then measure_bet again.'
-      : null;
+    return moneyRefusal(sellersOf(bet, links));
   }
 
   return product?.vercel && getSecret(VERCEL_TOKEN)
@@ -344,13 +368,8 @@ const moneyFrom = (stripe: StripeSnapshot, whop: WhopRead | null, viaStripe: boo
     : [{ all: whop.revenue, at: whop.at, bets: whop.revenue, vendor: "Whop" as const }]),
 ];
 
-const betOf = (held: CompanyLink) => (held.kind === "print" ? held.listing.betId : held.link.betId);
-
 const moneyOf = (bet: Bet, money: Money, links: readonly CompanyLink[]): Money => {
-  const sellers = new Set(
-    links.flatMap((held) => (betOf(held) === bet.id ? [linkVendor(held)] : [])),
-  );
-
+  const sellers = sellersOf(bet, links);
   const own = money.filter(({ vendor }) => sellers.has(vendor));
 
   return own.length === 0 ? money : own;
