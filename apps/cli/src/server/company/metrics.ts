@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { countsTestMoney } from "../../env.ts";
 import { HttpError } from "../lib/http.ts";
-import { STRIPE_SECRET_KEY, VERCEL_TOKEN } from "../vault/names.ts";
+import { STRIPE_SECRET_KEY } from "../vault/names.ts";
 import { getSecret } from "../vault/vault.ts";
 import { isTestKey, stripeGet } from "../stripe/api.ts";
 import { paidInvoices } from "../stripe/subscriptions.ts";
@@ -11,6 +11,7 @@ import type { CompanyLink, LinkVendor } from "../stripe/link-record.ts";
 import type { Bet } from "@repo/domain/bets";
 import type { Product } from "@repo/domain/domain";
 import type { JsonValue } from "@repo/domain/json";
+import { vercelTokenOf } from "../vercel/product-project.ts";
 import { webAnalyticsVisitors } from "../vercel/projects.ts";
 import { keptBy, revenueOf } from "./revenue.ts";
 import type { Revenue, TaggedMoney } from "./revenue.ts";
@@ -186,11 +187,11 @@ const stripeRefusal = () => {
   const key = stripeCredential();
 
   if (key === null) {
-    return 'No source reads revenue yet — request_integration "stripe" for the founder to add the Stripe key IdleBiz charges with in the Setup window, or "whop" to sell there. Then measure_bet again.';
+    return 'No source reads revenue yet — request_integration "stripe" for the founder to connect Stripe in the Setup window, or "whop" to sell there. Then measure_bet again.';
   }
 
   return countsNoMoney(key)
-    ? 'Stripe is in test mode — no charge counts. Ask the founder to swap the Stripe key IdleBiz charges with for a live one in the Setup window (request_integration "stripe"), then measure_bet again.'
+    ? 'Stripe is in test mode — no charge counts. Ask the founder to connect a live Stripe account in the Setup window (request_integration "stripe"), then measure_bet again.'
     : null;
 };
 
@@ -224,9 +225,9 @@ export const measureRefusal = (
     return moneyRefusal(sellersOf(bet, links));
   }
 
-  return product?.vercel && getSecret(VERCEL_TOKEN)
+  return product?.vercel && vercelTokenOf(product.id) !== null
     ? null
-    : `No source reads users of ${product?.name ?? bet.productId} yet — ask the founder to bind Vercel to it (request_integration "vercel"), then measure_bet again.`;
+    : `No source reads users of ${product?.name ?? bet.productId} yet — deploy it, which gives it a Vercel project whose visitors are counted, then measure_bet again.`;
 };
 
 const STRIPE_TTL_MS = 10 * 60_000;
@@ -325,14 +326,15 @@ const stripeSnapshot = async (
 
 const productVisitors = async (
   products: readonly Product[],
-  token: string | null,
 ): Promise<{ each: Map<string, number | null>; total: number | null }> => {
   const bound = products.flatMap(({ id, vercel }) => (vercel ? [{ id, vercel }] : []));
 
   const counts = await Promise.all(
-    bound.map(({ vercel }) =>
-      token ? webAnalyticsVisitors(vercel, token) : Promise.resolve(null),
-    ),
+    bound.map(async ({ id, vercel }) => {
+      const token = vercelTokenOf(id);
+
+      return token === null ? null : await webAnalyticsVisitors(vercel, token);
+    }),
   );
 
   const each = new Map(bound.map(({ id }, i) => [id, counts[i] ?? null]));
@@ -379,7 +381,6 @@ const betReading = async (
   bet: Bet,
   products: readonly Product[],
   money: Money,
-  vercelToken: string | null,
   now: number,
 ): Promise<BetRead> => {
   const closes = bet.state.kind === "measuring" ? bet.state.until : Infinity;
@@ -392,12 +393,13 @@ const betReading = async (
   }
 
   const deploy = products.find((p) => p.id === bet.productId)?.vercel;
+  const token = vercelTokenOf(bet.productId);
 
   return {
     at: now,
     reading:
-      deploy && vercelToken
-        ? await webAnalyticsVisitors(deploy, vercelToken, {
+      deploy && token !== null
+        ? await webAnalyticsVisitors(deploy, token, {
             span: { since: bet.createdAt, until: Math.min(now, closes) },
             under: bet.claim.landingPath,
           })
@@ -429,7 +431,6 @@ export const fetchRealMetrics = async (
   links: readonly CompanyLink[] = [],
 ): Promise<RealSnapshot> => {
   const now = Date.now();
-  const vercelToken = getSecret(VERCEL_TOKEN);
 
   const [stripe, whop, vercel] = await Promise.all([
     stripeSnapshot(
@@ -442,7 +443,7 @@ export const fetchRealMetrics = async (
       links.flatMap((held) => (held.kind === "whop" ? [held.link] : [])),
       revenueCloses(bets),
     ),
-    productVisitors(products, vercelToken),
+    productVisitors(products),
   ]);
 
   const money = moneyFrom(
@@ -455,7 +456,7 @@ export const fetchRealMetrics = async (
   const readings = await Promise.all(
     bets.map(async (bet): Promise<[string, BetRead]> => [
       bet.id,
-      await betReading(bet, products, moneyOf(bet, money, links), vercelToken, now),
+      await betReading(bet, products, moneyOf(bet, money, links), now),
     ]),
   );
 

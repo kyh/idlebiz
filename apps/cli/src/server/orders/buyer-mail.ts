@@ -28,7 +28,7 @@ export const cardUnlessEmail = () => {
       action: "Set up the company's email in the Setup window",
       draft: null,
       instructions:
-        "A buyer paid, and IdleBiz mails each buyer how to get what they bought, which is their only way back in from another device. The company has no email yet: add its Resend key and address in the Setup window (⚙ Settings), then press Done. The mails that wait go out on their own.",
+        "A buyer paid, and IdleBiz mails each buyer how to get what they bought, which is their only way back in from another device. The company has no email yet: connect Resend and name its address in the Setup window (⚙ Settings), then press Done. The mails that wait go out on their own.",
     },
   );
 };

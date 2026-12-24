@@ -61,8 +61,8 @@ which only that run's sandbox reaches, and what it does is the run's.
   `~/.idlebiz`, and calls `/rpc` with `Authorization: Bearer`. Main takes that bearer only from a
   request no browser stamped (no `Origin`, no `Sec-Fetch-Site`), so a page that learned it cannot
   spend it, and the door file is host-only, which no run reads, on a port no run reaches
-  ([A run's sandbox](sandbox.md#a-runs-sandbox)). A key is pasted at a hidden prompt or piped in, never an
-  argument a shell's history keeps. `approve` asks the person at a terminal to type `approve` and
+  ([A run's sandbox](sandbox.md#a-runs-sandbox)). `connect` prints the page to approve an account on; a Whop
+  or Printful key is pasted at a hidden prompt or piped in, never an argument a shell's history keeps. `approve` asks the person at a terminal to type `approve` and
   refuses without one, since an agent's shell has none: a tripwire, not a boundary, so the
   window's Approve stays where a sign-off is read; `deny` needs no terminal. An installed
   IdleBiz's command is the launcher it writes at each boot, `~/.idlebiz/bin/idlebiz`. `commands/founder.cycle.test.ts` runs a whole loop through

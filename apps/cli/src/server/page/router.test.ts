@@ -6,6 +6,7 @@ import { answerFetch, interceptNetwork } from "../test-support/network.ts";
 import { foundAcme, freshSave } from "../test-support/save.ts";
 import { GUIDE_OFFER, WHOP_ACCOUNT, WHOP_KEY } from "../test-support/whop.ts";
 import { WHOP_PERMISSIONS } from "../whop/key.ts";
+import { unheardConnections } from "../test-support/stripe-cli.ts";
 import { founderActions } from "./founder-actions.ts";
 import { createPageRouter } from "./router.ts";
 
@@ -16,6 +17,7 @@ freshSave();
 const page = () =>
   createRouterClient(
     createPageRouter({
+      connections: unheardConnections(),
       founder: founderActions({
         announce: (task) => task,
         enqueue: () => null,

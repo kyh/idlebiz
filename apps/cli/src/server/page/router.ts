@@ -25,25 +25,17 @@ import { rootDir } from "../paths.ts";
 import { printfulTokenStatus, removePrintfulToken, savePrintfulToken } from "../printful/token.ts";
 import { listContacts } from "../mail/contacts.ts";
 import { emailStatus, removeEmailSetup, saveEmailSetup } from "../mail/email.ts";
-import { neonKeyStatus, removeNeonKey, saveNeonKey } from "../neon/neon.ts";
 import { openProduct, openWorkspacePath, productStatus } from "../company/product.ts";
 import { chatOptions } from "../prompts/chat-options.ts";
 import { RefusalError } from "../refusal.ts";
 import * as store from "../store/store.ts";
-import { removeStripeKey, saveStripeKey, stripeKeyStatus } from "../stripe/key.ts";
+import type { ConnectionsJob } from "../stripe-projects/connect.ts";
+import { removeStripeKey, stripeKeyStatus } from "../stripe/key.ts";
 import { removeWhopKey, saveWhopKey, whopKeyStatus } from "../whop/key.ts";
-import {
-  connectVercel,
-  disconnectVercel,
-  listVercelProjects,
-  saveCompanyVercelToken,
-  saveVercelToken,
-  vercelTokenStatus,
-} from "../vercel/connect.ts";
-import type { VercelConnection } from "../vercel/connect.ts";
 
 /** What the router acts through that only the server's boot makes. */
 export interface PageRouterDeps {
+  connections: ConnectionsJob;
   founder: FounderActions;
   /** Deletes the save, then starts the app again. */
   resetGame: () => Promise<void>;
@@ -57,13 +49,8 @@ const os = implement(contract).use(async ({ next, path }) => {
   }
 });
 
-export const createPageRouter = ({ founder, resetGame }: PageRouterDeps) => {
-  const vercelConnected = (connection: VercelConnection) => {
-    pulse.now();
-    founder.resumeVercelAsks(connection);
-  };
-
-  return os.router({
+export const createPageRouter = ({ connections, founder, resetGame }: PageRouterDeps) =>
+  os.router({
     agents: {
       cancelLogin: os.agents.cancelLogin.handler(() => {
         cancelLogin((e) => {
@@ -172,24 +159,25 @@ export const createPageRouter = ({ founder, resetGame }: PageRouterDeps) => {
         );
       }),
     },
+    connections: {
+      cancel: os.connections.cancel.handler(() => {
+        connections.cancel();
+      }),
+      connect: os.connections.connect.handler(({ input }) => {
+        connections.connect(input.service);
+      }),
+      status: os.connections.status.handler(() => connections.status()),
+    },
     contacts: {
       list: os.contacts.list.handler(() => listContacts(null, 200)),
     },
     email: {
       remove: os.email.remove.handler(() => removeEmailSetup()),
-      save: os.email.save.handler(async ({ input }) => {
-        await saveEmailSetup(input);
+      save: os.email.save.handler(({ input }) => {
+        saveEmailSetup(input);
         founder.resumeIntegrationAsks("email");
       }),
       status: os.email.status.handler(() => emailStatus()),
-    },
-    neon: {
-      keyStatus: os.neon.keyStatus.handler(() => neonKeyStatus()),
-      removeKey: os.neon.removeKey.handler(() => removeNeonKey()),
-      saveKey: os.neon.saveKey.handler(async ({ input }) => {
-        await saveNeonKey(input.key);
-        founder.resumeIntegrationAsks("neon");
-      }),
     },
     printful: {
       removeToken: os.printful.removeToken.handler(() => removePrintfulToken()),
@@ -225,11 +213,6 @@ export const createPageRouter = ({ founder, resetGame }: PageRouterDeps) => {
         await removeStripeKey();
         pulse.now();
       }),
-      saveKey: os.stripe.saveKey.handler(async ({ input }) => {
-        await saveStripeKey(input.key);
-        pulse.now();
-        founder.resumeIntegrationAsks("stripe");
-      }),
     },
     tasks: {
       answer: os.tasks.answer.handler(({ input }) =>
@@ -253,20 +236,6 @@ export const createPageRouter = ({ founder, resetGame }: PageRouterDeps) => {
       ),
       post: os.team.post.handler(({ input }) => founder.founderMessage(input.text)),
     },
-    vercel: {
-      connect: os.vercel.connect.handler(async ({ input }) => {
-        vercelConnected(await connectVercel(input));
-      }),
-      disconnect: os.vercel.disconnect.handler(({ input }) => disconnectVercel(input.productId)),
-      projects: os.vercel.projects.handler(({ input }) => listVercelProjects(input.token)),
-      saveCompanyToken: os.vercel.saveCompanyToken.handler(async ({ input }) => {
-        vercelConnected(await saveCompanyVercelToken(input.token));
-      }),
-      saveToken: os.vercel.saveToken.handler(async ({ input }) => {
-        vercelConnected(await saveVercelToken(input));
-      }),
-      tokenStatus: os.vercel.tokenStatus.handler(() => vercelTokenStatus()),
-    },
     whop: {
       keyStatus: os.whop.keyStatus.handler(() => whopKeyStatus()),
       removeKey: os.whop.removeKey.handler(() => removeWhopKey()),
@@ -282,4 +251,3 @@ export const createPageRouter = ({ founder, resetGame }: PageRouterDeps) => {
       }),
     },
   });
-};

@@ -21,7 +21,6 @@ import { Inbox } from "#/renderer/ui/inbox.tsx";
 import { Teams } from "#/renderer/ui/teams.tsx";
 import { BudgetModal } from "#/renderer/ui/budget-modal.tsx";
 import { CompanyPanel } from "#/renderer/ui/company.tsx";
-import { ConnectVercel } from "#/renderer/ui/connect-vercel.tsx";
 import { Settings } from "#/renderer/ui/settings.tsx";
 import { SetupModal } from "#/renderer/ui/setup-modal.tsx";
 import { TeamChannel } from "#/renderer/ui/team-channel.tsx";
@@ -41,7 +40,7 @@ const OpenOverlay = ({
 
   switch (overlay.kind) {
     case "ships": {
-      return <Ships onOpen={onOpen} onClose={onClose} />;
+      return <Ships onClose={onClose} />;
     }
 
     case "company": {
@@ -58,10 +57,6 @@ const OpenOverlay = ({
 
     case "budget": {
       return <BudgetModal onClose={onClose} onSetup={() => onOpen({ kind: "setup" })} />;
-    }
-
-    case "vercel": {
-      return <ConnectVercel productId={overlay.productId} onClose={onClose} />;
     }
 
     case "settings": {

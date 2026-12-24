@@ -4,7 +4,7 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { realPathOf, sandboxFor } from "./machine.ts";
-import { sandboxedCommand, signInCommand } from "./profile.ts";
+import { sandboxedCommand, signInCommand, withoutKeychainHelper } from "./profile.ts";
 import type { Sandbox } from "./profile.ts";
 import { SANDBOX as SANDBOX_FIXTURE } from "./sandbox.fixture.ts";
 import { readBack } from "./read-back.ts";
@@ -18,6 +18,18 @@ const SANDBOX: Sandbox = {
 };
 
 const WORKSPACE = "/Users/me/.idlebiz/company/products/ledger/workspace";
+
+it("starts a CLI with macOS's Keychain helper refused and nothing else", () => {
+  const { bin, lines, runs } = readBack(withoutKeychainHelper(["stripe", "projects"]));
+
+  assert.equal(bin, "/usr/bin/sandbox-exec");
+  assert.deepEqual(lines, [
+    "(version 1)",
+    "(allow default)",
+    '(deny process-exec (literal "/usr/bin/security"))',
+  ]);
+  assert.deepEqual(runs, ["stripe", "projects"]);
+});
 
 describe("sandboxedCommand", () => {
   it("runs argv under sandbox-exec with the profile inline", () => {

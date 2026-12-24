@@ -44,11 +44,7 @@ const serializeBlockedAsk = (a: BlockedAsk) => {
   }
 };
 
-const parseBlockedAsk = (
-  s: string,
-  productId: string | null,
-  held: string | undefined,
-): BlockedAsk => {
+const parseBlockedAsk = (s: string, held: string | undefined): BlockedAsk => {
   if (!s.startsWith("[")) {
     return { question: s, type: "question" };
   }
@@ -80,7 +76,6 @@ const parseBlockedAsk = (
 
   const ask: BlockedAsk = {
     integration,
-    productId,
     reason: connect.reason.trim(),
     type: "integration",
   };
@@ -109,7 +104,6 @@ const TaskStatusSchema = z.discriminatedUnion("status", [
   z.object({ runId: z.string(), status: z.literal("running") }),
   z.object({
     askHeld: z.string().optional(),
-    askProduct: z.string().optional(),
     blockedQuestion: z.string(),
     status: z.literal("blocked"),
     summary: z.string().optional(),
@@ -156,7 +150,6 @@ const statusFields = (st: TaskState) => {
     case "blocked": {
       return {
         askHeld: st.ask.type === "integration" ? st.ask.held?.join(" ") : undefined,
-        askProduct: st.ask.type === "integration" ? (st.ask.productId ?? undefined) : undefined,
         blockedQuestion: serializeBlockedAsk(st.ask),
         status: "blocked",
         summary: st.summary ?? undefined,
@@ -223,7 +216,7 @@ const taskState = (m: z.output<typeof TaskStatusSchema>): TaskState => {
 
     case "blocked": {
       return {
-        ask: parseBlockedAsk(m.blockedQuestion, m.askProduct ?? null, m.askHeld),
+        ask: parseBlockedAsk(m.blockedQuestion, m.askHeld),
         kind: "blocked",
         summary: m.summary ?? null,
       };

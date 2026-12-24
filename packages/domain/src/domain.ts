@@ -50,7 +50,6 @@ export const BlockedAskSchema = z.discriminatedUnion("type", [
     /** What of this integration IdleBiz already held when it was asked, so only what came since answers it. */
     held: z.array(z.string()).optional(),
     integration: z.enum(INTEGRATION_KINDS),
-    productId: z.string().nullable(),
     reason: z.string(),
     type: z.literal("integration"),
   }),
@@ -63,11 +62,7 @@ export const BlockedAskSchema = z.discriminatedUnion("type", [
 
 export type BlockedAsk = z.infer<typeof BlockedAskSchema>;
 
-/**
- * An ask for a key or a binding. `productId` is the product whose Vercel project answers a Vercel
- * ask, which a run may name other than its own; null for the company's own keys (Stripe, Printful,
- * email, Neon, Whop) and a Vercel ask any product answers.
- */
+/** An ask for an account of the founder's: one to connect, or a key to paste. */
 export type IntegrationAsk = Extract<BlockedAsk, { type: "integration" }>;
 
 /**

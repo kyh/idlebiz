@@ -25,7 +25,8 @@ import { RefusalError } from "../refusal.ts";
 import * as store from "../store/store.ts";
 import type { PaymentLinker, ShippedLinker, stripeAccess } from "../stripe/links.ts";
 import type { ToolName, ToolOutcome, ToolSpec } from "../tool-specs.ts";
-import type { productionHosts, validateToken } from "../vercel/projects.ts";
+import type { makeVercelProject, renewVercelToken } from "../vercel/product-project.ts";
+import type { productionHosts, takesToken } from "../vercel/projects.ts";
 import type { EnvSetter } from "../vercel/env.ts";
 import type { missingPermissions } from "../whop/key.ts";
 import type { WhopOfferer } from "../whop/offers.ts";
@@ -44,7 +45,11 @@ export interface Integrations {
   /** Set a product project's variable on Vercel. */
   setEnv: EnvSetter;
   /** Ask Vercel whether it still takes the token, before a sign-off is spent on a deploy. */
-  checkVercelToken: typeof validateToken;
+  takesVercelToken: typeof takesToken;
+  /** Make the Vercel project a product deploys to, and bind it. */
+  makeVercelProject: typeof makeVercelProject;
+  /** Get another token for a product's Vercel project once Vercel turns its own away. */
+  renewVercelToken: typeof renewVercelToken;
   /** Open the page a payment link sends its buyers to, as one of them would. */
   openUnlockPage: typeof openUnlockPage;
   /** Read a print file as Printful will, hashing what the product serves at its URL now. */
@@ -61,7 +66,7 @@ export interface Integrations {
   domainOffer: DomainOfferReader;
   /** Add a domain to a product's Vercel project. */
   attachDomain: DomainAttacher;
-  /** Make a Postgres database on Neon. */
+  /** Make a product's Postgres database on Neon. */
   createDatabase: DatabaseMaker;
   /** Send a mail as the company through Resend. */
   sendEmail: typeof sendEmail;
@@ -168,8 +173,7 @@ export const askFounder = (
   return sent;
 };
 
-/** Leave the founder `ask` and hold the call on their answer, saying `sent`; see askFounder. */
-export const holdOnFounder = (
+const holdOnFounder = (
   ctx: RunContext,
   ask: BlockedAsk,
   sent: string,
@@ -200,16 +204,9 @@ export const requireSignOff = (ctx: RunContext, action: string, rule: HoldRuleId
 /** Ask the founder for an integration, holding the call with what the agent should read. */
 export const needIntegration = (
   ctx: RunContext,
-  integration: Exclude<IntegrationKind, "vercel">,
+  integration: IntegrationKind,
   reason: string,
   sent: string,
   why: string,
   refused?: string,
-): never =>
-  holdOnFounder(
-    ctx,
-    { integration, productId: null, reason, type: "integration" },
-    sent,
-    why,
-    refused,
-  );
+): never => holdOnFounder(ctx, { integration, reason, type: "integration" }, sent, why, refused);

@@ -15,23 +15,18 @@ import type { VercelBinding } from "@repo/domain/domain";
 import { errorMessage } from "@repo/domain/errors";
 import { DEPLOY_TIMEOUT_MS } from "../tool-specs.ts";
 
-/**
- * Where a deploy lands: the project the product is bound to, or a new one named for it.
- * Main names it either way, so no file in the folder (`.vercel/project.json`, a `name`
- * in vercel.json) picks which of the founder's projects is overwritten.
- */
-export type DeployTarget =
-  | { kind: "bound"; binding: VercelBinding }
-  | { kind: "new"; name: string };
-
 /** A value no deploy may ship: one set_env set on a product, or a key IdleBiz itself holds. */
 export type Unshippable = KeptEnvValue | HeldKey;
 
-/** A production deploy of one folder with the founder's token, refused while a file holds a value in `unshippable`. */
+/**
+ * A production deploy of one folder with its product's token, refused while a file holds a value in
+ * `unshippable`. Main names the project, so no file in the folder (`.vercel/project.json`, a `name`
+ * in vercel.json) picks which is overwritten.
+ */
 export interface DeployRequest {
   cwd: string;
   token: string;
-  target: DeployTarget;
+  binding: VercelBinding;
   unshippable: readonly Unshippable[];
 }
 
@@ -42,26 +37,16 @@ export interface DeployRequest {
  */
 export type VisitorCount =
   | { kind: "script-found" }
-  | { kind: "next-deploy" }
   | { kind: "no-script" }
   | { kind: "off"; reason: string };
 
 /**
- * `project` is the one the deploy landed in; a failed one names it too once Vercel made
- * the deployment, since a new project exists from then on. `alias` is the production
- * domain Vercel pointed at it, if any. A reason is written for the agent, and holds
- * nothing but Vercel's own words and ours.
+ * `alias` is the production domain Vercel pointed at the deploy, if any. A reason is written for the
+ * agent, and holds nothing but Vercel's own words and ours.
  */
 export type DeployResult =
-  | {
-      kind: "deployed";
-      url: string;
-      alias: string | null;
-      project: VercelBinding;
-      visitors: VisitorCount;
-    }
-  | { kind: "failed"; reason: string; project: VercelBinding | null }
-  | { kind: "name-taken"; name: string };
+  | { kind: "deployed"; url: string; alias: string | null; visitors: VisitorCount }
+  | { kind: "failed"; reason: string };
 
 export type Deployer = (req: DeployRequest) => Promise<DeployResult>;
 
@@ -251,8 +236,6 @@ const ProgressSchema = z.object({
 
 const DeploymentSchema = ProgressSchema.extend({
   id: z.string(),
-  ownerId: z.string().optional(),
-  projectId: z.string(),
   url: z.string(),
 });
 
@@ -269,20 +252,6 @@ const callerFor = (scope: VercelScope, deadline: AbortSignal) => {
     vercelCall(route, scope, { init, query, signal: deadline });
 
   return call;
-};
-
-const hasProjectNamed = async (call: VercelCall, name: string) => {
-  try {
-    await call(`/v9/projects/${encodeURIComponent(name)}`);
-
-    return true;
-  } catch (error) {
-    if (error instanceof HttpError && error.status === 404) {
-      return false;
-    }
-
-    throw error;
-  }
 };
 
 const upload = async (call: VercelCall, root: string, entry: Entry) => {
@@ -328,20 +297,16 @@ const createDeployment = async (
   call: VercelCall,
   root: string,
   entries: readonly Entry[],
-  target: DeployTarget,
+  binding: VercelBinding,
 ) => {
-  const project =
-    target.kind === "bound"
-      ? { name: target.binding.projectName, project: target.binding.projectId }
-      : { name: target.name };
-
   const create = async () => {
     const res = await call(
       "/v13/deployments",
       {
         body: JSON.stringify({
-          ...project,
           files: entries.map(({ file, mode, sha, size }) => ({ file, mode, sha, size })),
+          name: binding.projectName,
+          project: binding.projectId,
           target: "production",
         }),
         headers: { "Content-Type": "application/json" },
@@ -400,19 +365,9 @@ const isLive = (d: Deployment) =>
   d.readyState === "READY" &&
   (Boolean(d.aliasAssigned) || d.readySubstate === "STAGED" || d.readySubstate === "ROLLING");
 
-const projectOf = (target: DeployTarget, d: Deployment): VercelBinding =>
-  target.kind === "bound"
-    ? target.binding
-    : {
-        projectId: d.projectId,
-        projectName: target.name,
-        teamId: d.ownerId?.startsWith("team_") ? d.ownerId : null,
-      };
-
-const deployed = (target: DeployTarget, d: Deployment, visitors: VisitorCount): DeployResult => ({
+const deployed = (d: Deployment, visitors: VisitorCount): DeployResult => ({
   alias: d.aliasAssigned && d.alias?.[0] !== undefined ? `https://${d.alias[0]}` : null,
   kind: "deployed",
-  project: projectOf(target, d),
   url: `https://${d.url}`,
   visitors,
 });
@@ -438,13 +393,13 @@ const ship = async (
   call: VercelCall,
   root: string,
   entries: readonly Entry[],
-  target: DeployTarget,
+  binding: VercelBinding,
   deadline: AbortSignal,
 ): Promise<Shipped> => {
   let latest: Deployment | null = null;
 
   try {
-    latest = await createDeployment(call, root, entries, target);
+    latest = await createDeployment(call, root, entries, binding);
     const started = Date.now();
 
     while (!isLive(latest) && failureOf(latest) === null) {
@@ -457,15 +412,13 @@ const ship = async (
 
     return failed === null
       ? { deployment: latest, kind: "live" }
-      : { kind: "failed", project: projectOf(target, latest), reason: failed };
+      : { kind: "failed", reason: failed };
   } catch (error) {
     if (deadline.aborted && latest?.readyState === "READY") {
       return { deployment: latest, kind: "live" };
     }
 
-    const project = latest === null ? null : projectOf(target, latest);
-
-    return { kind: "failed", project, reason: failureReason(error, deadline) };
+    return { kind: "failed", reason: failureReason(error, deadline) };
   }
 };
 
@@ -506,58 +459,25 @@ const countVisitors = async (
  * A production deploy through Vercel's API, run here in main so an employee's process
  * never holds the token. Main reads the folder and Vercel builds it on its own machines:
  * nothing in the folder runs here, where the token is, whatever the files say. It turns the
- * project's Web Analytics on, and deploys a new project a second time when its files name the
- * script, which Vercel serves only from a deploy made with analytics already on.
+ * project's Web Analytics on first, as Vercel serves the script only from a deploy made after.
  */
-export const deployToVercel: Deployer = async ({ cwd, target, token, unshippable }) => {
+export const deployToVercel: Deployer = async ({ binding, cwd, token, unshippable }) => {
   const deadline = AbortSignal.timeout(DEPLOY_TIMEOUT_MS);
-  const callIn = (teamId: string | null) => callerFor({ teamId, token }, deadline);
+  const scope = { teamId: binding.teamId, token };
 
   try {
     const read = await entriesOf(cwd, unshippable);
 
     if (read.kind === "leak") {
-      return { kind: "failed", project: null, reason: leakReason(read) };
+      return { kind: "failed", reason: leakReason(read) };
     }
 
     const { entries, namesAnalytics } = read;
+    const visitors = await countVisitors(scope, deadline, binding.projectId, namesAnalytics);
+    const shipped = await ship(callerFor(scope, deadline), cwd, entries, binding, deadline);
 
-    if (target.kind === "bound") {
-      const { projectId, teamId } = target.binding;
-      const call = callIn(teamId);
-      const visitors = await countVisitors({ teamId, token }, deadline, projectId, namesAnalytics);
-      const shipped = await ship(call, cwd, entries, target, deadline);
-
-      return shipped.kind === "failed" ? shipped : deployed(target, shipped.deployment, visitors);
-    }
-
-    const call = callIn(null);
-
-    if (await hasProjectNamed(call, target.name)) {
-      return { kind: "name-taken", name: target.name };
-    }
-
-    const first = await ship(call, cwd, entries, target, deadline);
-
-    if (first.kind === "failed") {
-      return first;
-    }
-
-    const binding = projectOf(target, first.deployment);
-    const { projectId, teamId } = binding;
-    const visitors = await countVisitors({ teamId, token }, deadline, projectId, namesAnalytics);
-
-    if (visitors.kind !== "script-found") {
-      return deployed(target, first.deployment, visitors);
-    }
-
-    const made: DeployTarget = { binding, kind: "bound" };
-    const second = await ship(callIn(teamId), cwd, entries, made, deadline);
-
-    return second.kind === "failed"
-      ? deployed(target, first.deployment, { kind: "next-deploy" })
-      : deployed(made, second.deployment, visitors);
+    return shipped.kind === "failed" ? shipped : deployed(shipped.deployment, visitors);
   } catch (error) {
-    return { kind: "failed", project: null, reason: failureReason(error, deadline) };
+    return { kind: "failed", reason: failureReason(error, deadline) };
   }
 };

@@ -18,6 +18,7 @@ import {
   runAs,
 } from "../test-support/tools.ts";
 import { freshSave } from "../test-support/save.ts";
+import { noteConnected } from "../stripe-projects/connected.ts";
 import * as store from "../store/store.ts";
 import { callTool } from "./index.ts";
 import { readPrintFile } from "../printful/listing.ts";
@@ -157,7 +158,11 @@ const fakeSellers = ({
 
 type Keys = Partial<Record<"stripe" | "vercel" | "printful", boolean>>;
 
-const sellingRun = (missing: Keys = {}, sellers: Parameters<typeof fakeSellers>[0] = {}) => {
+const sellingRun = (
+  missing: Keys = {},
+  sellers: Parameters<typeof fakeSellers>[0] = {},
+  deployed = true,
+) => {
   const secrets = new Map<string, string>();
 
   if (!missing.stripe) {
@@ -165,7 +170,8 @@ const sellingRun = (missing: Keys = {}, sellers: Parameters<typeof fakeSellers>[
   }
 
   if (!missing.vercel) {
-    secrets.set("VERCEL_TOKEN", TOKEN);
+    noteConnected("vercel");
+    secrets.set("VERCEL/acme", TOKEN);
   }
 
   if (!missing.printful) {
@@ -178,7 +184,11 @@ const sellingRun = (missing: Keys = {}, sellers: Parameters<typeof fakeSellers>[
 
   writeFileSync(path.join(root, "vault.json"), JSON.stringify(Object.fromEntries(secrets)));
   const run = runAs("priya");
-  store.setProductVercel("acme", VERCEL);
+
+  if (deployed) {
+    store.setProductVercel("acme", VERCEL);
+  }
+
   const sent = fakeSellers(sellers);
 
   const ctx: RunContext = {
@@ -190,6 +200,7 @@ const sellingRun = (missing: Keys = {}, sellers: Parameters<typeof fakeSellers>[
     readPrintFile,
     run: { ...run.ctx.run, productId: "acme" },
     stripeAccess,
+    takesVercelToken: () => Promise.resolve(true),
   };
 
   return { ...run, ctx, sent };
@@ -361,7 +372,7 @@ describe("sell_print", () => {
       JSON.stringify({
         PRINTFUL_TOKEN: "pf_founder_token",
         STRIPE_SECRET_KEY: "rk_live_founder",
-        VERCEL_TOKEN: TOKEN,
+        "VERCEL/acme": TOKEN,
       }),
     );
     fakeSellers();
@@ -558,7 +569,6 @@ describe("sell_print", () => {
     {
       ask: {
         integration: "printful",
-        productId: null,
         reason: 'to print and ship "Launch tee"',
         type: "integration",
       },
@@ -568,7 +578,6 @@ describe("sell_print", () => {
     {
       ask: {
         integration: "stripe",
-        productId: null,
         reason: 'to sell "Launch tee" at $28.00 through a payment link',
         type: "integration",
       },
@@ -578,7 +587,6 @@ describe("sell_print", () => {
     {
       ask: {
         integration: "vercel",
-        productId: "acme",
         reason: "to check where Acme serves its print files",
         type: "integration",
       },
@@ -648,8 +656,7 @@ describe("sell_print", () => {
   });
 
   it("tells a product with no Vercel project to deploy the file first", async () => {
-    const { ctx, sent } = sellingRun();
-    store.setProductVercel("acme", null);
+    const { ctx, sent } = sellingRun({}, {}, false);
     assert.equal(
       await answerText(ctx, "sell_print", PRINT),
       "Acme has no Vercel project yet: deploy it with the print file, which makes one, then list it.",

@@ -7,13 +7,13 @@ import {
   woken,
 } from "@repo/domain/company-events";
 import type { CompanyEvent } from "@repo/domain/company-events";
+import type { Product } from "@repo/domain/domain";
 import { postToRoom } from "./room.ts";
 import { readJsonFile, writeJsonFile } from "../lib/fs.ts";
 import { report } from "../lib/report.ts";
 import { eventFeedFile } from "../paths.ts";
 import * as store from "../store/store.ts";
-import { VERCEL_TOKEN } from "../vault/names.ts";
-import { getSecret } from "../vault/vault.ts";
+import { renewVercelToken, vercelTokenOf } from "../vercel/product-project.ts";
 import { latestDeployment } from "../vercel/projects.ts";
 
 const FAILED_DEPLOY_STATES = new Set(["ERROR", "CANCELED"]);
@@ -57,21 +57,85 @@ export const wakeForEvents = (now: number, file: (events: readonly CompanyEvent[
 /** How many events wait on the team: the page shows it beside the plan. */
 export const waitingEvents = () => feed().pending.length;
 
-/** Report each product's latest production deploy that failed, once, to the room and the feed. */
-export const watchDeploys = async () => {
-  const token = getSecret(VERCEL_TOKEN);
+const RENEWALS_UNPROVEN = 2;
 
-  if (token === null || store.getCompany() === null) {
+const renewedUnproven = new Map<string, number>();
+
+const renewAgain = async (product: Product, spent: string) => {
+  const renewed = renewedUnproven.get(product.id) ?? 0;
+
+  if (renewed >= RENEWALS_UNPROVEN) {
+    return;
+  }
+
+  const answer = await renewVercelToken(product, spent);
+
+  if (answer.kind === "renewed") {
+    renewedUnproven.set(product.id, renewed + 1);
+  }
+
+  if (answer.kind === "failed") {
+    report(`Vercel token of ${product.id}`, new Error(answer.reason));
+  }
+};
+
+const renewing = new Set<string>();
+let renewals: Promise<void> = Promise.resolve();
+
+const renewInBackground = (product: Product, spent: string) => {
+  if (renewing.has(product.id)) {
+    return;
+  }
+
+  renewing.add(product.id);
+  const before = renewals;
+
+  renewals = (async () => {
+    await before;
+
+    try {
+      await renewAgain(product, spent);
+    } catch (error) {
+      report(`Vercel token of ${product.id}`, error);
+    } finally {
+      renewing.delete(product.id);
+    }
+  })();
+};
+
+/** When every token renewal under way has ended: none saves a token after that. */
+export const tokenRenewalsEnded = () => renewals;
+
+/**
+ * Report each product's latest production deploy that failed, once, to the room and the feed. A
+ * token Vercel turns away here is renewed, since every other read of the product goes quiet with
+ * it. The watch does not wait for that, and products take turns, so what the founder asks of
+ * Stripe's CLI waits behind one call at most. A renewal that fails is tried again at the next
+ * watch. One that works is not repeated more than twice (the token Stripe holds, then a new one)
+ * until Vercel takes one, so a project closed to every token is not sent new ones for good.
+ */
+export const watchDeploys = async () => {
+  if (store.getCompany() === null) {
     return;
   }
 
   for (const product of store.listProducts()) {
-    if (product.vercel === null) {
+    const token = vercelTokenOf(product.id);
+
+    if (product.vercel === null || token === null) {
       continue;
     }
 
     try {
       const read = await latestDeployment(product.vercel, token);
+
+      if (read.kind === "refused") {
+        renewInBackground(product, token);
+      }
+
+      if (read.kind === "deployed" || read.kind === "none") {
+        renewedUnproven.delete(product.id);
+      }
 
       if (read.kind !== "deployed" || !FAILED_DEPLOY_STATES.has(read.deployment.state)) {
         continue;

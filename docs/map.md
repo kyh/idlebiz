@@ -70,10 +70,14 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   (what of the founder's claude settings a run still carries: its sign-in and model),
   `company/activity.ts` (the one publisher), `company/events.ts` (the event feed: what happened that wakes the lead, and the failed-deploy watch), `company/library.ts` (the company library: what main reads of it, and the founder's notes), `company/memory.ts` (what an employee wrote down for themselves), `lib/plain-files.ts` (how main reads folders runs write, safely), `prompts/` (what employees are told), `lib/fs.ts`
   (every write, atomic and behind the reset gate), `lib/vendor-call.ts` (how a call to
-  Stripe, Whop, Printful, Neon or Resend failed, sorted once), `vercel/connect.ts` (the Vercel token the
-  founder pastes and each product's project binding), `vercel/api.ts` (what every Vercel call
-  shares), `stripe/api.ts` (every call to Stripe, its address, version and timeout kept there), `stripe/key.ts` (the Stripe key the
-  founder enters, which charges and reads revenue),
+  Stripe, Whop, Printful or Resend failed, sorted once), `stripe-projects/cli.ts` (Stripe's CLI, run
+  one call at a time in a home of its own), `stripe-projects/resources.ts` (what main makes through it
+  and the keys it reads back), `stripe-projects/connect.ts` (an account connected, from the
+  founder's approval to its key kept), `stripe-projects/connected.ts` (when each was),
+  `vercel/product-project.ts` (each product's Vercel project and its token), `lib/kill-group.ts`
+  (a child and all it started, killed), `vercel/api.ts` (what every Vercel call
+  shares), `stripe/api.ts` (every call to Stripe, its address, version and timeout kept there), `stripe/key.ts` (the Stripe key that
+  charges and reads revenue),
   `vercel/deploy.ts` (the Vercel API calls the `deploy` tool makes), `vercel/domains.ts` (Vercel's registrar
   read `find_domain` makes, and the call `attach_domain` makes),
   `vercel/env.ts` (the Vercel call `set_env` makes, and the values a deploy may not ship),
@@ -94,7 +98,7 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   company's links kept as an order, and each link sale's delivery carded), `orders/whop-intake.ts` (each Whop sale kept as one), `orders/pump.ts` (each
   kept print order to Printful), `orders/card.ts` (the founder's order cards: raised, worded and settled),
   `printful/token.ts` (the Printful token the founder enters and the one store it sells
-  through, kept as one credential), `neon/neon.ts` (the Neon key and the project
+  through, kept as one credential), `neon/neon.ts` (the database
   `create_database` makes), `mail/contacts.ts` (the contact book main keeps from
   mail and orders), `mail/email.ts` (the company's Resend setup, `send_email`'s send
   and the inbox read on the pulse), `printful/listing.ts` (what `sell_print` checks before it

@@ -278,6 +278,14 @@ const fakeMain = (late: readonly Late[]) => {
         maxAgents: input.maxAgents,
       })),
     },
+    connections: {
+      status: os.connections.status.handler(() =>
+        counted("connections.status", { connected: [], connecting: { kind: "idle" as const } }),
+      ),
+    },
+    email: {
+      status: os.email.status.handler(() => counted("email.status", { state: "unset" as const })),
+    },
     employees: {
       list: os.employees.list.handler(() => answerOf("employees.list", main.employees)),
     },
@@ -771,6 +779,26 @@ describe("store", () => {
       await settle();
       await settle();
       assert.deepEqual(resynced, ["lead:working mae:idle | mae"]);
+    } finally {
+      logged.mock.restore();
+    }
+  });
+
+  it("asks again how the founder's accounts stand once its stream is back", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const logged = t.mock.method(console, "error");
+
+    try {
+      const { api, asked, drop } = fakeMain([]);
+      const { queries, shown } = await freshStore(api);
+      shown(queries.connectionsQuery);
+      shown(queries.emailStatusQuery);
+      await settle();
+      await drop();
+      t.mock.timers.tick(1000);
+      await settle();
+      await settle();
+      assert.deepEqual([asked("connections.status"), asked("email.status")], [2, 2]);
     } finally {
       logged.mock.restore();
     }

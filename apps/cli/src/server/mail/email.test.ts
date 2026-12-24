@@ -12,6 +12,7 @@ import {
   inboxMail,
   readInbox,
   removeEmailSetup,
+  keepResendKey,
   saveEmailSetup,
   sendEmail,
   sentSince,
@@ -28,7 +29,7 @@ interceptNetwork();
 const root = freshSave();
 
 const KEY = "re_founder_key_0000wxyz";
-const SETUP = { from: "Acme <hello@acme.dev>", inbox: "support@acme.dev", key: KEY };
+const SETUP = { from: "Acme <hello@acme.dev>", inbox: "support@acme.dev" };
 
 const setUp = (since = 0) => {
   writeFileSync(path.join(root, "vault.json"), JSON.stringify({ RESEND_API_KEY: KEY }));
@@ -100,33 +101,24 @@ const inbound = () => {
 };
 
 describe("setting up the company's email", () => {
-  it("refuses what is not a Resend key, asking Resend nothing", async () => {
-    const asked = domainsAnswer(200);
-
-    await assert.rejects(saveEmailSetup({ ...SETUP, key: "sk_live_x" }), RefusalError);
-    assert.deepEqual(asked, []);
-    assert.deepEqual(emailStatus(), { state: "unset" });
-  });
-
   it("keeps nothing Resend turns away", async () => {
     domainsAnswer(401);
 
-    await assert.rejects(saveEmailSetup(SETUP), /Full access/u);
-    assert.equal(emailCredential(), null);
+    assert.partialDeepStrictEqual(await keepResendKey(KEY), { kind: "refused" });
+    assert.deepEqual(emailStatus(), { state: "unset" });
+    assert.throws(() => saveEmailSetup(SETUP), RefusalError);
   });
 
-  it("keeps a key Resend takes, and shows who the company sends as, never the key", async () => {
+  it("keeps a key Resend takes, then who the company sends as", async () => {
     const asked = domainsAnswer(200);
 
-    await saveEmailSetup(SETUP);
-
+    assert.deepEqual(await keepResendKey(KEY), { kind: "kept" });
     assert.deepEqual(asked, [`https://api.resend.com/domains Bearer ${KEY}`]);
-    assert.deepEqual(emailStatus(), {
-      from: SETUP.from,
-      inbox: SETUP.inbox,
-      last4: "wxyz",
-      state: "set",
-    });
+    assert.deepEqual(emailStatus(), { state: "no-sender" });
+    assert.equal(emailCredential(), null);
+
+    saveEmailSetup(SETUP);
+    assert.deepEqual(emailStatus(), { from: SETUP.from, inbox: SETUP.inbox, state: "set" });
 
     await removeEmailSetup();
     assert.deepEqual(emailStatus(), { state: "unset" });

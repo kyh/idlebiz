@@ -20,6 +20,7 @@ import * as store from "../server/store/store.ts";
 import { unaskedIntegrations } from "../server/test-support/integrations.ts";
 import { answerFetch, interceptNetwork, passLoopback } from "../server/test-support/network.ts";
 import { foundAcme, freshSave, hire } from "../server/test-support/save.ts";
+import { fakeStripeCli, unheardConnections } from "../server/test-support/stripe-cli.ts";
 import { founderVerbs } from "./founder.ts";
 import type { FounderIo } from "./founder.ts";
 
@@ -27,7 +28,8 @@ interceptNetwork();
 
 const root = freshSave();
 
-const KEY = "re_founder_key_0000wxyz";
+fakeStripeCli();
+
 const FROM = "Acme <hello@acme.dev>";
 
 const WELCOME = {
@@ -62,7 +64,11 @@ const mailingEmployee: EmployeeRunner = {
 const scheduler = createScheduler(mailingEmployee, asleep, { ...unaskedIntegrations, sendEmail });
 
 const rpc = new RPCHandler(
-  createPageRouter({ founder: founderActions(scheduler), resetGame: () => Promise.resolve() }),
+  createPageRouter({
+    connections: unheardConnections(),
+    founder: founderActions(scheduler),
+    resetGame: () => Promise.resolve(),
+  }),
 );
 
 let server: PageServer | null = null;
@@ -114,14 +120,14 @@ beforeEach(() => {
   passLoopback();
 });
 
-const founder = (terminal: { typed: string } | null, piped = "") => {
+const founder = (terminal: { typed: string } | null) => {
   const lines: string[] = [];
 
   const io: FounderIo = {
     ask: () => Promise.resolve(terminal?.typed ?? ""),
     env: { IDLEBIZ_ROOT_DIR: root },
     out: (line) => lines.push(line),
-    stdin: () => Promise.resolve(piped),
+    stdin: () => Promise.resolve(""),
     terminal: terminal !== null,
   };
 
@@ -132,7 +138,7 @@ const maeIdle = () => store.getEmployee("mae")?.status === "idle";
 
 describe("a company run from the founder's commands", () => {
   it("connects mail, wakes the lead, holds the mail for a sign-off typed at a terminal, then sends it", async () => {
-    const agent = founder(null, `${KEY}\n`);
+    const agent = founder(null);
     await founderVerbs.connect(agent.io, "email", { from: FROM, inbox: undefined });
     assert.deepEqual(
       resend.map((r) => r.path),

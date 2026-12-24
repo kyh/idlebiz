@@ -8,7 +8,7 @@ const deployment = { createdAt: 1, state: "READY", url: "https://acme.vercel.app
 it("says a refused token needs a reconnect, not that nothing shipped", () => {
   const status: ProductStatus = { deploy: { kind: "refused" }, entry: "index.html" };
 
-  assert.equal(productStateOf(status), "vercel refused: reconnect");
+  assert.equal(productStateOf(status), "vercel refused: see Setup");
   assert.equal(deploymentOf(status), null);
 });
 

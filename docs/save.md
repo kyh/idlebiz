@@ -27,7 +27,7 @@ deletes the whole root and the vault's keys; to start over otherwise, move `comp
 
 Every file main rewrites lands whole, a tmp file renamed over it (`lib/fs.ts`), so no reader sees
 half of one; the activity log and the room are appended to, a line at a time. COMPANY.md,
-`approvals.json`, a development launch's `vault.json`, the Printful store its token sells with, `whop-account.json` (the account its key sells for), and every file founding
+`approvals.json`, a development launch's `vault.json`, `stripe/connected.json` (when each account was connected), the Printful store its token sells with, `whop-account.json` (the account its key sells for), and every file founding
 stages are also on the disk before the rename (`durable`), so an OS crash or a power cut leaves
 the old file or the new one, never an empty one; any other file a crash empties is a package the
 load report names, or state its next write replaces.

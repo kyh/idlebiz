@@ -293,6 +293,9 @@ importers:
       '@agentclientprotocol/codex-acp':
         specifier: 'catalog:'
         version: 1.12.0
+      '@stripe/cli':
+        specifier: 1.57.0
+        version: 1.57.0
     devDependencies:
       '@orpc/client':
         specifier: 'catalog:'
@@ -2334,6 +2337,36 @@ packages:
 
   '@standard-server/shared@0.16.0':
     resolution: {integrity: sha512-biBTEcL1dbAOW8ou5DorzWNPmMZyXmu9CpxHd724RbrKvqo91fpzrJrS8QoyGUIr7hbgR8xHqejL6GYM6za6Dw==}
+
+  '@stripe/cli-darwin-arm64@1.57.0':
+    resolution: {integrity: sha512-oPo961dBKQ6Jz5GwPTi0fRIMNjAR5CHrrHN3mU9HH1FpuaaHUDCsRN85mkD15v+tBbZlX7Kls01cpphkf33TGA==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@stripe/cli-darwin-x64@1.57.0':
+    resolution: {integrity: sha512-X2HK6jJ/72xj41VCMNt4DMRX4i1KnLX/09KL+LSlx+oIJ84g6mgl8XpRBXTAUpqiFNdBtw0s9STK8sEFZK9pNA==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@stripe/cli-linux-arm64@1.57.0':
+    resolution: {integrity: sha512-JmXBUrsQ2okXk9JAFk1FVCBF1gA6O8DWXLrNmxbYnucmB/Q1RxwYb+qbh+o2Z22O+s7bMBv26mNvvJd+gwRsNg==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@stripe/cli-linux-x64@1.57.0':
+    resolution: {integrity: sha512-FgRwuwyGCYdkErcgxSJobohPuBDiIqBZ1WkK7paaZ+gSUD8ySUSKtSKR5N6Z+zF5dkiFBaXCuGAzXJBC6Nv2hg==}
+    cpu: [x64]
+    os: [linux]
+
+  '@stripe/cli-win32-x64@1.57.0':
+    resolution: {integrity: sha512-K9DSkBT89+d0MOIxL7SM00eQ3kI+2lIHZ98gFE4s13hNzkM6gQltl/RADhMxXzzWL7DSpVynpMRg3zAEGyrC/A==}
+    cpu: [x64]
+    os: [win32]
+
+  '@stripe/cli@1.57.0':
+    resolution: {integrity: sha512-1gU5qyMPW6Tff1mDPkeY+XLypHCuUHDk92oHxAgw4gVnqSrI9GEbzipMT23xiMZ65X/Qa4v0pE8JrQ2lSvasrg==}
+    engines: {node: '>=18.0.0'}
+    hasBin: true
 
   '@swc/helpers@0.5.24':
     resolution: {integrity: sha512-6tcXo4kA8HgGO7AVmawB57RYi/piBPYVHVcO6dXjX+SZw8GoHmi262sp4v2Ha2kNP9Cx84qei27yT+fjS1lxgg==}
@@ -6293,6 +6326,29 @@ snapshots:
       '@standard-server/shared': 0.16.0
 
   '@standard-server/shared@0.16.0': {}
+
+  '@stripe/cli-darwin-arm64@1.57.0':
+    optional: true
+
+  '@stripe/cli-darwin-x64@1.57.0':
+    optional: true
+
+  '@stripe/cli-linux-arm64@1.57.0':
+    optional: true
+
+  '@stripe/cli-linux-x64@1.57.0':
+    optional: true
+
+  '@stripe/cli-win32-x64@1.57.0':
+    optional: true
+
+  '@stripe/cli@1.57.0':
+    optionalDependencies:
+      '@stripe/cli-darwin-arm64': 1.57.0
+      '@stripe/cli-darwin-x64': 1.57.0
+      '@stripe/cli-linux-arm64': 1.57.0
+      '@stripe/cli-linux-x64': 1.57.0
+      '@stripe/cli-win32-x64': 1.57.0
 
   '@swc/helpers@0.5.24': {}
 

@@ -8,7 +8,7 @@ import type { Product, VercelBinding } from "@repo/domain/domain";
 import { isPublicEnvName } from "./env-name.ts";
 import { errorMessage } from "@repo/domain/errors";
 
-/** One variable for a product's bound project, set with the founder's token. */
+/** One variable for a product's bound project, set with that product's token. */
 export interface EnvRequest {
   token: string;
   binding: VercelBinding;
@@ -16,7 +16,7 @@ export interface EnvRequest {
   value: string;
   /**
    * The team set this name before, so its value is replaced. Any other name is only ever
-   * created: the founder may have bound a live project whose variables are theirs.
+   * created: the founder may have added variables of their own on Vercel.
    */
   replaces: boolean;
 }

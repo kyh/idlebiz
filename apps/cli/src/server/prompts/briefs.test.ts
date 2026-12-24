@@ -369,8 +369,8 @@ describe("the brief that carries the founder's answer", () => {
       "[approve:deploy]",
     ],
     [
-      { integration: "stripe", productId: null, reason: "to take payments", type: "integration" },
-      "> a Stripe key: to take payments",
+      { integration: "stripe", reason: "to take payments", type: "integration" },
+      "> a Stripe connection: to take payments",
       "[connect:stripe]",
     ],
     [

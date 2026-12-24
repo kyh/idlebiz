@@ -53,9 +53,7 @@ const askLine = (ask: BlockedAsk) => {
     }
 
     case "integration": {
-      return ask.integration === "stripe"
-        ? "needs a Stripe key"
-        : `needs ${INTEGRATION_LABELS[ask.integration]} connected`;
+      return `needs ${INTEGRATION_LABELS[ask.integration]} connected`;
     }
 
     case "approval": {

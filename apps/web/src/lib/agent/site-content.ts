@@ -287,7 +287,7 @@ const privacySections: Section[] = [
     ),
     p(
       strong("Information the desktop app keeps on your Mac."),
-      " The desktop app runs on your Mac and sends us nothing about you or your company. It has no telemetry and no crash reporting to us. Your company (its employees, tasks, memory, workspace files, orders and activity log) lives on your Mac under ~/.idlebiz. Your claude or codex CLI also keeps each run's transcript, prompts and tool results included, in ~/.claude/projects (in folders named after the ~/.idlebiz paths the runs work in) or ~/.codex/sessions. Stripe, Whop, Vercel and Printful keys you enter are stored in ~/.idlebiz, encrypted with the macOS Keychain whenever the Keychain is available (if it is not, they are kept there as plain text until it is), and are never handed to your employees. The app's logs stay on your Mac, in ~/Library/Logs/IdleBiz. If neither CLI is installed when you sign in during setup, the app downloads Anthropic's Claude Code installer from claude.ai and runs it, and signing a CLI in is that CLI's own sign-in with Anthropic or OpenAI. The app also asks GitHub for the latest IdleBiz release when it starts and every six hours while it runs, and downloads an update from GitHub only when you choose to install one. Each of those requests shows GitHub your IP address, as any request does, and the version of IdleBiz you run, which the app names itself by, but nothing about your company. We do not receive any of this information; the services the app sends it to at your direction are described in ",
+      " The desktop app runs on your Mac and sends us nothing about you or your company. It has no telemetry and no crash reporting to us. Your company (its employees, tasks, memory, workspace files, orders and activity log) lives on your Mac under ~/.idlebiz. Your claude or codex CLI also keeps each run's transcript, prompts and tool results included, in ~/.claude/projects (in folders named after the ~/.idlebiz paths the runs work in) or ~/.codex/sessions. The Whop and Printful keys you enter, and the Stripe, Vercel, Resend and Neon keys the app makes for itself through Stripe Projects once you approve each account in your browser, are kept in the macOS Keychain. Your sign-in to Stripe Projects is kept in a file under ~/.idlebiz. They are never handed to your employees. The app's logs stay on your Mac, in ~/Library/Logs/IdleBiz. If neither CLI is installed when you sign in during setup, the app downloads Anthropic's Claude Code installer from claude.ai and runs it, and signing a CLI in is that CLI's own sign-in with Anthropic or OpenAI. The app also asks GitHub for the latest IdleBiz release when it starts and every six hours while it runs, and downloads an update from GitHub only when you choose to install one. Each of those requests shows GitHub your IP address, as any request does, and the version of IdleBiz you run, which the app names itself by, but nothing about your company. We do not receive any of this information; the services the app sends it to at your direction are described in ",
       link(SHARE, anchor(SHARE)),
       ".",
     ),
@@ -416,7 +416,7 @@ const privacySections: Section[] = [
       ),
       li(
         strong("Stripe"),
-        " receives the payment links and print listings you approve, and answers the app's reads of your account's charges and checkout sessions, which carry your buyers' details;",
+        " receives the payment links and print listings you approve, makes your Vercel, Resend and Neon accounts' keys and projects for the app through Stripe Projects once you approve each, and answers the app's reads of your account's charges and checkout sessions, which carry your buyers' details;",
       ),
       li(
         strong("Whop"),
@@ -468,7 +468,7 @@ const privacySections: Section[] = [
     ),
     p(
       strong("Delete your content."),
-      " Everything the desktop app keeps is on your Mac, and you can delete it yourself at any time. Reset everything, in the app's Settings, switches off your company's live payment links at Stripe and takes what it sells on Whop off sale, then deletes ~/.idlebiz, with every company and stored key. Deleting the ~/.idlebiz folder yourself removes the same data but leaves any live payment links in place, so switch those off first. To remove what the CLIs kept of the runs, delete the runs' transcripts under ~/.claude/projects and ~/.codex/sessions; the app's logs are in ~/Library/Logs/IdleBiz. What the app made in your Vercel, Stripe, Whop and Printful accounts, such as deployments, payment links, uploaded products and print orders, stays there until you remove it in each service. To ask us to delete the messages you have sent us, email ",
+      " Everything the desktop app keeps is on your Mac, and you can delete it yourself at any time. Reset everything, in the app's Settings, switches off your company's live payment links at Stripe and takes what it sells on Whop off sale, then deletes ~/.idlebiz, with every company and stored key. Deleting the ~/.idlebiz folder yourself removes the same data but leaves any live payment links in place, so switch those off first. To remove what the CLIs kept of the runs, delete the runs' transcripts under ~/.claude/projects and ~/.codex/sessions; the app's logs are in ~/Library/Logs/IdleBiz. What the app made in your Vercel, Stripe, Whop, Neon, Resend and Printful accounts, such as projects, deployments, keys, databases, payment links, uploaded products and print orders, stays there until you remove it in each service. To ask us to delete the messages you have sent us, email ",
       emailUs,
       ".",
     ),
@@ -987,7 +987,7 @@ const termsSections: Section[] = [
     p(
       "2.8 ",
       strong("Your AI Employees and Your Accounts."),
-      " Each employee in the desktop app is a session of your own claude (Claude Code) or codex (Codex) command-line tool, and it works through your accounts: your model provider's, under your plan, and the Vercel, Stripe and Printful credentials you give the app. You are responsible for what your employees do through those accounts, for every charge, fee and usage on them, and for following each provider's terms and the law. Your employees can make mistakes, so review their work before you rely on it, publish it or approve it. You may not use the Site, or direct your employees, to do anything unlawful or anything the terms of those services forbid.",
+      " Each employee in the desktop app is a session of your own claude (Claude Code) or codex (Codex) command-line tool, and it works through your accounts: your model provider's, under your plan, and the Vercel, Stripe, Resend, Neon, Whop and Printful accounts you connect. You are responsible for what your employees do through those accounts, for every charge, fee and usage on them, and for following each provider's terms and the law. Your employees can make mistakes, so review their work before you rely on it, publish it or approve it. You may not use the Site, or direct your employees, to do anything unlawful or anything the terms of those services forbid.",
     ),
     p(
       "2.9 ",

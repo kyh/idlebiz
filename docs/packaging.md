@@ -19,7 +19,8 @@ pnpm smoke:update                           # two test packs, the installed one 
    server, and stages the `idlebiz` package with `pnpm deploy`, the workspace's patches applied
    (`scripts/stage-server.ts`), into `Contents/Resources/server`: its bundle (the page staged inside
    it), its `resources/`, and the dependencies it does not bundle, the ACP adapters main spawns
-   (they bring their own zod and ACP sdk);
+   (they bring their own zod and ACP sdk) and Stripe's CLI (33 MB, whose `projects` plugin, 76 MB
+   more, main downloads when the founder first connects an account);
 3. signs every Mach-O those dependencies carry with the hardened runtime and the app's
    entitlements (`scripts/sign-resources.ts`), since notarization refuses an unsigned one inside;
 4. writes the licences of the npm packages the shell bundles (vite's `build.license`) to

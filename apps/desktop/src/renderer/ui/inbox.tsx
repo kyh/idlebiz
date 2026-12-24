@@ -21,7 +21,7 @@ import { APPROVAL_SCOPE, describeRule, shownKey } from "@repo/domain/hold-rules"
 import type { HoldRuleId } from "@repo/domain/hold-rules";
 import { INTEGRATION_LABELS } from "@repo/domain/domain";
 import type { Overlay } from "#/renderer/ui/overlay.ts";
-import type { IntegrationAsk, IntegrationKind, Task, TaskIn } from "@repo/domain/domain";
+import type { IntegrationKind, Task, TaskIn } from "@repo/domain/domain";
 import { cn } from "cn";
 
 const ConnectRow = ({
@@ -147,14 +147,6 @@ export const Inbox = ({
 
   const nameOf = (id: string | null) => employeeName(employees, id, "someone");
 
-  const connect = (ask: IntegrationAsk) => {
-    onOpen(
-      ask.integration === "vercel"
-        ? { kind: "vercel", productId: ask.productId }
-        : { kind: "setup" },
-    );
-  };
-
   const askRow = (t: TaskIn<"blocked">) => {
     const { ask } = t.state;
 
@@ -167,7 +159,7 @@ export const Inbox = ({
             by={nameOf(t.assigneeId)}
             integration={ask.integration}
             reason={ask.reason}
-            onConnect={() => connect(ask)}
+            onConnect={() => onOpen({ kind: "setup" })}
           />
         );
       }

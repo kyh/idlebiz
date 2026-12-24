@@ -29,7 +29,8 @@
   },
   "dependencies": {
     "@agentclientprotocol/claude-agent-acp": "catalog:",
-    "@agentclientprotocol/codex-acp": "catalog:"
+    "@agentclientprotocol/codex-acp": "catalog:",
+    "@stripe/cli": "1.57.0"
   },
   "devDependencies": {
     "@orpc/client": "catalog:",

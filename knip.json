@@ -11,7 +11,8 @@
       "project": ["src/**", "scripts/**"],
       "ignoreDependencies": [
         "@agentclientprotocol/claude-agent-acp",
-        "@agentclientprotocol/codex-acp"
+        "@agentclientprotocol/codex-acp",
+        "@stripe/cli"
       ]
     },
     "apps/desktop": {

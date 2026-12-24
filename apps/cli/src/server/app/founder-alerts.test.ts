@@ -62,10 +62,7 @@ describe("what a closed window tells the founder", () => {
       "Priya needs you to: Post the launch thread",
     );
     assert.equal(
-      askLine(
-        { integration: "stripe", productId: null, reason: "to charge", type: "integration" },
-        "Priya",
-      ),
+      askLine({ integration: "stripe", reason: "to charge", type: "integration" }, "Priya"),
       "Priya needs Stripe connected",
     );
     assert.equal(

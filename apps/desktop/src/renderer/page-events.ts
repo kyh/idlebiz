@@ -33,6 +33,7 @@ export const createPageEvents = (report = reportFault): PageEventHub => {
   const listeners: Listeners = {
     activity: new Set(),
     auth: new Set(),
+    connections: new Set(),
     opening: new Set(),
     update: new Set(),
   };
@@ -65,6 +66,11 @@ export const createPageEvents = (report = reportFault): PageEventHub => {
       }
 
       case "auth": {
+        tell(event.name, event.data);
+        break;
+      }
+
+      case "connections": {
         tell(event.name, event.data);
         break;
       }

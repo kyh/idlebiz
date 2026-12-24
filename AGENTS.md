@@ -100,7 +100,7 @@ elsewhere in this repo wins.
   framed as its sender's words.
 - **No tool buys a domain**: it spends the founder's money and names them registrant. The team
   prices one, the founder buys it from a card, and `attach_domain` wires it.
-- **A product's database URL never reaches a run**: main makes it with the founder's Neon key and
+- **A product's database URL never reaches a run**: main makes it on the founder's Neon account and
   hands it to Vercel as a server-only `DATABASE_URL`.
 - **The contact book is main's**, fed only by mail and paid checkouts; runs only add notes.
 - **VC sells information, never investment**: securities are regulated and Stripe forbids them.
@@ -122,6 +122,11 @@ elsewhere in this repo wins.
 - **A standing sign-off answers, never skips, the hold**: the grant, the workspace held alone and
   the room's line still happen per call. Per rule, never one switch: a bad payment link can close
   the founder's Stripe account, a bad deploy only embarrass them.
+- **Stripe Projects makes the keys, main holds them**: the founder approves Vercel, Stripe, Resend
+  and Neon in a browser and pastes nothing. Main asks for free plans only, runs Stripe's CLI in a
+  home of its own no run reads (its login can make any key), and gives each product a Vercel
+  project and token that reach no other. An existing Vercel project cannot be bound, by Stripe's
+  design. Whop and Printful are not in its catalog, so theirs are pasted.
 - **The vault is the login keychain, one item a key**, read by the shell, never main: the founder
   can see and delete it, and it prompts any other program. Not the data-protection keychain (needs
   a provisioning profile). A development launch keeps a plain file, to avoid prompts per rebuild.
@@ -358,8 +363,8 @@ two smokes, and looked at by hand.
 
 Nothing is required; each missing key disables one feature.
 
-- Keys live in the macOS Keychain (a development launch's in `<root>/vault.json`), entered in the
-  app ([Keys](docs/keys.md)).
+- Keys live in the macOS Keychain (a development launch's in `<root>/vault.json`), made or
+  entered in the app ([Keys](docs/keys.md)).
 - The shell and dev host drop every `NODE_*` and `OPENSSL_*` var before main; runs inherit main's
   env less credential-shaped names ([Runs](docs/runs.md#a-runs-env-login-and-notes)). A packaged
   launch takes HOME, SHELL, USER, LOGNAME, TMPDIR and PATH from the system and drops these switches:
@@ -386,7 +391,7 @@ scripts/        e2e (end-to-end tests of what a player sees)
 ```
 
 `apps/cli/src/server/` groups main by concern: `store/`, `agents/`, `prompts/`, `tools/`,
-`company/`, `page/`, `app/`, `mail/`, `orders/`, `stripe/`, `whop/`, `vercel/`, `neon/`, `printful/`,
+`company/`, `page/`, `app/`, `mail/`, `orders/`, `stripe/`, `whop/`, `vercel/`, `stripe-projects/`, `neon/`, `printful/`,
 `vault/`, `relay/`, `lib/`. File by file: [docs/map.md](docs/map.md).
 
 ## How it works

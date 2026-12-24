@@ -53,11 +53,9 @@ interface State {
   alias?: string[];
   aliasAssigned?: number;
   errorMessage?: string;
-  ownerId?: string;
 }
 
 interface FakeVercel {
-  projectExists?: boolean;
   states?: State[];
   refuse?: { status: number; error: { code: string; message: string } };
   beforeAskingForFiles?: () => void;
@@ -74,13 +72,11 @@ const ENABLE = "POST /web/insights/toggle";
 
 const deploymentIn = (state: State | undefined) => ({
   id: "dpl_1",
-  projectId: "prj_new",
   url: "acme-abc123.vercel.app",
   ...state,
 });
 
 const fakeVercel = ({
-  projectExists = false,
   states = [LIVE],
   refuse,
   beforeAskingForFiles,
@@ -112,14 +108,6 @@ const fakeVercel = ({
               { status: 403 },
             )
           : Response.json({ value: true }),
-      );
-    }
-
-    if (route.startsWith("GET /v9/projects/")) {
-      return Promise.resolve(
-        projectExists
-          ? Response.json({ id: "prj_founders", name: "acme" })
-          : Response.json({ error: { code: "not_found" } }, { status: 404 }),
       );
     }
 
@@ -178,18 +166,10 @@ const fakeVercel = ({
 
 const deployBound = (unshippable: KeptEnvValue[] = []) =>
   deployToVercel({
+    binding: BINDING,
     cwd: workspace,
-    target: { binding: BINDING, kind: "bound" },
     token: TOKEN,
     unshippable,
-  });
-
-const deployNew = () =>
-  deployToVercel({
-    cwd: workspace,
-    target: { kind: "new", name: "acme" },
-    token: TOKEN,
-    unshippable: [],
   });
 
 beforeEach(() => mkdirSync(workspace, { recursive: true }));
@@ -222,7 +202,6 @@ describe("deploying through Vercel's API", () => {
     assert.deepEqual(await deployBound(), {
       alias: "https://acme.vercel.app",
       kind: "deployed",
-      project: BINDING,
       url: "https://acme-abc123.vercel.app",
       visitors: { kind: "no-script" },
     });
@@ -315,7 +294,6 @@ describe("deploying through Vercel's API", () => {
 
     assert.deepEqual(await deployBound(), {
       kind: "failed",
-      project: null,
       reason:
         "index.html changed while it was being deployed: let the team finish writing, then deploy again.",
     });
@@ -323,45 +301,7 @@ describe("deploying through Vercel's API", () => {
     assert.deepEqual(vercel.created, []);
   });
 
-  it("puts a product bound to nothing into a new project named for it, and names that project", async () => {
-    put("index.html", "hi");
-    const vercel = fakeVercel();
-
-    assert.partialDeepStrictEqual(await deployNew(), {
-      kind: "deployed",
-      project: { projectId: "prj_new", projectName: "acme", teamId: null },
-    });
-    assert.equal(vercel.calls[0]?.route, "GET /v9/projects/acme");
-    assert.ok(!Object.hasOwn(vercel.created[0] ?? {}, "project"));
-    assert.equal(vercel.created[0]?.name, "acme");
-    assert.equal(
-      vercel.calls.every((c) => c.query.teamId === undefined),
-      true,
-    );
-  });
-
-  it("binds a new project to the team Vercel put it in", async () => {
-    put("index.html", "hi");
-    fakeVercel({ states: [{ ...LIVE, ownerId: "team_kai" }] });
-
-    assert.partialDeepStrictEqual(await deployNew(), {
-      kind: "deployed",
-      project: { projectId: "prj_new", projectName: "acme", teamId: "team_kai" },
-    });
-  });
-
-  it("deploys nothing into a project that already holds the name", async () => {
-    put("index.html", "hi");
-    const vercel = fakeVercel({ projectExists: true });
-
-    assert.deepEqual(await deployNew(), { kind: "name-taken", name: "acme" });
-    assert.deepEqual(
-      vercel.calls.map((c) => c.route),
-      ["GET /v9/projects/acme"],
-    );
-  });
-
-  it("says why a build failed in Vercel's words, and which project it was in", async () => {
+  it("says why a build failed in Vercel's words", async () => {
     put("index.html", "hi");
     fakeVercel({
       states: [
@@ -370,9 +310,8 @@ describe("deploying through Vercel's API", () => {
       ],
     });
 
-    assert.deepEqual(await deployNew(), {
+    assert.deepEqual(await deployBound(), {
       kind: "failed",
-      project: { projectId: "prj_new", projectName: "acme", teamId: null },
       reason:
         "Vercel's build failed: Command \"npm run build\" exited with 1. Run the build in the product's folder to see why, fix it, then deploy again.",
     });
@@ -390,7 +329,6 @@ describe("deploying through Vercel's API", () => {
 
     assert.deepEqual(result, {
       kind: "failed",
-      project: null,
       reason:
         "Nothing was deployed: src/ai.js holds the value set_env set as OPENAI_API_KEY on acme, and a deploy would publish it. Take it out of the folder, read it from process.env.OPENAI_API_KEY instead, then deploy again.",
     });
@@ -447,35 +385,6 @@ describe("deploying through Vercel's API", () => {
       visitors: { kind: "off" },
     });
     assert.equal(vercel.created.length, 1);
-  });
-
-  it("deploys a new project again once its analytics is on, since the first deploy serves no script", async () => {
-    put("index.html", '<script defer src="/_vercel/insights/script.js"></script>');
-    const vercel = fakeVercel({ states: [{ ...LIVE, ownerId: "team_kai" }] });
-
-    assert.partialDeepStrictEqual(await deployNew(), {
-      kind: "deployed",
-      project: { projectId: "prj_new", projectName: "acme", teamId: "team_kai" },
-      visitors: { kind: "script-found" },
-    });
-    assert.deepEqual(
-      vercel.created.map((d) => d.project),
-      [undefined, "prj_new"],
-    );
-    assert.partialDeepStrictEqual(
-      vercel.calls.find((c) => c.route === ENABLE),
-      { query: { projectId: "prj_new", teamId: "team_kai" } },
-    );
-  });
-
-  it("keeps a new project's first deploy when the second fails, its visitors counted from the next", async () => {
-    put("index.html", '<script defer src="/_vercel/insights/script.js"></script>');
-    fakeVercel({ states: [{ readyState: "BUILDING" }, LIVE, { readyState: "ERROR" }] });
-
-    assert.partialDeepStrictEqual(await deployNew(), {
-      kind: "deployed",
-      visitors: { kind: "next-deploy" },
-    });
   });
 
   it("finds the same leak before the founder is asked, and none in a folder it cannot read", async () => {
@@ -549,7 +458,6 @@ describe("deploying through Vercel's API", () => {
     const result = await deployBound();
     assert.deepEqual(result, {
       kind: "failed",
-      project: null,
       reason: "Vercel turned the deploy down (403): Not authorized",
     });
     assert.ok(!JSON.stringify(result).includes(TOKEN));

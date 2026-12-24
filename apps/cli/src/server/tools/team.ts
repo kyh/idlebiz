@@ -189,12 +189,7 @@ export const TEAM_TOOLS = {
   request_integration: define(TOOL_SPECS.request_integration, (ctx, { kind, reason }) =>
     askFounder(
       ctx,
-      {
-        integration: kind,
-        productId: kind === "vercel" ? ctx.run.productId : null,
-        reason,
-        type: "integration",
-      },
+      { integration: kind, reason, type: "integration" },
       `The founder has a ${kind} connect card waiting. Continue with what you can — this task resumes automatically once connected.`,
     ),
   ),

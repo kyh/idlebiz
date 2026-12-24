@@ -326,13 +326,13 @@ const cardUnlessLive = (key: string | null) => {
     return;
   }
 
-  const why = key === null ? "no Stripe key is saved" : "the saved Stripe key is a test key";
+  const why = key === null ? "no Stripe account is connected" : "the connected one is in test mode";
   raiseOrderCard(
     { kind: "pump", reason: "no-live-key" },
     {
-      action: "Save a live Stripe key in the Setup window",
+      action: "Connect your live Stripe account in the Setup window",
       draft: null,
-      instructions: `IdleBiz reads paid orders with the Stripe key in the Setup window (⚙ Settings), and ${why}, while the company's live payment links still take real money. Nobody's paid print reaches Printful, no buyer is mailed their way in and no card tells you what one is owed until a live key whose restricted permissions include Read on Checkout Sessions, or your secret key, is saved. Press Done once it is saved: the orders paid meanwhile are read then.`,
+      instructions: `IdleBiz reads paid orders from the Stripe account you connect in the Setup window (⚙ Settings), and ${why}, while the company's live payment links still take real money. Nobody's paid print reaches Printful, no buyer is mailed their way in and no card tells you what one is owed until a live one is. Press Done once it is connected: the orders paid meanwhile are read then.`,
     },
   );
 };
@@ -378,7 +378,7 @@ export const takePaidCheckouts = async (now: number) => {
       {
         action: "Let IdleBiz's Stripe key read checkouts",
         draft: null,
-        instructions: `Stripe turned IdleBiz's key away when it read checkout sessions (${read.reason}), so no paid print reaches Printful, no buyer is mailed their way in and no card tells you what one is owed. In the Setup window (⚙ Settings), paste over it a key whose restricted permissions include Read on Checkout Sessions, or your secret key. Press Done once it is saved: the waiting orders go out on their own.`,
+        instructions: `Stripe turned IdleBiz's key away when it read checkout sessions (${read.reason}), so no paid print reaches Printful, no buyer is mailed their way in and no card tells you what one is owed. In your Stripe Dashboard, under API keys, give the key IdleBiz uses Read on Checkout Sessions. Press Done once it has it: the waiting orders go out on their own.`,
       },
     );
 

@@ -42,6 +42,8 @@ export const EVERYTHING: readonly QueryKey[] = [
   ...SLICE_KEYS.stripeKey,
   orpc.agents.hasAuth.key(),
   orpc.app.update.key(),
+  orpc.connections.status.key(),
+  orpc.email.status.key(),
 ];
 
 const ACTIVITY_RING = 300;

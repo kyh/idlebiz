@@ -3,9 +3,9 @@
 Paths are short, as in [AGENTS.md](../AGENTS.md), which holds the decisions.
 
 **The vault.** IdleBiz's keys are its own: main reads each where it uses it (`getSecret` in
-`server/vault/vault.ts`) and exports none into any env, so no employee holds `STRIPE_SECRET_KEY` or
-`VERCEL_TOKEN`. A key is named only by its constant in `server/vault/names.ts`, or by a set_env
-value's `ENV/` name, so a misspelt name fails typecheck rather than reading as no key.
+`server/vault/vault.ts`) and exports none into any env, so no employee ever holds one. A key is
+named only by its constant in `server/vault/names.ts`, or by a set_env value's `ENV/` name, so a
+misspelt name fails typecheck rather than reading as no key.
 
 - The installed app keeps each key as a generic-password item in the login keychain: service
   "IdleBiz", account the key's name (`apps/desktop/src/shell/vault.ts`), so the founder finds them in
@@ -14,10 +14,11 @@ value's `ENV/` name, so a misspelt name fails typecheck rather than reading as n
   each change (`host.vaultSet`, `host.vaultDelete`) before it holds it. Main never reaches the
   Keychain. The app reads its own items with no prompt, being the signed app that made them; any
   other program, a run's `security` among them, gets a prompt the founder answers, never the key.
-- Keys are entered in the app: every one in the Setup window, and a product's own `VERCEL_TOKEN`
-  through its Vercel button (under users). The Budget panel takes none. One the Keychain would not give reads as
+- Every key comes in through the Setup window: Stripe's, Resend's, each product's Vercel token and
+  its database URL are made through Stripe Projects (below), Whop's and Printful's are pasted. The
+  Budget panel takes none. One the Keychain would not give reads as
   absent but held (`hasSecret`), so nothing that needs it acts as keyless; boot names it in
-  Settings: enter it again. A reset deletes every item (`clearVault`).
+  Settings: connect or enter it again. A reset deletes every item (`clearVault`).
 - Dev (any unpackaged launch) keeps its keys in `<root>/vault.json`, plain text, seeded
   with a note on first boot and read on every call, so a key pasted there is used at once: a
   development shell is ad-hoc signed, so the real Keychain would ask again after every rebuild and
@@ -35,12 +36,36 @@ value's `ENV/` name, so a misspelt name fails typecheck rather than reading as n
   so an `rk_` passes on the founder's word.
 
 **Setup after founding.** The founding ends on the Setup window (`renderer/ui/setup-modal.tsx`,
-reopened from Settings, the Budget panel or a connect card), which takes every key the company needs to run without the founder in
-one place: a Vercel token for the whole company (`vercel.saveCompanyToken`, kept before any
-product has a project, so each product's first deploy makes its own), Stripe, Whop, Resend, Neon,
-Printful, and the standing sign-offs. Each is skippable, since a missing key only parks the work
-that needs it behind a card; the window counts the four that make the company autonomous and
-says what it can't do yet (`setupProgress`).
+reopened from Settings, the Budget panel or a connect card), which connects every account the
+company needs to run without the founder in one place: Vercel, Stripe, Resend and Neon with a
+button each, Whop and Printful with a pasted key, and the standing sign-offs. Each is skippable,
+since a missing one only parks the work that needs it behind a card; the window counts the four
+that make the company autonomous and says what it can't do yet (`setupProgress`).
+
+**Stripe Projects.** Main makes its Vercel, Neon, Resend and Stripe keys through Stripe's CLI
+(`@stripe/cli` and its `projects` plugin, `server/stripe-projects/`), under one Stripe project
+named `idlebiz`. It needs a live Stripe account that has finished setup, whatever is connected.
+
+- Connecting an account (`connect.ts`) downloads the plugin on first use, signs in to Stripe if
+  need be, then links the provider. Stripe answers each with a page the founder approves; main
+  opens it once in their browser and the window shows it with Stripe's code, while main asks
+  again every 3 seconds for up to 10 minutes. One account connects at a time. Main sends each move
+  to the page as its `connections` event.
+- A link that waits on the founder is watched through `status`, never asked for again, since each
+  `link` makes another request. Stripe and Resend end with a key kept in the vault, tried first;
+  Vercel and Neon with a mark of when (`connected.ts`), their keys being made a product at a time.
+- `resources.ts` looks for a resource before it adds one: the CLI answers a name it holds by making a
+  second, so a lost answer would leave two. A free plan is added only once Stripe says one is
+  needed, and no other plan is ever named (`FREE_PLANS`). What the free plan does to a Vercel team
+  that already pays is unverified.
+- The CLI runs in a home of its own, `<root>/stripe/home`, so its login is a file there rather than a
+  Keychain item any program could read through `security`, and never the founder's own `stripe`
+  login. That login can make and read every key, so no run reads `<root>/stripe` (the sandbox's
+  `hostOnly`). It asks for the Keychain all the same, which in a strange home has macOS show
+  "Keychain Not Found", so it starts with `/usr/bin/security` denied (`withoutKeychainHelper` in
+  `@repo/sandbox/profile`). The `.env` it writes keys to is deleted as main reads it.
+- Calls go one at a time, each a process group killed with main; a reset stops them before it
+  deletes the save. A reset leaves what was made at Stripe and the providers.
 
 **Signed tools.** An outward step that needs a key is a signed tool main runs: `deploy`,
 `attach_domain`, `create_payment_link`, `sell_on_whop`, `sell_print` and `send_email`. Each runs once the founder signs off on the action it
@@ -64,32 +89,35 @@ outside content (a page, `read_orders`' emails) can then open links on the found
 account, or sell on their Whop one, with nobody looking. Adding a Whop key switches it off
 (`askPaymentsAgain`), so a yes given for Stripe alone never covers Whop; replacing the key does not.
 
-**A connection resumes the asks it answers**: at once for a task that waits (`resumeIntegrationAsks`,
-`resumeVercelAsks`), and when a run ends blocked or at boot for one connected while its run went on
-(`answerWaiting`, all in `server/page/founder-actions.ts`). An ask keeps what IdleBiz already held of
+**A connection resumes the asks it answers**: at once for a task that waits (`resumeIntegrationAsks`),
+and when a run ends blocked or at boot for one connected while its run went on
+(`answerWaiting`, both in `server/page/founder-actions.ts`). An ask keeps what IdleBiz already held of
 its integration when it was raised (`held`, saved as the task's `askHeld`: a short digest of the key,
-and the Vercel projects bound), and only something new resumes it (`server/company/connections.ts`).
-So a key its vendor turned away waits for another, rather than bill a run that would ask again. Such
+or of when Vercel or Neon was connected), and only something new resumes it at a boot or a run's end
+(`server/company/connections.ts`), so a key its vendor turned away waits for another, rather than bill a run that would ask again. Such
 an ask keeps the key that was turned away, so one saved before the refusal lands is new.
 
 **Vercel and `deploy`.** `deploy` uploads the product's folder through Vercel's API with the
-founder's `VERCEL_TOKEN` (`server/vercel/deploy.ts`), and Vercel builds it on its own machines. The
+token of the product's own project (`server/vercel/deploy.ts`), and Vercel builds it on its own machines. The
 action signed is `deploy <product> to production on Vercel project <name>` (or
-`on a new Vercel project named <product>` for a product bound to none).
+`on a new Vercel project named <product>` for a product with none yet).
 
+- Each product has a Vercel project of its own, made by its first deploy once it is
+  signed (`makeVercelProject` in `server/vercel/product-project.ts`) and named after it, with four
+  more characters where another project has the name. Its token reaches that project alone, and is
+  kept as `VERCEL/<product>`. An existing project of the founder's cannot be bound: Stripe Projects
+  links none.
 - Before the sign-off is asked, and before `set_env` sets anything, Vercel is asked whether it
-  still takes the token (`validateToken`): one it turns away (expired, revoked) leaves the founder
-  a Vercel card rather than spend the sign-off on a call that would fail.
+  still takes the token (`takesToken`). For one it turns away main takes the token Stripe holds now,
+  then has it replaced (`renewVercelToken`); only if neither serves does the founder get a Vercel
+  card, rather than a sign-off spent on a call that would fail.
 - The deploy never runs the Vercel CLI, which runs code a folder holds (`vercel.ts`, a `vercel`
   npx finds first, what a repo's config tells git to run) with the token in its env. Main only
   reads the files, a symlink as the path it holds (as the CLI uploads it), never what it names.
-  Main names the project too: the bound one, or for an unbound product a new one named after it,
-  bound as soon as Vercel makes it; a name another project holds asks the founder to bind instead.
-  So no file in the folder (`.vercel/project.json`, a `name` in vercel.json) picks which of the
+  Main names the project too, the bound one, so no file in the folder (`.vercel/project.json`, a `name` in vercel.json) picks which of the
   founder's projects is overwritten.
 - Vercel's free Hobby plan is for non-commercial use only (its terms), so a product that charges
-  needs Pro. The Setup window, the Vercel card and the run guide say so where the token is asked
-  for; nothing checks the plan or holds a deploy on it.
+  needs Pro. The Setup window, the Vercel card and the run guide say so where Vercel is connected; nothing checks the plan or holds a deploy on it.
 - Every deploy turns the project's Web Analytics on (`countVisitors`), since a users bet is judged
   on it and Vercel leaves it off in a new project. Vercel serves the analytics script only from a
   deploy made after that, so a new project whose files name the script is deployed twice in the one
@@ -97,23 +125,17 @@ action signed is `deploy <product> to production on Vercel project <name>` (or
   files it read (`namesAnalyticsScript`): a hint, not proof, and the answer says so either way
   (`VisitorCount`). None of this fails a deploy, and the switch has a deadline of its own
   (`ANALYTICS_TIMEOUT_MS`), so a silent Vercel cannot spend the deploy's.
-- One `VERCEL_TOKEN` serves every product: binding another reuses it unless the founder pastes a
-  new one. Each product binds a project of its own (a project another product holds is refused).
-  The first token saved, through any product, resumes every Vercel ask, since it is what each
-  product's deploy lacked; after that a binding resumes only the Vercel asks about that product or
-  about none, though a run's end or a boot counts any new token: an ask names the product it is about (`productId`, saved as the task's
-  `askProduct`), which a run may name other than its own, and its Inbox card opens that product's
-  binding. A refused token shows on each bound product as "vercel refused".
+- A deploy Vercel refused shows on its product as "vercel refused".
 
 **`set_env` and the deploy's key scan.** `set_env` sets a variable on the product's bound project,
 sensitive, for production and preview (`server/vercel/env.ts`), unsigned, since a key the founder
 handed back for that product has reached runs anyway: their reply sits in the task.
 
 - It only creates a name set_env never set there, and replaces only one it did: the founder may
-  bind a live project whose variables are theirs, and a sensitive one cannot be read back. Nothing
+  add variables of their own at Vercel, and a sensitive one cannot be read back. Nothing
   is retried as a readable type.
 - Main keeps each value Vercel took in the vault (`ENV/<product>/<project>/<NAME>`, per
-  project, so a product rebound to a project of the founder's replaces none of theirs; main's own
+  project, so one made anew starts with none; main's own
   copy never in the save, which runs read).
 - A deploy refuses a folder any of whose uploaded files holds one, from any product, or any key
   IdleBiz itself holds (`heldKeys` in `server/vault/vault.ts`), naming the file and the variable or
@@ -134,7 +156,7 @@ handed back for that product has reached runs anyway: their reply sits in the ta
   title before the log cuts any title to one short line (`loggedToolName`, `scheduler.ts`): a
   command may put the value before the verb.
 
-**Domains.** `find_domain` asks Vercel's registrar, with the founder's token, whether each name
+**Domains.** `find_domain` asks Vercel's registrar, with any product's token, whether each name
 is free and what it costs (`server/vercel/domains.ts`), unsigned. No tool buys one: registering spends
 the founder's money and names them as registrant, whose name, address and phone IdleBiz would
 otherwise have to keep, so the team hands the founder an action card to buy it. `attach_domain`
@@ -143,8 +165,8 @@ rule since it serves the product at a new public address, and answers the DNS re
 on when it cannot verify the domain yet. Once verified, `productionHosts` lists it, so links and
 bets count it as the product's.
 
-**Neon and `create_database`.** The founder's Neon organization key (`NEON_API_KEY`, the Setup
-window; `server/neon/neon.ts`) makes one Neon project a product, named `idlebiz-<product>`, when a run
+**Neon and `create_database`.** Main makes one Neon database a product through Stripe Projects, named
+`db-<product>` (`server/neon/neon.ts`), when a run
 calls `create_database` on a product with a bound Vercel project. Its pooled connection URL goes
 straight to that project as `DATABASE_URL` through `setEnv` and is kept as a set_env value, so no
 run is ever told it and a deploy refuses a folder holding it, as for any server-only value
@@ -178,12 +200,12 @@ buyer and the URL is where paying buyers land, so a changed one is signed anew.
   no login or port on one of the product's verified production domains (`productionHosts` in
   `server/vercel/projects.ts`, as `sell_print`'s files), and main adds
   `session_id={CHECKOUT_SESSION_ID}`, which Stripe fills (`after_completion[type]=redirect`).
-- With no key it leaves the founder a Stripe card that opens the Setup window, whose charging-key
-  row saves a key only once Stripe has taken it (`server/stripe/key.ts`) and resumes the work that
+- With no key it leaves the founder a Stripe card that opens the Setup window, which keeps the key
+  Stripe Projects makes only once Stripe has taken it for reading and making a link (`server/stripe/key.ts`) and resumes the work that
   waited on it: every Stripe card is one `stripe` ask, a key to charge with or to count revenue
   with alike, and none resumes on a test-mode key, which counts no money unless a development
   launch sets `IDLEBIZ_COUNT_TEST_MONEY=1` (the packaged app drops it,
-  [Main's env](app.md#the-page-the-shell-and-main)). A new key is pasted over the saved one, never
+  [Main's env](app.md#the-page-the-shell-and-main)). Connecting again puts a new key over the saved one, never
   after removing it: a pulse between the two finds no key and hands each retiring link to the
   founder to switch off by hand.
 - A restricted key needs Write on Payment Links, Prices and Products to charge, Read on Charges
@@ -197,10 +219,10 @@ buyer and the URL is where paying buyers land, so a changed one is signed anew.
   revenue. A key Stripe turns away on that read stays saved and shows in the Setup window as
   refused, and one it takes but for a subscription's invoices shows as lacking Read on Invoices
   (`noteStripeRead` and `stripeKeyStatus` in `server/stripe/key.ts`, asked again on each
-  pulse) until a read Stripe takes, or a key pasted over it. That may be the same key: a
+  pulse) until a read Stripe takes, or Stripe is connected again. That may bring the same key: a
   restricted key's grants are edited in place, so saving one drops the read kept of it
   (`forgetStripeRead`) and the pulse it starts asks Stripe again.
-- Stripe's, Whop's, Printful's, Neon's and Resend's calls run through `answering`
+- Stripe's, Whop's, Printful's and Resend's calls run through `answering`
   (`server/lib/vendor-call.ts`), all but the inbox read (the pulse reports it), the
   revenue read (`company/metrics.ts`, which settles each read apart) and the Printful token's check: it
   sorts how a call failed and reports an answer its schema refuses once, under the call's name,

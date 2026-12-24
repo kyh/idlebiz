@@ -46,12 +46,16 @@ import type { SaveClaim } from "./app/save-claim.ts";
 import { createScheduler } from "./scheduler.ts";
 import { clearVault, openVault } from "./vault/vault.ts";
 import * as store from "./store/store.ts";
+import { tokenRenewalsEnded } from "./company/events.ts";
+import { stopStripeCli } from "./stripe-projects/cli.ts";
+import { createConnections } from "./stripe-projects/connect.ts";
 import { stripeAccess, stripePaymentLink, stripeShippedLink } from "./stripe/links.ts";
 import type { Integrations } from "./tools/define.ts";
 import { openUnlockPage } from "./orders/unlock-page.ts";
 import { appTray } from "./app/tray.ts";
 import { installFromMenu, startUpdateChecks, updateStatus } from "./app/updates.ts";
-import { productionHosts, validateToken } from "./vercel/projects.ts";
+import { makeVercelProject, renewVercelToken } from "./vercel/product-project.ts";
+import { productionHosts, takesToken } from "./vercel/projects.ts";
 import { setVercelEnv } from "./vercel/env.ts";
 import { missingPermissions } from "./whop/key.ts";
 import { sellOnWhop } from "./whop/offers.ts";
@@ -62,21 +66,23 @@ openSave(launchRoot(inheritedEnv()));
 
 const integrations: Integrations = {
   attachDomain,
-  checkVercelToken: validateToken,
   createDatabase,
   createPaymentLink: stripePaymentLink,
   createPrintLink: stripeShippedLink,
   deploy: deployToVercel,
   domainOffer,
+  makeVercelProject,
   openUnlockPage,
   printCatalog: printfulCatalog,
   productionHosts,
   quotePrint: printfulQuote,
   readPrintFile,
+  renewVercelToken,
   sellOnWhop,
   sendEmail,
   setEnv: setVercelEnv,
   stripeAccess,
+  takesVercelToken: takesToken,
   whopMissing: missingPermissions,
 };
 
@@ -90,7 +96,20 @@ const scheduler = createScheduler(
 
 const founder = founderActions(scheduler);
 
+const connections = createConnections({
+  changed: (status) => {
+    broadcast("connections", status);
+  },
+  connected: (service) => {
+    pulse.now();
+    founder.resumeIntegrationAsks(service);
+  },
+  open: (url) => host().open({ kind: "url", target: url }),
+});
+
 const stopAgents = async () => {
+  connections.cancel();
+  stopStripeCli();
   await scheduler.shutdown();
   await endAllAgents();
 };
@@ -101,6 +120,7 @@ const resetGame = async () => {
 
   try {
     const [, linksLeft] = await Promise.all([stopAgents(), switchOffBeforeReset()]);
+    await Promise.all([connections.ended(), tokenRenewalsEnded()]);
 
     try {
       await clearVault();
@@ -241,7 +261,7 @@ const boot = async (launch: Launch) => {
   layOutSkills(bundledSkillsDir(), runSkillsDir());
   await controlPlane.start();
 
-  const rpc = new RPCHandler(createPageRouter({ founder, resetGame }), {
+  const rpc = new RPCHandler(createPageRouter({ connections, founder, resetGame }), {
     plugins: [new BodyLimitPlugin({ maxBodySize: 1024 * 1024 })],
   });
 

@@ -18,7 +18,7 @@ import { TOOL_SPECS } from "../tool-specs.ts";
 import type { ToolName } from "../tool-specs.ts";
 import { define, needIntegration, productFor, requireSignOff } from "./define.ts";
 import type { RunContext, Tool } from "./define.ts";
-import { domainsLabel, productHosts, requireVercelToken } from "./vercel.ts";
+import { domainsLabel, productHosts, requireVercel } from "./vercel.ts";
 
 /** Why money on `product` cannot be counted for `bet`, or null when it can. */
 export const revenueBetRefusal = (bet: string, product: Product) => {
@@ -38,9 +38,9 @@ export const UNRECORDED_LINK =
   "Stripe may have made the payment link: it took the create but answered in a shape IdleBiz does not read, so IdleBiz recorded no link and would never switch one off. Ask the founder to look under Payment Links in their Stripe Dashboard and switch off any it made, rather than sign off again: for a day Stripe answers the same request the same way.";
 
 const RESUMES_ON_LIVE_KEY =
-  "this task resumes automatically once a live key is saved: a test-mode one counts no money, so it keeps waiting.";
+  "this task resumes automatically once a live account is connected: a test-mode one counts no money, so it keeps waiting.";
 
-const NO_STRIPE_KEY = `IdleBiz has no Stripe key to charge with: the founder has a Stripe card waiting that takes them to the Setup window to add one. Continue with what you can — ${RESUMES_ON_LIVE_KEY}`;
+const NO_STRIPE_KEY = `IdleBiz has no Stripe key to charge with: the founder has a Stripe card waiting that takes them to the Setup window to connect one. Continue with what you can — ${RESUMES_ON_LIVE_KEY}`;
 
 /** The founder's Stripe key, or the call held on asking them for one, saying `reason`. */
 export const requireStripeKey = (ctx: RunContext, reason: string) =>
@@ -99,13 +99,8 @@ const afterPaymentPage = async (ctx: RunContext, product: Product, page: string)
     );
   }
 
-  const token = requireVercelToken(
-    ctx,
-    product.id,
-    `to check where ${product.name} sends buyers who paid`,
-  );
-
-  const hosts = await productHosts(ctx, product, product.vercel, token);
+  const connection = requireVercel(ctx, `to check where ${product.name} sends buyers who paid`);
+  const hosts = await productHosts(ctx, product, product.vercel, connection);
 
   if (!hosts.includes(url.hostname)) {
     throw new RefusalError(
@@ -193,7 +188,7 @@ const GRANTS = {
   },
 } satisfies Record<StripeNeed, StripeGrant>;
 
-/** Ask the founder for a Stripe key with `grant` in place of `key`, which Stripe turned away, saying `reason`, which ends the call. */
+/** Ask the founder to give `key`, which Stripe turned away, `grant`, saying `reason`, which ends the call. */
 export const stripeTurnedAway = (
   ctx: RunContext,
   key: string,
@@ -203,8 +198,8 @@ export const stripeTurnedAway = (
   needIntegration(
     ctx,
     "stripe",
-    `Stripe won't let IdleBiz's key ${grant.can}, ${grant.why} (${reason}): in the Setup window, paste over it a key whose restricted permissions include ${grant.permissions}, or your secret key`,
-    `Stripe won't let IdleBiz's key ${grant.can}: the founder has a Stripe card waiting to replace the key. Continue with what you can — ${RESUMES_ON_LIVE_KEY}`,
+    `Stripe won't let IdleBiz's key ${grant.can}, ${grant.why} (${reason}): in your Stripe Dashboard, under API keys, give the key IdleBiz uses ${grant.permissions}, then connect Stripe again in the Setup window`,
+    `Stripe won't let IdleBiz's key ${grant.can}: the founder has a Stripe card waiting to give it that. Continue with what you can — this task resumes automatically once they connect Stripe again.`,
     `Stripe won't let IdleBiz's key ${grant.can}.`,
     key,
   );

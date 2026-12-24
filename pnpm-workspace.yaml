@@ -44,6 +44,8 @@ update:
 # What a dependency may do. No package here needs its build script, and no package's agent skills
 # are linked into the repo: `false` records the answer, so an install asks nothing.
 permissions:
+  "@stripe/cli":
+    build: false
   electron-winstaller:
     build: false
   phaser:

@@ -2,26 +2,20 @@ import { useQuery } from "@tanstack/react-query";
 import { cn } from "cn";
 import { api } from "#/renderer/api.ts";
 import {
-  neonKeyQuery,
   printfulTokenQuery,
   queryClient,
   stripeKeyQuery,
   useStripeKey,
-  vercelTokenQuery,
   whopKeyQuery,
 } from "#/renderer/state/queries.ts";
+import { Connection } from "#/renderer/ui/connection.tsx";
 import { Held, KeyEntry, UnreadStatus } from "#/renderer/ui/key-entry.tsx";
 
 const SHORT_KEY = {
   "no-invoices":
-    "Stripe won't let this key read invoices, so subscription money counts for no product or bet — grant it Read on Invoices, or paste a key over it.",
+    "IdleBiz can't see which product a subscription payment is for: give this key Read on Invoices at Stripe.",
   refused:
-    "Stripe won't let this key read charges, so no revenue is counted — grant it Read on Charges, or paste a key over it.",
-};
-
-const saveStripeKey = async (key: string) => {
-  await api.stripe.saveKey({ key });
-  await queryClient.invalidateQueries({ queryKey: stripeKeyQuery.queryKey });
+    "IdleBiz can't count any revenue: give this key Read on Charges at Stripe, or reconnect if it is gone there.",
 };
 
 const removeStripeKey = async () => {
@@ -45,16 +39,17 @@ export const StripeKey = () => {
       )}
       {status.state === "refused" || status.state === "no-invoices" ? (
         <div role="alert" className="text-xs text-danger">
-          {SHORT_KEY[status.state]}
+          {SHORT_KEY[status.state]}{" "}
+          <button
+            type="button"
+            onClick={() => window.open("https://dashboard.stripe.com/apikeys", "_blank")}
+            className="px-link"
+          >
+            Open Stripe&apos;s API keys
+          </button>
         </div>
       ) : null}
-      <KeyEntry
-        held={status.state !== "unset"}
-        label="Stripe secret key"
-        placeholder="sk_… or rk_…"
-        save={saveStripeKey}
-        what="key"
-      />
+      <Connection service="stripe" />
     </div>
   );
 };
@@ -87,39 +82,6 @@ export const PrintfulToken = () => {
         placeholder="Private token"
         save={savePrintfulToken}
         what="token"
-      />
-    </div>
-  );
-};
-
-const saveNeonKey = async (key: string) => {
-  await api.neon.saveKey({ key });
-  await queryClient.invalidateQueries({ queryKey: neonKeyQuery.queryKey });
-};
-
-const removeNeonKey = async () => {
-  await api.neon.removeKey();
-  await queryClient.invalidateQueries({ queryKey: neonKeyQuery.queryKey });
-};
-
-/** The founder's Neon key, which gives each product a Postgres database of its own. */
-export const NeonKey = () => {
-  const { data: status, error } = useQuery(neonKeyQuery);
-
-  return (
-    <div className="space-y-2">
-      {status === undefined ? <UnreadStatus error={error} what="Neon key" /> : null}
-      {status?.state === "set" ? (
-        <Held remove={removeNeonKey} what="key">
-          ✓ key …{status.last4}
-        </Held>
-      ) : null}
-      <KeyEntry
-        held={status?.state === "set"}
-        label="Neon API key"
-        placeholder="Organization API key"
-        save={saveNeonKey}
-        what="key"
       />
     </div>
   );
@@ -160,32 +122,6 @@ export const WhopKey = () => {
         placeholder="Account API key"
         save={saveWhopKey}
         what="key"
-      />
-    </div>
-  );
-};
-
-const saveVercelToken = async (token: string) => {
-  await api.vercel.saveCompanyToken({ token });
-  await queryClient.invalidateQueries({ queryKey: vercelTokenQuery.queryKey });
-};
-
-/** The company's Vercel token, which deploys every product without one of its own. */
-export const VercelToken = () => {
-  const { data: status, error } = useQuery(vercelTokenQuery);
-
-  return (
-    <div className="space-y-2">
-      {status === undefined ? <UnreadStatus error={error} what="Vercel token" /> : null}
-      {status?.state === "set" ? (
-        <div className="text-sm text-fg">✓ token …{status.last4}</div>
-      ) : null}
-      <KeyEntry
-        held={status?.state === "set"}
-        label="Vercel token"
-        placeholder="Vercel token"
-        save={saveVercelToken}
-        what="token"
       />
     </div>
   );

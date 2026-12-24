@@ -695,7 +695,7 @@ describe("fetchRealMetrics reading Vercel", () => {
     target: 50,
   });
 
-  beforeEach(() => writeFileSync(secretsFile, '{"VERCEL_TOKEN":"token"}'));
+  beforeEach(() => writeFileSync(secretsFile, '{"VERCEL/app":"token","VERCEL/shop":"token"}'));
   afterEach(() => {
     rmSync(secretsFile, { force: true });
     mock.timers.reset();
