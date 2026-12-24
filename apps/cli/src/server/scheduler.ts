@@ -142,7 +142,7 @@ const lastProposalIdle = (leaderId: string, now: number) => {
   );
 };
 
-const closedSinceProposal = () => {
+const closedSinceProposal = (): Bet[] => {
   const since = store.lastProposalFiledAt() ?? 0;
 
   return store.listBets().filter((bet) => isClosed(bet) && bet.state.closedAt > since);

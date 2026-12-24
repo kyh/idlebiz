@@ -155,7 +155,7 @@ export const lastProposalDone = (employeeId: string) => {
 };
 
 /** When the last proposal to end done was filed, or null before one has. */
-export const lastProposalFiledAt = () => current().lastProposal?.briefedAt ?? null;
+export const lastProposalFiledAt = (): number | null => current().lastProposal?.briefedAt ?? null;
 
 /** Every ask of a bet's work still waiting on the founder. */
 export const founderWaits = (): FounderWait[] =>
