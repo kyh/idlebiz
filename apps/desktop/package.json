@@ -19,7 +19,7 @@
     "release:publish": "bash scripts/publish-release.sh",
     "smoke": "node scripts/smoke-packaged.ts",
     "smoke:update": "node scripts/fetch-node.ts && node scripts/smoke-update.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.shell.json",
+    "typecheck": "tsrs --noEmit -p tsconfig.node.json && tsrs --noEmit -p tsconfig.web.json && tsrs --noEmit -p tsconfig.shell.json",
     "test": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\"",
     "clean": "rm -rf .cache .output dist"
   },

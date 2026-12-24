@@ -13,7 +13,7 @@
     "./tool-ask": "./src/tool-ask.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "test": "node --test \"src/**/*.test.ts\"",
     "clean": "rm -rf .cache .turbo"
   },

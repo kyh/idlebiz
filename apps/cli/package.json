@@ -23,7 +23,7 @@
   "scripts": {
     "build": "vite build && node scripts/stage-page.ts",
     "smoke": "NODE_USE_ENV_PROXY=0 node scripts/smoke.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "test": "NODE_USE_ENV_PROXY=0 node --test \"src/**/*.test.ts\"",
     "clean": "rm -rf .cache dist"
   },

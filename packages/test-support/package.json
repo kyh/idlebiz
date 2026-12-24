@@ -9,7 +9,7 @@
     "./wait-for": "./src/wait-for.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "clean": "rm -rf .cache .turbo"
   },
   "devDependencies": {
