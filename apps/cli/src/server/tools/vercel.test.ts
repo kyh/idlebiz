@@ -825,6 +825,26 @@ describe("create_database", () => {
     assert.equal(named.length, 1);
   });
 
+  it("makes one database for two runs that ask at once, and lets a failed one be asked for again", async () => {
+    connectNeon();
+
+    const { ctx, named } = databaseRun({ kind: "failed", reason: "Neon answered 500" });
+    store.setProductVercel("acme", VERCEL);
+
+    const [first, second] = await Promise.all([
+      answerText(ctx, "create_database", {}),
+      answerText(ctx, "create_database", {}),
+    ]);
+
+    assert.equal(named.length, 1);
+    assert.ok(first.includes("Neon answered 500"));
+    assert.ok(second.includes("already making"));
+
+    await answerText(ctx, "create_database", {});
+
+    assert.equal(named.length, 2);
+  });
+
   it("refuses a product that has never deployed", async () => {
     connectNeon();
 

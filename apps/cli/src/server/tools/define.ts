@@ -145,10 +145,17 @@ const UNSENT =
 
 /**
  * Leave the founder `ask` and answer `sent`. Only a run's first ask reaches them, so one that
- * does not is refused, after `why` it was needed.
+ * does not is refused, after `why` it was needed. `refused` is the credential a vendor turned away,
+ * when that is why.
  */
-export const askFounder = (ctx: RunContext, ask: BlockedAsk, sent: string, why = "") => {
-  if (!ctx.asks.raise(ask)) {
+export const askFounder = (
+  ctx: RunContext,
+  ask: BlockedAsk,
+  sent: string,
+  why = "",
+  refused?: string,
+) => {
+  if (!ctx.asks.raise(ask, refused)) {
     throw new RefusalError(`${why} ${UNSENT}`.trim());
   }
 
@@ -161,8 +168,9 @@ export const holdOnFounder = (
   ask: BlockedAsk,
   sent: string,
   why: string,
+  refused?: string,
 ): never => {
-  throw new HeldError(askFounder(ctx, ask, sent, why));
+  throw new HeldError(askFounder(ctx, ask, sent, why, refused));
 };
 
 /**
@@ -190,5 +198,12 @@ export const needIntegration = (
   reason: string,
   sent: string,
   why: string,
+  refused?: string,
 ): never =>
-  holdOnFounder(ctx, { integration, productId: null, reason, type: "integration" }, sent, why);
+  holdOnFounder(
+    ctx,
+    { integration, productId: null, reason, type: "integration" },
+    sent,
+    why,
+    refused,
+  );

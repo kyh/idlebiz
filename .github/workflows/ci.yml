@@ -66,6 +66,11 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # the server the build made, booted on an empty save: its page, a session, the founder's
+      # commands and a clean stop (apps/cli/scripts/smoke.ts). It starts no run, so it needs no CLI
+      - name: Smoke
+        run: pnpm smoke
+
   # Without Dependabot, this is what catches an actions.lock out of step with the workflows.
   lockfile:
     runs-on: ubuntu-latest

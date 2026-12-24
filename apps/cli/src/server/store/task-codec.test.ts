@@ -134,6 +134,14 @@ describe("a blocked task's ask in TASK.md", () => {
     { integration: "vercel", productId: null, reason: "any product will do", type: "integration" },
     { integration: "vercel", productId: "side", reason: "to bind Side", type: "integration" },
     { integration: "stripe", productId: null, reason: "to sell a plan", type: "integration" },
+    {
+      held: ["0123456789012345", "prj_1"],
+      integration: "vercel",
+      productId: "side",
+      reason: "to bind Side",
+      type: "integration",
+    },
+    { held: [], integration: "neon", productId: null, reason: "accounts", type: "integration" },
     { command: "npx vercel deploy --prod", rule: "deploy", type: "approval" },
     { command: 'payment link "Guide"\nat $9 on ledger', rule: "payments", type: "approval" },
     {

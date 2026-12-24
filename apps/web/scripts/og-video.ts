@@ -22,6 +22,8 @@ import { usageLabel } from "@repo/domain/format";
 import { chromium } from "playwright";
 import { z } from "zod";
 
+import { chromiumPath } from "./env.ts";
+
 const WEB_ROOT = path.resolve(import.meta.dirname, "..");
 const REPO_ROOT = path.resolve(WEB_ROOT, "../..");
 const OUT_DIR = path.join(WEB_ROOT, "public/og");
@@ -753,8 +755,8 @@ const main = async () => {
 
   const { server, url } = await serve(scenePage());
   const frames = await mkdtemp(path.join(tmpdir(), "idlebiz-og-"));
-  const executablePath = process.env.PLAYWRIGHT_CHROMIUM;
-  const browser = await chromium.launch(executablePath ? { executablePath } : {});
+  const executablePath = chromiumPath();
+  const browser = await chromium.launch(executablePath === undefined ? {} : { executablePath });
 
   try {
     const page = await browser.newPage({

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import { seedRoot } from "../../env.ts";
 import { openSave } from "../paths.ts";
 import * as store from "../store/store.ts";
 import { foundAcme, hire } from "./save.ts";
@@ -34,9 +35,9 @@ const scratchRoot = (root: string) => {
 };
 
 it("founds Acme on the save the update smoke installs over", () => {
-  const root = process.env.IDLEBIZ_SEED_ROOT;
+  const root = seedRoot();
 
-  if (root === undefined || root === "") {
+  if (root === undefined) {
     throw new Error(
       "IDLEBIZ_SEED_ROOT names no save: the update smoke seeds one it made in scratch (apps/desktop/scripts/smoke-update.ts)",
     );

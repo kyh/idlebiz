@@ -21,6 +21,7 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
+import { inheritedEnv, updateTestSpec } from "./env.ts";
 import {
   KEYCHAIN_SERVICE,
   KEYCHAIN_TIMEOUT_MS,
@@ -279,7 +280,7 @@ if (process.platform !== "darwin" || process.arch !== "arm64") {
   throw new Error("the update smoke runs on an Apple-silicon Mac: its packs are arm64 .apps");
 }
 
-if (process.env.IDLEBIZ_PACK_UPDATE_TEST !== undefined) {
+if (updateTestSpec() !== undefined) {
   throw new Error(
     "IDLEBIZ_PACK_UPDATE_TEST is set, but the smoke names each of its packs' specs itself: unset it",
   );
@@ -365,7 +366,7 @@ const PROXIES = new Set(["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"]);
 
 const env: NodeJS.ProcessEnv = {
   ...Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => !PROXIES.has(name.toUpperCase())),
+    Object.entries(inheritedEnv()).filter(([name]) => !PROXIES.has(name.toUpperCase())),
   ),
   PATH: SYSTEM_PATH,
 };
@@ -559,7 +560,7 @@ try {
         ["scripts/package.ts"],
         {
           cwd: packageRoot,
-          env: { ...process.env, IDLEBIZ_PACK_UPDATE_TEST: file },
+          env: { ...inheritedEnv(), IDLEBIZ_PACK_UPDATE_TEST: file },
         },
       );
     };
@@ -606,7 +607,7 @@ try {
     ["--test", "src/server/test-support/seed-save.seed.ts"],
     {
       cwd: cliRoot,
-      env: { ...process.env, IDLEBIZ_SEED_ROOT: save, TMPDIR: systemTempDir() },
+      env: { ...inheritedEnv(), IDLEBIZ_SEED_ROOT: save, TMPDIR: systemTempDir() },
     },
   );
   log(`seeded Acme on ${save}`);

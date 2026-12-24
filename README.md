@@ -79,6 +79,7 @@ pnpm dev:desktop   # the app's window
 pnpm dev:browser   # the same office in a browser, at the URL it prints
 pnpm dev:web
 pnpm verify        # typecheck · lint · knip · format · test · build
+pnpm smoke         # the built server, over HTTP
 ```
 
 Employees run on your own signed-in `claude` or `codex` CLI — the app needs one on

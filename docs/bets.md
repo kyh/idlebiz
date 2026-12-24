@@ -65,7 +65,8 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
   in `@repo/domain/company-events`). Each autopilot tick, before any heartbeat, a free lead with
   nothing queued is filed one `event` run carrying every waiting event as its source worded it
   (`eventBrief`), once `wakeDue` allows: after a 10-minute cooldown and at most 4 wakes an hour.
-  It funds no bet, as a routine does not, so its brief keeps it to what the events need.
+  They leave the feed once that run is filed, so a crash between tells the lead twice, never not at
+  all. It funds no bet, as a routine does not, so its brief keeps it to what the events need.
 - **Waiting on the founder** is modelled in `allocate` once. A question, an approval or a connection
   holds its bet: no hands until it is answered. An action (a post to make, an account to open) is a
   step only the founder can take, and leaves work around it, so its bet still gets hands, one run at

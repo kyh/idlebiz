@@ -8,7 +8,7 @@ import type { CheckoutSession } from "../stripe/checkouts.ts";
 import type { ChargeLink } from "../stripe/link-record.ts";
 import * as store from "../store/store.ts";
 import { retireProduct } from "../company/actions.ts";
-import { takeEventWake } from "../company/events.ts";
+import { wakeForEvents } from "../company/events.ts";
 import { switchOffBeforeReset } from "../stripe/reset-links.ts";
 import { switchOffRetiredLinks } from "../stripe/retired-links.ts";
 import { MAX_MAIL_TRIES } from "./buyer-mail.ts";
@@ -338,7 +338,7 @@ describe("mailing a buyer", () => {
     const world = fakeWorld([paid("cs_ada")]);
     world.pageLands = "/?unlock=refused";
     await pumpOrders(NOW, "read");
-    takeEventWake(Date.now());
+    wakeForEvents(Date.now(), () => {});
     await pumpOrders(NOW, "track");
     assert.equal(
       store.recentTeamMessages().some((m) => m.text.startsWith("🚪")),

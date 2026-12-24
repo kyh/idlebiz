@@ -17,6 +17,7 @@ import type { DevHost, DevHostOptions } from "idlebiz/dev-host";
 import type * as StandInModelModule from "idlebiz/stand-in-model";
 import type { StandInModel } from "idlebiz/stand-in-model";
 import type * as StandInRunnersModule from "idlebiz/stand-in-runners";
+import { launchedRoot, standInSwitch } from "./scripts/env.ts";
 
 const configDir = import.meta.dirname;
 
@@ -117,7 +118,7 @@ const isFolder = (root: string, founders: string) => {
 };
 
 const standInRoot = (mode: string) => {
-  const switched = process.env[STAND_IN_SWITCH] ?? "";
+  const switched = standInSwitch();
 
   if (switched === "") {
     return null;
@@ -136,7 +137,7 @@ const standInRoot = (mode: string) => {
   }
 
   const founders = path.join(homedir(), ".idlebiz");
-  const root = process.env.IDLEBIZ_ROOT_DIR ?? "";
+  const root = launchedRoot();
 
   if (root === "" || isFolder(root, founders)) {
     throw new Error(

@@ -8,6 +8,7 @@ import { startPageServer } from "../page/server.ts";
 import { RefusalError } from "../refusal.ts";
 import { tempSave } from "../test-support/save.ts";
 import { sandboxOf, sandboxRuns } from "./sandbox.ts";
+import { restoreEnv, stubEnv } from "@repo/test-support/env";
 
 const root = tempSave();
 
@@ -15,29 +16,18 @@ const onMac = process.platform === "darwin";
 
 describe("sandboxRuns", { skip: !onMac }, () => {
   let box = "";
-  const touched = ["HOME", "PATH", "CLAUDE_BIN", "CODEX_BIN", "CLAUDE_CONFIG_DIR", "CODEX_HOME"];
-  const previous = Object.fromEntries(touched.map((key) => [key, process.env[key]]));
   beforeEach(() => {
     box = realpathSync(mkdtempSync(path.join(tmpdir(), "idlebiz-home-")));
-    process.env.PATH = path.join(box, "no-bin");
-    process.env.HOME = path.join(box, "home");
+    stubEnv("PATH", path.join(box, "no-bin"));
+    stubEnv("HOME", path.join(box, "home"));
     mkdirSync(path.join(box, "home"));
 
     for (const key of ["CLAUDE_BIN", "CODEX_BIN", "CLAUDE_CONFIG_DIR", "CODEX_HOME"]) {
-      // oxlint-disable-next-line typescript/no-dynamic-delete -- process.env stringifies an assigned undefined; delete is the only unset
-      delete process.env[key];
+      stubEnv(key, undefined);
     }
   });
   afterEach(() => {
-    for (const [key, value] of Object.entries(previous)) {
-      if (value === undefined) {
-        // oxlint-disable-next-line typescript/no-dynamic-delete -- process.env stringifies an assigned undefined; delete is the only unset
-        delete process.env[key];
-      } else {
-        process.env[key] = value;
-      }
-    }
-
+    restoreEnv();
     rmSync(box, { force: true, recursive: true });
   });
 
@@ -146,7 +136,7 @@ describe("sandboxRuns", { skip: !onMac }, () => {
 
   it("finds a runner's home where the founder moved it, and keeps the one in HOME theirs", async () => {
     const moved = path.join(box, "codex-home");
-    process.env.CODEX_HOME = moved;
+    stubEnv("CODEX_HOME", moved);
     const sandbox = await sandboxOf([]);
     assert.deepEqual(sandbox.runners.codex.home, [
       { match: "subpath", path: moved },
@@ -165,7 +155,7 @@ describe("sandboxRuns", { skip: !onMac }, () => {
   it("keeps the PATH folders that lie in a folder a run writes, and only those", async () => {
     const shims = path.join(box, "shims");
     mkdirSync(shims);
-    process.env.PATH = [shims, "/usr/bin", "node_modules/.bin"].join(path.delimiter);
+    stubEnv("PATH", [shims, "/usr/bin", "node_modules/.bin"].join(path.delimiter));
     const { runsAsFounder } = await sandboxOf([]);
     const kept = new Set(runsAsFounder.map(({ path: at }) => at));
     assert.ok(kept.has(shims));

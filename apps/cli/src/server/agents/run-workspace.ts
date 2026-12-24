@@ -3,6 +3,7 @@ import { lstat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { Company, Employee } from "@repo/domain/domain";
+import { inheritedEnv } from "../../env.ts";
 import { SYSTEM_PATH, unsandboxedEnv } from "../lib/founder-env.ts";
 import { report } from "../lib/report.ts";
 import { toolCacheDir } from "../paths.ts";
@@ -41,7 +42,7 @@ export const ensureRepository = async (workspace: string) => {
     try {
       await execFileAsync("/usr/bin/git", ["init", "--quiet"], {
         cwd: workspace,
-        env: unsandboxedEnv(process.env, { PATH: SYSTEM_PATH }),
+        env: unsandboxedEnv(inheritedEnv(), { PATH: SYSTEM_PATH }),
       });
     } catch (error) {
       report("repository", error);
