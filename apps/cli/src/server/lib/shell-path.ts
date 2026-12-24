@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
+import { commandPath, inheritedEnv, setCommandPath, startedShell } from "../../env.ts";
 import { launchdAgentOf, SYSTEM_PATH, unsandboxedEnv } from "./founder-env.ts";
 import { report } from "./report.ts";
 
@@ -103,7 +104,7 @@ export const runShell = async (
 };
 
 const loginShell = () => {
-  const configured = process.env.SHELL;
+  const configured = startedShell();
 
   return configured !== undefined && path.isAbsolute(configured) ? configured : DEFAULT_SHELL;
 };
@@ -111,10 +112,10 @@ const loginShell = () => {
 const loginShellPath = async () => {
   const shell = loginShell();
 
-  const env = unsandboxedEnv(process.env, {
+  const env = unsandboxedEnv(inheritedEnv(), {
     DISABLE_AUTO_UPDATE: "true",
-    PATH: process.env.PATH ?? SYSTEM_PATH,
-    ...launchdAgentOf(process.env),
+    PATH: commandPath() ?? SYSTEM_PATH,
+    ...launchdAgentOf(inheritedEnv()),
   });
 
   try {
@@ -145,10 +146,10 @@ const joined = (parts: readonly string[]) =>
  * one to make one inside a folder it writes, and every run's sandbox keeps what is on main's PATH.
  */
 export const adoptShellPath = async (packaged: boolean) => {
-  const current = (process.env.PATH ?? "").split(path.delimiter);
+  const current = (commandPath() ?? "").split(path.delimiter);
 
   if (!packaged) {
-    process.env.PATH = joined([...current, installerBinDir()]);
+    setCommandPath(joined([...current, installerBinDir()]));
 
     return;
   }
@@ -158,10 +159,10 @@ export const adoptShellPath = async (packaged: boolean) => {
     ...[...knownBinDirs(), ...current].filter((dir) => existsSync(dir)),
   ];
 
-  process.env.PATH = joined(fallback);
+  setCommandPath(joined(fallback));
   const shell = await loginShellPath();
 
   if (shell !== null) {
-    process.env.PATH = joined([...shell.split(path.delimiter), ...fallback]);
+    setCommandPath(joined([...shell.split(path.delimiter), ...fallback]));
   }
 };

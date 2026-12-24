@@ -5,6 +5,7 @@ import { RUNNERS } from "@repo/agent-driver/registry";
 import type { Argv } from "@repo/agent-driver/registry";
 import { isReady } from "@repo/agent-driver/detect";
 import type { RunnerProbe } from "@repo/agent-driver/detect";
+import { inheritedEnv } from "../../env.ts";
 import { runnerPool } from "./runner-pool.ts";
 import type { RunnerPool } from "./runner-pool.ts";
 import { signInEnv } from "./session.ts";
@@ -208,9 +209,9 @@ export const startLogin = async (
       say({ message: "No coding CLI found — installing Claude Code…", type: "progress" });
       const [installer, ...installerArgs] = runners.installer ?? CLAUDE_INSTALLER;
 
-      const installerEnv = unsandboxedEnv(process.env, {
+      const installerEnv = unsandboxedEnv(inheritedEnv(), {
         PATH: SYSTEM_PATH,
-        ...proxiesOf(process.env),
+        ...proxiesOf(inheritedEnv()),
       });
 
       const code = await unlessStopped(

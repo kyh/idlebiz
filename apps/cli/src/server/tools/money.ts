@@ -193,14 +193,20 @@ const GRANTS = {
   },
 } satisfies Record<StripeNeed, StripeGrant>;
 
-/** Ask the founder for a Stripe key with `grant` in place of one Stripe turned away, saying `reason`, which ends the call. */
-export const stripeTurnedAway = (ctx: RunContext, grant: StripeGrant, reason: string): never =>
+/** Ask the founder for a Stripe key with `grant` in place of `key`, which Stripe turned away, saying `reason`, which ends the call. */
+export const stripeTurnedAway = (
+  ctx: RunContext,
+  key: string,
+  grant: StripeGrant,
+  reason: string,
+): never =>
   needIntegration(
     ctx,
     "stripe",
     `Stripe won't let IdleBiz's key ${grant.can}, ${grant.why} (${reason}): in the Setup window, paste over it a key whose restricted permissions include ${grant.permissions}, or your secret key`,
     `Stripe won't let IdleBiz's key ${grant.can}: the founder has a Stripe card waiting to replace the key. Continue with what you can — ${RESUMES_ON_LIVE_KEY}`,
     `Stripe won't let IdleBiz's key ${grant.can}.`,
+    key,
   );
 
 /** End the call unless Stripe says the founder's `key` reaches what `need` names. */
@@ -214,7 +220,7 @@ export const requireStripeAccess = async (ctx: RunContext, key: string, need: St
     }
 
     case "refused": {
-      return stripeTurnedAway(ctx, grant, access.reason);
+      return stripeTurnedAway(ctx, key, grant, access.reason);
     }
 
     case "unreachable": {
@@ -504,6 +510,7 @@ export const MONEY_TOOLS = {
         if (made.kind === "refused") {
           return stripeTurnedAway(
             ctx,
+            key,
             GRANTS[period === null ? "link" : "subscription"],
             made.reason,
           );

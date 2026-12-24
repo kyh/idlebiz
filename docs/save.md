@@ -42,9 +42,9 @@ JSON string or plain text, and a line beyond that (single quotes, a block, a tra
 indented line outside `metadata:`) refuses its package, naming the line, rather than load a value
 nobody wrote. A frontmatter key the app does not know is still dropped on the next write of that
 file. Boot alone repairs what a hand edit or a release with no lead leaves (`initStore`): a run
-that names no lock is queued again, and queued or running work nobody holds is to do. No repair
-stands in for a package it skipped: a lead whose AGENTS.md did not read stays lead, and a
-teammate's open work stays theirs.
+that names no lock is queued again, queued or running work nobody holds is to do, and an ask whose
+continuation a crash left beside it is superseded by it. No repair stands in for a package it
+skipped: a lead whose AGENTS.md did not read stays lead, and a teammate's open work stays theirs.
 
 Only closed work is history. `done` tasks move to `shipped/` and load on demand; so does an ask
 the founder answered, `superseded` by its continuation, an order card the founder `settled`, and
@@ -159,7 +159,8 @@ answers is shaped once (`ToolAnswerSchema`) for both ends.
   employee).
 - What the founder hands the team (a room message, a direct request, an answer, a sign-off, an
   assignment, a connection resuming the asks it answers) is `server/page/founder-actions.ts`, which
-  files and queues through the scheduler's `file` and `enqueue`. The scheduler keeps the tick,
+  files and queues through the scheduler's `file` and `enqueue`, and `announce`s a continuation, which
+  the store writes already queued. The scheduler keeps the tick,
   admission, autopilot and the runs, and is handed at boot the integrations a run's tools call out
   with (`Integrations` in `server/tools/define.ts`), so tests fake them: `unaskedIntegrations`
   (`server/test-support/integrations.ts`) fails every call a test does not override.

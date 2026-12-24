@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { parseJson } from "@repo/domain/json";
 import type { JsonValue } from "@repo/domain/json";
+import { inWhopSandbox } from "../../env.ts";
 import { HttpError, fetchOk } from "../lib/http.ts";
 import { answering } from "../lib/vendor-call.ts";
 
@@ -18,12 +19,6 @@ export interface WhopCredential {
   key: string;
   accountId: string;
 }
-
-/**
- * Whether this launch talks to Whop's sandbox, where no money moves. Whop's keys look the same in
- * both, so a developer's launch names it; an offer made there is never live.
- */
-export const inWhopSandbox = () => process.env.IDLEBIZ_WHOP_SANDBOX === "1";
 
 const callWhop = async (
   key: string,

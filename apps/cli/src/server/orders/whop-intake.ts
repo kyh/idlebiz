@@ -2,7 +2,7 @@ import { formatCents } from "@repo/domain/format";
 import { postToRoom } from "../company/room.ts";
 import { report } from "../lib/report.ts";
 import * as store from "../store/store.ts";
-import { inWhopSandbox } from "../whop/api.ts";
+import { inWhopSandbox } from "../../env.ts";
 import { whopCredential } from "../whop/key.ts";
 import type { WhopOffer } from "../whop/offer-record.ts";
 import { whopPayments } from "../whop/sales.ts";

@@ -3,7 +3,7 @@ import { afterEach, describe, it } from "node:test";
 import type { JsonValue } from "@repo/domain/json";
 import { restoreEnv, stubEnv } from "@repo/test-support/env";
 import { retireProduct } from "../company/actions.ts";
-import { takeEventWake } from "../company/events.ts";
+import { wakeForEvents } from "../company/events.ts";
 import { fetchRealMetrics, measureRefusal } from "../company/metrics.ts";
 import * as store from "../store/store.ts";
 import type { ChargeLink } from "../stripe/link-record.ts";
@@ -128,6 +128,13 @@ const openShop = (over: Partial<WhopOffer> = {}) => {
 
 const cardTitles = () => store.listOpenTasks().map(({ title }) => title);
 
+const wokenFor = () => {
+  const kinds: string[] = [];
+  wakeForEvents(NOW, (events) => kinds.push(...events.map(({ kind }) => kind)));
+
+  return kinds;
+};
+
 describe("a sale on Whop", () => {
   it("is one order for its buyer, owes them nothing and wakes the lead", async () => {
     openShop();
@@ -144,10 +151,7 @@ describe("a sale on Whop", () => {
       sessionId: "pay_1",
     });
     assert.deepEqual(cardTitles(), []);
-    assert.deepEqual(
-      takeEventWake(NOW)?.map(({ kind }) => kind),
-      ["sale"],
-    );
+    assert.deepEqual(wokenFor(), ["sale"]);
   });
 
   it("shows in read_orders as delivered by Whop", async () => {
@@ -193,7 +197,7 @@ describe("a sale on Whop", () => {
     await pumpOrders(NOW, "read");
 
     assert.equal(store.listOrders()[0]?.livemode, false);
-    assert.equal(takeEventWake(NOW), null);
+    assert.deepEqual(wokenFor(), []);
     assert.ok(store.recentTeamMessages(5).some(({ text }) => text.includes("nobody paid")));
   });
 });

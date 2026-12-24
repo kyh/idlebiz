@@ -5,6 +5,7 @@ import { tmpdir, userInfo } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { HANDOFF_PARAM } from "@repo/contract/routes";
+import { inheritedEnv, updateTestSpec } from "./env.ts";
 import {
   BOOT_TIMEOUT_MS,
   KEYCHAIN_SERVICE,
@@ -35,7 +36,7 @@ const packageRoot = path.resolve(import.meta.dirname, "..");
 const cliRoot = path.resolve(packageRoot, "..", "cli");
 const [named] = process.argv.slice(2);
 
-if (named === undefined && process.env.IDLEBIZ_PACK_UPDATE_TEST !== undefined) {
+if (named === undefined && updateTestSpec() !== undefined) {
   throw new Error(
     "IDLEBIZ_PACK_UPDATE_TEST is set, so the pack before this smoke was a test pack, which leaves .output/bin's .app as it was: unset it, or name the .app to smoke",
   );
@@ -253,10 +254,10 @@ const dropped = {
 };
 
 const env = {
-  ...process.env,
+  ...inheritedEnv(),
   ...dropped,
   IDLEBIZ_ROOT_DIR: decoy,
-  PATH: `${bin}:${process.env.PATH ?? SYSTEM_PATH}`,
+  PATH: `${bin}:${inheritedEnv().PATH ?? SYSTEM_PATH}`,
   SHELL: path.join(scratch, "fake-shell"),
   TMPDIR: path.join(scratch, "fake-tmp"),
   ZDOTDIR: zdot,

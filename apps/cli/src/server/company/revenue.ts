@@ -18,9 +18,6 @@ export interface Revenue {
   byBet: ReadonlyMap<string, readonly KeptMoney[]>;
 }
 
-/** Whether a developer's launch counts test money, which nobody paid. */
-export const countsTestMoney = () => process.env.IDLEBIZ_COUNT_TEST_MONEY === "1";
-
 /** Bucket `money` in one pass, so the company's total and its products' can never disagree. */
 export const revenueOf = (money: readonly TaggedMoney[]): Revenue => {
   let cents = 0;

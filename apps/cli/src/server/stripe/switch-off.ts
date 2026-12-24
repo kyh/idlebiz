@@ -2,7 +2,7 @@ import { unreachable } from "@repo/domain/errors";
 import type { VendorAnswer } from "../lib/vendor-call.ts";
 import { STRIPE_SECRET_KEY } from "../vault/names.ts";
 import { getSecret, hasSecret } from "../vault/vault.ts";
-import { inWhopSandbox } from "../whop/api.ts";
+import { inWhopSandbox } from "../../env.ts";
 import { cancelWhopMembership, whopMemberships } from "../whop/sales.ts";
 import { whopCredential, whopKeyWithheld } from "../whop/key.ts";
 import { closeWhopOffer } from "../whop/offers.ts";

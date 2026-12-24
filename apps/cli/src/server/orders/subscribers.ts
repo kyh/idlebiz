@@ -9,7 +9,7 @@ import type { PaidInvoice, SubscriptionStanding } from "../stripe/subscriptions.
 import { linkVendor } from "../stripe/link-record.ts";
 import type { CompanyLink, LinkVendor } from "../stripe/link-record.ts";
 import { outOfReach, stopRenewing, subscriptionsOn } from "../stripe/switch-off.ts";
-import { inWhopSandbox } from "../whop/api.ts";
+import { inWhopSandbox } from "../../env.ts";
 import { whopCredential } from "../whop/key.ts";
 import { STRIPE_SECRET_KEY } from "../vault/names.ts";
 import { getSecret } from "../vault/vault.ts";

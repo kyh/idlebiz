@@ -2,6 +2,7 @@ import { rmSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import type { WhopKeyStatus } from "@repo/domain/integrations";
+import { inWhopSandbox } from "../../env.ts";
 import { readJsonFile, writeJsonFile } from "../lib/fs.ts";
 import type { VendorAnswer } from "../lib/vendor-call.ts";
 import { rootDir } from "../paths.ts";
@@ -9,7 +10,7 @@ import { RefusalError } from "../refusal.ts";
 import * as store from "../store/store.ts";
 import { WHOP_API_KEY } from "../vault/names.ts";
 import { deleteSecret, getSecret, hasSecret, setSecret } from "../vault/vault.ts";
-import { answeringWhop, inWhopSandbox, whopGet } from "./api.ts";
+import { answeringWhop, whopGet } from "./api.ts";
 import type { WhopCredential } from "./api.ts";
 import { WhopAccountIdSchema } from "./offer-record.ts";
 

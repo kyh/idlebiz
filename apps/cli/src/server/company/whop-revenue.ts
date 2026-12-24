@@ -1,8 +1,8 @@
-import { inWhopSandbox } from "../whop/api.ts";
+import { countsTestMoney, inWhopSandbox } from "../../env.ts";
 import { noteWhopRead, whopCredential } from "../whop/key.ts";
 import type { WhopOffer } from "../whop/offer-record.ts";
 import { whopPayments } from "../whop/sales.ts";
-import { countsTestMoney, revenueOf } from "./revenue.ts";
+import { revenueOf } from "./revenue.ts";
 import type { Revenue, TaggedMoney } from "./revenue.ts";
 
 /** What Whop took for the company. `revenue` is null when it could not all be read. */

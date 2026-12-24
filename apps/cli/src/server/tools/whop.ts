@@ -9,7 +9,7 @@ import type { ToolName } from "../tool-specs.ts";
 import { heldKeys } from "../vault/vault.ts";
 import type { Unshippable } from "../vercel/deploy.ts";
 import { unshippableEnvValues } from "../vercel/env.ts";
-import { inWhopSandbox } from "../whop/api.ts";
+import { inWhopSandbox } from "../../env.ts";
 import type { WhopCredential } from "../whop/api.ts";
 import { whopCredential } from "../whop/key.ts";
 import { MAX_PAGE_BYTES, readLessonFile, refuseUnshippable } from "../whop/lesson-files.ts";
@@ -33,20 +33,21 @@ const requireWhop = (ctx: RunContext, reason: string) =>
     "IdleBiz has no Whop key to sell with.",
   );
 
-const whopTurnedAway = (ctx: RunContext, reason: string): never =>
+const whopTurnedAway = (ctx: RunContext, { key }: WhopCredential, reason: string): never =>
   needIntegration(
     ctx,
     "whop",
     `Whop won't let IdleBiz's key put products up for sale (${reason}): in the Setup window, paste over it an Account API key with the Admin role`,
     `Whop won't let IdleBiz's key put products up for sale: the founder has a Whop card waiting to replace the key. Continue with what you can — ${RESUMES}`,
     "Whop won't let IdleBiz's key put products up for sale.",
+    key,
   );
 
 const requireWhopAccess = async (ctx: RunContext, credential: WhopCredential) => {
   const missing = await ctx.whopMissing(credential);
 
   if (missing.kind === "refused") {
-    return whopTurnedAway(ctx, missing.reason);
+    return whopTurnedAway(ctx, credential, missing.reason);
   }
 
   if (missing.kind !== "ok") {
@@ -56,7 +57,7 @@ const requireWhopAccess = async (ctx: RunContext, credential: WhopCredential) =>
   }
 
   if (missing.value.length > 0) {
-    whopTurnedAway(ctx, `it lacks ${missing.value.join(", ")}`);
+    whopTurnedAway(ctx, credential, `it lacks ${missing.value.join(", ")}`);
   }
 };
 
@@ -285,7 +286,7 @@ export const WHOP_TOOLS = {
       });
 
       if (made.kind === "refused") {
-        return whopTurnedAway(ctx, made.reason);
+        return whopTurnedAway(ctx, credential, made.reason);
       }
 
       if (made.kind === "failed") {

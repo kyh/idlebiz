@@ -225,27 +225,19 @@ describe("the environment an agent is spawned with", () => {
     VERCEL_TOKEN: "vercel-founder",
   };
 
-  const touched = [...Object.keys(founder), "CLAUDE_BIN", "CODEX_BIN"];
-  const previous = Object.fromEntries(touched.map((key) => [key, process.env[key]]));
   const names = z.array(z.string());
   let cwd = "";
 
   beforeEach(() => {
     cwd = mkdtempSync(path.join(tmpdir(), "idlebiz-run-env-"));
-    Object.assign(process.env, founder);
+
+    for (const [name, value] of Object.entries(founder)) {
+      stubEnv(name, value);
+    }
   });
 
   afterEach(() => {
     rmSync(cwd, { force: true, recursive: true });
-
-    for (const [key, value] of Object.entries(previous)) {
-      if (value === undefined) {
-        // oxlint-disable-next-line typescript/no-dynamic-delete -- process.env stringifies an assigned undefined; delete is the only unset
-        delete process.env[key];
-      } else {
-        process.env[key] = value;
-      }
-    }
   });
 
   it("holds none of IdleBiz's keys, even when main's own env has them", async () => {
@@ -279,8 +271,8 @@ describe("the environment an agent is spawned with", () => {
     const cli = path.join(cwd, "claude");
     const script = `require("node:fs").writeFileSync(${JSON.stringify(seen)}, JSON.stringify(Object.keys(process.env)));`;
     writeFileSync(cli, `#!/usr/bin/env node\n${script}\n`, { mode: 0o755 });
-    process.env.CLAUDE_BIN = cli;
-    process.env.CODEX_BIN = path.join(cwd, "no-codex");
+    stubEnv("CLAUDE_BIN", cli);
+    stubEnv("CODEX_BIN", path.join(cwd, "no-codex"));
 
     const scratch: Sandbox["scratch"][number] = { match: "subpath", path: realpathSync(cwd) };
 

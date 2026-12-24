@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { countsTestMoney } from "../../env.ts";
 import { HttpError } from "../lib/http.ts";
 import { STRIPE_SECRET_KEY, VERCEL_TOKEN } from "../vault/names.ts";
 import { getSecret } from "../vault/vault.ts";
@@ -11,7 +12,7 @@ import type { Bet } from "@repo/domain/bets";
 import type { Product } from "@repo/domain/domain";
 import type { JsonValue } from "@repo/domain/json";
 import { webAnalyticsVisitors } from "../vercel/projects.ts";
-import { countsTestMoney, keptBy, revenueOf } from "./revenue.ts";
+import { keptBy, revenueOf } from "./revenue.ts";
 import type { Revenue, TaggedMoney } from "./revenue.ts";
 import { readWhopRevenue, whopCounts } from "./whop-revenue.ts";
 import type { WhopRead } from "./whop-revenue.ts";
