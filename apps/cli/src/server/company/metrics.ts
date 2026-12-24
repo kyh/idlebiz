@@ -26,8 +26,11 @@ interface BetRead {
   at: number;
 }
 
-/** Stripe took the key, turned it away (401/403), or never answered, which says nothing either way. */
-export type StripeAnswer = "accepted" | "refused" | "unanswered";
+/**
+ * Stripe took the key, turned it away (401/403), took it but for the invoices that say whose a
+ * subscription's money is, or never answered, which says nothing either way.
+ */
+export type StripeAnswer = "accepted" | "refused" | "no-invoices" | "unanswered";
 
 const StripeChargePageSchema = z.object({
   data: z
@@ -60,7 +63,7 @@ interface Revenue {
   total: number;
   byProduct: ReadonlyMap<string, number>;
   byBet: ReadonlyMap<string, readonly KeptCharge[]>;
-  traced: boolean;
+  untraced: readonly number[];
 }
 
 const credit = (bucket: Map<string, number>, tag: string | undefined, kept: number) => {
@@ -87,10 +90,12 @@ const fileCharge = (
   }
 };
 
-const keptBy = (revenue: Revenue, betId: string, until: number) =>
-  (revenue.byBet.get(betId) ?? [])
-    .filter((charge) => charge.created <= until)
-    .reduce((cents, charge) => cents + charge.cents, 0) / 100;
+const keptBy = (revenue: Revenue, bet: Bet, until: number) =>
+  revenue.untraced.some((created) => created >= bet.createdAt && created <= until)
+    ? null
+    : (revenue.byBet.get(bet.id) ?? [])
+        .filter((charge) => charge.created <= until)
+        .reduce((cents, charge) => cents + charge.cents, 0) / 100;
 
 type Tags = Readonly<Record<string, string>>;
 
@@ -119,7 +124,8 @@ const subscriptionTags = (invoices: readonly PaidInvoice[]): ReadonlyMap<string,
  * incomplete — a page that cannot be parsed, or more pages than the cap — so
  * half a total never overwrites the last good one. A charge with no tag of its own takes the one
  * `tagged` holds for its payment. While `tagged` is null, unread, such a charge may be a
- * subscriber's, so the read is not `traced`: its total is whole, no product's or bet's part is.
+ * subscriber's, and `untraced` holds when each was made: the total is whole, but no product's part
+ * is, nor that of a bet whose window one falls in.
  */
 export const sumCharges = async (
   fetchPage: (after: string | null) => Promise<JsonValue>,
@@ -127,9 +133,9 @@ export const sumCharges = async (
   tagged: ReadonlyMap<string, Tags> | null = NO_TAGS,
 ): Promise<Revenue | null> => {
   let cents = 0;
-  let traced = true;
   const byProduct = new Map<string, number>();
   const byBet = new Map<string, KeptCharge[]>();
+  const untraced: number[] = [];
   let after: string | null = null;
 
   for (let i = 0; i < MAX_CHARGE_PAGES; i += 1) {
@@ -147,18 +153,22 @@ export const sumCharges = async (
         (ch.livemode === true || countTest)
       ) {
         const kept = (ch.amount_captured ?? 0) - (ch.amount_refunded ?? 0);
+        const created = ch.created * 1000;
         const tags = { ...tagged?.get(ch.payment_intent ?? ""), ...ch.metadata };
         cents += kept;
-        traced &&= tagged !== null || tags.product !== undefined;
         credit(byProduct, tags.product, kept);
-        fileCharge(byBet, tags.bet, { cents: kept, created: ch.created * 1000 });
+        fileCharge(byBet, tags.bet, { cents: kept, created });
+
+        if (tagged === null && tags.product === undefined) {
+          untraced.push(created);
+        }
       }
     }
 
     after = page.data.has_more ? (page.data.data.at(-1)?.id ?? null) : null;
 
     if (after === null) {
-      return { byBet, byProduct, total: cents / 100, traced };
+      return { byBet, byProduct, total: cents / 100, untraced };
     }
   }
 
@@ -248,12 +258,15 @@ const settled = <T>(read: PromiseSettledResult<T | null>) =>
 const refusedRead = (read: PromiseSettledResult<unknown>) =>
   read.status === "rejected" && read.reason instanceof HttpError && read.reason.refused;
 
-const answerOf = (reads: readonly PromiseSettledResult<unknown>[]): StripeAnswer => {
-  if (reads.some(refusedRead)) {
-    return "refused";
+const answerOf = (
+  charges: PromiseSettledResult<unknown>,
+  invoices: PromiseSettledResult<unknown>,
+): StripeAnswer => {
+  if (charges.status === "rejected") {
+    return refusedRead(charges) ? "refused" : "unanswered";
   }
 
-  return reads.some((read) => read.status === "fulfilled") ? "accepted" : "unanswered";
+  return refusedRead(invoices) ? "no-invoices" : "accepted";
 };
 
 const stripeSnapshot = async (
@@ -301,7 +314,7 @@ const stripeSnapshot = async (
   const [charges, bets] = reads;
 
   const snapshot: StripeSnapshot = {
-    answer: refusedRead(invoices) ? "refused" : answerOf([charges]),
+    answer: answerOf(charges, invoices),
     at: now,
     bets: settled(bets),
     charges: settled(charges),
@@ -348,7 +361,7 @@ const betReading = async (
   if (bet.claim.metric === "revenue") {
     return {
       at: stripe.at,
-      reading: stripe.bets?.traced ? keptBy(stripe.bets, bet.id, closes) : null,
+      reading: stripe.bets ? keptBy(stripe.bets, bet, closes) : null,
     };
   }
 
@@ -412,7 +425,10 @@ export const fetchRealMetrics = async (
   return {
     betReadings: new Map(readings),
     productRevenue: new Map(
-      products.map((p) => [p.id, charges?.traced ? (charges.byProduct.get(p.id) ?? 0) : null]),
+      products.map((p) => [
+        p.id,
+        charges?.untraced.length === 0 ? (charges.byProduct.get(p.id) ?? 0) : null,
+      ]),
     ),
     productUsers: vercel.each,
     revenue: charges?.total ?? null,

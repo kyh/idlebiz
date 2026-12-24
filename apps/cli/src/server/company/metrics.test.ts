@@ -405,6 +405,34 @@ describe("fetchRealMetrics reading Stripe", () => {
     assert.equal(mixed.betReadings.get("pricing")?.reading, null);
   });
 
+  it("reads a bet whose window closed before the untraced charge, on a key that can't read invoices", async () => {
+    const closed = 1_700_000_000_000;
+
+    stripe((endpoint) =>
+      endpoint.startsWith("/v1/invoices")
+        ? new Response("{}", { status: 403 })
+        : Response.json({
+            data: [
+              charge("ch_1", 500, { bet: "pricing", product: "app" }),
+              { ...charge("ch_2", 900), created: closed / 1000 + 1 },
+            ],
+          }),
+    );
+
+    const over: Bet = {
+      ...revenueBet("pricing", 0),
+      state: { kind: "measuring", until: closed },
+    };
+
+    const open = revenueBet("later", 0);
+    const snap = await fetchRealMetrics("rk_live_x", [APP], [over, open], [SUBSCRIPTION_LINK]);
+
+    assert.equal(snap.stripe, "no-invoices");
+    assert.equal(snap.revenue, 14);
+    assert.equal(snap.betReadings.get("pricing")?.reading, 5);
+    assert.equal(snap.betReadings.get("later")?.reading, null);
+  });
+
   it("reads no users from Stripe, whose customers are not visitors", async () => {
     const asked = stripe((endpoint) =>
       endpoint.startsWith("/v1/charges")
