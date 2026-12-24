@@ -1,3 +1,4 @@
+import { unreachable } from "@repo/domain/errors";
 import type { VendorFault } from "../lib/vendor-call.ts";
 import { STRIPE_SECRET_KEY } from "../vault/names.ts";
 import { deleteSecret, getSecret, setSecret } from "../vault/vault.ts";
@@ -15,8 +16,30 @@ let short: { key: string; state: "refused" | "no-invoices" } | null = null;
 
 /** What the metrics pulse's read of `key` says of it; what it can't read shows without deleting the key. */
 export const noteStripeRead = (key: string, answer: StripeAnswer) => {
-  if (answer !== "unanswered") {
-    short = answer === "accepted" ? null : { key, state: answer };
+  switch (answer) {
+    case "refused":
+    case "no-invoices": {
+      short = { key, state: answer };
+      break;
+    }
+
+    case "accepted": {
+      short = null;
+      break;
+    }
+
+    case "invoices-unanswered": {
+      short = short?.state === "refused" ? null : short;
+      break;
+    }
+
+    case "unanswered": {
+      break;
+    }
+
+    default: {
+      unreachable(answer);
+    }
   }
 };
 
