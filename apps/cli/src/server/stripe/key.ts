@@ -11,14 +11,12 @@ const SERVER_KEY = /^[rs]k_(?:live|test)_[0-9A-Za-z]+$/u;
 
 const PROBE = "/v1/payment_links?limit=1";
 
-let refusedKey: string | null = null;
+let short: { key: string; state: "refused" | "no-invoices" } | null = null;
 
-/** What the metrics pulse's read of `key` says of it; a refusal shows without deleting the key. */
+/** What the metrics pulse's read of `key` says of it; what it can't read shows without deleting the key. */
 export const noteStripeRead = (key: string, answer: StripeAnswer) => {
-  if (answer === "refused") {
-    refusedKey = key;
-  } else if (answer === "accepted") {
-    refusedKey = null;
+  if (answer !== "unanswered") {
+    short = answer === "accepted" ? null : { key, state: answer };
   }
 };
 
@@ -32,9 +30,7 @@ export const stripeKeyStatus = (): StripeKeyStatus => {
   const last4 = key.slice(-4);
   const livemode = !isTestKey(key);
 
-  return key === refusedKey
-    ? { last4, livemode, state: "refused" }
-    : { last4, livemode, state: "set" };
+  return { last4, livemode, state: short?.key === key ? short.state : "set" };
 };
 
 const turnedAway = (fault: VendorFault) => {
@@ -62,7 +58,7 @@ export const saveStripeKey = async (key: string) => {
   }
 
   await setSecret(STRIPE_SECRET_KEY, key);
-  refusedKey = null;
+  short = null;
   forgetStripeRead();
 };
 

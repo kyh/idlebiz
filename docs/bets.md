@@ -45,8 +45,8 @@ floor, `MIN_BET_TARGET` (10 whole users, $5), which `open_bet`'s body refuses be
   short, but holds up only the bets that sell through it (`moneyOf` in `server/company/metrics.ts`). A subscription's charges carry no tag, so once the
   company sells one its paid invoices are read too, and lend each charge their subscription's
   (`subscriptionTags` in `server/company/metrics.ts`). While those invoices can't be read, the
-  company's total still counts, but once a charge has no tag of its own, products and bets get no
-  reading rather than one that leaves a subscriber out. Test-mode money counts nowhere unless a development
+  company's total still counts, but while a charge has no tag of its own, no product gets a reading, nor a
+  bet whose window it falls in, rather than one that leaves a subscriber out. Test-mode money counts nowhere unless a development
   launch sets `IDLEBIZ_COUNT_TEST_MONEY=1` ([Configuration](../AGENTS.md#configuration); the
   packaged app drops it, [Main's env](app.md#the-page-the-shell-and-main)); without it a test-mode
   key gives a bet no reading, not a zero, so a bet only it could read closes unmeasured, never as a

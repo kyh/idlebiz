@@ -1,8 +1,11 @@
-/** The founder's own Stripe key as the renderer sees it: enough to tell which key it is, never the key. */
+/**
+ * The founder's own Stripe key as the renderer sees it: enough to tell which key it is, never the
+ * key. `refused` can't read the charges, so counts no revenue; `no-invoices` can't read whose a
+ * subscription's charges are, so counts them for the company alone.
+ */
 export type StripeKeyStatus =
   | { state: "unset" }
-  | { state: "set"; last4: string; livemode: boolean }
-  | { state: "refused"; last4: string; livemode: boolean };
+  | { state: "set" | "refused" | "no-invoices"; last4: string; livemode: boolean };
 
 /** The founder's Printful token as the renderer sees it: its last four and the store it sells through. */
 export type PrintfulTokenStatus =

@@ -195,7 +195,8 @@ buyer and the URL is where paying buyers land, so a changed one is signed anew.
 - Metrics reads revenue with the same key (`stripeCredential` in `server/company/metrics.ts`), since every
   payment link and so every tagged charge is on its account; with no key saved nothing reads
   revenue. A key Stripe turns away on that read stays saved and shows in the Setup window as
-  refused (`noteStripeRead` and `stripeKeyStatus` in `server/stripe/key.ts`, asked again on each
+  refused, and one it takes but for a subscription's invoices shows as lacking Read on Invoices
+  (`noteStripeRead` and `stripeKeyStatus` in `server/stripe/key.ts`, asked again on each
   pulse) until a read Stripe takes, or a key pasted over it. That may be the same key: a
   restricted key's grants are edited in place, so saving one drops the read kept of it
   (`forgetStripeRead`) and the pulse it starts asks Stripe again.

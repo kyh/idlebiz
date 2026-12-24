@@ -78,7 +78,7 @@ export const readWhopRevenue = async (
   }
 
   noteWhopRead(credential.key, false);
-  const read = { at: now, revenue: revenueOf(money, true) };
+  const read = { at: now, revenue: revenueOf(money, []) };
   kept = { of, read };
 
   return read;

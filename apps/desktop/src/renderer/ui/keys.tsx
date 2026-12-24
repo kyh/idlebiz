@@ -12,8 +12,12 @@ import {
 } from "#/renderer/state/queries.ts";
 import { Held, KeyEntry, UnreadStatus } from "#/renderer/ui/key-entry.tsx";
 
-const REFUSED_KEY =
-  "Stripe won't let this key read charges, so no revenue is counted — grant it Read on Charges, or paste a key over it.";
+const SHORT_KEY = {
+  "no-invoices":
+    "Stripe won't let this key read invoices, so subscription money counts for no product or bet — grant it Read on Invoices, or paste a key over it.",
+  refused:
+    "Stripe won't let this key read charges, so no revenue is counted — grant it Read on Charges, or paste a key over it.",
+};
 
 const saveStripeKey = async (key: string) => {
   await api.stripe.saveKey({ key });
@@ -39,9 +43,9 @@ export const StripeKey = () => {
           </span>
         </Held>
       )}
-      {status.state === "refused" ? (
+      {status.state === "refused" || status.state === "no-invoices" ? (
         <div role="alert" className="text-xs text-danger">
-          {REFUSED_KEY}
+          {SHORT_KEY[status.state]}
         </div>
       ) : null}
       <KeyEntry
