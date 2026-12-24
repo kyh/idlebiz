@@ -2,6 +2,7 @@ import * as store from "../store/store.ts";
 import { postToRoom } from "../company/room.ts";
 import { settleOrderCard } from "../orders/card.ts";
 import { refuseHeldKey } from "../vault/refuse-held-key.ts";
+import { connectedSince } from "../company/connections.ts";
 import { stripeInTestMode } from "../company/metrics.ts";
 import {
   actionAnswer,
@@ -12,7 +13,7 @@ import {
   standingSignOffNews,
 } from "../prompts/briefs.ts";
 import type { TaskBrief } from "../prompts/briefs.ts";
-import { report } from "../lib/report.ts";
+import { guarded, report } from "../lib/report.ts";
 import { RefusalError } from "../refusal.ts";
 import type { Scheduler } from "../scheduler.ts";
 import type { VercelConnection } from "../vercel/connect.ts";
@@ -20,8 +21,8 @@ import { resolveMentions, taskIn } from "@repo/domain/domain";
 import type { HoldRuleId } from "@repo/domain/hold-rules";
 import type { ActionReply, IntegrationAsk, IntegrationKind } from "@repo/domain/domain";
 
-/** The scheduler's doors for new work: queue a task that exists, or file one and queue it. */
-type Queue = Pick<Scheduler, "enqueue" | "file">;
+/** The scheduler's doors for new work: queue a task that exists, file one and queue it, or announce one the store queued. */
+type Queue = Pick<Scheduler, "announce" | "enqueue" | "file">;
 
 export const founderActions = (queue: Queue) => {
   const assign = (taskId: string, employeeId: string) => {
@@ -87,7 +88,7 @@ export const founderActions = (queue: Queue) => {
       throw new RefusalError("could not resume the task");
     }
 
-    return assign(continuation.id, continuation.assigneeId);
+    return queue.announce(continuation, continuation.assigneeId);
   };
 
   const answerQuestion = (taskId: string, answer: string) => {
@@ -132,7 +133,7 @@ export const founderActions = (queue: Queue) => {
       store.grantApproval(continuation.id, ask.command);
     }
 
-    return assign(continuation.id, continuation.assigneeId);
+    return queue.announce(continuation, continuation.assigneeId);
   };
 
   const answerStanding = () => {
@@ -192,9 +193,14 @@ export const founderActions = (queue: Queue) => {
       );
 
       if (continuation?.assigneeId) {
-        queue.enqueue(continuation.id, continuation.assigneeId);
+        queue.announce(continuation, continuation.assigneeId);
       }
     }
+  };
+
+  const answerWaiting = () => {
+    guarded("standing sign-off", answerStanding);
+    guarded("resume connected asks", () => resumeAsks(connectedSince));
   };
 
   const resumeIntegrationAsks = (kind: Exclude<IntegrationKind, "vercel">) => {
@@ -218,6 +224,7 @@ export const founderActions = (queue: Queue) => {
   return {
     answerQuestion,
     answerStanding,
+    answerWaiting,
     assign,
     directEmployee,
     founderMessage,

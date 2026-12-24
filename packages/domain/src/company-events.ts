@@ -68,9 +68,15 @@ export const wakeDue = (feed: EventFeed, now: number) => {
   );
 };
 
-/** The feed once its waiting events woke the lead at `now`: nothing waits, and the wake is counted. */
+/** The feed once its waiting events wake the lead at `now`: the wake is counted, and they wait until a run carries them. */
 export const woken = (feed: EventFeed, now: number): EventFeed => ({
-  pending: [],
-  seen: feed.seen,
+  ...feed,
   wakes: [...feed.wakes.filter((at) => now - at < HOUR_MS), now],
 });
+
+/** The feed once a run carries `events`: they no longer wait. */
+export const carried = (feed: EventFeed, events: readonly CompanyEvent[]): EventFeed => {
+  const ids = new Set(events.map((event) => event.id));
+
+  return { ...feed, pending: feed.pending.filter((event) => !ids.has(event.id)) };
+};

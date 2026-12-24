@@ -94,7 +94,7 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   mail and orders), `mail/email.ts` (the company's Resend setup, `send_email`'s send
   and the inbox read on the pulse), `printful/listing.ts` (what `sell_print` checks before it
   lists), `vault/` (IdleBiz's keys: the Keychain's through the shell, or a development launch's file;
-  `vault/refuse-held-key.ts` refuses words that hold one), `company/metrics.ts`, `app/tray.ts`, `app/login-item.ts` (open at login), `app/updates.ts`
+  `vault/refuse-held-key.ts` refuses words that hold one), `company/connections.ts` (what IdleBiz holds that answers an ask), `company/metrics.ts`, `app/tray.ts`, `app/login-item.ts` (open at login), `app/updates.ts`
   (when the founder hears of an update, and its install asked of the shell).
 - `apps/cli/resources` — what main reads beside its bundle: IdleBiz's skills (`skills/`).
 - `apps/web` — the landing page, its trust pages and their Markdown for agents; it holds no

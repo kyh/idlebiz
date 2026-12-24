@@ -48,7 +48,7 @@ interface NewTask {
 const addTask = (
   t: NewTask,
   provenance: TaskProvenance,
-  state: TaskIn<"todo" | "blocked">["state"],
+  state: TaskIn<"todo" | "queued" | "blocked">["state"],
   answers: string | null = null,
 ) => {
   const { tasks: list } = current();
@@ -409,8 +409,8 @@ export const parkTask = (
 
 /**
  * Hand the answer to a continuation on the same employee and session, then
- * shelve the ask as superseded by it. In that order: a crash between the two
- * writes leaves an ask to answer again, never an answer nobody carries.
+ * shelve the ask as superseded by it. In that order, and the continuation already
+ * queued: a crash after either write leaves an answer the next boot carries.
  */
 export const resolveBlockedWithAnswer = (taskId: string, answer: string) => {
   const t = getTask(taskId);
@@ -428,7 +428,7 @@ export const resolveBlockedWithAnswer = (taskId: string, answer: string) => {
       priority: "high",
     },
     { origin: t.origin },
-    { kind: "todo" },
+    { kind: "queued", lastError: null, nextAttemptAt: null },
     taskId,
   );
 

@@ -257,11 +257,11 @@ const boot = async (launch: Launch) => {
     broadcast("activity", e);
 
     if (e.kind === "run.end" && e.payload.settled === "blocked") {
-      guarded("standing sign-off", () => founder.answerStanding());
+      founder.answerWaiting();
     }
   });
   scheduler.start();
-  guarded("standing sign-off", () => founder.answerStanding());
+  founder.answerWaiting();
 
   pulse.start();
 

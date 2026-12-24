@@ -1,6 +1,7 @@
 import {
   EMPTY_FEED,
   EventFeedSchema,
+  carried,
   noteEvent,
   wakeDue,
   woken,
@@ -36,17 +37,21 @@ export const noteCompanyEvent = (event: CompanyEvent) => {
   }
 };
 
-/** The events waiting on the team, taken off the feed, when they may wake the lead at `now`; else null. */
-export const takeEventWake = (now: number) => {
-  const current = feed();
+/**
+ * Wake the lead for the events waiting on the team, when they may at `now`: `file` files the run
+ * that carries them. They leave the feed only after it, so a crash or a failed write between tells
+ * the lead twice, never not at all. The wake is counted before it, so a failing one keeps the cooldown.
+ */
+export const wakeForEvents = (now: number, file: (events: readonly CompanyEvent[]) => void) => {
+  const due = feed();
 
-  if (!wakeDue(current, now)) {
-    return null;
+  if (!wakeDue(due, now)) {
+    return;
   }
 
-  writeJsonFile(eventFeedFile(), woken(current, now));
-
-  return current.pending;
+  writeJsonFile(eventFeedFile(), woken(due, now));
+  file(due.pending);
+  writeJsonFile(eventFeedFile(), carried(feed(), due.pending));
 };
 
 /** How many events wait on the team: the page shows it beside the plan. */
