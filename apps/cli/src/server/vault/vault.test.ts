@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { inheritedEnv } from "../../env.ts";
 import { RefusalError } from "../refusal.ts";
 import { tempSave } from "../test-support/save.ts";
 import { fileVault, keychainVault } from "../test-support/vault.ts";
@@ -69,13 +70,13 @@ describe("a development launch's vault.json", () => {
 
   it("keeps every key out of this process's env, and so every run's", async () => {
     stubEnv("PRINTFUL_TOKEN", "from the shell");
-    const before = process.env.VERCEL_TOKEN;
+    const before = inheritedEnv().VERCEL_TOKEN;
 
     await setSecret("VERCEL_TOKEN", "saved");
     await deleteSecret("PRINTFUL_TOKEN");
 
-    assert.equal(process.env.VERCEL_TOKEN, before);
-    assert.equal(process.env.PRINTFUL_TOKEN, "from the shell");
+    assert.equal(inheritedEnv().VERCEL_TOKEN, before);
+    assert.equal(inheritedEnv().PRINTFUL_TOKEN, "from the shell");
   });
 
   describe("broken by hand", () => {

@@ -16,6 +16,22 @@ Paths are short: `server/…` and `commands/…` are under `apps/cli/src/`, `ren
 > The `AGENTS.md` files under `~/.idlebiz/company/agents/<slug>/` are game data (an employee's
 > instructions), and a product workspace's `AGENTS.md` is its team's notes. Unrelated to this one.
 
+## How we work
+
+The same text in every kyh repo: change it in `kyh/init` first, then copy it out. A stricter rule
+elsewhere in this repo wins.
+
+- **Test what you changed, once, as you go.** Run the full `pnpm verify` once, before you push, not
+  before each commit. Re-run a passing check only when a later change could affect it. Don't
+  benchmark or compare old and new unless asked.
+- **Go deeper where a mistake is costly**: a schema change or migration, auth, payments, a release,
+  or a bug that is hard to reproduce. Check those as much as they need.
+- **Do what was asked.** List other problems you notice at the end, and leave them alone.
+- **When a request is unclear, pick a sensible default, say which, and keep going.** Ask first only
+  when a wrong guess would be hard to undo.
+- **Visual work gets a fresh reviewer.** Before you call it done, have a subagent that hasn't seen
+  the work critique screenshots of it. Fix what it finds, in two rounds at most.
+
 ## Premises
 
 - **Two programs.** `apps/desktop`: an Electron shell (`src/shell`) around the office page (Vite +
@@ -132,6 +148,9 @@ Paths are short: `server/…` and `commands/…` are under `apps/cli/src/`, `ren
   extensionless import; landmines keeps raised timeouts for the gate, stand-in and Mac sandbox
   suites and three fixed waits in `machine.mac.test.ts`; `no-test-doubles` is off for the
   renderer's `report-fault` and `state/store` suites, whose fetch is main's real router.
+- **`process.env` is read only in an `env.ts`**, one per runtime (`node/no-process-env`), so what a
+  process takes from its environment is a list to review. `inheritedEnv` is that environment whole:
+  the callers that spawn a child still filter it.
 - **Aliases are `#/` subpath imports**, never tsconfig `paths`: one map Node, tsc, Turbopack and
   Vite all read.
 - **No prose comments**: a comment is a directive, a one-line `// WARNING:` or TSDoc on an export;
@@ -139,8 +158,8 @@ Paths are short: `server/…` and `commands/…` are under `apps/cli/src/`, `ren
 - **A function that owes a named shape or a union says so in its return type**; any other is
   inferred. `satisfies` pins a value whose narrow type is read later. A switch naming every case ends in `default: return unreachable(x)`.
 - **Tests are node tests of substantial logic only** (`node --test`, `node:assert/strict`): no
-  component tests, no e2e suite, no vitest. Screen logic lives in a `.ts` beside it.
-  `practices-testing` says how.
+  component tests, no vitest. Screen logic lives in a `.ts` beside it.
+  `practices-testing` says how. `pnpm e2e` is the end-to-end tests, run by hand, never in CI.
 - **Tests run the real thing**: requests go through strict MSW (`test-support/network.ts`), spies
   only observe, waits are on signals, each `.test.ts` sits beside its subject. Packages export
   entrypoints by name, never `./*`. Suites pass as root in a container: a refused write is a path
@@ -209,6 +228,7 @@ Paths are short: `server/…` and `commands/…` are under `apps/cli/src/`, `ren
 ```sh
 pnpm install
 pnpm verify        # typecheck · lint · knip · format · test · build
+pnpm smoke         # the built server, over HTTP
 pnpm dev:web       # landing page → http://localhost:3000
 pnpm dev:browser   # the office in a browser → http://localhost:31100/
 pnpm dev:desktop   # the app's own window (Electron)
@@ -239,8 +259,12 @@ gate and the CLI-free surfaces below.
 ## Verify a change end-to-end
 
 `pnpm verify` is the static gate. `.github/workflows/ci.yml` runs the same six steps on Linux for
-every push to main and every PR: keep the lists in step, and pin each action by commit SHA.
-Vercel's build of `apps/web` is a second check.
+every push to main and every PR, then `pnpm smoke`: keep the lists in step, and pin each action by
+commit SHA. Vercel's build of `apps/web` is a second check.
+
+`pnpm smoke` (`apps/cli/scripts/smoke.ts`) boots the built server on an empty temporary save and
+checks, with no browser, its page, a sign-in, `idlebiz status` and a clean stop. It starts no run,
+so it needs no CLI and works on Linux. It needs `pnpm build` first.
 
 `pnpm check:mac` runs what only a Mac can, on the owner's Mac: on a branch touching the sandbox, a
 gate, the shell or the pack, and on main before `release:publish`. It fails if `claude`, `codex`
@@ -263,9 +287,9 @@ node never runs JSX. [Code](#code) has the rules set otherwise and what to write
 instead of a prose comment or a test double. A disable, when a rule is truly
 wrong for a line: `// oxlint-disable-next-line rule -- why`.
 
-**Follow the upstream guide.** The `practices-*` skills (tooling, nextjs, orpc, testing) say how
-this repo does each thing and link the page it follows; read the link before building. A changed
-convention changes its row in the same commit. No row without a link.
+**Follow the upstream guide.** The `practices-*` skills (development, tooling, nextjs, orpc,
+testing) say how this repo does each thing and link the page it follows; read the link before
+building. A changed convention changes its row in the same commit. No row without a link.
 
 **Drive what the player sees.** The page runs in a browser, driven with
 [agent-browser](https://github.com/vercel-labs/agent-browser). Parallel agents pass their own
@@ -291,12 +315,18 @@ agent-browser eval 'window.__game.scene.start("office")'
 agent-browser eval 'window.__game.loop.step(performance.now())'
 ```
 
-| Surface                                | How to reach it                                | CLI needed? |
-| -------------------------------------- | ---------------------------------------------- | ----------- |
-| `apps/web` landing                     | `pnpm dev:web`                                 | no          |
-| Onboarding (first screens)             | `pnpm dev:browser` on an empty root            | no          |
-| Office, HUD, dialogue, teams, products | finish onboarding                              | **yes**     |
-| The same, on the stand-in model        | `IDLEBIZ_STAND_IN=1 pnpm dev:browser` on a Mac | no          |
+**Test it end to end.** `pnpm e2e <flow>` drives a screen in Chromium and writes `.evidence/<flow>/`
+(`before.png`, `after.png`, `a11y.txt`, `result.json`), which the PR cites; `--list` is the map,
+`--all` runs each. It needs `pnpm dev:web` (`PORT` moves both) or `pnpm dev:browser` on an empty
+root already up, and `E2E_CHROMIUM` where Playwright's own is missing. It runs locally, not in CI.
+Changed a screen with no flow? Add one to `scripts/e2e/flows.ts`.
+
+| Surface                                | How to reach it                                            | CLI needed? |
+| -------------------------------------- | ---------------------------------------------------------- | ----------- |
+| `apps/web` landing                     | `pnpm dev:web`, `pnpm e2e landing-…`                       | no          |
+| Onboarding (first screens)             | `pnpm dev:browser` on an empty root, `pnpm e2e founding-…` | no          |
+| Office, HUD, dialogue, teams, products | finish onboarding                                          | **yes**     |
+| The same, on the stand-in model        | `IDLEBIZ_STAND_IN=1 pnpm dev:browser` on a Mac             | no          |
 
 Founding is a real run (`server/agents/onboarding.ts`) and founds nothing with no hires back, so
 the third row is a hard gate. There is no seeded save.
@@ -345,6 +375,7 @@ apps/cli/       idlebiz: main (src/server/), company verbs (src/commands/), dev 
 apps/web/       landing page (Next.js on Vercel)
 packages/       domain (shared vocabulary), contract (page API), agent-driver (ACP runtime),
                 sandbox (Seatbelt), px-kit (pixel UI kit)
+scripts/        e2e (end-to-end tests of what a player sees)
 .agents/skills/ practices-* (the upstream practice behind each convention), adding-know-how (new
                 skills for the employees)
 ```

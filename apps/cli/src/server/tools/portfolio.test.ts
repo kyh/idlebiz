@@ -363,6 +363,15 @@ describe("kill_product", () => {
         status: "active",
       },
     });
+    writeFileSync(
+      path.join(root, "vault.json"),
+      JSON.stringify({ STRIPE_SECRET_KEY: "sk_live_founder" }),
+    );
+    answerFetch((url: string) =>
+      url.endsWith("/v1/subscriptions/sub_ada")
+        ? Response.json({ cancel_at: null, id: "sub_ada", status: "active" })
+        : undefined,
+    );
 
     const answer = await answerText(ctx, "kill_product", { reason: "dud", slug: side.id });
     assert.ok(
@@ -406,6 +415,14 @@ describe("kill_product", () => {
     answerFetch(() => Response.json({}, { status: 500 }));
     const unread = await answerText(ctx, "kill_product", { reason: "dud", slug: side.id });
     assert.ok(unread.startsWith("Nothing was retired: "));
+
+    writeFileSync(
+      path.join(root, "vault.json"),
+      JSON.stringify({ STRIPE_SECRET_KEY: "sk_test_founder" }),
+    );
+    answerFetch(() => Response.json({ data: [], has_more: false }));
+    const testKey = await answerText(ctx, "kill_product", { reason: "dud", slug: side.id });
+    assert.ok(testKey.includes("IdleBiz has no Stripe key it can use for them"));
     assert.notEqual(store.getProduct(side.id), null);
   });
 

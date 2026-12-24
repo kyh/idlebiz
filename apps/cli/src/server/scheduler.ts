@@ -13,11 +13,11 @@ import type { KeepAwake } from "./app/keep-awake.ts";
 import { callTool } from "./tools/index.ts";
 import type { Integrations, RunContext } from "./tools/define.ts";
 import { RUN_COST_ESTIMATE_USD, allocate, isClosed } from "@repo/domain/bets";
-import type { Bet } from "@repo/domain/bets";
+import type { Allocation, Bet } from "@repo/domain/bets";
 import { errorMessage, unreachable } from "@repo/domain/errors";
 import { verbOf } from "./tool-specs.ts";
 import { autonomousBrief, eventBrief, routineBrief, runPreamble } from "./prompts/briefs.ts";
-import { takeEventWake } from "./company/events.ts";
+import { wakeForEvents } from "./company/events.ts";
 import { libraryPreamble } from "./prompts/library.ts";
 import { libraryBrief } from "./company/library.ts";
 import { memoryBrief } from "./company/memory.ts";
@@ -150,7 +150,7 @@ const stepsWaiting = (betId: string) =>
       on === betId && ask.type === "action" ? [ask.action] : [],
     );
 
-const nextAllocation = (company: Company) => {
+const nextAllocation = (company: Company): Allocation => {
   const { leaderId } = company;
   const leadTasks = leaderId === null ? [] : store.openTasksFor(leaderId);
 
@@ -448,16 +448,12 @@ class Scheduler {
       return;
     }
 
-    const events = takeEventWake(Date.now());
-
-    if (events === null) {
-      return;
-    }
-
-    const productId = events.find((e) => e.productId !== null)?.productId ?? null;
-    this.file(lead, eventBrief(events), {
-      origin: "event",
-      productId: productId !== null && store.getProduct(productId) ? productId : null,
+    wakeForEvents(Date.now(), (events) => {
+      const productId = events.find((e) => e.productId !== null)?.productId ?? null;
+      this.file(lead, eventBrief(events), {
+        origin: "event",
+        productId: productId !== null && store.getProduct(productId) ? productId : null,
+      });
     });
   }
 
@@ -586,10 +582,15 @@ class Scheduler {
       return null;
     }
 
-    publishActivity({ employeeId, kind: "status", message: "queued", taskId });
+    return this.announce(claimed, employeeId);
+  }
+
+  /** Say a task already on the queue is there, and start it if there is room. */
+  announce(task: Task, employeeId: string) {
+    publishActivity({ employeeId, kind: "status", message: "queued", taskId: task.id });
     this.tick();
 
-    return store.getTask(taskId) ?? claimed;
+    return store.getTask(task.id) ?? task;
   }
 
   /**

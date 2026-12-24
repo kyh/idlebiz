@@ -20,14 +20,13 @@ catalog:
   "@types/react-dom": ^19.3.0
   cn: ^0.5.2
   msw: ^3.0.11
+  playwright: ^1.66.1
   react: ^19.3.1
   react-dom: ^19.3.1
   tailwindcss: ^4.3.5
   typescript: ^7.1.2
   vite: ^8.4.4
   zod: ^4.6.7
-
-catalogPrune: true
 
 # package.json says `warn` so npm and npx keep working on another Node; pnpm downloads the pinned one.
 runtimeOnFail: download

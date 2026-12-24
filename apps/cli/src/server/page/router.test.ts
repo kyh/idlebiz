@@ -8,6 +8,7 @@ const page = () =>
   createRouterClient(
     createPageRouter({
       founder: founderActions({
+        announce: (task) => task,
         enqueue: () => null,
         file: () => {
           throw new Error("these tests file nothing");

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { DEV_PORT } from "@repo/contract/routes";
 import { parseJson } from "@repo/domain/json";
 import type { LaunchHello, RelayMethod } from "idlebiz/host";
+import { inheritedEnv, launchedRoot } from "./env.ts";
 import { listen } from "./host.ts";
 import { launchedAtLogin } from "./login-item.ts";
 import { createMainLog, mainLogPath } from "./main-log.ts";
@@ -68,7 +69,7 @@ const packagedLaunch = (): Packaged | null => {
 
 const logsFolder = (launch: Packaged | null) => {
   const home = launch?.account.home ?? app.getPath("home");
-  const override = launch === null ? (process.env.IDLEBIZ_ROOT_DIR ?? null) : launch.root;
+  const override = launch === null ? (launchedRoot() ?? null) : launch.root;
   const root = rootDir(home, override === "" ? null : override, process.cwd());
 
   return logsDir(packaged, home, app.getPath("appData"), root);
@@ -99,7 +100,7 @@ const start = async () => {
     {
       args: SERVE_ARGS,
       entry: path.join(runtime.cliDir, SERVE_ENTRY),
-      env: mainEnv(process.env, launch),
+      env: mainEnv(inheritedEnv(), launch),
       log: log.append,
       node: runtime.node,
       note: (line) => {

@@ -1,10 +1,11 @@
 import path from "node:path";
 import { defineConfig } from "electron-vite";
+import { testPackRoot } from "./scripts/env.ts";
 
-const testPackRoot = process.env.IDLEBIZ_TEST_PACK_ROOT ?? null;
+const packRoot = testPackRoot() ?? null;
 
-if (testPackRoot !== null && !path.isAbsolute(testPackRoot)) {
-  throw new Error(`IDLEBIZ_TEST_PACK_ROOT names a save by its absolute path, not ${testPackRoot}`);
+if (packRoot !== null && !path.isAbsolute(packRoot)) {
+  throw new Error(`IDLEBIZ_TEST_PACK_ROOT names a save by its absolute path, not ${packRoot}`);
 }
 
 export default defineConfig({
@@ -16,6 +17,6 @@ export default defineConfig({
         input: { index: path.resolve(import.meta.dirname, "src/shell/index.ts") },
       },
     },
-    define: { __IDLEBIZ_TEST_PACK_ROOT__: JSON.stringify(testPackRoot) },
+    define: { __IDLEBIZ_TEST_PACK_ROOT__: JSON.stringify(packRoot) },
   },
 });

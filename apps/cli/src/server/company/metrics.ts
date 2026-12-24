@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { countsTestMoney } from "../../env.ts";
 import { HttpError } from "../lib/http.ts";
 import { STRIPE_SECRET_KEY, VERCEL_TOKEN } from "../vault/names.ts";
 import { getSecret } from "../vault/vault.ts";
@@ -190,8 +191,6 @@ interface StripeSnapshot {
  */
 export const stripeCredential = () => getSecret(STRIPE_SECRET_KEY);
 
-const countsTestMoney = () => process.env.IDLEBIZ_COUNT_TEST_MONEY === "1";
-
 const countsNoMoney = (key: string) => !countsTestMoney() && isTestKey(key);
 
 /** Whether Stripe is read with a key in test mode, whose charges count for nothing. */
@@ -285,9 +284,7 @@ const stripeSnapshot = async (
     return kept;
   }
 
-  const tagged = subscribed
-    ? paidInvoices(key, null).then(subscriptionTags)
-    : Promise.resolve(NO_TAGS);
+  const tagged = subscribed ? paidInvoices(key).then(subscriptionTags) : Promise.resolve(NO_TAGS);
 
   const reads = await Promise.allSettled([
     stripeCharges(key, null, countTest, tagged),

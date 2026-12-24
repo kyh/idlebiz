@@ -11,6 +11,8 @@ export default defineConfig({
   jsPlugins: landmines.jsPlugins,
   options: { denyWarnings: true, reportUnusedDisableDirectives: "error", typeAware: true },
   overrides: [
+    { files: ["**/env.ts"], rules: { "node/no-process-env": "off" } },
+    { files: ["apps/cli/src/server/vercel/env.ts"], rules: { "node/no-process-env": "error" } },
     { files: ["apps/web/**"], plugins: next.plugins, rules: next.rules },
     {
       files: [
@@ -41,6 +43,7 @@ export default defineConfig({
     ],
     "landmines-types/no-explicit-return-types": "off",
     "no-await-in-loop": "off",
+    "node/no-process-env": "error",
     "typescript/consistent-return": "off",
     "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
     "typescript/no-confusing-void-expression": "off",

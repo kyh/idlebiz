@@ -1,13 +1,14 @@
 import { formatUsd } from "@repo/domain/format";
-import type { ChargeLink, LinkCore } from "./link-record.ts";
+import type { LinkCore } from "./link-record.ts";
 import { renews } from "../orders/order.ts";
 import type { Order } from "../orders/order.ts";
+import { soldSubscriptions } from "../orders/subscribers.ts";
 import { RefusalError } from "../refusal.ts";
 import { STRIPE_SECRET_KEY } from "../vault/names.ts";
 import { getSecret } from "../vault/vault.ts";
 import * as store from "../store/store.ts";
 import { switchOffPaymentLink } from "./links.ts";
-import { cancelAtPeriodEnd, readSubscriptions } from "./subscriptions.ts";
+import { cancelAtPeriodEnd } from "./subscriptions.ts";
 
 let resetting = false;
 const linksInMaking = new Set<Promise<void>>();
@@ -43,26 +44,19 @@ const switchedOffForReset = async (link: LinkCore, key: string | null) => {
   return done.kind === "off" ? null : done.reason;
 };
 
-const stillRenewing = async (link: ChargeLink, priceId: string, key: string | null) => {
-  const named = `${JSON.stringify(link.name)} (${link.id})`;
+const stillRenewing = async (key: string | null) => {
+  const sold = await soldSubscriptions(key, { live: true, productId: null });
+  const left = sold.unread.map(({ what, why }) => `${what}: ${why}`);
 
-  if (key === null) {
-    return [`every subscription to ${named}: IdleBiz has no Stripe key it can use`];
-  }
+  for (const { name, standing } of sold.read) {
+    if (key === null || !renews(standing)) {
+      continue;
+    }
 
-  const sold = await readSubscriptions(key, priceId);
-
-  if (sold.kind !== "ok") {
-    return [`every subscription to ${named}: ${sold.reason}`];
-  }
-
-  const left: string[] = [];
-
-  for (const { id } of sold.value.filter(renews)) {
-    const stopped = await cancelAtPeriodEnd(key, id);
+    const stopped = await cancelAtPeriodEnd(key, standing.id);
 
     if (stopped.kind !== "ok") {
-      left.push(`${id} to ${named}: ${stopped.reason}`);
+      left.push(`${standing.id} to ${name}: ${stopped.reason}`);
     }
   }
 
@@ -101,14 +95,7 @@ export const switchOffBeforeReset = async () => {
     }
   }
 
-  const renewing: string[] = [];
-
-  for (const link of store.listChargeLinks()) {
-    if (link.livemode && link.subscription !== undefined) {
-      renewing.push(...(await stillRenewing(link, link.subscription.priceId, key)));
-    }
-  }
-
+  const renewing = await stillRenewing(key);
   const paid = store.listOrders().filter((o) => o.livemode);
 
   const openCards = store

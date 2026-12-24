@@ -82,6 +82,7 @@ const SubscriptionSchema = z.object({
   cancel_at: z.number().int().nullish(),
   ended_at: z.number().int().nullish(),
   id: z.string(),
+  latest_invoice: z.string().nullish(),
   status: z.string().min(1),
 });
 
@@ -90,11 +91,15 @@ const SubscriptionPageSchema = z.object({
   has_more: z.boolean(),
 });
 
-/** Where a subscription stands at Stripe: its status, and when it stops or stopped, null while it renews. */
+/**
+ * Where a subscription stands at Stripe: its status, when it stops or stopped, null while it
+ * renews, and its newest invoice's id, which changes each time it charges again.
+ */
 export interface SubscriptionStanding {
   id: string;
   status: string;
   endsAt: number | null;
+  latestInvoice: string | null;
 }
 
 const standingOf = (subscription: z.infer<typeof SubscriptionSchema>): SubscriptionStanding => {
@@ -103,6 +108,7 @@ const standingOf = (subscription: z.infer<typeof SubscriptionSchema>): Subscript
   return {
     endsAt: ends === null ? null : ends * 1000,
     id: subscription.id,
+    latestInvoice: subscription.latest_invoice ?? null,
     status: subscription.status,
   };
 };
@@ -124,6 +130,17 @@ export const readSubscriptions = (
 
     return rows.map(standingOf);
   });
+
+/** One subscription by its id, whatever price it is on now. */
+export const readSubscription = (
+  key: string,
+  id: string,
+): Promise<VendorAnswer<SubscriptionStanding>> =>
+  answeringStripe("subscription", async () =>
+    standingOf(
+      SubscriptionSchema.parse(await stripeGet(key, `/v1/subscriptions/${encodeURIComponent(id)}`)),
+    ),
+  );
 
 /** Stop a subscription renewing: its buyer keeps what they paid for until the period ends, and is charged no more. */
 export const cancelAtPeriodEnd = (
@@ -161,6 +178,7 @@ const InvoiceSchema = z.object({
       data: z.array(z.object({ payment: z.object({ payment_intent: z.string().nullish() }) })),
     })
     .nullish(),
+  status: z.string().nullish(),
 });
 
 /** An invoice a subscription's buyer paid, with what ties it to IdleBiz: a renewal's charge carries no tag of its own. */
@@ -170,11 +188,38 @@ const InvoicePageSchema = z.object({ data: z.array(InvoiceSchema), has_more: z.b
 
 const INVOICE_PAGES = 100;
 
-/** Every invoice paid on the account, created since `since` when it is named. Throws as `stripeGet` does. */
-export const paidInvoices = (key: string, since: number | null): Promise<PaidInvoice[]> =>
+/** Every paid invoice on the account. Throws as `stripeGet` does. */
+export const paidInvoices = (key: string): Promise<PaidInvoice[]> =>
   everyPage(
     key,
-    `/v1/invoices?status=paid&expand[]=data.payments${since === null ? "" : `&created[gte]=${Math.floor(since / 1000)}`}`,
+    "/v1/invoices?status=paid&expand[]=data.payments",
     INVOICE_PAGES,
     InvoicePageSchema,
   );
+
+/** What one subscription has charged for: each invoice paid, and whether none of its others may still be. */
+export interface SubscriptionInvoices {
+  paid: PaidInvoice[];
+  settled: boolean;
+}
+
+const SETTLED = new Set(["paid", "void"]);
+
+/** Every invoice of the subscription `id`, from its first. */
+export const subscriptionInvoices = (
+  key: string,
+  id: string,
+): Promise<VendorAnswer<SubscriptionInvoices>> =>
+  answeringStripe("subscription invoices", async () => {
+    const invoices = await everyPage(
+      key,
+      `/v1/invoices?subscription=${encodeURIComponent(id)}&expand[]=data.payments`,
+      INVOICE_PAGES,
+      InvoicePageSchema,
+    );
+
+    return {
+      paid: invoices.filter(({ status }) => status === "paid"),
+      settled: invoices.every(({ status }) => SETTLED.has(status ?? "")),
+    };
+  });

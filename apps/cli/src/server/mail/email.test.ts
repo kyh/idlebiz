@@ -3,7 +3,8 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { z } from "zod";
-import { takeEventWake } from "../company/events.ts";
+import type { CompanyEvent } from "@repo/domain/company-events";
+import { wakeForEvents } from "../company/events.ts";
 import { listContacts } from "./contacts.ts";
 import {
   emailCredential,
@@ -248,7 +249,8 @@ describe("reading the inbox", () => {
     assert.equal(inboxMail(5).length, 1);
     assert.equal(mail?.text, "Hi,\nIs there a team plan?");
 
-    const wake = takeEventWake(Date.now()) ?? [];
+    const wake: CompanyEvent[] = [];
+    wakeForEvents(Date.now(), (events) => wake.push(...events));
     assert.deepEqual(
       wake.map((e) => e.id),
       ["mail:m-new"],

@@ -18,6 +18,7 @@ import { askBox } from "./ask-box.ts";
 import { signInCommand } from "@repo/sandbox/profile";
 import { controlPlane } from "../control-plane.ts";
 import { startLogin } from "./onboarding.ts";
+import { restoreEnv, stubEnv } from "@repo/test-support/env";
 
 const root = freshSave();
 
@@ -345,7 +346,7 @@ const storedLoginClaude = (exit: number) => {
   const cli = path.join(root, "claude");
   const script = `case "$1 $2" in --version*) echo 1.0.0 ;; "auth login") exit ${exit} ;; *) echo '{"loggedIn": true}' ;; esac`;
   writeFileSync(cli, `#!/bin/sh\n${script}\n`, { mode: 0o755 });
-  process.env.CLAUDE_BIN = cli;
+  stubEnv("CLAUDE_BIN", cli);
 };
 
 const signingIn = {
@@ -354,23 +355,12 @@ const signingIn = {
 };
 
 const withoutClis = () => {
-  const touched = ["CLAUDE_BIN", "CODEX_BIN"];
-  const previous = Object.fromEntries(touched.map((key) => [key, process.env[key]]));
   beforeEach(() => {
-    for (const key of touched) {
-      process.env[key] = path.join(root, `no-${key}`);
+    for (const key of ["CLAUDE_BIN", "CODEX_BIN"]) {
+      stubEnv(key, path.join(root, `no-${key}`));
     }
   });
-  afterEach(() => {
-    for (const [key, value] of Object.entries(previous)) {
-      if (value === undefined) {
-        // oxlint-disable-next-line typescript/no-dynamic-delete -- process.env stringifies an assigned undefined; delete is the only unset
-        delete process.env[key];
-      } else {
-        process.env[key] = value;
-      }
-    }
-  });
+  afterEach(restoreEnv);
 };
 
 describe("a sandbox the boot check refuses", () => {
@@ -439,7 +429,7 @@ describe("the sandbox a run starts under", { skip: !onMac }, () => {
     const cli = path.join(root, "claude");
     const script = `[ "$1" = --version ] && { cat "${canary}" && exit 3; echo 1.0.0; } || echo '{"loggedIn": true}'`;
     writeFileSync(cli, `#!/bin/sh\n${script}\n`, { mode: 0o755 });
-    process.env.CLAUDE_BIN = cli;
+    stubEnv("CLAUDE_BIN", cli);
   });
 
   const sandboxing = (): Sandbox => ({

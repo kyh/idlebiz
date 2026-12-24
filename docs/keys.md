@@ -63,6 +63,14 @@ a run writes, so no run grants itself one. Payments warns beside its switch: a r
 outside content (a page, `read_orders`' emails) can then open links on the founder's Stripe
 account with nobody looking.
 
+**A connection resumes the asks it answers**: at once for a task that waits (`resumeIntegrationAsks`,
+`resumeVercelAsks`), and when a run ends blocked or at boot for one connected while its run went on
+(`answerWaiting`, all in `server/page/founder-actions.ts`). An ask keeps what IdleBiz already held of
+its integration when it was raised (`held`, saved as the task's `askHeld`: a short digest of the key,
+and the Vercel projects bound), and only something new resumes it (`server/company/connections.ts`).
+So a key its vendor turned away waits for another, rather than bill a run that would ask again. Such
+an ask keeps the key that was turned away, so one saved before the refusal lands is new.
+
 **Vercel and `deploy`.** `deploy` uploads the product's folder through Vercel's API with the
 founder's `VERCEL_TOKEN` (`server/vercel/deploy.ts`), and Vercel builds it on its own machines. The
 action signed is `deploy <product> to production on Vercel project <name>` (or
@@ -92,7 +100,7 @@ action signed is `deploy <product> to production on Vercel project <name>` (or
   new one. Each product binds a project of its own (a project another product holds is refused).
   The first token saved, through any product, resumes every Vercel ask, since it is what each
   product's deploy lacked; after that a binding resumes only the Vercel asks about that product or
-  about none: an ask names the product it is about (`productId`, saved as the task's
+  about none, though a run's end or a boot counts any new token: an ask names the product it is about (`productId`, saved as the task's
   `askProduct`), which a run may name other than its own, and its Inbox card opens that product's
   binding. A refused token shows on each bound product as "vercel refused".
 
@@ -139,8 +147,8 @@ window; `server/neon/neon.ts`) makes one Neon project a product, named `idlebiz-
 calls `create_database` on a product with a bound Vercel project. Its pooled connection URL goes
 straight to that project as `DATABASE_URL` through `setEnv` and is kept as a set_env value, so no
 run is ever told it and a deploy refuses a folder holding it, as for any server-only value
-(see Vercel and `deploy` above). A product with a `DATABASE_URL` IdleBiz set
-is refused a second. It is unsigned, as `set_env` is: it spends nothing on Neon's free plan and
+(see Vercel and `deploy` above). A product with a `DATABASE_URL` IdleBiz set, or whose database
+another run is making, is refused a second. It is unsigned, as `set_env` is: it spends nothing on Neon's free plan and
 puts nothing live. A retired product's database stays on the founder's Neon account.
 
 **Stripe and `create_payment_link`.** `create_payment_link` prices in USD and makes a Stripe
@@ -278,17 +286,18 @@ Stripe, the product's site and Printful at `fetch` (`server/orders/pump.test.ts`
   posted to the room, and a live one whose link names a `delivery` is carded to the founder with
   the buyer's email and that text. Its buyer is then mailed how to get it
   ([What a buyer gets](earning.md#how-a-product-earns)). One tagged with a listing this
-  save no longer holds is kept as an unreadable order and carded. A card is raised before its
-  order is kept, since cards dedupe by subject and the kept order is what stops the next read
-  retrying.
+  save no longer holds is kept as an unreadable order and carded. A card is raised before what it
+  is about is saved (the order kept, or its new stage or status), since cards dedupe by subject and
+  that save is what stops the next read retrying.
 - Once a subscription is sold, the 30-minute read also lists each subscription link's subscriptions
   by price (`readSubscribers` in `server/orders/subscribers.ts`), keeping on the order where it
-  stands and telling the room when one is cancelled, and, where a live one owes a `delivery`, the
-  invoices paid since the last such read, less 60 days, since a declined charge can be paid long
-  after its invoice was made, so a renewal paid while the app was closed for months is still owed. That place moves on only once every
-  renewal is kept, and never past the checkouts already kept (`renewalsByKey` in
-  `orders-cursor.json`). Each renewal becomes a `link` order of its own, by the invoice's id,
-  carded like the first. A renewal wakes no lead and mails nobody.
+  stands and telling the room when one is cancelled (one the founder moved to another price is
+  read by its id), and, where a live one owes a `delivery`, the
+  invoices of each subscription that has a new one since it was last read (`invoicesReadTo`), from
+  its first, so a renewal paid while the app was closed for months is still owed. One whose invoice
+  is still unpaid, or whose renewal could not be kept, is read again each time. It comes last in
+  the read, so a long catch-up holds up no mail or print. Each renewal becomes a `link` order of
+  its own, by the invoice's id, carded like the first. A renewal wakes no lead and mails nobody.
 - What the pump cannot settle (a draft dearer than the payment less the fee, a refunded or
   disputed payment, a changed design, a refusal, a status of failed, canceled or onhold the first
   time any call reads it, a refused key once anything is sold) is an order card in the Inbox: a

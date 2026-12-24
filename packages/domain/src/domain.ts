@@ -46,6 +46,8 @@ export const BlockedAskSchema = z.discriminatedUnion("type", [
   z.object({ question: z.string(), type: z.literal("question") }),
   ActionAskSchema,
   z.object({
+    /** What of this integration IdleBiz already held when it was asked, so only what came since answers it. */
+    held: z.array(z.string()).optional(),
     integration: z.enum(INTEGRATION_KINDS),
     /**
      * The product whose Vercel project answers a Vercel ask, which a run may name other than its

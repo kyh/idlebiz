@@ -26,6 +26,13 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   menu-bar item, `tray-ax.ts`, signed by throwaway identities, `test-identity.ts`, on a keychain of
   its own, `update-keychain.ts`; both on `packaged-app.ts`, which launches the .app and reads its
   processes), the dev supervisor (`dev.ts`) and `devkill.sh`.
+- `apps/cli/scripts` — the page staged into the build (`stage-page.ts`) and `pnpm smoke`
+  (`smoke.ts`), which boots that build through `dev-host/host.ts`.
+- `scripts/e2e` — `pnpm e2e`: the flows (`flows.ts`) and what drives them in Chromium and
+  writes `.evidence/` (`run.ts`).
+- `env.ts` in `apps/cli/src`, `apps/desktop/src/shell`, `apps/desktop/scripts`, `apps/web/src/lib`,
+  `apps/web/scripts`, `packages/agent-driver/src`, `packages/sandbox/src` and `scripts` — the only
+  readers of `process.env`, one per runtime; `packages/test-support/src/env.ts` stubs it for tests.
 - `apps/cli/src` — the `idlebiz` binary: `index.ts` and `program.ts` (citty; help and version on
   stdout, every failure on stderr), `commands/serve.ts` (loads main), `commands/tools.ts` (one
   verb per company tool, a client of the control plane), `commands/founder.ts` (the founder's
@@ -87,7 +94,7 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
   mail and orders), `mail/email.ts` (the company's Resend setup, `send_email`'s send
   and the inbox read on the pulse), `printful/listing.ts` (what `sell_print` checks before it
   lists), `vault/` (IdleBiz's keys: the Keychain's through the shell, or a development launch's file;
-  `vault/refuse-held-key.ts` refuses words that hold one), `company/metrics.ts`, `app/tray.ts`, `app/login-item.ts` (open at login), `app/updates.ts`
+  `vault/refuse-held-key.ts` refuses words that hold one), `company/connections.ts` (what IdleBiz holds that answers an ask), `company/metrics.ts`, `app/tray.ts`, `app/login-item.ts` (open at login), `app/updates.ts`
   (when the founder hears of an update, and its install asked of the shell).
 - `apps/cli/resources` — what main reads beside its bundle: IdleBiz's skills (`skills/`).
 - `apps/web` — the landing page, its trust pages and their Markdown for agents; it holds no
