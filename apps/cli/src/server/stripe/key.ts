@@ -59,27 +59,20 @@ const NEEDED_WRITES = {
   Products: "/v1/products",
 } as const;
 
-const cannotWrite = async (key: string, path: string) => {
-  const answer = await answeringStripe("key check", () => stripePost(key, path, {}));
-
-  return answer.kind === "refused";
-};
-
-const lacks = async (key: string) => {
-  const writes = await Promise.all(
-    Object.entries(NEEDED_WRITES).map(async ([name, path]) =>
-      (await cannotWrite(key, path)) ? [name] : [],
-    ),
+const writesOf = async (key: string) =>
+  await Promise.all(
+    Object.entries(NEEDED_WRITES).map(async ([name, path]) => ({
+      answer: await answeringStripe("key check", () => stripePost(key, path, {})),
+      name,
+    })),
   );
-
-  return writes.flat();
-};
 
 /**
  * Keep `key` once Stripe has taken it for reading and making payment links; else nothing is saved.
  * Each write it is tried on names nothing to make, so Stripe turns it down either way and makes none.
+ * `signal` aborted meanwhile, it throws and saves nothing.
  */
-export const keepStripeKey = async (key: string): Promise<KeyKept> => {
+export const keepStripeKey = async (key: string, signal?: AbortSignal): Promise<KeyKept> => {
   const probed = await answeringStripe("key check", () => stripeGet(key, PROBE));
 
   if (probed.kind === "refused") {
@@ -90,7 +83,8 @@ export const keepStripeKey = async (key: string): Promise<KeyKept> => {
     return { kind: "down", reason: `Nothing was saved, connect again: ${probed.reason}` };
   }
 
-  const lacking = await lacks(key);
+  const writes = await writesOf(key);
+  const lacking = writes.flatMap(({ answer, name }) => (answer.kind === "refused" ? [name] : []));
 
   if (lacking.length > 0) {
     return {
@@ -99,6 +93,13 @@ export const keepStripeKey = async (key: string): Promise<KeyKept> => {
     };
   }
 
+  for (const { answer } of writes) {
+    if (answer.kind === "down") {
+      return { kind: "down", reason: `Nothing was saved, connect again: ${answer.reason}` };
+    }
+  }
+
+  signal?.throwIfAborted();
   await setSecret(STRIPE_SECRET_KEY, key);
   short = null;
   forgetStripeRead();

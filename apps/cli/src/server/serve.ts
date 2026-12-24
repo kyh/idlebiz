@@ -119,6 +119,7 @@ const resetGame = async () => {
 
   try {
     const [, linksLeft] = await Promise.all([stopAgents(), switchOffBeforeReset()]);
+    await connections.ended();
 
     try {
       await clearVault();

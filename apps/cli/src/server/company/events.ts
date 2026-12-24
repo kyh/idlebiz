@@ -57,15 +57,22 @@ export const wakeForEvents = (now: number, file: (events: readonly CompanyEvent[
 /** How many events wait on the team: the page shows it beside the plan. */
 export const waitingEvents = () => feed().pending.length;
 
-const renewedOver = new Set<string>();
+const RENEWALS_UNPROVEN = 2;
 
-const renewOnce = async (product: Product, spent: string) => {
-  if (renewedOver.has(spent)) {
+const renewedUnproven = new Map<string, number>();
+
+const renewAgain = async (product: Product, spent: string) => {
+  const renewed = renewedUnproven.get(product.id) ?? 0;
+
+  if (renewed >= RENEWALS_UNPROVEN) {
     return;
   }
 
-  renewedOver.add(spent);
   const answer = await renewVercelToken(product, spent);
+
+  if (answer.kind === "renewed") {
+    renewedUnproven.set(product.id, renewed + 1);
+  }
 
   if (answer.kind === "failed") {
     report(`Vercel token of ${product.id}`, new Error(answer.reason));
@@ -74,7 +81,10 @@ const renewOnce = async (product: Product, spent: string) => {
 
 /**
  * Report each product's latest production deploy that failed, once, to the room and the feed. A
- * token Vercel turns away here is renewed, since every other read of the product goes quiet with it.
+ * token Vercel turns away here is renewed, since every other read of the product goes quiet with
+ * it. A renewal that fails is tried again at the next watch. One that works is not repeated more
+ * than twice (the token Stripe holds, then a new one) until Vercel takes one, so a project closed
+ * to every token is not sent new ones for good.
  */
 export const watchDeploys = async () => {
   if (store.getCompany() === null) {
@@ -92,7 +102,11 @@ export const watchDeploys = async () => {
       const read = await latestDeployment(product.vercel, token);
 
       if (read.kind === "refused") {
-        await renewOnce(product, token);
+        await renewAgain(product, token);
+      }
+
+      if (read.kind === "deployed" || read.kind === "none") {
+        renewedUnproven.delete(product.id);
       }
 
       if (read.kind !== "deployed" || !FAILED_DEPLOY_STATES.has(read.deployment.state)) {

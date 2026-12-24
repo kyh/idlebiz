@@ -80,12 +80,14 @@ const keyIn = (made: Provisioned, suffix: string) => {
 
 const keepKey = async (
   made: { service: Service; name: string; suffix: string },
-  keep: (key: string) => Promise<KeyKept>,
+  keep: (key: string, signal: AbortSignal) => Promise<KeyKept>,
+  signal: AbortSignal,
 ) => {
-  let kept = await keep(keyIn(await provision(made.service, made.name), made.suffix));
+  let kept = await keep(keyIn(await provision(made.service, made.name), made.suffix), signal);
 
   if (kept.kind === "refused") {
-    kept = await keep(keyIn(await keysNamed(made.name, true), made.suffix));
+    signal.throwIfAborted();
+    kept = await keep(keyIn(await keysNamed(made.name, true), made.suffix), signal);
   }
 
   if (kept.kind !== "kept") {
@@ -93,7 +95,9 @@ const keepKey = async (
   }
 };
 
-const finish = async (service: ConnectedService) => {
+const finish = async (service: ConnectedService, signal: AbortSignal) => {
+  signal.throwIfAborted();
+
   switch (service) {
     case "vercel":
     case "neon": {
@@ -103,7 +107,11 @@ const finish = async (service: ConnectedService) => {
     }
 
     case "email": {
-      await keepKey({ name: "mail", service: "resend/email", suffix: "_API_KEY" }, keepResendKey);
+      await keepKey(
+        { name: "mail", service: "resend/email", suffix: "_API_KEY" },
+        keepResendKey,
+        signal,
+      );
 
       return;
     }
@@ -112,6 +120,7 @@ const finish = async (service: ConnectedService) => {
       await keepKey(
         { name: "charging", service: "stripe/livemode", suffix: "_SECRET_KEY" },
         keepStripeKey,
+        signal,
       );
 
       return;
@@ -137,7 +146,8 @@ interface ConnectionsDeps {
 /**
  * The founder's accounts, connected one at a time through Stripe's CLI. `connect` starts one, and
  * `status` and what is heard say how it goes; `cancel` stops waiting on the founder, and what they
- * already approved stays approved.
+ * already approved stays approved. `ended` is when the one going has stopped, cancelled or not:
+ * nothing it does saves a key after that.
  */
 export const createConnections = ({
   askAgainMs = ASK_AGAIN_MS,
@@ -147,6 +157,7 @@ export const createConnections = ({
 }: ConnectionsDeps) => {
   let connecting: Connecting = { kind: "idle" };
   let going: AbortController | null = null;
+  let job: Promise<void> = Promise.resolve();
 
   const status = (): Connections => ({
     connected: CONNECTED_SERVICES.filter(isConnected),
@@ -246,7 +257,7 @@ export const createConnections = ({
     }
 
     move({ kind: "finishing", service });
-    await finish(service);
+    await finish(service, signal);
   };
 
   const connect = (service: ConnectedService) => {
@@ -258,7 +269,7 @@ export const createConnections = ({
     going = mine;
     move({ kind: "preparing", service });
 
-    void (async () => {
+    job = (async () => {
       let next: Connecting = { kind: "idle" };
       let connected = false;
 
@@ -278,7 +289,7 @@ export const createConnections = ({
       going = null;
       move(next);
 
-      if (connected) {
+      if (connected && !mine.signal.aborted) {
         guarded(`connected ${service}`, () => {
           heardConnected(service);
         });
@@ -294,7 +305,9 @@ export const createConnections = ({
     going?.abort();
   };
 
-  return { cancel, connect, status };
+  const ended = () => job;
+
+  return { cancel, connect, ended, status };
 };
 
 export type ConnectionsJob = ReturnType<typeof createConnections>;

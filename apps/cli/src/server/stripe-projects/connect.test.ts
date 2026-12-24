@@ -157,4 +157,26 @@ describe("connecting an account", () => {
     assert.deepEqual(connections.status(), { connected: [], connecting: { kind: "idle" } });
     assert.deepEqual(connected, []);
   });
+
+  for (const [service, secret] of [
+    ["stripe", "STRIPE_SECRET_KEY"],
+    ["email", "RESEND_API_KEY"],
+  ] as const) {
+    it(`saves no key for ${service} once cancelled while its key is checked`, async () => {
+      const { connected, connections } = founder();
+
+      answerFetch(() => {
+        connections.cancel();
+
+        return Response.json({ data: [] });
+      });
+
+      connections.connect(service);
+      await connections.ended();
+
+      assert.equal(getSecret(secret), null);
+      assert.deepEqual(connections.status().connecting, { kind: "idle" });
+      assert.deepEqual(connected, []);
+    });
+  }
 });

@@ -80,8 +80,11 @@ const resendSays = (error: HttpError) => {
 const answeringResend = <T>(what: string, call: () => Promise<T>) =>
   answering("Resend", what, call, resendSays);
 
-/** Keep the Resend key once Resend takes it for reading mail as well as sending it. */
-export const keepResendKey = async (key: string): Promise<KeyKept> => {
+/**
+ * Keep the Resend key once Resend takes it for reading mail as well as sending it. `signal` aborted
+ * meanwhile, it throws and saves nothing.
+ */
+export const keepResendKey = async (key: string, signal?: AbortSignal): Promise<KeyKept> => {
   const taken = await answeringResend("key check", () => resend(key, "/domains"));
 
   if (taken.kind === "refused") {
@@ -92,6 +95,7 @@ export const keepResendKey = async (key: string): Promise<KeyKept> => {
     return { kind: "down", reason: `Nothing was saved, connect again: ${taken.reason}.` };
   }
 
+  signal?.throwIfAborted();
   await setSecret(RESEND_API_KEY, key);
 
   return { kind: "kept" };

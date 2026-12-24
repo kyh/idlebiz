@@ -102,6 +102,13 @@ describe("saving the charging key", () => {
     });
   }
 
+  it("keeps nothing while Stripe can't say whether the key makes payment links", async () => {
+    stripe(listedOr(refused(500)));
+
+    assert.partialDeepStrictEqual(await keepStripeKey("rk_live_unsure1234"), { kind: "down" });
+    assert.deepEqual(stripeKeyStatus(), { state: "unset" });
+  });
+
   it("names what a key that only reads lacks to charge, keeping nothing", async () => {
     stripe(listedOr(refused(403)));
 

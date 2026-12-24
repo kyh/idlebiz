@@ -3,13 +3,16 @@ import { describe, it } from "node:test";
 import { EVENT_WAKE_COOLDOWN_MS } from "@repo/domain/company-events";
 import { noteCompanyEvent, waitingEvents, wakeForEvents, watchDeploys } from "./events.ts";
 import * as store from "../store/store.ts";
+import { makeVercelProject, vercelTokenOf } from "../vercel/product-project.ts";
 import { answerFetch, interceptNetwork } from "../test-support/network.ts";
 import { foundAcme, freshSave } from "../test-support/save.ts";
+import { fakeStripeCli } from "../test-support/stripe-cli.ts";
 import { VERCEL, connectVercel } from "../test-support/tools.ts";
 
 interceptNetwork();
 
 const root = freshSave();
+const cli = fakeStripeCli();
 
 const deploys = (state: string, createdAt = 1000) => {
   answerFetch(() =>
@@ -71,5 +74,23 @@ describe("watchDeploys", () => {
     await watchDeploys();
 
     assert.equal(waitingEvents(), 0);
+  });
+
+  it("renews a token Vercel turns away, again after a failure, and not for good", async () => {
+    foundAcme();
+    await makeVercelProject({ id: "acme" });
+    answerFetch(() => Response.json({ error: { message: "forbidden" } }, { status: 403 }));
+    const rotations = () => cli.calls().filter((call) => call.startsWith("rotate")).length;
+
+    cli.refuse("status", { code: "NETWORK", message: "Stripe is unreachable" });
+    await watchDeploys();
+    assert.equal(rotations(), 0);
+
+    for (const expected of [1, 2, 2]) {
+      await watchDeploys();
+      assert.equal(rotations(), expected);
+    }
+
+    assert.equal(vercelTokenOf("acme"), "site-acme-token-2");
   });
 });
