@@ -79,10 +79,35 @@ const renewAgain = async (product: Product, spent: string) => {
   }
 };
 
+const renewing = new Map<string, Promise<void>>();
+
+const renewInBackground = (product: Product, spent: string) => {
+  if (renewing.has(product.id)) {
+    return;
+  }
+
+  const renewal = async () => {
+    try {
+      await renewAgain(product, spent);
+    } catch (error) {
+      report(`Vercel token of ${product.id}`, error);
+    } finally {
+      renewing.delete(product.id);
+    }
+  };
+
+  renewing.set(product.id, renewal());
+};
+
+/** When every token renewal under way has ended: none saves a token after that. */
+export const tokenRenewalsEnded = async () => {
+  await Promise.all(renewing.values());
+};
+
 /**
  * Report each product's latest production deploy that failed, once, to the room and the feed. A
  * token Vercel turns away here is renewed, since every other read of the product goes quiet with
- * it. A renewal that fails is tried again at the next watch. One that works is not repeated more
+ * it, one renewal at a time and without the watch waiting on Stripe's CLI. A renewal that fails is tried again at the next watch. One that works is not repeated more
  * than twice (the token Stripe holds, then a new one) until Vercel takes one, so a project closed
  * to every token is not sent new ones for good.
  */
@@ -102,7 +127,7 @@ export const watchDeploys = async () => {
       const read = await latestDeployment(product.vercel, token);
 
       if (read.kind === "refused") {
-        await renewAgain(product, token);
+        renewInBackground(product, token);
       }
 
       if (read.kind === "deployed" || read.kind === "none") {

@@ -46,6 +46,7 @@ import type { SaveClaim } from "./app/save-claim.ts";
 import { createScheduler } from "./scheduler.ts";
 import { clearVault, openVault } from "./vault/vault.ts";
 import * as store from "./store/store.ts";
+import { tokenRenewalsEnded } from "./company/events.ts";
 import { stopStripeCli } from "./stripe-projects/cli.ts";
 import { createConnections } from "./stripe-projects/connect.ts";
 import { stripeAccess, stripePaymentLink, stripeShippedLink } from "./stripe/links.ts";
@@ -119,7 +120,7 @@ const resetGame = async () => {
 
   try {
     const [, linksLeft] = await Promise.all([stopAgents(), switchOffBeforeReset()]);
-    await connections.ended();
+    await Promise.all([connections.ended(), tokenRenewalsEnded()]);
 
     try {
       await clearVault();

@@ -19,7 +19,7 @@ const Going = ({ doing, page }: Extract<ConnectionView, { kind: "going" }>) => {
       {page?.code ? (
         <div className="text-xs text-fg-dim">
           The page shows this code. Approve only if it matches:
-          <span className="px-badge ml-2 text-fg select-text">{page.code}</span>
+          <span className="px-badge px-quiet ml-2 select-text">{page.code}</span>
         </div>
       ) : null}
       <div className="flex items-center gap-3">
