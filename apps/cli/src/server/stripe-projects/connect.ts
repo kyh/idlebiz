@@ -132,14 +132,10 @@ const finish = async (service: ConnectedService, signal: AbortSignal) => {
   }
 };
 
-/** What a connection tells the rest of main, and what it opens in the founder's browser. */
 interface ConnectionsDeps {
-  /** Hears each move of it. */
   changed: (connections: Connections) => void;
-  /** Hears an account newly connected. */
   connected: (service: ConnectedService) => void;
   open: (url: string) => Promise<void>;
-  /** How long after an unapproved answer Stripe is asked again. */
   askAgainMs?: number;
 }
 
@@ -148,6 +144,8 @@ interface ConnectionsDeps {
  * `status` and what is heard say how it goes; `cancel` stops waiting on the founder, and what they
  * already approved stays approved. `ended` is when the one going has stopped, cancelled or not:
  * nothing it does saves a key after that.
+ * `changed` hears each move, `connected` an account newly connected, and `askAgainMs` is how long
+ * after an unapproved answer Stripe is asked again.
  */
 export const createConnections = ({
   askAgainMs = ASK_AGAIN_MS,

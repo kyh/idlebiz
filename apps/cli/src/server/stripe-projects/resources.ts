@@ -175,7 +175,7 @@ export const provision = (
   service: Service,
   name: string,
   config: Readonly<Record<string, string>> = {},
-) =>
+): Promise<Provisioned> =>
   settled(async () => {
     const id = (await resourceNamed(name)) ?? (await add(service, name, config));
 
@@ -183,7 +183,7 @@ export const provision = (
   });
 
 /** The keys to the resource named `name`, as Stripe holds them now; `anew` has its provider replace them first. */
-export const keysNamed = (name: string, anew: boolean) =>
+export const keysNamed = (name: string, anew: boolean): Promise<Provisioned> =>
   settled(async () => {
     const id = await resourceNamed(name);
 
