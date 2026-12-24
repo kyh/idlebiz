@@ -14,7 +14,7 @@
     "./vercel-contract": "./src/vercel-contract.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "clean": "rm -rf .cache .turbo"
   },
   "dependencies": {

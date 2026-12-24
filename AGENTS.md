@@ -136,7 +136,7 @@ elsewhere in this repo wins.
 - **`process.env` is read only in an `env.ts`**, one per runtime (`node/no-process-env`), so what a
   process takes from its environment is a list to review. `inheritedEnv` is that environment whole:
   the callers that spawn a child still filter it.
-- **Aliases are `#/` subpath imports**, never tsconfig `paths`: one map Node, tsc, Turbopack and
+- **Aliases are `#/` subpath imports**, never tsconfig `paths`: one map Node, tsrs, Turbopack and
   Vite all read.
 - **No prose comments**: a comment is a directive, a one-line `// WARNING:` or TSDoc on an export;
   reasons live here, in `docs/` or in the commit.
