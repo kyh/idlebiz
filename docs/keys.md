@@ -315,10 +315,10 @@ Stripe, the product's site and Printful at `fetch` (`server/orders/pump.test.ts`
   save no longer holds is kept as an unreadable order and carded. A card is raised before what it
   is about is saved (the order kept, or its new stage or status), since cards dedupe by subject and
   that save is what stops the next read retrying.
-- Once a subscription is sold, the 30-minute read also lists each subscription link's subscriptions
-  by price (`readSubscribers` in `server/orders/subscribers.ts`), keeping on the order where it
-  stands and telling the room when one is cancelled (one the founder moved to another price is
-  read by its id), and, where a live one owes a `delivery`, the
+- The 30-minute read also lists each subscription link's subscriptions, Stripe's
+  by price and Whop's by product (`readSubscribers` in `server/orders/subscribers.ts`), keeping on the order where it
+  stands and telling the room when one is cancelled (one an order holds that no list named, as when
+  the founder moved it to another price or the list failed, is read by its id), and, where a live one owes a `delivery`, the
   invoices of each subscription that has a new one since it was last read (`invoicesReadTo`), from
   its first, so a renewal paid while the app was closed for months is still owed. One whose invoice
   is still unpaid, or whose renewal could not be kept, is read again each time. It comes last in
@@ -366,8 +366,10 @@ the switch and paid after is kept like any other.
 - The sweep then stops each subscription a retired product still renews, at the end of the period
   its buyer paid for (`cancel_at_period_end`), so nobody goes on paying for what nobody runs. One
   Stripe refuses is handed to the founder on one card; while Stripe does not answer, the next
-  sweep asks again. A Whop membership is stopped the same way. `kill_product` asks Stripe and Whop who still pays and refuses while anyone does, or
-  has cancelled with paid time left, or either does not say: the founder retires it.
+  sweep asks again. A Whop membership is stopped the same way. The sweep walks orders, so one whose
+  sale was never read is stopped by the 30-minute read, which lists it from Stripe or Whop, or carded
+  the same way (`stopUnkept`). `kill_product` asks Stripe and Whop who still pays and refuses while
+  anyone does, or has cancelled with paid time left, or either does not say: the founder retires it.
 
 **A reset** waits for each signed link Stripe or Whop is still making to be recorded and refuses a new one
 (`makingPaymentLink`), then switches off every live link not yet off before it deletes the save

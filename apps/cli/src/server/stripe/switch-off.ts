@@ -3,14 +3,14 @@ import type { VendorAnswer } from "../lib/vendor-call.ts";
 import { STRIPE_SECRET_KEY } from "../vault/names.ts";
 import { getSecret, hasSecret } from "../vault/vault.ts";
 import { inWhopSandbox } from "../../env.ts";
-import { cancelWhopMembership, whopMemberships } from "../whop/sales.ts";
+import { cancelWhopMembership, whopMembership, whopMemberships } from "../whop/sales.ts";
 import { whopCredential, whopKeyWithheld } from "../whop/key.ts";
 import { closeWhopOffer } from "../whop/offers.ts";
 import { linkVendor } from "./link-record.ts";
 import type { CompanyLink, LinkVendor } from "./link-record.ts";
 import { switchOffPaymentLink } from "./links.ts";
 import type { SwitchOffResult } from "./links.ts";
-import { cancelAtPeriodEnd, readSubscriptions } from "./subscriptions.ts";
+import { cancelAtPeriodEnd, readSubscription, readSubscriptions } from "./subscriptions.ts";
 import type { SubscriptionStanding } from "./subscriptions.ts";
 
 /**
@@ -97,6 +97,20 @@ export const subscriptionsOn = async (
   return key === null
     ? { kind: "rejected", reason: noKeyFor("Stripe") }
     : await readSubscriptions(key, subscription.priceId);
+};
+
+/** Where the subscription `id` at `vendor` stands. */
+export const subscriptionAt = async (
+  vendor: LinkVendor,
+  id: string,
+): Promise<VendorAnswer<SubscriptionStanding>> => {
+  const key = keyFor(vendor);
+
+  if (key === null) {
+    return { kind: "rejected", reason: noKeyFor(vendor) };
+  }
+
+  return vendor === "Whop" ? await whopMembership(key, id) : await readSubscription(key, id);
 };
 
 /** Stop the subscription `id` at `vendor` renewing, once the period its buyer paid for ends. */

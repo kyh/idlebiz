@@ -54,6 +54,7 @@ const fakeWorld = (sessions: CheckoutSession[]) => {
   const world = {
     cancelAnswer: 200,
     checkoutsAnswer: 200,
+    listAnswer: 200,
     cancelled: new Array<string>(),
     invoices: new Array<Invoice>(),
     invoiceReads: 0,
@@ -111,6 +112,10 @@ const fakeWorld = (sessions: CheckoutSession[]) => {
     }
 
     if (pathname === "/v1/subscriptions" && params.get("price") === PRICE) {
+      if (world.listAnswer !== 200) {
+        return Response.json({}, { status: world.listAnswer });
+      }
+
       return Response.json({
         data: world.subscriptions.filter(({ moved }) => moved !== true).map(answered),
         has_more: false,
@@ -497,6 +502,20 @@ describe("a subscription", () => {
     assert.deepEqual(keptSessions(), ["cs_ada", "in_second"]);
   });
 
+  it("still cards a known buyer's renewal, and stops them for a reset, while Stripe lists no subscriptions", async () => {
+    const { renew, world } = owedEachMonth();
+    await pumpOrders(NOW, "read");
+
+    renew("in_second");
+    world.listAnswer = 500;
+    await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
+    assert.deepEqual(keptSessions(), ["cs_ada", "in_second"]);
+
+    const left = (await switchOffBeforeReset()) ?? "";
+    assert.deepEqual(world.cancelled, ["sub_cs_ada"]);
+    assert.ok(left.includes('every subscription to "Pro plan"'));
+  });
+
   it("stops one moved to another price before a reset, though its order says it was ending", async () => {
     openShop({ subscription: SUBSCRIPTION });
     const world = fakeWorld([subscribed("cs_ada")]);
@@ -584,6 +603,30 @@ describe("a subscription", () => {
     await switchOffRetiredLinks();
     assert.deepEqual(world.cancelled, ["sub_cs_ada"]);
     assert.deepEqual(cards(), []);
+  });
+
+  it("stops once its product retires though its checkout was never read, or goes to the founder", async () => {
+    openShop({ subscription: SUBSCRIPTION });
+    store.createProduct({ description: "the next idea", name: "Next" });
+    const world = fakeWorld([subscribed("cs_ada")]);
+    world.checkoutsAnswer = 403;
+    world.subscriptions.push(
+      { cancel_at: null, id: "sub_cs_ada", status: "active" },
+      { cancel_at: NOW_S + DAY_S, id: "sub_ending", status: "active" },
+    );
+    await pumpOrders(NOW, "read");
+    assert.deepEqual(world.cancelled, []);
+
+    await retireProduct("acme", "dud", null);
+    world.cancelAnswer = 403;
+    await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
+    await pumpOrders(NOW + 2 * CHECKOUTS_READ_MS, "read");
+    assert.deepEqual(store.listOrders(), []);
+    assert.equal(cardTitles().filter((t) => t === "Cancel subscription sub_cs_ada").length, 1);
+
+    world.cancelAnswer = 200;
+    await pumpOrders(NOW + 3 * CHECKOUTS_READ_MS, "read");
+    assert.deepEqual(world.cancelled, ["sub_cs_ada"]);
   });
 
   it("stops before a reset, read from Stripe itself, naming one it could not stop", async () => {

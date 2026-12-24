@@ -15,6 +15,7 @@ import { answerText, revenueBet, runAs } from "../test-support/tools.ts";
 import { GUIDE_OFFER, connectWhop } from "../test-support/whop.ts";
 import type { WhopOffer } from "../whop/offer-record.ts";
 import { owedSubscribers } from "./subscribers.ts";
+import { CHECKOUTS_READ_MS } from "./intake.ts";
 import { pumpOrders } from "./pump.ts";
 
 interceptNetwork();
@@ -45,11 +46,19 @@ const fakeWhop = (payments: Paid[]) => {
     cancelled: new Array<string>(),
     closeAnswer: 200,
     closed: new Array<string>(),
+    listAnswer: 200,
     memberships: new Array<string>(),
     payments,
     readAnswer: 200,
     reads: 0,
   };
+
+  const standing = (id: string) => ({
+    cancel_at_period_end: world.cancelled.includes(id),
+    current_period_end: PERIOD_END,
+    id,
+    status: "active",
+  });
 
   answerFetch((url, init) => {
     const { hostname, pathname } = new URL(url);
@@ -82,18 +91,13 @@ const fakeWhop = (payments: Paid[]) => {
     }
 
     if (pathname.endsWith("/memberships")) {
-      if (world.readAnswer !== 200) {
-        return failed(world.readAnswer);
-      }
+      return world.listAnswer === 200
+        ? listed(world.memberships.map(standing))
+        : failed(world.listAnswer);
+    }
 
-      return listed(
-        world.memberships.map((membership) => ({
-          cancel_at_period_end: world.cancelled.includes(membership),
-          current_period_end: PERIOD_END,
-          id: membership,
-          status: "active",
-        })),
-      );
+    if (pathname.includes("/memberships/")) {
+      return world.memberships.includes(id) ? Response.json(standing(id)) : failed(404);
     }
 
     world.reads += 1;
@@ -185,7 +189,7 @@ describe("a sale on Whop", () => {
     world.memberships.push("mem_new", "mem_newer");
     assert.deepEqual(await owedSubscribers("acme", NOW), { count: 2, kind: "read" });
 
-    world.readAnswer = 500;
+    world.listAnswer = 500;
     const { kind } = await owedSubscribers("acme", NOW);
     assert.equal(kind, "unread");
   });
@@ -324,6 +328,34 @@ describe("retiring what sells on Whop", () => {
     await pumpOrders(NOW, "read");
     await switchOffRetiredLinks();
     assert.deepEqual(world.cancelled, ["mem_late"]);
+  });
+
+  it("stops a member no order holds while Whop will not list its payments, or cards the founder", async () => {
+    openShop({ every: "month" });
+    store.createProduct({ description: "the next idea", name: "Next" });
+    const world = fakeWhop([{ id: "pay_1", membership: "mem_1" }]);
+    world.memberships.push("mem_1");
+    world.readAnswer = 403;
+    await pumpOrders(NOW, "read");
+    assert.deepEqual(world.cancelled, []);
+
+    await retireProduct("acme", "dud", null);
+    world.cancelAnswer = 403;
+    await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
+    assert.deepEqual(store.listOrders(), []);
+    assert.ok(cardTitles().includes("Cancel subscription mem_1"));
+
+    world.cancelAnswer = 200;
+    await pumpOrders(NOW + 2 * CHECKOUTS_READ_MS, "read");
+    assert.deepEqual(world.cancelled, ["mem_1"]);
+  });
+
+  it("still stops a known member for a reset while Whop will not list them", async () => {
+    const world = await openSubscription();
+    world.listAnswer = 500;
+    const left = (await switchOffBeforeReset()) ?? "";
+    assert.deepEqual(world.cancelled, ["mem_1"]);
+    assert.ok(left.includes('every subscription to "The guide"'));
   });
 
   it("leaves a live sale alone while this launch talks to the sandbox", async () => {

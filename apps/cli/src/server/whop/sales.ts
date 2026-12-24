@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { VendorAnswer } from "../lib/vendor-call.ts";
 import type { SubscriptionStanding } from "../stripe/subscriptions.ts";
-import { answeringWhop, everyWhopRow, whopPatch } from "./api.ts";
+import { answeringWhop, everyWhopRow, whopGet, whopPatch } from "./api.ts";
 import type { WhopCredential } from "./api.ts";
 
 const MoneySchema = z.object({ amount: z.string(), currency: z.string() }).nullish();
@@ -103,6 +103,17 @@ export const whopMemberships = (
 
     return rows.filter(({ status }) => status !== "drafted").map(standingOf);
   });
+
+/** Where one buyer's access stands. */
+export const whopMembership = (
+  key: string,
+  id: string,
+): Promise<VendorAnswer<SubscriptionStanding>> =>
+  answeringWhop("membership", async () =>
+    standingOf(
+      MembershipSchema.parse(await whopGet(key, `/memberships/${encodeURIComponent(id)}`)),
+    ),
+  );
 
 /** Stop a membership renewing: its buyer keeps access until the period they paid for ends, and is charged no more. */
 export const cancelWhopMembership = (

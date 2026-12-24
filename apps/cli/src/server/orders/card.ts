@@ -50,6 +50,10 @@ const orderCardTitle = (subject: OrderCardSubject) => {
       return `Switch off payment link ${subject.linkId}`;
     }
 
+    case "subscription-left-on": {
+      return `Cancel subscription ${subject.subscriptionId}`;
+    }
+
     case "pump": {
       return PUMP_CARD_TITLES[subject.reason];
     }
