@@ -27,10 +27,16 @@ interface BetRead {
 }
 
 /**
- * Stripe took the key, turned it away (401/403), took it but for the invoices that say whose a
- * subscription's money is, or never answered, which says nothing either way.
+ * Stripe took the key, turned it away (401/403), or never answered, which says nothing either way.
+ * It may take the key for charges and not for the invoices that say whose a subscription's money
+ * is: `no-invoices` when it turned that read away, `invoices-unanswered` when it did not answer it.
  */
-export type StripeAnswer = "accepted" | "refused" | "no-invoices" | "unanswered";
+export type StripeAnswer =
+  | "accepted"
+  | "refused"
+  | "no-invoices"
+  | "invoices-unanswered"
+  | "unanswered";
 
 const StripeChargePageSchema = z.object({
   data: z
@@ -266,7 +272,11 @@ const answerOf = (
     return refusedRead(charges) ? "refused" : "unanswered";
   }
 
-  return refusedRead(invoices) ? "no-invoices" : "accepted";
+  if (invoices.status === "rejected") {
+    return refusedRead(invoices) ? "no-invoices" : "invoices-unanswered";
+  }
+
+  return "accepted";
 };
 
 const stripeSnapshot = async (

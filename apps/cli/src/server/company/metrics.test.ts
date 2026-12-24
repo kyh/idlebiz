@@ -393,7 +393,7 @@ describe("fetchRealMetrics reading Stripe", () => {
     );
 
     const tagged = await readSubscribed();
-    assert.equal(tagged.stripe, "accepted");
+    assert.equal(tagged.stripe, "invoices-unanswered");
     assert.equal(tagged.revenue, 5);
     assert.equal(tagged.productRevenue.get("app"), 5);
     assert.equal(tagged.betReadings.get("pricing")?.reading, 5);
