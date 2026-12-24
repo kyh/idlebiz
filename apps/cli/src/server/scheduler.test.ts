@@ -1,11 +1,12 @@
 import { once } from "node:events";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
 import { zeroUsage } from "@repo/agent-driver/events";
 import type { ActivityEvent } from "@repo/domain/activity";
+import { EVENT_WAKE_COOLDOWN_MS } from "@repo/domain/company-events";
 import { MAX_TASK_ATTEMPTS } from "@repo/domain/domain";
 import type { BlockedAsk, Budget, BusinessTypeId, RunOrigin, Task } from "@repo/domain/domain";
 import { RefusalError } from "./refusal.ts";
@@ -14,14 +15,22 @@ import { keepAwake } from "./app/keep-awake.ts";
 import type { KeepAwake } from "./app/keep-awake.ts";
 import type { EmployeeRunner } from "./scheduler.ts";
 import * as store from "./store/store.ts";
-import { activityFile, companyFile, taskFile, betFile, routineFile, shippedDir } from "./paths.ts";
+import {
+  activityFile,
+  companyFile,
+  taskFile,
+  tasksDir,
+  betFile,
+  routineFile,
+  shippedDir,
+} from "./paths.ts";
 import { activityEvents } from "./company/activity.ts";
 import { createScheduler, loggedToolName } from "./scheduler.ts";
 import { founderActions } from "./page/founder-actions.ts";
 import { setAutopilot } from "./company/actions.ts";
-import { noteCompanyEvent } from "./company/events.ts";
+import { noteCompanyEvent, waitingEvents } from "./company/events.ts";
 import { unaskedIntegrations } from "./test-support/integrations.ts";
-import { refuseWritesTo } from "./test-support/refused-writes.ts";
+import { refuseWritesTo, refuseWritesUnder } from "./test-support/refused-writes.ts";
 import { foundAcme, freshSave, hire } from "./test-support/save.ts";
 import { waitFor } from "@repo/test-support/wait-for";
 import { faultReported } from "./test-support/reports.ts";
@@ -1729,5 +1738,32 @@ describe("waking the lead for what happened", () => {
     drain.start();
     drain.stop();
     assert.equal(reacting().length, 1);
+  });
+
+  it("tells the lead of an event whose run could not be filed, once the cooldown is out", (t) => {
+    found();
+    sale("a");
+    t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+    const logged = t.mock.method(console, "error", () => {});
+    const drain = createScheduler(scripted().driver, asleep, unaskedIntegrations);
+    const aside = `${tasksDir()}.aside`;
+    renameSync(tasksDir(), aside);
+    const undo = refuseWritesUnder(tasksDir());
+
+    drain.start();
+    drain.stop();
+    undo();
+    renameSync(aside, tasksDir());
+
+    assert.equal(reacting().length, 0);
+    assert.equal(waitingEvents(), 1);
+    assert.equal(faultReported(logged, "autopilot"), true);
+
+    t.mock.timers.setTime(Date.now() + EVENT_WAKE_COOLDOWN_MS);
+    drain.start();
+    drain.stop();
+
+    assert.equal(waitingEvents(), 0);
+    assert.match(reacting()[0]?.description ?? "", /Sold the guide \(a\)/u);
   });
 });

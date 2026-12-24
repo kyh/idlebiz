@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -8,7 +8,7 @@ import { parseJson } from "@repo/domain/json";
 import type { JsonValue } from "@repo/domain/json";
 import type { CheckoutSession } from "../stripe/checkouts.ts";
 import * as store from "../store/store.ts";
-import { ordersDir } from "../paths.ts";
+import { ordersDir, tasksDir } from "../paths.ts";
 import { orderIdOf } from "./order.ts";
 import { CHECKOUTS_READ_MS } from "./intake.ts";
 import { pumpOrders } from "./pump.ts";
@@ -309,6 +309,17 @@ const readFrom = () => Object.values(store.ordersCursor()?.byKey ?? {});
 
 const orderCards = () =>
   store.listOpenTasks().filter((t) => t.origin === "order" && t.state.kind === "blocked");
+
+const refuseCards = () => {
+  const aside = `${tasksDir()}.aside`;
+  renameSync(tasksDir(), aside);
+  const undo = refuseWritesUnder(tasksDir());
+
+  return () => {
+    undo();
+    renameSync(aside, tasksDir());
+  };
+};
 
 const onlySale = () => {
   const [order] = store.listOrders();
@@ -985,6 +996,42 @@ describe("the order pump", () => {
     await pumpOrders(NOW + CHECKOUTS_READ_MS, "read");
     assert.equal(store.listOrders().length, 1);
     assert.partialDeepStrictEqual(store.listOrders(), [{ kind: "unreadable", productId }]);
+    assert.equal(orderCards().length, 1);
+  });
+
+  it("cards the founder on the next read when the card for an order it holds cannot be written", async (t) => {
+    openShop();
+    fakeWorld({ design: new Uint8Array([1]), sessions: [checkout("cs_one")] });
+    const undo = refuseCards();
+    t.mock.method(console, "error", () => {});
+    await pumpOrders(NOW, "read");
+    undo();
+    await pumpOrders(NOW, "track");
+    await pumpOrders(NOW, "track");
+
+    assert.equal(onlySale().stage.kind, "held");
+    assert.equal(orderCards().length, 1);
+  });
+
+  it("cards the founder on the next read when the card for a failed order cannot be written", async (t) => {
+    openShop();
+    const world = fakeWorld({ sessions: [checkout("cs_one")] });
+    await pumpUntilSettled();
+    const [sent] = world.orders.values();
+
+    if (sent === undefined) {
+      throw new Error("Printful took no order");
+    }
+
+    sent.status = "failed";
+    const undo = refuseCards();
+    t.mock.method(console, "error", () => {});
+    await pumpOrders(NOW, "track");
+    undo();
+    await pumpOrders(NOW, "track");
+    await pumpOrders(NOW, "track");
+
+    assert.equal(onlySale().printfulStatus, "failed");
     assert.equal(orderCards().length, 1);
   });
 

@@ -5,6 +5,7 @@ import {
   EVENT_WAKE_COOLDOWN_MS,
   EVENT_WAKES_PER_HOUR,
   PENDING_MAX,
+  carried,
   noteEvent,
   wakeDue,
   woken,
@@ -22,13 +23,21 @@ const sale = (id: string, at = 0): CompanyEvent => ({
 describe("noteEvent", () => {
   it("keeps a new event waiting, and an event heard of before only once", () => {
     const once = noteEvent(EMPTY_FEED, sale("a"));
-    const twice = noteEvent(woken(once, 0), sale("a"));
+    const twice = noteEvent(carried(woken(once, 0), once.pending), sale("a"));
 
     assert.deepEqual(
       once.pending.map((e) => e.id),
       ["a"],
     );
     assert.deepEqual(twice.pending, []);
+  });
+
+  it("keeps the events a wake is for waiting until a run carries them, and any that landed since", () => {
+    const wake = woken(noteEvent(EMPTY_FEED, sale("a")), 0);
+    const later = noteEvent(wake, sale("b"));
+
+    assert.deepEqual(wake.pending, [sale("a")]);
+    assert.deepEqual(carried(later, wake.pending).pending, [sale("b")]);
   });
 
   it("drops the oldest waiting event past the most that wait", () => {
