@@ -31,6 +31,9 @@ catalog:
 # package.json says `warn` so npm and npx keep working on another Node; pnpm downloads the pinned one.
 runtimeOnFail: download
 
+# A script installs first when node_modules is missing or behind the lockfile.
+verifyDepsBeforeRun: install
+
 # Stated although 1440 is pnpm's default: only an explicit value is strict. The
 # built-in one falls back to a version inside the cooldown when no older one
 # satisfies the range, which a pinned or freshly bumped range always hits.

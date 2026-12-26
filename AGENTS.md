@@ -249,6 +249,16 @@ and tests survive it. Startup fails while another process holds port **31100**. 
 main (`apps/cli/dist`) and restart it on change; the page hot-reloads on main's origin, and a shell
 change relaunches the shell.
 
+## Cloud sessions
+
+The same text in every kyh repo: change it in `kyh/init` first, then copy it out.
+
+Start cloud sessions, on this repo alone or in a project thread, on the "kyh" cloud environment; any
+other sets nothing up. Its setup script installs dependencies, writes `.env` from each `.env.example`
+with fresh secrets, adds the user Postgres runs as (sessions are root) and links the Vercel Blob
+stores without a real key. It starts no process: carry on from the quickstart. Whatever else a cloud
+session needs goes there, not in a `SessionStart` hook, which project threads never run.
+
 ## The one hard prerequisite
 
 The app is inert without a **signed-in `claude` or `codex` CLI on PATH**
