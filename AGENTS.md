@@ -249,6 +249,17 @@ and tests survive it. Startup fails while another process holds port **31100**. 
 main (`apps/cli/dist`) and restart it on change; the page hot-reloads on main's origin, and a shell
 change relaunches the shell.
 
+## Cloud sessions
+
+The same text in every kyh repo: change it in `kyh/init` first, then copy it out.
+
+A Claude Code cloud session, on this repo alone or on several in a project thread, is set up by the
+"kyh" cloud environment's setup script. It installs dependencies, writes `.env` from each
+`.env.example` with fresh secrets, adds the user Postgres runs as (sessions run as root) and links
+the Vercel Blob stores, with no real key in the session. It starts no process, so carry on from the
+quickstart as on a laptop. Anything else a cloud session needs goes in that script: a `SessionStart`
+hook doesn't run in project threads.
+
 ## The one hard prerequisite
 
 The app is inert without a **signed-in `claude` or `codex` CLI on PATH**
