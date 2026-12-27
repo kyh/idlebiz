@@ -196,6 +196,25 @@ elsewhere in this repo wins.
 - **Vocabularies are `as const` tuples**; types and zod enums derive from them.
 - **`apps/cli` `dependencies` is exactly what the server ships**; bundled code is a devDependency.
 
+## Surface parity
+
+The same text in every kyh repo with more than one way in, up to the list of surfaces: change it in
+`kyh/init` first, then copy it out.
+
+- **A capability ships on every surface in the same change.** A surface is a way in to the product:
+  an app, a command, a tool, an API, a published package. Adding, renaming or removing something, go
+  through the list below and say in the PR what changed on each.
+- **Define it once, in the contract**: input, output, permission, errors. A command and a tool for
+  the same thing share its name and field names.
+- **The words move too**: docs, skills, tool descriptions, `--help`, `/llms.txt`.
+- **A gap needs its reason in the list.** Fix one your change caused; report any other.
+
+The surfaces here:
+
+- **The window and the founder's commands** (`commands/founder.ts`) are two clients of
+  `packages/contract`. `approve` needs a terminal on purpose.
+- **Company tools** come from `server/tool-specs.ts`, for runs alone: never a founder's command.
+
 ## UI
 
 - **The renderer refetches, never mirrors.** An activity event names what moved;
