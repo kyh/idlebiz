@@ -16,7 +16,7 @@ import { ConfirmLink } from "#/renderer/ui/confirm-link.tsx";
 import { Failure } from "#/renderer/ui/failure.tsx";
 import { employeeName } from "#/renderer/ui/employee-name.ts";
 import { RichText } from "#/renderer/ui/linkify.tsx";
-import { deploymentOf, productStateOf } from "#/renderer/ui/product-state.ts";
+import { deploymentOf, productStateOf } from "@repo/domain/product-state";
 import { Modal } from "#/renderer/ui/modal.tsx";
 import type { Employee, Product, ShipLine } from "@repo/domain/domain";
 import { errorMessage } from "@repo/domain/errors";

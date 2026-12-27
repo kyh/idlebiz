@@ -1,23 +1,22 @@
-import { RPCHandler } from "@orpc/server/node";
 import assert from "node:assert/strict";
-import { after, before, beforeEach, describe, it } from "node:test";
-import { RPC_PREFIX } from "@repo/contract/routes";
+import { beforeEach, describe, it } from "node:test";
+import type { BlockedAsk } from "@repo/domain/domain";
 import { founderActions } from "../server/page/founder-actions.ts";
-import { closeFounderDoor, openFounderDoor } from "../server/page/founder-door.ts";
+import { closeFounderDoor } from "../server/page/founder-door.ts";
 import { createPageRouter } from "../server/page/router.ts";
-import { startPageServer } from "../server/page/server.ts";
-import type { PageServer } from "../server/page/server.ts";
 import * as store from "../server/store/store.ts";
+import { servePage } from "../server/test-support/page.ts";
 import { foundAcme, freshSave, hire } from "../server/test-support/save.ts";
+import { writeDead } from "../server/test-support/store.ts";
 import { fakeStripeCli, unheardConnections } from "../server/test-support/stripe-cli.ts";
-import { founderVerbs } from "./founder.ts";
-import type { FounderIo } from "./founder.ts";
+import { founderShell } from "./test-support/founder-shell.ts";
 
 const root = freshSave();
 const cli = fakeStripeCli();
 const enqueued: string[] = [];
 
-const rpc = new RPCHandler(
+servePage(
+  root,
   createPageRouter({
     connections: unheardConnections(),
     founder: founderActions({
@@ -39,102 +38,67 @@ const rpc = new RPCHandler(
   }),
 );
 
-let server: PageServer | null = null;
-
-const served = () => {
-  if (server === null) {
-    throw new Error("no page server");
-  }
-
-  return server;
-};
-
-before(async () => {
-  server = await startPageServer({
-    handleRpc: async (request, response) => {
-      const { matched } = await rpc.handle(request, response, { context: {}, prefix: RPC_PREFIX });
-
-      return matched;
-    },
-    page: { kind: "dev", origin: "http://127.0.0.1:9" },
-  });
-});
-
-after(() => served().stop());
-
 beforeEach(() => {
   enqueued.length = 0;
   foundAcme([hire("Mae")]);
-  openFounderDoor(root, {
-    origin: served().origin,
-    pid: process.pid,
-    token: served().founderToken,
-  });
 });
 
-const founderAt = (terminal: { typed: string } | null, piped = "") => {
-  const lines: string[] = [];
-
-  const io: FounderIo = {
-    ask: () => Promise.resolve(terminal?.typed ?? ""),
-    env: { IDLEBIZ_ROOT_DIR: root },
-    out: (line) => lines.push(line),
-    stdin: () => Promise.resolve(piped),
-    terminal: terminal !== null,
-  };
-
-  return { io, lines };
-};
+const founderAt = (terminal: { typed: string } | null, piped = "") =>
+  founderShell(root, { piped, typed: terminal?.typed ?? null });
 
 const DEPLOY = "npx vercel deploy --prod";
 
-const heldDeploy = () => {
-  const task = store.createTask({
+const runningTask = () => {
+  const { id } = store.createTask({
     assigneeId: "mae",
     betId: null,
     origin: "work",
     title: "Ship it",
   });
 
-  store.claimTask(task.id, "mae");
-  store.lockTaskForRun(task.id, "run-1");
-  store.settleTask(task.id, "run-1", {
-    ask: { command: DEPLOY, rule: "deploy", type: "approval" },
-    kind: "blocked",
-    summary: null,
-  });
+  store.claimTask(id, "mae");
+  store.lockTaskForRun(id, "run-1");
 
-  return task.id;
+  return id;
 };
+
+const heldOn = (ask: BlockedAsk) => {
+  const id = runningTask();
+  store.settleTask(id, "run-1", { ask, kind: "blocked", summary: null });
+
+  return id;
+};
+
+const heldDeploy = () => heldOn({ command: DEPLOY, rule: "deploy", type: "approval" });
 
 const stateOf = (taskId: string) => store.getTask(taskId)?.state.kind;
 
 describe("the founder's commands", () => {
   it("tells the founder no IdleBiz runs on the save when main left no door", async () => {
     closeFounderDoor(root);
-    const { io } = founderAt(null);
-    await assert.rejects(founderVerbs.status(io), /no IdleBiz is running on /u);
+    const { run } = founderAt(null);
+    await assert.rejects(run("status"), /no IdleBiz is running on /u);
   });
 
   it("shows the company at a glance, and what waits on the founder", async () => {
     heldDeploy();
-    const { io, lines } = founderAt(null);
-    await founderVerbs.status(io);
+    const { lines, run } = founderAt(null);
+    await run("status");
     assert.equal(lines[0], "Acme · software · autopilot on");
     assert.equal(lines.at(-1), "1 wait on you: idlebiz inbox");
   });
 
   it("lists a held sign-off with the command it would run", async () => {
     const taskId = heldDeploy();
-    const { io, lines } = founderAt(null);
-    await founderVerbs.inbox(io);
+    const { lines, run } = founderAt(null);
+    await run("inbox");
     assert.deepEqual(lines, [`${taskId}  Ship it\n  sign off (deploy): ${DEPLOY}`]);
   });
 
   it("signs off on nothing without a person at a terminal", async () => {
     const taskId = heldDeploy();
-    const { io } = founderAt(null);
-    await assert.rejects(founderVerbs.approve(io, taskId), /needs you at a terminal/u);
+    const { run } = founderAt(null);
+    await assert.rejects(run("approve", taskId), /needs you at a terminal/u);
     assert.equal(stateOf(taskId), "blocked");
     assert.deepEqual(enqueued, []);
   });
@@ -142,50 +106,99 @@ describe("the founder's commands", () => {
   it("signs off only once the person types the confirmation", async () => {
     const taskId = heldDeploy();
     const shrugged = founderAt({ typed: "yes" });
-    await assert.rejects(founderVerbs.approve(shrugged.io, taskId), /not signed off/u);
+    await assert.rejects(shrugged.run("approve", taskId), /not signed off/u);
     assert.equal(stateOf(taskId), "blocked");
     const typed = founderAt({ typed: "approve" });
-    await founderVerbs.approve(typed.io, taskId);
+    await typed.run("approve", taskId);
     assert.equal(typed.lines.at(-1), "Signed off.");
     assert.equal(enqueued.length, 1);
     assert.equal(store.holdsApproval(enqueued[0] ?? ""), true);
   });
 
+  it("shows a held command's hidden characters rather than obey them", async () => {
+    heldOn({ command: "deploy\u001B[2K\rnothing", rule: "deploy", type: "approval" });
+    const { lines, run } = founderAt(null);
+    await run("inbox");
+    assert.match(lines[0] ?? "", /deploy⟨U\+001B⟩\[2K⟨U\+000D⟩nothing/u);
+  });
+
+  it("answers a question by its task, then the reply", async () => {
+    const taskId = heldOn({ question: "Monthly or yearly?", type: "question" });
+    const { lines, run } = founderAt(null);
+    await run("answer", taskId, "monthly");
+    assert.deepEqual(lines, ["Answered: Continue: Ship it"]);
+    assert.notEqual(stateOf(taskId), "blocked");
+  });
+
+  it("shows a step only the founder can take whole, and takes Done or Can't for it", async () => {
+    const step = {
+      action: "Post the launch",
+      draft: "We built a thing.",
+      instructions: "On r/SideProject, then send the link.",
+      type: "action",
+    } as const;
+
+    const taskId = heldOn(step);
+    const { lines, run } = founderAt(null);
+    await run("inbox");
+    assert.deepEqual(lines, [
+      `${taskId}  Ship it\n  your step: Post the launch\n  On r/SideProject, then send the link.\n  draft:\n  We built a thing.`,
+    ]);
+
+    await run("done", taskId, "https://example.com/post");
+    assert.match(
+      store.getTask(enqueued[0] ?? "")?.description ?? "",
+      /https:\/\/example\.com\/post/u,
+    );
+
+    await run("cant", heldOn(step), "no account there");
+    assert.match(store.getTask(enqueued[1] ?? "")?.description ?? "", /no account there/u);
+  });
+
+  it("lists a stuck task and runs it again", async () => {
+    const taskId = runningTask();
+    writeDead(taskId, "the build broke");
+    store.initStore();
+    const { lines, run } = founderAt(null);
+    await run("inbox");
+    assert.deepEqual(lines, [`${taskId}  Ship it\n  stuck: the build broke`]);
+    await run("retry", taskId);
+    assert.deepEqual(enqueued, [taskId]);
+    await assert.rejects(run("retry", "nope"), /nope is not stuck/u);
+  });
+
   it("takes no answer for a held step: only a sign-off moves it", async () => {
     const taskId = heldDeploy();
-    const { io } = founderAt(null);
-    await assert.rejects(founderVerbs.answer(io, taskId, "go ahead"), /not awaiting an answer/u);
+    const { run } = founderAt(null);
+    await assert.rejects(run("answer", taskId, "go ahead"), /not awaiting an answer/u);
     assert.equal(stateOf(taskId), "blocked");
     assert.deepEqual(enqueued, []);
   });
 
   it("lets anyone refuse a held step, a terminal or not", async () => {
     const taskId = heldDeploy();
-    const { io } = founderAt(null);
-    await founderVerbs.deny(io, taskId);
+    const { run } = founderAt(null);
+    await run("deny", taskId);
     assert.equal(enqueued.length, 1);
     assert.equal(store.holdsApproval(enqueued[0] ?? ""), false);
   });
 
   it("refuses a sign-off on a task nothing holds", async () => {
-    const { io } = founderAt({ typed: "approve" });
-    await assert.rejects(founderVerbs.approve(io, "nope"), /no sign-off waits on nope/u);
+    const { run } = founderAt({ typed: "approve" });
+    await assert.rejects(run("approve", "nope"), /no sign-off waits on nope/u);
   });
 
   it("posts to #team as the founder, and turns autopilot off", async () => {
-    const { io } = founderAt(null);
-    await founderVerbs.tell(io, "ship the landing page");
+    const { run } = founderAt(null);
+    await run("tell", "ship the landing page");
     assert.partialDeepStrictEqual(store.recentTeamMessages(1), [{ text: "ship the landing page" }]);
-    await founderVerbs.autopilot(io, false);
+    await run("autopilot", "off");
     assert.equal(store.getCompany()?.autopilot, false);
   });
 
   it("asks for a key rather than send an empty one", async () => {
-    const { io } = founderAt(null, "  \n");
-    await assert.rejects(
-      founderVerbs.connect(io, "whop", { from: undefined, inbox: undefined }),
-      /no whop key/u,
-    );
+    const { run } = founderAt(null, "  \n");
+    await assert.rejects(run("connect", "whop"), /no whop key/u);
   });
 
   it("connects an account through Stripe, saying where to approve it and the code its page shows", async () => {
@@ -196,13 +209,20 @@ describe("the founder's commands", () => {
         verification_code: "calm-blue-sky",
       },
     });
-    const { io, lines } = founderAt(null);
+    const { lines, run } = founderAt(null);
 
-    await founderVerbs.connect(io, "vercel", { from: undefined, inbox: undefined });
+    await run("connect", "vercel");
 
     assert.ok(lines.includes("Connected vercel."));
 
-    await founderVerbs.status(io);
+    await run("status");
     assert.ok(lines.some((line) => line.startsWith("Accounts:") && line.includes("vercel ✓")));
+  });
+
+  it("lets go of a key it holds, and names those it can when asked for another", async () => {
+    const { lines, run } = founderAt(null);
+    await run("disconnect", "whop");
+    assert.deepEqual(lines, ["IdleBiz let go of whop."]);
+    await assert.rejects(run("disconnect", "vercel"), /none of email, printful, stripe, whop/u);
   });
 });

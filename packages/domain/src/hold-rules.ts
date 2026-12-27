@@ -9,6 +9,18 @@ const HOLD_RULES = {
   payments: "Move real money or change records in your Stripe or Whop account.",
 } satisfies Record<HoldRuleId, string>;
 
+const STANDING_RISKS = {
+  email:
+    "A run that reads a page or an email telling it what to write can mail anyone as your company. Resend can close an account that sends spam.",
+  deploy:
+    "A run that reads a page or an email telling it what to ship can put it live under your Vercel account.",
+  payments:
+    "A run that reads a page or an email telling it what to sell can put it up for sale on your Stripe or Whop account. Either can close an account over a sale it forbids.",
+} satisfies Record<HoldRuleId, string>;
+
+/** What a standing sign-off on `rule` lets through unread. */
+export const standingRisk = (rule: HoldRuleId) => STANDING_RISKS[rule];
+
 /** What the founder signs for by approving: exactly the action shown, once. */
 export const APPROVAL_SCOPE = "Approving covers exactly this, once.";
 

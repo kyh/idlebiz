@@ -19,7 +19,7 @@ import { setAutopilot } from "#/renderer/state/store.ts";
 import { isOutOfBudget } from "@repo/domain/domain";
 import type { Company, Employee, Product } from "@repo/domain/domain";
 import { RUNNER_NAMES } from "@repo/domain/runners";
-import { deploymentOf, productStateOf } from "#/renderer/ui/product-state.ts";
+import { deploymentOf, productStateOf } from "@repo/domain/product-state";
 import type { Overlay } from "#/renderer/ui/overlay.ts";
 import { earliestReset, formatCompact, napLabel, usageLabel } from "@repo/domain/format";
 import { cn } from "cn";

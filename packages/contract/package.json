@@ -10,10 +10,12 @@
     "./email-contract": "./src/email-contract.ts",
     "./events": "./src/events.ts",
     "./page-policy": "./src/page-policy.ts",
-    "./routes": "./src/routes.ts"
+    "./routes": "./src/routes.ts",
+    "./surface-parity": "./src/surface-parity.ts"
   },
   "scripts": {
-    "typecheck": "tsrs --noEmit",
+    "typecheck": "tsrs --noEmit -p tsconfig.src.json && tsrs --noEmit -p tsconfig.test.json",
+    "test": "node --test \"src/**/*.test.ts\"",
     "clean": "rm -rf .cache .turbo"
   },
   "dependencies": {
@@ -22,6 +24,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@types/node": "catalog:",
     "typescript": "catalog:"
   }
 }

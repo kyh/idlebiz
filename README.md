@@ -54,7 +54,12 @@ idlebiz watch                           # follow the office until Ctrl-C
 idlebiz inbox                           # what waits on you
 idlebiz tell "@mara focus on the first sale"
 idlebiz approve <task>                  # types a confirmation: a person at a terminal only
+idlebiz done <task> "https://…"         # you took a step only you could; or cant <task> "why"
+idlebiz bets                            # also products, employees, ships, library, contacts
+idlebiz budget 25                       # cap the usage at $25, or none
 ```
+
+`idlebiz --help` lists the rest. Resetting the company is the window's alone.
 
 How each piece works is in `docs/`: [bets](docs/bets.md), [keys](docs/keys.md),
 [runs](docs/runs.md), [the save](docs/save.md).

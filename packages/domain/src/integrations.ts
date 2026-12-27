@@ -7,6 +7,14 @@ export type StripeKeyStatus =
   | { state: "unset" }
   | { state: "set" | "refused" | "no-invoices"; last4: string; livemode: boolean };
 
+/** What a Stripe key that falls short costs the company, and what mends it. */
+export const STRIPE_KEY_TROUBLE = {
+  "no-invoices":
+    "IdleBiz can't see which product a subscription payment is for: give this key Read on Invoices at Stripe.",
+  refused:
+    "IdleBiz can't count any revenue: give this key Read on Charges at Stripe, or reconnect if it is gone there.",
+} as const;
+
 /** The founder's Printful token as the renderer sees it: its last four and the store it sells through. */
 export type PrintfulTokenStatus =
   | { state: "unset" }
