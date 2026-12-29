@@ -30,11 +30,11 @@ jobs:
     timeout-minutes: 30
     steps:
       # no later step reaches the remote, so the token is not left behind in .git/config
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
-      - uses: pnpm/setup@v2.0.2
+      - uses: pnpm/setup@v3.2.0
         with:
           cache: true
 
@@ -79,7 +79,7 @@ jobs:
   lockfile:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
