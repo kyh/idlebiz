@@ -24,13 +24,14 @@ const Going = ({ doing, page }: Extract<ConnectionView, { kind: "going" }>) => {
       ) : null}
       <div className="flex items-center gap-3">
         {page === null ? null : (
-          <button
-            type="button"
-            onClick={() => window.open(page.url, "_blank")}
-            className="px-btn-accent px-btn"
+          <a
+            href={page.url}
+            target="_blank"
+            rel="noreferrer"
+            className="px-btn-accent px-btn inline-flex items-center"
           >
             Open the page again
-          </button>
+          </a>
         )}
         <button
           type="button"

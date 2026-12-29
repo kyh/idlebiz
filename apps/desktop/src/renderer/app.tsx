@@ -164,7 +164,7 @@ const Page = () => {
   }, [boot.kind]);
 
   return (
-    <div className="relative h-full w-full overflow-hidden">
+    <div className="relative size-full overflow-hidden">
       <PhaserGame onGame={setGame} />
 
       <div className="pointer-events-none absolute inset-0">

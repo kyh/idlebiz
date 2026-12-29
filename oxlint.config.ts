@@ -1,4 +1,5 @@
 import { defineConfig } from "oxlint";
+import outtrue from "outtrue/configs/strict.json" with { type: "json" };
 import antiSlop from "ultracite/oxlint/anti-slop";
 import core from "ultracite/oxlint/core";
 import landmines from "ultracite/oxlint/landmines";
@@ -8,9 +9,24 @@ import react from "ultracite/oxlint/react";
 export default defineConfig({
   extends: [core, react, antiSlop, landmines],
   ignorePatterns: [...(core.ignorePatterns ?? []), ".claude", "*.tsbuildinfo"],
-  jsPlugins: landmines.jsPlugins,
+  jsPlugins: [...landmines.jsPlugins, ...outtrue.jsPlugins],
   options: { denyWarnings: true, reportUnusedDisableDirectives: "error", typeAware: true },
   overrides: [
+    {
+      files: ["apps/**", "packages/**"],
+      rules: {
+        ...outtrue.rules,
+        "outtrue/index-in-sync": "off",
+        "outtrue/layout-only-classname": [
+          "error",
+          {
+            allow: ["^capitalize$", "^cursor-"],
+          },
+        ],
+        "outtrue/logical-properties": "off",
+        "outtrue/text-contrast": ["error", { level: "AA" }],
+      },
+    },
     { files: ["**/env.ts"], rules: { "node/no-process-env": "off" } },
     { files: ["apps/cli/src/server/vercel/env.ts"], rules: { "node/no-process-env": "error" } },
     { files: ["apps/web/**"], plugins: next.plugins, rules: next.rules },

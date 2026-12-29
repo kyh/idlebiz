@@ -34,13 +34,14 @@ export const StripeKey = () => {
       {status.state === "refused" || status.state === "no-invoices" ? (
         <div role="alert" className="text-xs text-danger">
           {STRIPE_KEY_TROUBLE[status.state]}{" "}
-          <button
-            type="button"
-            onClick={() => window.open("https://dashboard.stripe.com/apikeys", "_blank")}
+          <a
+            href="https://dashboard.stripe.com/apikeys"
+            target="_blank"
+            rel="noreferrer"
             className="px-link"
           >
             Open Stripe&apos;s API keys
-          </button>
+          </a>
         </div>
       ) : null}
       <Connection service="stripe" />

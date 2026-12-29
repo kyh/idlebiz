@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useReducer } from "react";
 import { preload } from "react-dom";
+import { cn } from "cn";
 import { useAuthFlow } from "#/renderer/hooks/use-auth-flow.ts";
 import type { Auth } from "#/renderer/hooks/use-auth-flow.ts";
 import { useKeyedState } from "#/renderer/hooks/use-keyed-state.ts";
@@ -292,7 +293,7 @@ const promptFor = (
 const LookArrow = ({ side, onClick }: { side: "l" | "r"; onClick: () => void }) => (
   <button
     type="button"
-    className={`ob-arrow ob-arrow-${side}`}
+    className={cn("ob-arrow", side === "l" ? "ob-arrow-l" : "ob-arrow-r")}
     tabIndex={-1}
     onMouseDown={(e) => e.preventDefault()}
     onClick={onClick}

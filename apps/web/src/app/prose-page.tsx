@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { cn } from "cn";
 import { JsonLd } from "#/app/json-ld.tsx";
 import { SiteFooter } from "#/app/site-footer.tsx";
 import { unreachable } from "#/lib/unreachable.ts";
@@ -57,7 +58,7 @@ const Block = ({ anchor, block }: { anchor: string | undefined; block: ProseBloc
   switch (block.kind) {
     case "heading": {
       return (
-        <h2 id={anchor} className="pt-2 text-[16px] text-fg">
+        <h2 id={anchor} className="pt-2 text-section text-fg">
           {block.text}
         </h2>
       );
@@ -65,7 +66,7 @@ const Block = ({ anchor, block }: { anchor: string | undefined; block: ProseBloc
 
     case "subheading": {
       return (
-        <h3 id={anchor} className="pt-1 text-[14px] text-fg">
+        <h3 id={anchor} className="pt-1 text-copy-lg text-fg">
           {block.text}
         </h3>
       );
@@ -99,11 +100,11 @@ const Block = ({ anchor, block }: { anchor: string | undefined; block: ProseBloc
     case "table": {
       return (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[34rem] border-collapse text-left text-[12px] leading-snug">
+          <table className="w-full min-w-136 border-collapse text-left text-xs leading-snug">
             <thead>
               <tr>
                 {block.columns.map((column) => (
-                  <th key={column} scope="col" className={`${CELL_CLASS} bg-face-lo`}>
+                  <th key={column} scope="col" className={cn(CELL_CLASS, "bg-face-lo")}>
                     {column}
                   </th>
                 ))}
@@ -150,14 +151,14 @@ export const ProsePageView = ({ page }: { page: ProsePage }) => {
     <main className="px-floor flex min-h-dvh flex-col items-center px-4 py-10">
       <JsonLd graph={pageGraph(page)} />
       <article className="px-window w-full max-w-2xl">
-        <div className="px-titlebar flex items-center justify-between px-3 py-1.5 text-[12px] uppercase tracking-wider">
+        <div className="px-titlebar flex items-center justify-between px-3 py-1.5 text-bar uppercase tracking-wider">
           <Link href="/" className="no-underline">
             IdleBiz.exe
           </Link>
           <span>{page.title}</span>
         </div>
-        <div className="space-y-4 px-6 pt-6 pb-8 text-[13px] leading-relaxed text-fg sm:px-10 sm:text-[14px]">
-          <h1 className="text-[28px] leading-tight text-fg">{page.heading}</h1>
+        <div className="space-y-4 px-6 pt-6 pb-8 text-copy leading-relaxed text-fg sm:px-10 sm:text-copy-lg">
+          <h1 className="text-title leading-tight text-fg">{page.heading}</h1>
           {page.blocks.map((block, index) => (
             <Block key={index} anchor={anchors.get(block)} block={block} />
           ))}
