@@ -1,6 +1,19 @@
 @import "tailwindcss";
 @import "@repo/px-kit/px-kit.css";
 
+/* the pixel font is drawn for these sizes; each takes its line height from where it sits */
+@theme {
+  --text-tag: 10px;
+  --text-note: 11px;
+  --text-bar: 12px;
+  --text-copy: 13px;
+  --text-copy-lg: 14px;
+  --text-section: 16px;
+  --text-title: 28px;
+  --text-logo: 40px;
+  --text-logo-lg: 52px;
+}
+
 @layer base {
   html,
   body {
@@ -8,6 +21,17 @@
     padding: 0;
     background: var(--void);
     color: var(--light);
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
   }
 
   img {
@@ -123,10 +147,6 @@
     .px-npc {
       display: none;
     }
-  }
-  .px-drag {
-    touch-action: none;
-    user-select: none;
   }
 }
 

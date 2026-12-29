@@ -263,6 +263,9 @@ importers:
       node:
         specifier: runtime:26.x
         version: runtime:26.15.1
+      outtrue:
+        specifier: ^1.1.1
+        version: 1.1.1(oxlint@1.99.0)
       oxfmt:
         specifier: ^0.84.0
         version: 0.84.0
@@ -4123,6 +4126,22 @@ packages:
     resolution: {integrity: sha512-++Zlftm0kVLPmzC06t6epuWmcRMDbI4z5P3NNX979WA/k23+NtSOynEGzsVfZwguKw2mi5umVgnBlJQMwRz4Pg==}
     engines: {node: '>=20'}
 
+  outtrue@1.1.1:
+    resolution: {integrity: sha512-0pqQGviKkiPdgUXwXPckDGhrmndYUFQVJhJo3+ISaeIi3Om0z0gPC6byvmo1bvFCJggaKOaZVvtiI1MB9rsw3A==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    hasBin: true
+    peerDependencies:
+      '@typescript-eslint/parser': '>=8.40.0'
+      eslint: '>=9.30.0'
+      oxlint: '>=1.92.0 <2'
+    peerDependenciesMeta:
+      '@typescript-eslint/parser':
+        optional: true
+      eslint:
+        optional: true
+      oxlint:
+        optional: true
+
   outvariant@1.4.3:
     resolution: {integrity: sha512-+Sl2UErvtsoajRDKCE5/dBz4DIvHXQQnAxtQTF04OJxY0+DyZXSo5P5Bb7XYWOh81syohlYL24hbDwxedPUJCA==}
 
@@ -7914,6 +7933,10 @@ snapshots:
       is-inside-container: 1.0.0
       powershell-utils: 0.2.1
       wsl-utils: 1.0.1
+
+  outtrue@1.1.1(oxlint@1.99.0):
+    optionalDependencies:
+      oxlint: 1.99.0
 
   outvariant@1.4.3: {}
 

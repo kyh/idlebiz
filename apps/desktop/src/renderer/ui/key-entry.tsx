@@ -76,6 +76,7 @@ export const KeyEntry = ({
           onChange={(e) => setDraft(e.target.value)}
           placeholder={placeholder}
           type="password"
+          autoComplete="off"
           aria-label={held ? `New ${label}` : label}
           className="px-field flex-1"
         />

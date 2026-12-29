@@ -13,7 +13,7 @@ export const SaveUnreadable = ({ issues }: { issues: LoadSkip[] }) => {
   return (
     <Curtain>
       <AlertDialog.Title className="text-base text-fg">
-        {newer ? "Your save is from a newer IdleBiz" : "Your save can't be read"}
+        {newer ? "Your save is from a newer IdleBiz" : "Your save can’t be read"}
       </AlertDialog.Title>
       <AlertDialog.Description className="mt-1 text-sm leading-relaxed text-fg-dim">
         {newer

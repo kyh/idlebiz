@@ -77,7 +77,7 @@ export const WindowCard = ({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        className="px-drag"
+        className="touch-none select-none"
       >
         {titlebar}
       </div>

@@ -53,8 +53,8 @@ export const ActionCard = ({ t, by, ask }: { t: Task; by: string; ask: ActionAsk
         onChange={(e) => setText(e.target.value)}
         placeholder={
           t.origin === "order"
-            ? "A note for the team, or why you can't (never a key)"
-            : "What to send back (a URL, a value), or why you can't"
+            ? "A note for the team, or why you can’t (never a key)"
+            : "What to send back (a URL, a value), or why you can’t"
         }
         aria-label="Reply"
         className="px-field mt-2 w-full min-w-0"

@@ -35,7 +35,7 @@ export const PhaserGame = ({ onGame }: { onGame?: (game: Phaser.Game | null) => 
   }, []);
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative size-full">
       <div ref={containerRef} className="absolute inset-0" />
     </div>
   );

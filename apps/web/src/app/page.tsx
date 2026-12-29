@@ -75,9 +75,9 @@ const Page = async () => {
       <JsonLd graph={homeGraph} />
       <WindowCard
         titlebar={
-          <div className="px-titlebar flex items-center justify-between px-3 py-1.5 text-[12px] uppercase tracking-wider">
+          <div className="px-titlebar flex items-center justify-between px-3 py-1.5 text-bar uppercase tracking-wider">
             <span>IdleBiz.exe</span>
-            <span className="flex items-center gap-1.5 text-[10px]" aria-hidden>
+            <span className="flex items-center gap-1.5 text-tag" aria-hidden>
               <span className="px-live-dot inline-block size-2.5 border-2 border-ink bg-ok" />
               agents working
             </span>
@@ -88,7 +88,7 @@ const Page = async () => {
           <OfficeLife
             title={
               <h1
-                className="text-[40px] leading-none text-fg sm:text-[52px]"
+                className="text-logo leading-none text-fg sm:text-logo-lg"
                 style={{ textShadow: "3px 3px 0 var(--face-lo)" }}
               >
                 IdleBiz
@@ -96,7 +96,7 @@ const Page = async () => {
             }
           />
 
-          <div className="px-battle mx-1 px-5 py-4 text-[13px] leading-relaxed text-fg sm:text-[14px]">
+          <div className="px-battle mx-1 px-5 py-4 text-copy leading-relaxed text-fg sm:text-copy-lg">
             An idle game business simulator where your employees are{" "}
             <span className="text-accent-lo">real AI agents</span>. They write real code, ship real
             products, and <span className="text-fg-dim line-through">make</span> burn real money.
@@ -110,7 +110,7 @@ const Page = async () => {
               <MacLogoIcon className="size-5 shrink-0" />
               Download for Mac
             </Cta>
-            <span className="text-[11px] text-fg-dim">
+            <span className="text-note text-fg-dim">
               {version ? `${version} · ` : ""}Apple silicon Mac · runs on your own Claude Code or
               Codex
             </span>
@@ -133,7 +133,7 @@ const Page = async () => {
         </ul>
       </section>
 
-      <footer className="mt-8 flex items-center gap-4 text-[11px] text-chrome-hi">
+      <footer className="mt-8 flex items-center gap-4 text-note text-chrome-hi">
         <a href={`https://github.com/${GITHUB_REPO}`} className="no-underline hover:text-light">
           GitHub
         </a>

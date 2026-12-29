@@ -74,13 +74,13 @@ const Desk = ({ ref, raised }: { ref: Ref<HTMLImageElement>; raised: boolean }) 
       width={52}
       height={96}
       unoptimized
-      className="px-prop h-[144px] w-auto"
+      className="px-prop h-36 w-auto"
     />
   </span>
 );
 
 const Cooler = ({ ref }: { ref: Ref<HTMLImageElement> }) => (
-  <span className="px-prop-wrap absolute right-4 bottom-[22px]" aria-hidden>
+  <span className="px-prop-wrap absolute right-4 bottom-5.5" aria-hidden>
     <span className="px-ground-shadow" style={{ height: 11, width: "116%" }} />
     <Image
       ref={ref}
@@ -89,7 +89,7 @@ const Cooler = ({ ref }: { ref: Ref<HTMLImageElement> }) => (
       width={28}
       height={60}
       unoptimized
-      className="px-prop h-[90px] w-auto"
+      className="px-prop h-22.5 w-auto"
     />
   </span>
 );
@@ -300,7 +300,7 @@ export const OfficeLife = ({ title }: { title: ReactNode }) => {
 
   return (
     <>
-      <div className="grid w-full grid-cols-[78px_1fr_78px] items-center">
+      <div className="grid w-full grid-cols-[78px_minmax(0,1fr)_78px] items-center">
         <Desk ref={deskRef} raised={pose?.sitting === true} />
         <div className="flex items-center justify-center">{title}</div>
       </div>
