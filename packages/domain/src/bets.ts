@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { formatUsd } from "./format.ts";
+import { unreachable } from "./errors.ts";
+import { formatDate, formatTime, formatUsd } from "./format.ts";
 
 export const BetStateSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("open") }),
@@ -130,6 +131,35 @@ export const betProgress = (bet: Bet) => {
 
 /** "$1.42 of $3.00": what it has burned of what it may. */
 export const betMoney = (bet: Bet) => `${formatUsd(bet.spentUsd)} of ${formatUsd(bet.budgetUsd)}`;
+
+/** "$1.58 left" / "target reached": where a bet stands, in a line. */
+export const betVerdict = (bet: Bet) => {
+  const st = bet.state;
+
+  switch (st.kind) {
+    case "open": {
+      return isSpentOut(bet)
+        ? "out of budget — the lead starts its clock or kills it"
+        : `${formatUsd(bet.budgetUsd - bet.spentUsd)} left`;
+    }
+
+    case "measuring": {
+      return `til ${formatDate(st.until)} ${formatTime(st.until)}`;
+    }
+
+    case "won": {
+      return "target reached";
+    }
+
+    case "killed": {
+      return st.reason;
+    }
+
+    default: {
+      return unreachable(st);
+    }
+  }
+};
 
 /** The ledger as anyone reads it: live bets first, then verdicts newest first, at most `verdicts` of them. */
 export const ledgerOrder = (bets: readonly Bet[], verdicts = Infinity): Bet[] => [

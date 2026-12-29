@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "cn";
+import { STRIPE_KEY_TROUBLE } from "@repo/domain/integrations";
 import { api } from "#/renderer/api.ts";
 import {
   printfulTokenQuery,
@@ -10,13 +11,6 @@ import {
 } from "#/renderer/state/queries.ts";
 import { Connection } from "#/renderer/ui/connection.tsx";
 import { Held, KeyEntry, UnreadStatus } from "#/renderer/ui/key-entry.tsx";
-
-const SHORT_KEY = {
-  "no-invoices":
-    "IdleBiz can't see which product a subscription payment is for: give this key Read on Invoices at Stripe.",
-  refused:
-    "IdleBiz can't count any revenue: give this key Read on Charges at Stripe, or reconnect if it is gone there.",
-};
 
 const removeStripeKey = async () => {
   await api.stripe.removeKey();
@@ -39,7 +33,7 @@ export const StripeKey = () => {
       )}
       {status.state === "refused" || status.state === "no-invoices" ? (
         <div role="alert" className="text-xs text-danger">
-          {SHORT_KEY[status.state]}{" "}
+          {STRIPE_KEY_TROUBLE[status.state]}{" "}
           <button
             type="button"
             onClick={() => window.open("https://dashboard.stripe.com/apikeys", "_blank")}

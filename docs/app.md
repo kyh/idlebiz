@@ -52,10 +52,16 @@ which only that run's sandbox reaches, and what it does is the run's.
   it on a fresh handoff when a launch at login never did. Each boot binds a port of its own, so
   nothing of the page is kept between boots (`no-store`), and the page keeps nothing in the
   browser's storage.
-- **The founder's commands.** `idlebiz status`, `inbox`, `approve`, `deny`, `answer`, `connect`,
-  `autopilot`, `tell`, `watch` and `found` (`commands/founder.ts`) are a second client of the same
-  contract, so the window is one view of main among others and the founder's own agent can run
-  the company from a terminal. Main writes `<root>/founder-door.json` once its page serves (mode
+- **The founder's commands** are a second client of the same contract: what waits on the founder,
+  accounts and the founding (`commands/founder.ts`: `status`, `inbox`, `approve`, `deny`, `answer`,
+  `done`, `cant`, `retry`, `connect`, `disconnect`, `autopilot`, `tell`, `watch`, `found`), the
+  company (`commands/founder-company.ts`: `bets`, `end-bet`, `products`, `new-product`,
+  `retire-product`, `ships`, `budget`, `employees`, `direct`, `team-size`, `standing-sign-off`,
+  `chat`, `library`, `note`, `contacts`) and the app (`commands/founder-app.ts`: `login`, `cancel`,
+  `open-at-login`, `update`). `commands/surface-parity.test.ts` fails on a procedure of the contract
+  none of them calls, unless it says why, and the renderer's own does the same for the window. So
+  the window is one view of main among others, and the founder's own agent can run the company from
+  a terminal. Main writes `<root>/founder-door.json` once its page serves (mode
   600: the page's origin, main's pid and a bearer minted per boot, `server/page/founder-door.ts`) and
   takes it away as it quits; a command reads it from `IDLEBIZ_ROOT_DIR`'s save, else
   `~/.idlebiz`, and calls `/rpc` with `Authorization: Bearer`. Main takes that bearer only from a
@@ -64,7 +70,10 @@ which only that run's sandbox reaches, and what it does is the run's.
   ([A run's sandbox](sandbox.md#a-runs-sandbox)). `connect` prints the page to approve an account on; a Whop
   or Printful key is pasted at a hidden prompt or piped in, never an argument a shell's history keeps. `approve` asks the person at a terminal to type `approve` and
   refuses without one, since an agent's shell has none: a tripwire, not a boundary, so the
-  window's Approve stays where a sign-off is read; `deny` needs no terminal. An installed
+  window's Approve stays where a sign-off is read; `deny` needs no terminal. Turning a standing
+  sign-off on and `retire-product` ask the same way. What an employee wrote is printed without its
+  control characters, and a held command with them named, as its card shows it. `update --install`
+  takes a lost connection for success, since the update stops main, often before it answers. An installed
   IdleBiz's command is the launcher it writes at each boot, `~/.idlebiz/bin/idlebiz`. `commands/founder.cycle.test.ts` runs a whole loop through
   them on Linux, with a scripted employee in place of a run: connect mail, `tell` the lead, the
   lead's mail held, `approve` refused without a terminal and typed at one, the mail sent.

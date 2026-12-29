@@ -1,45 +1,15 @@
-import { unreachable } from "@repo/domain/errors";
 import { api } from "#/renderer/api.ts";
 import { ConfirmLink } from "#/renderer/ui/confirm-link.tsx";
 import {
   betGoal,
   betMoney,
   betProgress,
+  betVerdict,
   isClosed,
-  isSpentOut,
   ledgerOrder,
 } from "@repo/domain/bets";
 import type { Bet } from "@repo/domain/bets";
-import { formatDate, formatTime, formatUsd } from "@repo/domain/format";
 import { cn } from "cn";
-
-const verdictOf = (bet: Bet) => {
-  const st = bet.state;
-
-  switch (st.kind) {
-    case "open": {
-      return isSpentOut(bet)
-        ? "out of budget — the lead starts its clock or kills it"
-        : `${formatUsd(bet.budgetUsd - bet.spentUsd)} left`;
-    }
-
-    case "measuring": {
-      return `til ${formatDate(st.until)} ${formatTime(st.until)}`;
-    }
-
-    case "won": {
-      return "target reached";
-    }
-
-    case "killed": {
-      return st.reason;
-    }
-
-    default: {
-      return unreachable(st);
-    }
-  }
-};
 
 const BetRow = ({ bet }: { bet: Bet }) => {
   const live = !isClosed(bet);
@@ -68,8 +38,8 @@ const BetRow = ({ bet }: { bet: Bet }) => {
           : `counts USD payments made for bet ${bet.id}`}
       </p>
       <div className="mt-1 flex items-baseline justify-between gap-2 text-xs text-fg-dim">
-        <span className="min-w-0 truncate" title={verdictOf(bet)}>
-          {betGoal(bet)} ({betProgress(bet)}) · {betMoney(bet)} · {verdictOf(bet)}
+        <span className="min-w-0 truncate" title={betVerdict(bet)}>
+          {betGoal(bet)} ({betProgress(bet)}) · {betMoney(bet)} · {betVerdict(bet)}
         </span>
         {live ? <ConfirmLink label="kill" confirmLabel="kill it" onConfirm={kill} /> : null}
       </div>

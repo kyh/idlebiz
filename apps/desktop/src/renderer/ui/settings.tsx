@@ -10,10 +10,11 @@ import { Picker } from "#/renderer/ui/picker.tsx";
 import type { PickerOption } from "#/renderer/ui/picker.tsx";
 import { SaveIssues } from "#/renderer/ui/save-issues.tsx";
 import { MAX_AGENTS, MaxAgentsSchema } from "@repo/domain/domain";
-import type { Company, LaunchAtLogin, UpdateStatus } from "@repo/domain/domain";
-import { HOLD_RULE_IDS, describeRule } from "@repo/domain/hold-rules";
+import type { Company, LaunchAtLogin } from "@repo/domain/domain";
+import { LAUNCH_AT_LOGIN_LINES, updateLine } from "@repo/domain/app-lines";
+import { HOLD_RULE_IDS, describeRule, standingRisk } from "@repo/domain/hold-rules";
 import type { HoldRuleId } from "@repo/domain/hold-rules";
-import { errorMessage, unreachable } from "@repo/domain/errors";
+import { errorMessage } from "@repo/domain/errors";
 
 const LOGIN_CHOICES: readonly PickerOption<"off" | "on">[] = [
   { label: "Off", value: "off" },
@@ -27,16 +28,6 @@ const LOGIN_PRESSED: Record<Exclude<LaunchAtLogin, "unavailable">, "off" | "on" 
   "requires-approval": null,
 };
 
-const LOGIN_LINES: Record<LaunchAtLogin, string> = {
-  "not-found":
-    "macOS could not register IdleBiz. Add it under System Settings → General → Login Items.",
-  off: "IdleBiz opens only when you open it.",
-  on: "IdleBiz starts in the menu bar when you log in, and the office picks up where it left off.",
-  "requires-approval":
-    "IdleBiz is switched off under System Settings → General → Login Items. Only you can switch it back on there.",
-  unavailable: "Only the installed app can open at login.",
-};
-
 const SIGN_OFF_CHOICES: readonly PickerOption<"ask" | "auto">[] = [
   { label: "Ask me", value: "ask" },
   { label: "Approve", value: "auto" },
@@ -46,15 +37,6 @@ const SIGN_OFF_NAMES = {
   deploy: "Deploys",
   email: "Email",
   payments: "Payments",
-} satisfies Record<HoldRuleId, string>;
-
-const SIGN_OFF_WARNINGS = {
-  email:
-    "A run that reads a page or an email telling it what to write can mail anyone as your company. Resend can close an account that sends spam.",
-  deploy:
-    "A run that reads a page or an email telling it what to ship can put it live under your Vercel account.",
-  payments:
-    "A run that reads a page or an email telling it what to sell can put it up for sale on your Stripe or Whop account. Either can close an account over a sale it forbids.",
 } satisfies Record<HoldRuleId, string>;
 
 const StandingSignOff = ({ company, rule }: { company: Company; rule: HoldRuleId }) => {
@@ -79,7 +61,7 @@ const StandingSignOff = ({ company, rule }: { company: Company; rule: HoldRuleId
       />
       {on ? (
         <div role="note" className="px-hint px-hint-danger mt-2">
-          {SIGN_OFF_WARNINGS[rule]}
+          {standingRisk(rule)}
         </div>
       ) : null}
       <Failure submission={setting.submission} doing="change the sign-off" />
@@ -119,7 +101,7 @@ const LaunchAtLoginSetting = () => {
       ) : null}
       {state === undefined ? null : (
         <>
-          <div className="mt-1 text-xs text-fg-dim">{LOGIN_LINES[state]}</div>
+          <div className="mt-1 text-xs text-fg-dim">{LAUNCH_AT_LOGIN_LINES[state]}</div>
           {state === "unavailable" ? null : (
             <Picker
               options={LOGIN_CHOICES}
@@ -135,38 +117,6 @@ const LaunchAtLoginSetting = () => {
       <Failure submission={setting.submission} doing="change the login item" />
     </div>
   );
-};
-
-const updateLine = (status: UpdateStatus) => {
-  switch (status.kind) {
-    case "off": {
-      return status.why;
-    }
-
-    case "checking": {
-      return "Checking for a newer IdleBiz…";
-    }
-
-    case "current": {
-      return "IdleBiz is up to date. It checks again every six hours.";
-    }
-
-    case "available": {
-      return `IdleBiz ${status.version} is ready. Updating stops the office's runs, installs it and opens IdleBiz again.`;
-    }
-
-    case "installing": {
-      return `Downloading IdleBiz ${status.version}. IdleBiz opens again on it shortly.`;
-    }
-
-    case "failed": {
-      return `Couldn't check for updates: ${status.reason}`;
-    }
-
-    default: {
-      return unreachable(status);
-    }
-  }
 };
 
 const UpdateSetting = () => {

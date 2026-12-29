@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     "./activity": "./src/activity.ts",
+    "./app-lines": "./src/app-lines.ts",
     "./bets": "./src/bets.ts",
     "./character-frame": "./src/character-frame.ts",
     "./character-seed": "./src/character-seed.ts",
@@ -21,6 +22,7 @@
     "./integrations": "./src/integrations.ts",
     "./json": "./src/json.ts",
     "./library": "./src/library.ts",
+    "./product-state": "./src/product-state.ts",
     "./runners": "./src/runners.ts"
   },
   "scripts": {

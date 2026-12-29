@@ -1,119 +1,47 @@
 import { randomBytes } from "node:crypto";
 import { userInfo } from "node:os";
-import { createInterface } from "node:readline/promises";
-import { Writable } from "node:stream";
-import { text } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
-import { createORPCClient } from "@orpc/client";
-import { RPCLink } from "@orpc/client/fetch";
-import type { ContractRouterClient } from "@orpc/contract";
-import type { Contract } from "@repo/contract/contract";
-import { RPC_PREFIX } from "@repo/contract/routes";
 import type { Connecting, ConnectedService } from "@repo/domain/connections";
 import type { ActivityEvent } from "@repo/domain/activity";
-import type { BlockedAsk, Company, IntegrationKind, Task } from "@repo/domain/domain";
-import {
-  BUSINESS_TYPE_IDS,
-  BudgetSchema,
-  INTEGRATION_KINDS,
-  missionFromPitch,
+import { updateLine } from "@repo/domain/app-lines";
+import type {
+  ActionReply,
+  BlockedAsk,
+  Company,
+  Employee,
+  IntegrationKind,
+  LoadSkip,
+  RestingRunners,
+  Task,
 } from "@repo/domain/domain";
+import { BUSINESS_TYPE_IDS, INTEGRATION_KINDS, missionFromPitch } from "@repo/domain/domain";
 import { unreachable } from "@repo/domain/errors";
+import { formatUsd, napLabel } from "@repo/domain/format";
 import { BusinessTypeSchema } from "@repo/domain/hire";
+import { shownKey } from "@repo/domain/hold-rules";
+import { STRIPE_KEY_TROUBLE } from "@repo/domain/integrations";
+import { RUNNER_IDS, RUNNER_NAMES } from "@repo/domain/runners";
+import type { RunnerId } from "@repo/domain/runners";
 import { defineCommand } from "citty";
 import { z } from "zod";
-import { inheritedEnv } from "../env.ts";
-import { readFounderDoor } from "../server/page/founder-door.ts";
-import { launchRoot } from "../server/paths.ts";
-
-/** What a founder's command reads and writes: the env naming the save, a terminal if one is there. */
-export interface FounderIo {
-  env: NodeJS.ProcessEnv;
-  /** Whether a person is at a terminal: stdin and stderr both one. */
-  terminal: boolean;
-  /** Asks the person at the terminal, the answer unshown when `hidden`. */
-  ask: (prompt: string, hidden: boolean) => Promise<string>;
-  /** Everything piped in. */
-  stdin: () => Promise<string>;
-  out: (line: string) => void;
-}
-
-const muted = () =>
-  new Writable({
-    write: (_chunk, _encoding, done) => {
-      done();
-    },
-  });
-
-const askAtTerminal = async (prompt: string, hidden: boolean) => {
-  process.stderr.write(prompt);
-
-  const lines = createInterface({
-    input: process.stdin,
-    output: hidden ? muted() : process.stderr,
-    terminal: true,
-  });
-
-  try {
-    return await lines.question("");
-  } finally {
-    lines.close();
-
-    if (hidden) {
-      process.stderr.write("\n");
-    }
-  }
-};
-
-const PROCESS_IO: FounderIo = {
-  ask: askAtTerminal,
-  env: inheritedEnv(),
-  out: (line) => process.stdout.write(`${line}\n`),
-  stdin: () => text(process.stdin),
-  terminal: process.stdin.isTTY && process.stderr.isTTY,
-};
-
-type Api = ContractRouterClient<Contract>;
-
-const apiOf = (io: FounderIo) => {
-  const root = launchRoot(io.env);
-  const door = readFounderDoor(root);
-
-  if (door === null) {
-    throw new Error(
-      `no IdleBiz is running on ${root}: open IdleBiz first (IDLEBIZ_ROOT_DIR names another save)`,
-    );
-  }
-
-  const api: Api = createORPCClient(
-    new RPCLink({
-      headers: { authorization: `Bearer ${door.token}` },
-      origin: door.origin,
-      url: RPC_PREFIX,
-    }),
-  );
-
-  return api;
-};
-
-const usd = (value: number) => `$${value.toFixed(2)}`;
+import { appCommands } from "./founder-app.ts";
+import { budgetOf, companyCommands, usageLine } from "./founder-company.ts";
+import { PROCESS_IO, apiOf, confirmTyped, isOn, oneOf, requireTerminal } from "./founder-io.ts";
+import type { Api, FounderIo } from "./founder-io.ts";
 
 const budgetLine = (company: Company) => {
-  const spent =
-    company.budget.mode === "capped"
-      ? `${usd(company.spentUsd)} of ${usd(company.budget.capUsd)} used`
-      : `${usd(company.spentUsd)} used, no cap`;
-
   const revenue =
-    company.revenueUsd === null ? "no revenue source" : `${usd(company.revenueUsd)} revenue`;
+    company.revenueUsd === null ? "no revenue source" : `${formatUsd(company.revenueUsd)} revenue`;
 
-  return `${spent} · ${revenue} · ${company.ships} shipped`;
+  return `${usageLine(company)} · ${revenue} · ${company.ships} shipped`;
 };
+
+const indented = (text: string) => text.replaceAll("\n", "\n  ");
 
 const askLine = (ask: BlockedAsk) => {
   switch (ask.type) {
     case "approval": {
-      return `sign off (${ask.rule}): ${ask.command}`;
+      return `sign off (${ask.rule}): ${shownKey(ask.command)}`;
     }
 
     case "question": {
@@ -121,7 +49,9 @@ const askLine = (ask: BlockedAsk) => {
     }
 
     case "action": {
-      return `your step: ${ask.action}`;
+      const draft = ask.draft === null ? "" : `\ndraft:\n${ask.draft}`;
+
+      return `your step: ${ask.action}\n${ask.instructions}${draft}`;
     }
 
     case "integration": {
@@ -134,8 +64,7 @@ const askLine = (ask: BlockedAsk) => {
   }
 };
 
-const waitingOn = (tasks: readonly Task[]) =>
-  tasks.flatMap((task) => (task.state.kind === "blocked" ? [{ ask: task.state.ask, task }] : []));
+const waitsOnFounder = (task: Task) => task.state.kind === "blocked" || task.state.kind === "dead";
 
 const counts = (tasks: readonly Task[]) => {
   const by = new Map<string, number>();
@@ -147,25 +76,63 @@ const counts = (tasks: readonly Task[]) => {
   return [...by].map(([kind, n]) => `${n} ${kind}`).join(", ");
 };
 
+const signedOutLines = (
+  { ok, signedOut }: { ok: boolean; signedOut: readonly RunnerId[] },
+  employees: readonly Employee[],
+) => {
+  if (!ok) {
+    return ["No Claude Code or Codex is signed in, so nobody works: idlebiz login"];
+  }
+
+  const waiting = employees.filter((e) => signedOut.includes(e.runner));
+  const runners = [...new Set(waiting.map((e) => RUNNER_NAMES[e.runner]))];
+
+  return runners.map((name) => `${name} is signed out, and its employees wait: idlebiz login`);
+};
+
+const restingLines = (resting: RestingRunners) =>
+  RUNNER_IDS.flatMap((id) => {
+    const until = resting[id];
+
+    return until === undefined ? [] : [`${RUNNER_NAMES[id]}: ${napLabel(until)}`];
+  });
+
+const skippedLines = (skipped: readonly LoadSkip[]) =>
+  skipped.map(({ error, path }) => `Skipped at boot: ${path}: ${error}`);
+
 const status = async (io: FounderIo) => {
   const api = apiOf(io);
-  const company = await api.company.get();
+  const [company, { skipped }] = await Promise.all([api.company.get(), api.save.report()]);
 
   if (company === null) {
-    io.out("No company yet: idlebiz found --name <name> --idea <what to build>");
+    for (const line of skippedLines(skipped)) {
+      io.out(line);
+    }
+
+    io.out(
+      skipped.some((skip) => skip.kind === "company")
+        ? "The save can't be read: fix or move what boot skipped, or update IdleBiz if a newer one wrote it."
+        : "No company yet: idlebiz found --name <name> --idea <what to build>",
+    );
 
     return;
   }
 
-  const [tasks, { connected }, email, printful, whop] = await Promise.all([
-    api.tasks.list({}),
-    api.connections.status(),
-    api.email.status(),
-    api.printful.tokenStatus(),
-    api.whop.keyStatus(),
-  ]);
+  const [tasks, { connected }, email, printful, whop, stripe, auth, resting, employees, update] =
+    await Promise.all([
+      api.tasks.list({}),
+      api.connections.status(),
+      api.email.status(),
+      api.printful.tokenStatus(),
+      api.whop.keyStatus(),
+      api.stripe.keyStatus(),
+      api.agents.hasAuth(),
+      api.agents.resting(),
+      api.employees.list(),
+      api.app.update(),
+    ]);
 
-  const held = waitingOn(tasks);
+  const waits = tasks.filter(waitsOnFounder).length;
 
   const ready = {
     email: email.state === "set",
@@ -184,21 +151,42 @@ const status = async (io: FounderIo) => {
   io.out(budgetLine(company));
   io.out(`Work: ${tasks.length === 0 ? "none open" : counts(tasks)}`);
   io.out(`Accounts: ${accounts.join("  ")}`);
-  io.out(held.length === 0 ? "Nothing waits on you." : `${held.length} wait on you: idlebiz inbox`);
+
+  const troubles = [
+    ...signedOutLines(auth, employees),
+    ...restingLines(resting),
+    ...(stripe.state === "refused" || stripe.state === "no-invoices"
+      ? [STRIPE_KEY_TROUBLE[stripe.state]]
+      : []),
+    ...(whop.state === "refused"
+      ? ["Whop turned its key away, so its sales go unread: idlebiz connect whop"]
+      : []),
+    ...skippedLines(skipped),
+    ...(update.kind === "available" ? [`${updateLine(update)} idlebiz update --install`] : []),
+  ];
+
+  for (const line of troubles) {
+    io.out(line);
+  }
+
+  io.out(waits === 0 ? "Nothing waits on you." : `${waits} wait on you: idlebiz inbox`);
 };
 
 const inbox = async (io: FounderIo) => {
-  const blocked = await apiOf(io).tasks.list({ status: ["blocked"] });
-  const held = waitingOn(blocked);
+  const waiting = await apiOf(io).tasks.list({ status: ["blocked", "dead"] });
 
-  if (held.length === 0) {
+  if (waiting.length === 0) {
     io.out("Nothing waits on you.");
 
     return;
   }
 
-  for (const { ask, task } of held) {
-    io.out(`${task.id}  ${task.title}\n  ${askLine(ask)}`);
+  for (const task of waiting) {
+    if (task.state.kind === "blocked") {
+      io.out(`${task.id}  ${task.title}\n  ${indented(askLine(task.state.ask))}`);
+    } else if (task.state.kind === "dead") {
+      io.out(`${task.id}  ${task.title}\n  stuck: ${indented(task.state.lastError)}`);
+    }
   }
 };
 
@@ -213,25 +201,13 @@ const heldApproval = async (api: Api, taskId: string) => {
   return { ask: task.state.ask, task };
 };
 
-const CONFIRM = "approve";
-
 const approve = async (io: FounderIo, taskId: string) => {
   const api = apiOf(io);
   const { ask, task } = await heldApproval(api, taskId);
 
-  if (!io.terminal) {
-    throw new Error(
-      "a sign-off needs you at a terminal, and this has none (an agent's shell never does): approve it in IdleBiz's window",
-    );
-  }
-
+  requireTerminal(io, "a sign-off", "approve it in IdleBiz's window");
   io.out(`${task.title}\n  ${askLine(ask)}`);
-  const typed = await io.ask(`Type "${CONFIRM}" to sign off: `, false);
-
-  if (typed.trim() !== CONFIRM) {
-    throw new Error("not signed off");
-  }
-
+  await confirmTyped(io, { consequence: "sign off", refused: "not signed off", word: "approve" });
   await api.tasks.resolveApproval({ approved: true, taskId });
   io.out("Signed off.");
 };
@@ -246,6 +222,28 @@ const deny = async (io: FounderIo, taskId: string) => {
 const answer = async (io: FounderIo, taskId: string, reply: string) => {
   const task = await apiOf(io).tasks.answer({ answer: reply, taskId });
   io.out(`Answered: ${task.title}`);
+};
+
+const resolveStep = async (io: FounderIo, taskId: string, reply: ActionReply) => {
+  await apiOf(io).tasks.resolveAction({ reply, taskId });
+  io.out(reply.kind === "done" ? "Told them it's done." : "Told them you can't.");
+};
+
+const retry = async (io: FounderIo, taskId: string) => {
+  const api = apiOf(io);
+  const stuck = await api.tasks.list({ status: ["dead"] });
+  const task = stuck.find((t) => t.id === taskId);
+
+  if (task === undefined) {
+    throw new Error(`${taskId} is not stuck: idlebiz inbox lists what is`);
+  }
+
+  if (task.assigneeId === null) {
+    throw new Error(`nobody holds ${taskId}, so nobody can retry it`);
+  }
+
+  await api.tasks.assign({ employeeId: task.assigneeId, taskId });
+  io.out(`Retrying: ${task.title}`);
 };
 
 const secretOf = async (io: FounderIo, kind: "printful" | "whop") => {
@@ -362,6 +360,41 @@ const connect = async (
   io.out(`Connected ${kind}.`);
 };
 
+const DISCONNECTABLE = ["email", "printful", "stripe", "whop"] as const;
+
+const disconnect = async (io: FounderIo, typed: string) => {
+  const api = apiOf(io);
+  const kind = oneOf(DISCONNECTABLE, typed);
+
+  switch (kind) {
+    case "email": {
+      await api.email.remove();
+      break;
+    }
+
+    case "printful": {
+      await api.printful.removeToken();
+      break;
+    }
+
+    case "stripe": {
+      await api.stripe.removeKey();
+      break;
+    }
+
+    case "whop": {
+      await api.whop.removeKey();
+      break;
+    }
+
+    default: {
+      return unreachable(kind);
+    }
+  }
+
+  io.out(`IdleBiz let go of ${kind}.`);
+};
+
 const autopilot = async (io: FounderIo, on: boolean) => {
   await apiOf(io).company.setAutopilot({ running: on });
   io.out(`Autopilot ${on ? "on" : "off"}.`);
@@ -391,13 +424,6 @@ const watch = async (io: FounderIo) => {
   }
 };
 
-const BudgetArg = z
-  .string()
-  .transform((cap) =>
-    cap === "none" ? { mode: "infinite" } : { capUsd: Number(cap), mode: "capped" },
-  )
-  .pipe(BudgetSchema);
-
 const found = async (
   io: FounderIo,
   input: {
@@ -418,7 +444,7 @@ const found = async (
 
   const company = await api.onboarding.found({
     background: background === "" ? null : background,
-    budget: BudgetArg.parse(input.budget),
+    budget: budgetOf(input.budget),
     businessType,
     founderName: input.founder,
     founderSpriteSeed: randomBytes(8).toString("hex"),
@@ -431,35 +457,26 @@ const found = async (
   io.out("Next: idlebiz connect vercel, then stripe, email, neon.");
 };
 
-/** The founder's verbs: each calls the IdleBiz running on the save, as its window does. */
-export const founderVerbs = {
-  answer,
-  approve,
-  autopilot,
-  connect,
-  deny,
-  found,
-  inbox,
-  status,
-  tell,
-  watch,
-};
-
 const taskArg = {
-  description: "The held task's id, as idlebiz inbox lists it",
+  description: "The task's id, as idlebiz inbox lists it",
   required: true,
   type: "positional",
 } as const;
 
-/** The founder's verbs, for the program's command list. */
-export const founderCommands = () => ({
+/**
+ * The founder's verbs, for the program's command list: each calls the IdleBiz running on the save,
+ * as its window does. A verb's positional arguments are typed in the order they are listed.
+ */
+export const founderCommands = (io: FounderIo = PROCESS_IO) => ({
+  ...companyCommands(io),
+  ...appCommands(io),
   answer: defineCommand({
     args: {
-      reply: { description: "Your answer", required: true, type: "positional" },
       task: taskArg,
+      reply: { description: "Your answer", required: true, type: "positional" },
     },
     meta: { description: "Answer a question an employee asked you", name: "answer" },
-    run: ({ args }) => answer(PROCESS_IO, args.task, args.reply),
+    run: ({ args }) => answer(io, args.task, args.reply),
   }),
   approve: defineCommand({
     args: { task: taskArg },
@@ -467,12 +484,20 @@ export const founderCommands = () => ({
       description: "Sign off on a held step, typing a confirmation at a terminal",
       name: "approve",
     },
-    run: ({ args }) => approve(PROCESS_IO, args.task),
+    run: ({ args }) => approve(io, args.task),
   }),
   autopilot: defineCommand({
     args: { on: { description: "on or off", required: true, type: "positional" } },
     meta: { description: "Turn autopilot on or off", name: "autopilot" },
-    run: ({ args }) => autopilot(PROCESS_IO, z.enum(["on", "off"]).parse(args.on) === "on"),
+    run: ({ args }) => autopilot(io, isOn(args.on)),
+  }),
+  cant: defineCommand({
+    args: {
+      task: taskArg,
+      reason: { description: "Why you can't", required: true, type: "positional" },
+    },
+    meta: { description: "Say you can't take a step only you could, and why", name: "cant" },
+    run: ({ args }) => resolveStep(io, args.task, { kind: "cant", reason: args.reason }),
   }),
   connect: defineCommand({
     args: {
@@ -486,7 +511,7 @@ export const founderCommands = () => ({
       name: "connect",
     },
     run: ({ args }) =>
-      connect(PROCESS_IO, z.enum(INTEGRATION_KINDS).parse(args.kind), {
+      connect(io, oneOf(INTEGRATION_KINDS, args.kind), {
         from: args.from,
         inbox: args.inbox,
       }),
@@ -494,7 +519,27 @@ export const founderCommands = () => ({
   deny: defineCommand({
     args: { task: taskArg },
     meta: { description: "Refuse a held step", name: "deny" },
-    run: ({ args }) => deny(PROCESS_IO, args.task),
+    run: ({ args }) => deny(io, args.task),
+  }),
+  disconnect: defineCommand({
+    args: {
+      kind: { description: DISCONNECTABLE.join(", "), required: true, type: "positional" },
+    },
+    meta: { description: "Have IdleBiz let go of an account's key", name: "disconnect" },
+    run: ({ args }) => disconnect(io, args.kind),
+  }),
+  done: defineCommand({
+    args: {
+      task: taskArg,
+      note: {
+        default: "",
+        description: "What it asked you to send back, never a key IdleBiz holds",
+        required: false,
+        type: "positional",
+      },
+    },
+    meta: { description: "Say you took a step only you could", name: "done" },
+    run: ({ args }) => resolveStep(io, args.task, { kind: "done", note: args.note }),
   }),
   found: defineCommand({
     args: {
@@ -513,23 +558,31 @@ export const founderCommands = () => ({
       name: { description: "The company's name", required: true, type: "string" },
     },
     meta: { description: "Found a company, its team cast by a run on your CLI", name: "found" },
-    run: ({ args }) => found(PROCESS_IO, args),
+    run: ({ args }) => found(io, args),
   }),
   inbox: defineCommand({
-    meta: { description: "What waits on you: sign-offs, questions, steps, keys", name: "inbox" },
-    run: () => inbox(PROCESS_IO),
+    meta: {
+      description: "What waits on you: sign-offs, questions, steps, keys, stuck tasks",
+      name: "inbox",
+    },
+    run: () => inbox(io),
+  }),
+  retry: defineCommand({
+    args: { task: taskArg },
+    meta: { description: "Run a stuck task again", name: "retry" },
+    run: ({ args }) => retry(io, args.task),
   }),
   status: defineCommand({
     meta: { description: "The company at a glance", name: "status" },
-    run: () => status(PROCESS_IO),
+    run: () => status(io),
   }),
   tell: defineCommand({
     args: { text: { description: "What to tell the team", required: true, type: "positional" } },
     meta: { description: "Post to #team as the founder, which wakes the lead", name: "tell" },
-    run: ({ args }) => tell(PROCESS_IO, args.text),
+    run: ({ args }) => tell(io, args.text),
   }),
   watch: defineCommand({
     meta: { description: "Follow what happens in the office until Ctrl-C", name: "watch" },
-    run: () => watch(PROCESS_IO),
+    run: () => watch(io),
   }),
 });

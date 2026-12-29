@@ -36,7 +36,8 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
 - `apps/cli/src` — the `idlebiz` binary: `index.ts` and `program.ts` (citty; help and version on
   stdout, every failure on stderr), `commands/serve.ts` (loads main), `commands/tools.ts` (one
   verb per company tool, a client of the control plane), `commands/founder.ts` (the founder's
-  verbs, a client of the page's contract through main's door file), `paths.ts` (the package's own files), and
+  verbs, a client of the page's contract through main's door file, `founder-io.ts`; the company's in
+  `founder-company.ts`, the app's in `founder-app.ts`), `paths.ts` (the package's own files), and
   `dev-host/host.ts` (main as the shell runs it, for `pnpm dev:browser`, which asks it for the
   handoff the shell's window opens on, held to the shell's deadlines on main).
 - `apps/cli/src/server` — main. `serve.ts` (boot on the shell's hello, the relay, quit),
@@ -127,7 +128,7 @@ is AGENTS.md's [Map](../AGENTS.md#map); this is where each thing lives in it.
 - `packages/contract` — the page's API: the oRPC contract (`contract.ts`, one file per domain),
   its routes (`routes.ts`), the page's content security policy (`page-policy.ts`), which main
   stamps on the page and the dev server writes into it, and the schemas of its event stream
-  (`events.ts`).
+  (`events.ts`), and what holds each client to all of it (`surface-parity.ts`).
 - `packages/agent-driver` — spawns the `claude` / `codex` ACP adapters (a turn over
   claude-agent-acp or codex-acp, the runners' registry), normalizes events and tool asks, prices
   usage, and classes failures (auth, access denied, usage limit, overload, context, other) with

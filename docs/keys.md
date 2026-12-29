@@ -77,7 +77,7 @@ there, and starts nobody new there while it waits or runs. The agents are told t
 shared. No tool buys a domain or sells a subscription: those stay the founder's.
 
 **A standing sign-off** is the founder's yes given in advance to every approval under one hold
-rule (`deploy`, `payments` or `email`), switched in Settings and kept in the company's `company.md` as
+rule (`deploy`, `payments` or `email`), switched in Settings or by `idlebiz standing-sign-off` and kept in the company's `company.md` as
 `signsOffDeploy`, `signsOffPayments` and `signsOffEmail`. It answers through the founder's own door, so nothing
 about a sign-off changes but who clicked: the call is still held, the task still blocks, and
 `answerStanding` (`server/page/founder-actions.ts`) answers it with `resolveApproval` as the founder's

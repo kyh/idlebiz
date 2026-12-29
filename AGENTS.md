@@ -186,8 +186,8 @@ elsewhere in this repo wins.
 - **Two doors**: the page reaches main over its contract (session cookie, on a port the sandbox
   closes to runs), runs over the control plane.
 - **The founder's commands are another view of main**: each verb calls the page's contract with a
-  bearer from a host-only file, refused if a browser stamped the request. `approve` needs a
-  terminal, which an agent's shell lacks.
+  bearer from a host-only file, refused if a browser stamped the request. `approve`, a standing
+  sign-off and `retire-product` need a terminal, which an agent's shell lacks.
 - **The page's API is a contract** (`packages/contract`, zod, no parallel types); page and main
   ship together, so it may break freely.
 - **Shell and main share the relay's schemas** from `idlebiz/host`, so a drifted end fails to compile.
@@ -207,13 +207,15 @@ The same text in every kyh repo with more than one way in, up to the list of sur
 - **Define it once, in the contract**: input, output, permission, errors. A command and a tool for
   the same thing share its name and field names.
 - **The words move too**: docs, skills, tool descriptions, `--help`, `/llms.txt`.
-- **A gap needs its reason in the list.** Fix one your change caused; report any other.
+- **A gap needs its reason, in the surface's parity test.** The test fails on a capability the
+  surface lacks, or has alone, without one. Fix a gap your change caused; report any other.
 
-The surfaces here:
+The surfaces here, each held to the contract by its `surface-parity.test.ts`:
 
-- **The window and the founder's commands** (`commands/founder.ts`) are two clients of
-  `packages/contract`. `approve` needs a terminal on purpose.
-- **Company tools** come from `server/tool-specs.ts`, for runs alone: never a founder's command.
+- **The window and the founder's commands** (`commands/founder*.ts`) are two clients of
+  `packages/contract`. `save.reset` is the window's alone.
+- **Company tools** come from `server/tool-specs.ts`, for runs alone: never a founder's command,
+  nor its name, since the tool would run in its place.
 
 ## UI
 

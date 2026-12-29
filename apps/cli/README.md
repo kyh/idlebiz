@@ -1,6 +1,6 @@
 # idlebiz — the binary
 
-One program, two kinds of verb.
+One program, three kinds of verb.
 
 **`idlebiz serve` IS the game's server**, main: it owns the save under `~/.idlebiz`, the keys
 and the runs, starts the employees' `claude` / `codex` sessions sandboxed, answers the company's
@@ -8,6 +8,9 @@ tools on the control plane, and serves the office page the window shows, on loop
 desktop shell runs it as its one child and speaks to it over its stdio (`src/server/relay/`);
 nothing else in the repo runs a server. The server loads only for `serve`
 (`src/commands/serve.ts`): its first import is its boot.
+
+**The founder's verbs** (`status`, `inbox`, `bets`, `budget`…; `src/commands/founder*.ts`) call
+the main running, as the window does: [The founder's commands](../../docs/app.md).
 
 **Every other verb is a company tool**, which an employee types in its shell:
 

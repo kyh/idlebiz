@@ -1,0 +1,9 @@
+{
+  // The suites run on node, not the page: node's types and stdlib, for the tests alone.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ESNext"],
+    "types": ["node"]
+  },
+  "include": ["src/**/*.test.ts"]
+}
