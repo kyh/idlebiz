@@ -110,7 +110,7 @@ const Page = async () => {
               <MacLogoIcon className="size-5 shrink-0" />
               Download for Mac
             </Cta>
-            <span className="text-note text-fg-dim">
+            <span className="px-10 text-center text-note text-balance text-fg-dim sm:px-0">
               {version ? `${version} · ` : ""}Apple silicon Mac · runs on your own Claude Code or
               Codex
             </span>

@@ -300,7 +300,7 @@ export const OfficeLife = ({ title }: { title: ReactNode }) => {
 
   return (
     <>
-      <div className="grid w-full grid-cols-[78px_minmax(0,1fr)_78px] items-center">
+      <div className="grid w-full grid-cols-[78px_minmax(0,1fr)] items-center sm:grid-cols-[78px_minmax(0,1fr)_78px]">
         <Desk ref={deskRef} raised={pose?.sitting === true} />
         <div className="flex items-center justify-center">{title}</div>
       </div>

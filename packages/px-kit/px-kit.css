@@ -8,6 +8,11 @@
   src: url("./fonts/vg5000.woff2") format("woff2");
   font-weight: 400;
   font-display: block;
+  /* The file gives 800/200 units of ascent and descent around 700-unit capitals, which sets every
+   * label high in its box. The same 1000 units with equal space above and below the capitals:
+   * ascent = (1000 + 700) / 2, descent = (1000 - 700) / 2. */
+  ascent-override: 85%;
+  descent-override: 15%;
 }
 
 :root {
@@ -131,7 +136,8 @@
   .px-btn {
     font-family: inherit;
     font-size: 14px;
-    line-height: 1.25;
+    /* an even 4px of leading: half a pixel of it would push the label off centre */
+    line-height: 18px;
     min-height: 36px;
     color: var(--fg);
     background: var(--face);
@@ -230,6 +236,8 @@
   .px-field {
     font-family: inherit;
     font-size: 14px;
+    /* as even as a button's, so a field and the button beside it share a baseline */
+    line-height: 20px;
     color: var(--fg);
     background: #f8f5ec;
     border: 3px solid var(--ink);
