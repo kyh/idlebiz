@@ -3,7 +3,7 @@ import { Writable } from "node:stream";
 import { text } from "node:stream/consumers";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
-import type { ContractRouterClient } from "@orpc/contract";
+import type { RouterContractClient } from "@orpc/contract";
 import type { Contract } from "@repo/contract/contract";
 import { RPC_PREFIX } from "@repo/contract/routes";
 import { inheritedEnv } from "../env.ts";
@@ -64,7 +64,7 @@ export const PROCESS_IO: FounderIo = {
 };
 
 /** The page's API, as a founder's command calls it. */
-export type Api = ContractRouterClient<Contract>;
+export type Api = RouterContractClient<Contract>;
 
 /** The IdleBiz running on the save `io` names, called with the founder's bearer. */
 export const apiOf = (io: FounderIo) => {

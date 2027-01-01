@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import type { Server } from "node:http";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
-import type { ContractRouterClient } from "@orpc/contract";
+import type { RouterContractClient } from "@orpc/contract";
 import { implement } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/node";
 import assert from "node:assert/strict";
@@ -29,7 +29,7 @@ const serve = async () => {
   server = http;
   const port = await listenLoopback(http, "a test's server");
 
-  return createORPCClient<ContractRouterClient<Pick<typeof contract, "events">>>(
+  return createORPCClient<RouterContractClient<Pick<typeof contract, "events">>>(
     new RPCLink({ origin: `http://127.0.0.1:${port}`, url: RPC_PREFIX }),
   );
 };
