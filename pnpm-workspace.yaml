@@ -10,11 +10,11 @@ catalog:
   "@agentclientprotocol/codex-acp": 1.12.0
   "@agentclientprotocol/sdk": 1.7.0
   # Exact: a caret would float onto later betas, and each breaks the last.
-  "@orpc/client": 2.0.0-beta.55
-  "@orpc/contract": 2.0.0-beta.55
-  "@orpc/publisher": 2.0.0-beta.55
-  "@orpc/server": 2.0.0-beta.55
-  "@orpc/tanstack-query": 2.0.0-beta.55
+  "@orpc/client": ^2.0.1
+  "@orpc/contract": ^2.0.1
+  "@orpc/publisher": ^2.0.1
+  "@orpc/server": ^2.0.1
+  "@orpc/tanstack-query": ^2.0.1
   "@types/node": ^26.6.12
   "@types/react": ^19.3.4
   "@types/react-dom": ^19.3.0
