@@ -110,7 +110,7 @@ const Page = async () => {
               <MacLogoIcon className="size-5 shrink-0" />
               Download for Mac
             </Cta>
-            <span className="text-note text-fg-dim">
+            <span className="px-10 text-center text-note text-balance text-fg-dim sm:px-0">
               {version ? `${version} · ` : ""}Apple silicon Mac · runs on your own Claude Code or
               Codex
             </span>
@@ -133,7 +133,7 @@ const Page = async () => {
         </ul>
       </section>
 
-      <footer className="mt-8 flex items-center gap-4 text-note text-chrome-hi">
+      <footer className="mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-note text-light-faint">
         <a href={`https://github.com/${GITHUB_REPO}`} className="no-underline hover:text-light">
           GitHub
         </a>
@@ -144,10 +144,7 @@ const Page = async () => {
             </Link>
           ))}
         </nav>
-        <span aria-hidden>·</span>
-        <span>© 2026 kyh</span>
-        <span aria-hidden>·</span>
-        <span>{siteConfig.name} is in early development</span>
+        <span>© 2026 kyh · {siteConfig.name} is in early development</span>
       </footer>
     </main>
   );
